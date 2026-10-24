@@ -55,7 +55,7 @@ function output(c,powered,previous,time){c={...c,type:kind(c)};const d={...previ
  if(c.type==='tontoff'){if(powered)value=time-(d.since??time)>=delay-1e-8;else value=!!d.held&&d.fell!==undefined&&time-d.fell<delay-1e-8;if(powered)d.held=value;}
  if(c.type==='toggleRelay')value=rising?!d.output:!!d.output;
  if(c.type==='pulse'){if(rising)d.until=time+delay;value=time<(d.until??0);}
- if(c.type==='flasher')value=powered&&Math.floor((time-(d.since??time))/delay)%2===0;
+ if(c.type==='flasher')value=powered&&Math.floor((time-(d.since??time)+1e-8)/delay)%2===0;
  if(c.type==='counter'){if(rising)d.count=(d.count||0)+1;value=(d.count||0)>=Math.max(1,c.preset||1);}
  d.input=powered;d.output=!!value;return d;}
 export function step(doc,rt,dt=0){const time=rt.time+Math.max(0,dt);let tags=Object.assign(Object.create(null),rt.tags),solved,devices={},stable=false;const seen=new Set();let faults=[];
