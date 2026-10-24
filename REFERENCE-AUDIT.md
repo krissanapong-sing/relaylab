@@ -29,3 +29,7 @@ Browser checks performed during development: desktop and phone-size layouts, nat
 7. All 38 automated checks passed, including frame geometry, terminal metadata, contact behavior, motor direction, arrow contrast and wire routing. Browser checks reported no console errors.
 
 This is not a pixel-by-pixel comparison of every symbol or an exhaustive native behavior audit. Known differences needing further comparison: original project-file compatibility, source-app-specific parameter semantics and transition timing, protection trip physics, detailed fault behavior for all motor configurations, precise visual placement of all rotated annotations, and validation on physical mobile/tablet devices.
+
+## Arrow appearance revision
+
+The user supplied a closer reference and requested the original solid red arc and triangular head. Removed the added black outline and white halo, kept authored arrow geometry, selected direction frames and shared rotation pivots, and used pure red fill. Motor body colors remain the selected component colors.
