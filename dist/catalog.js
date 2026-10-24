@@ -30,6 +30,7 @@ const variants=[
 for(const [type,name,behavior,shape,group,poles] of variants){const base=catalog[behavior]||catalog.coil;catalog[type]={...base,type,name,group,shape,behavior,poles,terminals:poles>1?Array.from({length:poles*2},(_,i)=>[((i%poles)-(poles-1)/2)*28,i<poles?-40:40]):base.terminals};}
 catalog.battery={type:'battery',name:'แบตเตอรี่ DC',group:'แหล่งจ่าย',shape:'battery',prefix:'G',poles:1,terminals:two};
 catalog.generator={type:'generator',name:'แหล่งจ่าย 3 เฟส + N',group:'แหล่งจ่าย',shape:'generator',prefix:'G',poles:1,terminals:[[-42,40],[-14,40],[14,40],[42,40]]};
+catalog.wireJunction={type:'wireJunction',name:'จุดจั๊มสาย',group:'Others',shape:'junction',prefix:'J',poles:1,terminals:[[0,0]],width:12,height:12};
 export const kind=c=>catalog[c.type].behavior||c.type;
 const refGroups={sources:'Sources',others:'Others',coils:'Coils',auxiliaries:'Auxiliaries',switches:'Switches',loads:'Loads',contactors:'Contactors',protections:'Protections',motors:'Motors'};
 const refPrefixes={sources:'G',switches:'S',coils:'K',timerCoils:'KT',coilsSolenoid:'Y',contacts:'K',contactors:'KM',motors:'M',loads:'H',fuses:'F',breakers:'Q',junctions:'X',arrows:'X',powerSupply:'PS',generators:'G',devices:'FR',none:'T',diodes:'D'};
