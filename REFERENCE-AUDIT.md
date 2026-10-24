@@ -33,3 +33,7 @@ This is not a pixel-by-pixel comparison of every symbol or an exhaustive native 
 ## Arrow appearance revision
 
 The user supplied a closer reference and requested the original solid red arc and triangular head. Removed the added black outline and white halo, kept authored arrow geometry, selected direction frames and shared rotation pivots, and used pure red fill. Motor body colors remain the selected component colors.
+
+## Classroom audit
+
+See `CLASSROOM-CHECK.md` for the 24 October 2026 final audit. Native Start/Stop latching and release, three-phase rotation with individual labelled phase sources, reversal by exchanging two phases, and missing-phase behavior were observed live. Added nine automated checks, for 47 passing total, including 250 contact-position cases for 53 switch/button/protection resources. Fixed the native `flash` timer mapping and floating-point flasher boundary behavior. The record explicitly separates native observations, browser checks, metadata-based checks, and unverified areas.
