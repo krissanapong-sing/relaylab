@@ -42,3 +42,7 @@
 - ในโหมดต่อสาย แตะสายเดิมเพื่อสร้างจุดจั๊ม แล้วแตะปลายทาง จุดจั๊มที่สร้างโดยตั้งใจจะเชื่อมสายที่ผ่านตำแหน่งนั้น สายซ้อน/ตัดกันเฉย ๆ ไม่เชื่อมไฟฟ้า
 - ลากสายให้ซ้อนแนวกันได้ และใช้ปุ่มเลือกสายที่ซ้อนถัดไปในรายละเอียดเพื่อจัดแต่ละเส้น
 - ตรวจหน้าจอ 390×844, 820×1180 และ 1280×800 และตรวจการต่อสาย/แตกสายด้วย pen pointer ในเบราว์เซอร์ ผ่านชุดทดสอบรวม 53 รายการ ยังไม่ได้ตรวจบนฮาร์ดแวร์ iPad/มือถือจริง และเครื่องมือเบราว์เซอร์ไม่รองรับการส่ง touch event โดยตรงในรอบนี้
+
+### Compact workspace controls
+
+The header and toolbars adapt to desktop, tablet, portrait phone and short landscape screens. On small screens, the project menu contains file actions, examples and help. The event log is collapsed behind the status-bar info button by default; circuit faults automatically open it. Focus mode hides the header and status bar and restores previous panel visibility when exited (also with Escape). Layout verified at 320×568, 390×844, 820×1180, 844×390 and 1280×800 in the browser; physical-device testing remains outstanding. All 53 existing tests passed.
