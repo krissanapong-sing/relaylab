@@ -4,6 +4,13 @@ export const escapeHTML=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<'
 export function symbol(c,{on=false,closed=false,preview=false,frame,variant}={}){const d=catalog[c.type];if(d.reference)return referenceSymbol(c,{on,preview,frame:frame??(on?1:0),variant});const s=d.shape,tag=escapeHTML(c.tag);let body='';const path=v=>`<path d="${v}"/>`,line=(x1,y1,x2,y2)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`,circle=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}"/>`;
  const contact=(x,nc=false)=>line(x,-40,x,-14)+line(x,14,x,40)+line(x,-14,x+(closed?0:20),14)+(nc?line(x-8,8,x+24,-8):'');
  if(s==='battery')body=path('M0 -40V-8 M-20 -8H20 M-11 8H11 M0 8V40')+'<text class="tiny" x="27" y="-5">+</text>';
+ else if(s==='motorSCL4'){
+ const state=frame??(on?1:0),ccw=state===1,active=on||state>0;
+ body=path('M-60 -40H-40L-20 -20 M60 -40H40L20 -20 M-60 40H-40L-20 20 M60 40H40L20 20')+`<circle r="26" fill="${active?escapeHTML(c.color):'white'}"/>`+'<text class="symbol-letter" x="0" y="1">M</text><text class="tiny" x="0" y="16" text-anchor="middle">1~</text>';
+ body+=[[-60,-40,'U1'],[60,-40,'U2'],[-60,40,'Z1'],[60,40,'Z2']].map(([x,y,n])=>`<text class="tiny" x="${x}" y="${y-8}" text-anchor="middle">${n}</text>`).join('');
+ body+='<text class="tiny" x="0" y="63" text-anchor="middle">SCL(F) · 4 ขั้ว</text>';
+ if(active&&state)body+=`<g transform="rotate(${-Number(c.rotation||0)})"><path class="motor-arrow" d="${ccw?'M34 0A34 34 0 0 0 -34 0':'M-34 0A34 34 0 0 1 34 0'}" fill="none" stroke="#ff0000" stroke-width="6"/><path class="motor-arrow" d="${ccw?'M-44 -8L-34 10L-24 -8Z':'M24 -8L34 10L44 -8Z'}" fill="#ff0000" stroke="none"/><text class="motor-direction-label" x="0" y="-57" text-anchor="middle">${ccw?'↺ CCW':'↻ CW'}</text></g>`;
+ }
  else if(s==='generator')body='<rect x="-53" y="-26" width="106" height="42" rx="5"/>'+[-42,-14,14,42].map((x,i)=>line(x,16,x,40)+`<text class="tiny" x="${x}" y="0" text-anchor="middle">${['L1','L2','L3','N'][i]}</text>`).join('');
  else if(s==='source'){body=line(0,0,0,24)+circle(0,0,15)+`<text x="0" y="5" class="symbol-letter">${escapeHTML(d.prefix)}</text>`;}
  else if(s==='earth')body=line(0,0,0,16)+path('M-18 16H18 M-12 22H12 M-5 28H5');

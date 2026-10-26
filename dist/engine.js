@@ -29,6 +29,16 @@ function graph(doc,rt,tags){const adj=new Map(),frames={},timedDevices={};const 
  const faults=[];for(const [node,p] of Object.entries(potentials))if(p.size>1)faults.push({node,message:'ลัดวงจร: '+[...p].join(' ↔ ')});
  const powered={},motorStates={};for(const c of doc.components){const d=catalog[c.type],k=kind(c),a=potentials[key(c,0)]||new Set(),b=potentials[key(c,1)]||new Set();let on=across(key(c,0),key(c,1));
  if(c.type==='motor3'){const ps=[0,1,2].map(i=>potentials[key(c,i)]||new Set());on=['L1','L2','L3'].every(p=>ps.some(s=>s.has(p)))&&ps.every(p=>p.size===1);}
+ if(k==='motorSCL4'){
+ // The manual's U1-Z1 / U2-Z2 connection is CCW viewed from the drive end.
+ // Windings are loads, never graph edges: joining opposite supply nets would short them.
+ const phaseAt=i=>{const p=potentials[key(c,i)];return p?.size===1?[...p][0]:null;};
+ const [u1,u2,z1,z2]=[0,1,2,3].map(phaseAt),valid=([x,y])=>!!x&&!!y&&((/^L[123]$/.test(x)&&y==='N')||(x==='N'&&/^L[123]$/.test(y)));
+ const same=u1===z1&&u2===z2,opposite=u1===z2&&u2===z1;
+ on=valid([u1,u2])&&valid([z1,z2])&&(same||opposite);
+ frames[c.id]=on?(same?1:2):0;
+ motorStates[c.id]=on?(same?'ทวนเข็ม CCW · มองจากด้านเพลาขับ':'ตามเข็ม CW · มองจากด้านเพลาขับ'):'หยุด · ต้องจ่าย AC ครบทั้งขดหลัก U1/U2 และขดช่วย Z1/Z2';
+ }
  if(d.reference){const t=d.reference.info.type,phaseAt=i=>{const p=potentials[key(c,i)];return p?.size===1?[...p][0]:null;},validPhaseSet=ids=>new Set(ids.map(phaseAt)).size===3&&ids.every(i=>['L1','L2','L3'].includes(phaseAt(i))),direction=ids=>{const nums=ids.map(i=>['L1','L2','L3'].indexOf(phaseAt(i)));let inv=0;for(let i=0;i<3;i++)for(let j=i+1;j<3;j++)if(nums[i]>nums[j])inv++;return inv%2?2:1;};
  if(t==='motorDc'){on=across(key(c,0),key(c,1))&&[...a,...b].every(p=>p.startsWith('DC'));frames[c.id]=on?(a.has('DC+')?1:2):0;motorStates[c.id]=on?(a.has('DC+')?'หมุนทวนเข็ม':'หมุนตามเข็ม'):'หยุด';}
  if(t==='motor3ph'&&d.reference.info.motorType!=='singleMotor'){const top=validPhaseSet([0,1,2]),bottom=validPhaseSet([3,4,5]),lowerJoined=reach(key(c,3),key(c,4))&&reach(key(c,4),key(c,5)),upperJoined=reach(key(c,0),key(c,1))&&reach(key(c,1),key(c,2));let state=0;
@@ -44,7 +54,7 @@ function graph(doc,rt,tags){const adj=new Map(),frames={},timedDevices={};const 
  if(t==='motor3ph'&&d.reference.info.motorType==='singleMotor')frames[c.id]=on?1:0;
  if(k==='blinkLamp')frames[c.id]=on&&Math.floor(rt.time/Math.max(.05,c.delay||.5))%2===0?1:0;
  if(coilTypes.has(c.type)||['load','motor3ph','motorDc','generator','powerSupply','powerSupply2'].includes(t))powered[c.id]=on;
- }else if(coilTypes.has(c.type)||['lamp','blinkLamp','buzzer','motor','motor3','solenoid'].includes(k))powered[c.id]=on;
+ }else if(coilTypes.has(c.type)||['lamp','blinkLamp','buzzer','motor','motor3','motorSCL4','solenoid'].includes(k))powered[c.id]=on;
  }return {potentials:Object.fromEntries(Object.entries(potentials).map(([k,v])=>[k,[...v]])),powered,faults,frames,motorStates,timedDevices};}
 function output(c,powered,previous,time){c={...c,type:kind(c)};const d={...previous};const rising=powered&&!d.input;
  if(powered&&!d.input)d.since=time;
