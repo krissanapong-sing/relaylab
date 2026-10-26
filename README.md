@@ -46,3 +46,5 @@
 ### Compact workspace controls
 
 The header and toolbars adapt to desktop, tablet, portrait phone and short landscape screens. On small screens, the project menu contains file actions, examples and help. The event log is collapsed behind the status-bar info button by default; circuit faults automatically open it. Focus mode hides the header and status bar and restores previous panel visibility when exited (also with Escape). Layout verified at 320×568, 390×844, 820×1180, 844×390 and 1280×800 in the browser; physical-device testing remains outstanding. All 53 existing tests passed.
+
+Built-in examples now include an example prefix, persisted sourceExample metadata and a visible SVG label retained in image/print exports. Renaming or editing retains the origin marker. These are instructional labels, not tamper-proof authorship verification; old saved examples are not retroactively classified.
