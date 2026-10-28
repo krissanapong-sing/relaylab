@@ -1,4 +1,4 @@
-import {catalog} from './catalog.js?v=overload-shape-20261028';
+import {catalog} from './catalog.js?v=overload-size-20261028';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function referenceSymbol(c,{frame=0,variant,preview=false,on=false}={}){const d=catalog[c.type],r=d.reference;if(!r)return '';const v=variant??c.variant??d.variant??0,fs=r.frames.find(x=>Number(x.id)===Number(v))||r.frames[0],fr=fs?.frames.find(f=>Number(f.id)===Number(frame))||fs?.frames[0];const w=Number(r.info.width||120),h=Number(r.info.height||120),motor=['motor3ph','motorDc'].includes(r.info.type),arrowIds=new Set(['pathFill3','pathFill4','strokePath1']);let paths='';
  if(r.info.type==='text'&&!preview)return `<g class="symbol native-symbol"><text class="annotation" text-anchor="middle" style="font-size:${c.fontSize||18}px;fill:${esc(c.color||'#222222')}">${esc(c.label)}</text></g>`;
