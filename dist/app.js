@@ -1,11 +1,11 @@
 import {matchesCatalogSearch} from './catalog-search.js';
-import {runtimeSummary} from './runtime-display.js?v=overload-size-20261028';
+import {runtimeSummary} from './runtime-display.js?v=overload-lines-20261028';
 import {crossingPlan,bridgeArc} from './wire-crossings.js?v=wire-grid-20261028';
-import {catalog,groups,component,terminals,interactive,coilTypes,kind,listedCatalog,upgradeDocument,referenceSymbols} from './catalog.js?v=overload-size-20261028';
-import {nearestPort,nearestWire,overlappingWires,insertWireJunction} from './editor-geometry.js?v=overload-size-20261028';
-import {initialRuntime,step,validateDocument} from './engine.js?v=overload-size-20261028';
-import {symbol,icon,escapeHTML as esc} from './symbols.js?v=overload-size-20261028';
-import {example,examples} from './examples.js?v=overload-size-20261028';
+import {catalog,groups,component,terminals,interactive,coilTypes,kind,listedCatalog,upgradeDocument,referenceSymbols} from './catalog.js?v=overload-lines-20261028';
+import {nearestPort,nearestWire,overlappingWires,insertWireJunction} from './editor-geometry.js?v=overload-lines-20261028';
+import {initialRuntime,step,validateDocument} from './engine.js?v=overload-lines-20261028';
+import {symbol,icon,escapeHTML as esc} from './symbols.js?v=overload-lines-20261028';
+import {example,examples} from './examples.js?v=overload-lines-20261028';
 import {wireRoute,routePath,dragSegment,dragBend,nearestSegment,addDogleg,snapToGrid} from './wire-routing.js?v=wire-grid-20261028';
 const $=id=>document.getElementById(id),svg=$('canvas'),wrap=$('canvasWrap');
 let doc,selected=new Set(),mode='select',placing=null,pending=null,category='All',view={x:0,y:0,scale:.85},rt=initialRuntime(),running=false,paused=false,history=[],future=[],gesture=null,pointers=new Map(),saveTimer,toastTimer,gridOn=true;
