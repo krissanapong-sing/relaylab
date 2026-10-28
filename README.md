@@ -62,3 +62,7 @@ Terminal markers now use small squares only in edit mode. Running and paused sim
 ### Classroom usability improvements
 
 Contact and switch details show actual closed contact pairs and modelled terminal potentials instead of a load power flag. Thai search aliases cover common component names and an option searches all categories when a filtered category has no matches. The connection bar keeps a fixed height throughout wiring. Narrow screens show at most one side panel; major display-size changes refit the circuit when not editing an input. A mobile save shortcut and replacement warning explain browser-local storage, and pending autosaves flush on page hide. Verified with manual desktop and emulated mobile/tablet browser checks; physical devices remain untested.
+
+### Wire grid alignment
+
+Dragged wire segments and bends snap their absolute coordinates to the 20-unit grid, rather than snapping only the movement delta. Automatic routes and new doglegs use the same grid. Wire endpoints remain anchored; imported or manually positioned off-grid device terminals may require a short off-grid connection immediately at the terminal. The editor keeps click-without-drag from changing a route and preserves undo/redo. Confirmed in browser by moving an off-grid segment, moving a corner, saving and reopening, undo/redo, a live lamp circuit, and a small-screen viewport. 70 automated checks pass. Physical touch devices were not tested.

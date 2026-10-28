@@ -1,5 +1,5 @@
-import {nearestSegment,simplifyRoute} from './wire-routing.js';
-import {wireRoute} from './wire-routing.js';
+import {nearestSegment,simplifyRoute} from './wire-routing.js?v=wire-grid-20261028';
+import {wireRoute} from './wire-routing.js?v=wire-grid-20261028';
 import {component} from './catalog.js';
 
 // Distances are measured in screen pixels so touch targets survive zooming.
