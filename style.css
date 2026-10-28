@@ -76,3 +76,6 @@ body{height:100dvh;display:flex;flex-direction:column}
 @media (max-width:600px){.toolbar>.edit-actions{display:flex;grid-column:1 / 3;grid-row:2;justify-content:flex-start;gap:0}.toolbar>.run-controls{grid-column:3;grid-row:2}.toolbar>.edit-actions button{min-width:36px;padding:4px 5px}}
 @media (max-height:500px) and (max-width:900px){.toolbar{overflow-x:auto}.toolbar>.edit-actions{display:flex;flex-shrink:0}.toolbar .modes{margin-right:0}.toolbar .run-controls{margin-left:auto;flex-shrink:0}}
 @media (max-width:600px){.toolbar #stepBtn{display:none}.toolbar .run-controls #runBtn{min-width:44px!important;padding:5px 9px!important}.toolbar #runBtn span{display:none}}
+
+/* Prevent iPad Safari from zooming into small text fields on focus. */
+@media (pointer:coarse){input:not([type=checkbox]):not([type=color]),select,textarea,.project-title input,.topbar .project-title input,.search-box input{font-size:16px!important}}
