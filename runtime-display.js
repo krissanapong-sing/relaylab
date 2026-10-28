@@ -1,0 +1,10 @@
+// Return neutral descriptions for contacts and source nodes; only loads have powered states.
+export function runtimeSummary(c,d,rt){
+ const r=d.reference,t=r?.info.type,frame=Number(rt.frames[c.id]??rt.manual[c.id]??c.initial??0);
+ if(r&&['switch','button','relayContact'].includes(t)){
+  const ids=d.nodeIds||[],labels=d.nodeLabels||[],closed=(r.contacts||[]).filter(x=>Number((x.enableFrames||'').split(',')[frame])===1).map(x=>`${labels[ids.indexOf(x.nodeId1)]||x.nodeId1}–${labels[ids.indexOf(x.nodeId2)]||x.nodeId2}`);
+  return {active:closed.length>0,text:closed.length?'หน้าสัมผัสปิด: '+closed.join(', '):'หน้าสัมผัสเปิด',terminals:labels.map((label,i)=>({label,potentials:rt.potentials[c.id+':'+i]||[]}))};
+ }
+ if(Object.hasOwn(rt.powered,c.id)){const on=!!rt.powered[c.id];return {active:on,text:on?'มีไฟเลี้ยง / ทำงาน':'ไม่มีไฟเลี้ยง / หยุด'};}
+ return {active:false,text:'ศักย์ที่ขั้วตามแบบจำลอง',terminals:(d.nodeLabels||[]).map((label,i)=>({label,potentials:rt.potentials[c.id+':'+i]||[]}))};
+}
