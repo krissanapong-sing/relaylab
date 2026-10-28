@@ -1,5 +1,5 @@
-import {catalog} from './catalog.js?v=overload-shape-20261028';
-import {referenceSymbol} from './reference-renderer.js?v=overload-shape-20261028';
+import {catalog} from './catalog.js?v=overload-size-20261028';
+import {referenceSymbol} from './reference-renderer.js?v=overload-size-20261028';
 export const escapeHTML=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function symbol(c,{on=false,closed=false,preview=false,frame,variant}={}){const d=catalog[c.type];if(d.reference)return referenceSymbol(c,{on,preview,frame:frame??(on?1:0),variant});const s=d.shape,tag=escapeHTML(c.tag);let body='';const path=v=>`<path d="${v}"/>`,line=(x1,y1,x2,y2)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`,circle=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}"/>`;
  const contact=(x,nc=false)=>line(x,-40,x,-14)+line(x,14,x,40)+line(x,-14,x+(closed?0:20),14)+(nc?line(x-8,8,x+24,-8):'');
@@ -12,8 +12,8 @@ export function symbol(c,{on=false,closed=false,preview=false,frame,variant}={})
  if(active&&state)body+=`<g transform="rotate(${-Number(c.rotation||0)})"><path class="motor-arrow" d="${ccw?'M34 0A34 34 0 0 0 -34 0':'M-34 0A34 34 0 0 1 34 0'}" fill="none" stroke="#ff0000" stroke-width="6"/><path class="motor-arrow" d="${ccw?'M-44 -8L-34 10L-24 -8Z':'M24 -8L34 10L44 -8Z'}" fill="#ff0000" stroke="none"/><text class="motor-direction-label" x="0" y="-57" text-anchor="middle">${ccw?'↺ CCW':'↻ CW'}</text></g>`;
  }
  else if(s==='overloadChangeover'){
- body=path('M-104 -22H-40V22H-104Z M-72 -40V-12H-50V10H-72V40 M20 -60V-24 M-20 60V18H0 M60 60V18H40')+`<path stroke-dasharray="5 3" stroke-width="2.4" d="M-40 0H4"/>`+line(20,-24,(frame===undefined?closed:frame>0)?40:-8,18);
- body+=[ [20,-60,'11'],[-20,60,'12'],[60,60,'13'] ].map(([x,y,n])=>`<text class="tiny" x="${x+8}" y="${y<0?y+12:y-8}">${n}</text>`).join('');
+ body=path('M-68 -13.333H-28V13.333H-68Z M-48 -27V-6.667H-34.667V6.667H-48V27 M20 -40V-16 M-20 40V12H-5 M40 40V12H30')+`<path stroke-dasharray="5 3" stroke-width="2.4" d="M-28 0H8"/>`+line(20,-16,(frame===undefined?closed:frame>0)?30:-10,12);
+ body+=[ [20,-40,'11'],[-20,40,'12'],[40,40,'13'] ].map(([x,y,n])=>`<text class="tiny" x="${x+8}" y="${y<0?y+12:y-8}">${n}</text>`).join('');
  }
  else if(s==='generator')body='<rect x="-53" y="-26" width="106" height="42" rx="5"/>'+[-42,-14,14,42].map((x,i)=>line(x,16,x,40)+`<text class="tiny" x="${x}" y="0" text-anchor="middle">${['L1','L2','L3','N'][i]}</text>`).join('');
  else if(s==='source'){body=line(0,0,0,24)+circle(0,0,15)+`<text x="0" y="5" class="symbol-letter">${escapeHTML(d.prefix)}</text>`;}
@@ -27,7 +27,7 @@ export function symbol(c,{on=false,closed=false,preview=false,frame,variant}={})
  else if(['lamp','buzzer','motor','motor3'].includes(s)){if(s==='motor3')body+=path('M-24 -40V-18 M0 -40V-25 M24 -40V-18');else body+=line(0,-40,0,-23)+line(0,23,0,40);body+=`<circle r="23" class="load-fill" style="${on&&s==='lamp'?'fill:'+c.color+';fill-opacity:.4':''}"/>`;if(s==='lamp')body+=path('M-16 -16L16 16 M16 -16L-16 16');else body+=`<text class="symbol-letter" x="0" y="6">${s==='buzzer'?'♪':s==='motor3'?'M3':'M'}</text>`;if(on&&s.startsWith('motor'))body+='<path class="spin" d="M-13 -6L13 6 M6 -13L-6 13"/>';}
  else if(s==='fuse'){for(let i=0;i<d.poles;i++){const x=(i-(d.poles-1)/2)*28;body+=line(x,-40,x,40)+`<rect x="${x-9}" y="-20" width="18" height="40"/>`+(closed?'':path(`M${x-10} -10L${x+10} 10`));}}
  else if(s==='diode')body=line(0,-40,0,-16)+line(0,16,0,40)+path('M-16 -16L0 16L16 -16Z M-18 16H18');
- const leftmost=Math.min(0,...d.terminals.map(([x])=>x)),baseX=s==='overloadChangeover'?-120:s==='motorSCL4'?leftmost-18:Math.min(-26,leftmost-18),flipped=((Number(c.rotation||0)%360)+360)%360>=180,labelX=baseX-(flipped?10:0),labelAngle=flipped?90:-90;const label=s==='text'||c.type==='wireJunction'||preview?'':`<text class="component-tag" x="${labelX}" y="0" text-anchor="middle" transform="rotate(${labelAngle} ${labelX} 0)">${tag}</text>${['timer','counter'].includes(s)?`<text class="tiny" x="32" y="14">${s==='counter'?'≥ '+c.preset:c.delay+' s'}</text>`:''}`;
+ const leftmost=Math.min(0,...d.terminals.map(([x])=>x)),baseX=s==='overloadChangeover'?-82:s==='motorSCL4'?leftmost-18:Math.min(-26,leftmost-18),flipped=((Number(c.rotation||0)%360)+360)%360>=180,labelX=baseX-(flipped?10:0),labelAngle=flipped?90:-90;const label=s==='text'||c.type==='wireJunction'||preview?'':`<text class="component-tag" x="${labelX}" y="0" text-anchor="middle" transform="rotate(${labelAngle} ${labelX} 0)">${tag}</text>${['timer','counter'].includes(s)?`<text class="tiny" x="32" y="14">${s==='counter'?'≥ '+c.preset:c.delay+' s'}</text>`:''}`;
  return `<g class="symbol ${on?'energized':''}" style="--active:${c.color||'#13a88a'}">${body}${label}</g>`;
 }
 export function icon(type){const d=catalog[type],w=d.width||100,h=d.height||80;return `<svg viewBox="${-w/2-8} ${-h/2-8} ${w+16} ${h+16}" aria-hidden="true">${symbol({type,tag:'',color:'#0d9c82',variant:d.variant||0},{preview:true,closed:['nc','buttonNC','breaker','fuse','overload'].includes(type)})}</svg>`;}
