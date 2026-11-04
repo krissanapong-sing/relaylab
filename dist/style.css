@@ -81,3 +81,11 @@ body{height:100dvh;display:flex;flex-direction:column}
 @media (pointer:coarse){input:not([type=checkbox]):not([type=color]),select,textarea,.project-title input,.topbar .project-title input,.search-box input{font-size:16px!important}}
 
 .png-preview{display:block;max-width:100%;max-height:50dvh;margin:0 auto 16px;object-fit:contain;background:white;border:1px solid #e3e9e8}.png-download{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 16px;background:#087f6c;color:white;border-radius:7px;text-decoration:none}.modal-actions{flex-wrap:wrap}
+
+/* Wiring guidance floats without moving the SVG or intercepting circuit taps. */
+.canvas-wrap>.connection-bar{position:absolute;left:8px;right:8px;bottom:66px;z-index:3;margin-left:auto;max-width:480px;border:1px solid #a7d9c3;border-radius:8px;background:#e8f7eff2;box-shadow:0 2px 10px #173d2914;pointer-events:none}
+.connection-bar button{pointer-events:auto}
+.fault-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:5px}.fault-row p{margin:0}.fault-row button{min-height:44px;padding:5px 10px;border:1px solid #b79aca;background:#faf4ff;color:#673389;font-size:11px}
+.wire.fault-focused .wire-path{stroke:#923cc3!important;stroke-width:3.5;stroke-dasharray:6 3}
+.component.fault-focused .symbol{filter:drop-shadow(0 0 3px #923cc3)}
+.component.fault-focused .port{display:block!important;stroke:#923cc3;fill:#f5ddff}
