@@ -101,3 +101,11 @@ body{height:100dvh;display:flex;flex-direction:column}
 @media print{.placing-bar{display:none!important}}
 
 @media(any-pointer:coarse),(max-width:1200px){.toolbar{padding-block:1px}.more-menu summary{min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center}}
+
+.tool-icon{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}.toolbar .edit-actions button,.toolbar #boxSelectBtn{display:inline-flex;align-items:center;justify-content:center;gap:3px}.toolbar #deleteBtn:hover{color:#bc3535;background:#fff0ee}.marquee-box{fill:#13a58518;stroke:#07856d;stroke-width:1.5;stroke-dasharray:5 4;vector-effect:non-scaling-stroke;pointer-events:none}.group-move-area{fill:#0b9c7606;stroke:#07856d;stroke-width:1.5;stroke-dasharray:6 4;vector-effect:non-scaling-stroke;cursor:move;pointer-events:all}.group-move-label{fill:#087f6c;cursor:move;pointer-events:all}.group-selection text{font:12px sans-serif;fill:white;pointer-events:none}.canvas-wrap.box-selecting{cursor:crosshair}
+@media(max-width:1200px){.toolbar .edit-label{display:none!important}.toolbar #boxSelectBtn span{display:none!important}}
+
+.canvas-wrap svg#canvas{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+
+@media(max-width:600px){.toolbar{grid-template-columns:44px minmax(0,1fr) 88px;grid-template-rows:44px 44px;height:94px;min-height:94px;padding:2px 6px;gap:2px 4px;overflow:visible}.toolbar #wireBtn span{display:none!important}.toolbar .tool-group{padding-right:0;border:0}.toolbar>.edit-actions,.toolbar>.run-controls{grid-column:1/-1;grid-row:2;pointer-events:none}.toolbar>.edit-actions{justify-content:flex-start}.toolbar>.run-controls{justify-content:flex-end}.toolbar>.edit-actions button,.toolbar>.run-controls button,.toolbar>.run-controls select{pointer-events:auto}.toolbar>.history-actions{gap:0}.workspace{height:calc(100dvh - 138px)}.library,.inspector,.inspector.show{top:138px}}
+@media(max-width:600px){.toolbar>.run-controls{background:transparent!important}.toolbar>.edit-actions{z-index:1}}
