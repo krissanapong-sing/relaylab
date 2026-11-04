@@ -89,3 +89,15 @@ body{height:100dvh;display:flex;flex-direction:column}
 .wire.fault-focused .wire-path{stroke:#923cc3!important;stroke-width:3.5;stroke-dasharray:6 3}
 .component.fault-focused .symbol{filter:drop-shadow(0 0 3px #923cc3)}
 .component.fault-focused .port{display:block!important;stroke:#923cc3;fill:#f5ddff}
+
+/* Touch targets remain generous even in iPad landscape. */
+@media(any-pointer:coarse),(max-width:1200px){.toolbar button,.canvas-controls button,.selected-tools button{min-width:44px!important;min-height:44px!important}.toolbar .tool-group{gap:2px}.toolbar .run-controls{flex-shrink:0}.toolbar{overflow-x:auto}.toolbar button{flex-shrink:0}}
+@media(min-width:901px) and (max-width:1200px){.toolbar .tool-group{padding-right:6px}}
+.canvas-wrap>.connection-bar{gap:6px;height:auto;min-height:48px;max-height:100px;padding:4px 8px}
+.connection-bar #connectionStatus{flex:1}.connection-bar button{min-width:44px;min-height:44px}
+.canvas-wrap>.connection-bar.compact{width:max-content;max-width:calc(100% - 16px);min-height:44px;padding:0 6px;background:#f5fcf8f5;box-shadow:none}
+.placing-bar{position:absolute;top:8px;left:8px;max-width:calc(100% - 16px);z-index:4;display:flex;align-items:center;gap:8px;padding:4px 8px;background:#fff8e9f5;border:1px solid #d8bd79;border-radius:8px;color:#6b511b;font-size:12px;pointer-events:none;box-shadow:0 2px 8px #173d2914}
+.placing-bar span{min-width:0;overflow-wrap:anywhere}.placing-bar button{pointer-events:auto;min-width:64px;min-height:44px;background:white;border:1px solid #d8bd79;padding:4px 10px;white-space:nowrap}
+@media print{.placing-bar{display:none!important}}
+
+@media(any-pointer:coarse),(max-width:1200px){.toolbar{padding-block:1px}.more-menu summary{min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center}}
