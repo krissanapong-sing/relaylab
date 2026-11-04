@@ -1,4 +1,4 @@
-import {catalog,coilTypes,kind} from './catalog.js?v=overload-balanced-20261104';
+import {catalog,coilTypes,kind} from './catalog.js?v=group-select-20261104';
 const sourceNames={positive:'DC+',negative:'DC-',l1:'L1',l2:'L2',l3:'L3',neutral:'N'};
 export function initialRuntime(){return {time:0,tags:Object.create(null),manual:{},devices:{},powered:{},potentials:{},frames:{},motorStates:{},faults:[],events:[],status:'stopped'};}
 const key=(c,i)=>c.id+':'+i;
