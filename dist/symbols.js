@@ -1,5 +1,5 @@
-import {catalog} from './catalog.js?v=ipad-ux-20261104';
-import {referenceSymbol} from './reference-renderer.js?v=ipad-ux-20261104';
+import {catalog} from './catalog.js?v=overload-balanced-20261104';
+import {referenceSymbol} from './reference-renderer.js?v=overload-balanced-20261104';
 export const escapeHTML=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function symbol(c,{on=false,closed=false,preview=false,frame,variant}={}){const d=catalog[c.type];if(d.reference)return referenceSymbol(c,{on,preview,frame:frame??(on?1:0),variant});const s=d.shape,tag=escapeHTML(c.tag);let body='';const path=v=>`<path d="${v}"/>`,line=(x1,y1,x2,y2)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`,circle=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}"/>`;
  const contact=(x,nc=false)=>line(x,-40,x,-14)+line(x,14,x,40)+line(x,-14,x+(closed?0:20),14)+(nc?line(x-8,8,x+24,-8):'');
@@ -12,9 +12,9 @@ export function symbol(c,{on=false,closed=false,preview=false,frame,variant}={})
  if(active&&state)body+=`<g transform="rotate(${-Number(c.rotation||0)})"><path class="motor-arrow" d="${ccw?'M34 0A34 34 0 0 0 -34 0':'M-34 0A34 34 0 0 1 34 0'}" fill="none" stroke="#ff0000" stroke-width="6"/><path class="motor-arrow" d="${ccw?'M-44 -8L-34 10L-24 -8Z':'M24 -8L34 10L44 -8Z'}" fill="#ff0000" stroke="none"/><text class="motor-direction-label" x="0" y="-57" text-anchor="middle">${ccw?'↺ CCW':'↻ CW'}</text></g>`;
  }
  else if(s==='overloadChangeover'){
- const tripped=frame===undefined?closed:frame>0, contactEnd=tripped?30:-10, linkEnd=20+(contactEnd-20)*16/28;
- body=path('M-68 -13.333H-28V13.333H-68Z M-48 -40V-6.667H-34.667V6.667H-48V40 M20 -40V-16 M-20 40V12H-5 M40 40V12H30')+`<path stroke-dasharray="4 3" d="M-28 0H${linkEnd}"/>`+line(20,-16,contactEnd,12);
- body+=[ [20,-40,'11'],[-20,40,'12'],[40,40,'13'] ].map(([x,y,n])=>`<text class="tiny" x="${x+8}" y="${y<0?y+12:y-8}">${n}</text>`).join('');
+ const tripped=frame===undefined?closed:frame>0, contactEnd=tripped?50:-10, linkEnd=20+(contactEnd-20)*16/28;
+ body=path('M-68 -13.333H-28V13.333H-68Z M-48 -40V-6.667H-34.667V6.667H-48V40 M20 -40V-16 M-20 40V12H-10 M60 40V12H50')+`<path stroke-dasharray="4 3" d="M-28 0H${linkEnd}"/>`+line(20,-16,contactEnd,12);
+ body+=[ [20,-40,'11'],[-20,40,'12'],[60,40,'13'] ].map(([x,y,n])=>`<text class="tiny" x="${x+8}" y="${y<0?y+12:y-8}">${n}</text>`).join('');
  }
  else if(s==='generator')body='<rect x="-53" y="-26" width="106" height="42" rx="5"/>'+[-42,-14,14,42].map((x,i)=>line(x,16,x,40)+`<text class="tiny" x="${x}" y="0" text-anchor="middle">${['L1','L2','L3','N'][i]}</text>`).join('');
  else if(s==='source'){body=line(0,0,0,24)+circle(0,0,15)+`<text x="0" y="5" class="symbol-letter">${escapeHTML(d.prefix)}</text>`;}
