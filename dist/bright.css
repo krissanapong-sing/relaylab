@@ -1,0 +1,31 @@
+/* Colour belongs to the editor chrome; circuit and potential colours stay semantic. */
+:root{--line:#dce7f0;--muted:#657b90;color:#263e56;background:#f4f8ff}
+.topbar{background:linear-gradient(110deg,#086c98 0%,#087d91 55%,#146caa 100%);color:white}
+.brand>svg{stroke:#9cffe2}.brand-light{color:#bcffdf}.project-title{border-color:#ffffff40}.project-title span{color:#d4efff}.top-button{color:#fff}.top-button:hover{background:#ffffff20}.free-badge{color:#fff0a9;border-color:#ffffff55;background:#ffffff12}.free-badge i{background:#ffe37e}
+.toolbar{background:#f6faff}.toolbar .tool-group{border-color:#d9e5f1}
+.toolbar .modes button{color:#26629c}.toolbar .modes button.active{background:#dcedff;color:#124d88;box-shadow:inset 0 0 0 1px #9dc6ed}
+.toolbar #wireBtn{color:#986015}.toolbar #wireBtn.active{background:#fff0cc;color:#80520e;box-shadow:inset 0 0 0 1px #e5bb68}
+.toolbar #boxSelectBtn{color:#7543ac}.toolbar #boxSelectBtn.active{background:#efe3ff;color:#643096;box-shadow:inset 0 0 0 1px #c8a6ee}
+.toolbar #duplicateBtn{color:#326bb5;background:#eaf2ff}.toolbar #rotateBtn{color:#7546ab;background:#f2eaff}.toolbar #deleteBtn{color:#b74059;background:#fff0f3}
+.toolbar #deleteBtn:hover{background:#ffe0e8;color:#9d2944}.toolbar button.primary{background:#087e6e;color:white;box-shadow:0 2px 5px #087e6e25}.toolbar button.primary:hover{background:#066a5c}.toolbar #resetBtn{color:#ad3f58}.file-actions button{color:#36658f}
+.library,.inspector{background:#fbfcff}.library .panel-heading{background:linear-gradient(120deg,#e3f6ff,#eafbf4)}.inspector .panel-heading{background:linear-gradient(120deg,#f1eaff,#edf3ff)}
+.panel-heading h2{color:#294b68}.eyebrow{color:#53708b}.panel-heading h2>span{background:#fff;color:#246e88}.panel-heading{border-bottom:1px solid #e1e9f3;margin-bottom:12px}
+.search-box{background:#fff;border-color:#d4e3f0}.categories select{background:#edf5ff;color:#284f76;border-color:#bed5ee}.library-subhead{color:#5f758c}.library-subhead span:last-child{color:#738396}
+.component-card{--card-accent:#608bc4;--card-tint:#f0f6ff;background:var(--card-tint);border-color:#d9e4ef;border-top:3px solid var(--card-accent);color:#2a4056}
+.component-card[data-group=Sources]{--card-accent:#e2ac28;--card-tint:#fff9e9}
+.component-card[data-group=Others]{--card-accent:#8394aa;--card-tint:#f3f6fa}
+.component-card[data-group=Coils]{--card-accent:#9b77d8;--card-tint:#f6f0ff}
+.component-card[data-group=Auxiliaries]{--card-accent:#6591d8;--card-tint:#eef5ff}
+.component-card[data-group=Switches]{--card-accent:#38a9b2;--card-tint:#eefdff}
+.component-card[data-group=Loads]{--card-accent:#df91b4;--card-tint:#fff1f7}
+.component-card[data-group=Contactors]{--card-accent:#6882d4;--card-tint:#f0f2ff}
+.component-card[data-group=Protections]{--card-accent:#de9766;--card-tint:#fff4eb}
+.component-card[data-group=Motors]{--card-accent:#47a88e;--card-tint:#edfaf5}
+.component-card small{color:#60758b}.component-card:hover{background:var(--card-tint);border-color:var(--card-accent);box-shadow:0 2px 7px #2b4d6c14}.component-card.selected{border-color:#087f6c;background:#ddf7ee;box-shadow:inset 0 0 0 1px #087f6c}
+.canvas-top{background:#f2f7ff}.canvas-top b{color:#345d82}.panel-actions #libraryToggle{background:#e2f2ff;color:#235e8d;border-color:#bcdcf3}.panel-actions #inspectorToggle{background:#efe7ff;color:#70459a;border-color:#d7c6ed}.panel-actions #focusToggle{background:#e2f7f0;color:#246f5a;border-color:#b9e3d5}
+.canvas-controls{border-color:#cbdcf0;box-shadow:0 3px 12px #386a9820}.canvas-controls button{color:#355b83}.canvas-controls button.active{background:#e1eeff;color:#235a94}.statusbar{background:#f3f8ff;color:#5a7187}.statusbar #timeLabel{color:#286c63}.library-footer{background:#edf6ff}.library-footer a{color:#376a92}
+.inspector-bottom{background:linear-gradient(135deg,#f2eaff,#ebf7ff);border-color:#e1d9ef}.inspector-bottom h3{color:#5c4382}.inspector-bottom p{color:#66758d}.tip-icon{color:#9670ce}.inspector-bottom button{color:#65509a}.version{color:#737e94}.property-empty{color:#718197}.property-empty strong{color:#465f7e}.inspector-hero svg{background:#f2efff;border-color:#dfd8f0}
+.example-card{background:#f1f7ff;border-color:#cedff0}.example-card:nth-child(3n+2){background:#f4efff;border-color:#dfd0f0}.example-card:nth-child(3n){background:#eefaF4;border-color:#c9e5d9}.example-card:hover{box-shadow:inset 0 0 0 1px #7ca5cb}.example-num{color:#567fa7}.example-card small{color:#637b8b}
+button:focus-visible,input:focus-visible,select:focus-visible{outline-color:#226dcc}
+@media(max-width:600px){.toolbar>.run-controls{background:transparent!important}}
+@media print{.canvas-wrap{background:white}}
