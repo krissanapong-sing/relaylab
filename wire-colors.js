@@ -9,7 +9,7 @@ export const conductorCSS=`
 .wire.conductor-L2 .wire-path{stroke:#202124}
 .wire.conductor-L3 .wire-path{stroke:#80858b}
 .wire.conductor-N .wire-path{stroke:#259cde}
-.wire[class*="conductor-"] .wire-path{stroke-width:2.8;stroke-dasharray:none;animation:none}
+.wire[class*="conductor-"] .wire-path{stroke-width:2.8}
 .wire.conductor-PE .wire-path{stroke:#16843d;stroke-width:3.6}
 .pe-stripe{display:none;fill:none;pointer-events:none;vector-effect:non-scaling-stroke}
 .wire.conductor-PE .pe-stripe{display:block;stroke:#ffe34b;stroke-width:3.6;stroke-dasharray:7 7;stroke-linecap:butt}
