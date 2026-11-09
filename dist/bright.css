@@ -29,3 +29,5 @@
 button:focus-visible,input:focus-visible,select:focus-visible{outline-color:#226dcc}
 @media(max-width:600px){.toolbar>.run-controls{background:transparent!important}}
 @media print{.canvas-wrap{background:white}}
+
+.component-card[data-group="Building Wiring"]{--card-accent:#deaa36;--card-tint:#fff9e9}
