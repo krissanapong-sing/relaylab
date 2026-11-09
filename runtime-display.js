@@ -1,5 +1,7 @@
 // Return neutral descriptions for contacts and source nodes; only loads have powered states.
 export function runtimeSummary(c,d,rt){
+ if(['oneWaySwitch','twoWaySwitch','consumerUnit'].includes(c.type)){const v=!!(rt.manual[c.id]??c.initial);return {active:v,text:c.type==='twoWaySwitch'?(v?'COM–2 ต่อถึงกัน':'COM–1 ต่อถึงกัน'):(v?'หน้าสัมผัสปิด · ต่อวงจร':'หน้าสัมผัสเปิด · ตัดวงจร')};}
+ if(rt.buildingStates?.[c.id])return {active:!!rt.powered[c.id],text:rt.buildingStates[c.id],terminals:(d.nodeLabels||[]).map((label,i)=>({label,potentials:rt.potentials[c.id+':'+i]||[]}))};
  const r=d.reference,t=r?.info.type,frame=Number(rt.frames[c.id]??rt.manual[c.id]??c.initial??0);
  if(c.type==='overloadChangeover')return {active:!!frame,text:frame?'ตัดแล้ว · 11–13 ต่อถึงกัน':'ปกติ · 11–12 ต่อถึงกัน',terminals:d.nodeLabels.map((label,i)=>({label,potentials:rt.potentials[c.id+':'+i]||[]}))};
  if(r&&['switch','button','relayContact'].includes(t)){

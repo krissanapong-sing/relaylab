@@ -1,5 +1,6 @@
 // Thai search aliases preserve the original component names and symbols.
 const aliases=[
+ [/fluorescent/, 'ฟลูออเรสเซนต์ ฟลูออเรสเซน หลอดเรืองแสง'],[/ballast/,'บัลลาสต์ บัลลาส บัสลาสต์'],[/starter/,'สตาร์ตเตอร์ สตาร์ทเตอร์'],[/socket/,'เต้ารับ ปลั๊ก'],[/one-way/,'สวิตช์ทางเดียว'],[/two-way/,'สวิตช์สองทาง สวิตช์ 2 ทาง'],[/photo switch/,'สวิตช์แสงแดด กลางวัน กลางคืน'],[/dimmer/,'หรี่ไฟ หรี่แสง'],[/consumer unit/,'ตู้ไฟ ตู้คอนซูมเมอร์ เมน'],[/energy meter/,'มิเตอร์ กิโลวัตต์'],[/busbar/,'บัสบาร์'],
  [/light|lamp/, 'หลอด หลอดไฟ ไฟแสดงสถานะ โคมไฟ'],
  [/switch|button|isolator|roller|breaker|fuse switch/, 'สวิตช์ สวิทช์'],
  [/button|emergency/, 'ปุ่ม ปุ่มกด ปุ่มฉุกเฉิน หยุดฉุกเฉิน'],
