@@ -1,5 +1,5 @@
-import {buildingEdges,solveBuilding} from './building-engine.js';
-import {catalog,coilTypes,kind} from './catalog.js?v=building-20261109';
+import {buildingEdges,solveBuilding} from './building-engine.js?v=dimmer-fix-20261109';
+import {catalog,coilTypes,kind} from './catalog.js?v=dimmer-fix-20261109';
 const sourceNames={positive:'DC+',negative:'DC-',l1:'L1',l2:'L2',l3:'L3',neutral:'N'};
 export function initialRuntime(){return {time:0,tags:Object.create(null),manual:{},devices:{},powered:{},potentials:{},frames:{},motorStates:{},faults:[],events:[],status:'stopped'};}
 const key=(c,i)=>c.id+':'+i;

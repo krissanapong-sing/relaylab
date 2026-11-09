@@ -13,8 +13,8 @@ test('one-way and two-way switches control lighting with all switch combinations
 });
 test('fluorescent lamp preheats, starts, resets, and rejects missing or bypassed parts',()=>{
  const d=example('homeFluorescent'),sw=find(d,'oneWaySwitch'),h=find(d,'fluorescentTube'),b=find(d,'magneticBallast'),st=find(d,'glowStarter');let r=set(initialRuntime(),sw,true);r=step(d,r);assert.equal(r.frames[h.id],1);assert.equal(r.frames[st.id],1);r=step(d,r,1.2);assert.equal(r.powered[h.id],true);assert.equal(r.frames[st.id],0);assert.equal(r.faults.length,0);r=step(d,set(r,sw,false));assert.equal(r.powered[h.id],false);r=step(d,set(r,sw,true));assert.equal(r.frames[h.id],1);
- for(const target of [b,st,h]){for(const w of d.wires.filter(w=>w.from.startsWith(target.id+':')||w.to.startsWith(target.id+':'))){const broken={...d,wires:d.wires.filter(x=>x!==w)};assert.equal(step(broken,set(initialRuntime(),sw,true),5).powered[h.id],false);}}
- const bypass={...d,wires:[...d.wires,{id:'bypass',from:b.id+':0',to:b.id+':1',points:[]}]};assert.equal(step(bypass,set(initialRuntime(),sw,true),5).powered[h.id],false);
+ for(const target of [b,st,h]){for(const w of d.wires.filter(w=>w.from.startsWith(target.id+':')||w.to.startsWith(target.id+':'))){const broken={...d,wires:d.wires.filter(x=>x!==w)};assert.equal(step(broken,step(broken,set(initialRuntime(),sw,true)),5).powered[h.id],false);}}
+ const bypass={...d,wires:[...d.wires,{id:'bypass',from:b.id+':0',to:b.id+':1',points:[]}]};assert.equal(step(bypass,step(bypass,set(initialRuntime(),sw,true)),5).powered[h.id],false);
 });
 test('photo switch needs L and N supply, and only closes at night',()=>{
  const d=example('homePhoto'),s=find(d,'photoSwitch'),h=find(d,'incandescentLamp');assert.equal(step(d,initialRuntime()).powered[h.id],false);assert.equal(step(d,set(initialRuntime(),s,true)).powered[h.id],true);const broken={...d,wires:d.wires.filter(w=>w.to!==s.id+':1')};assert.equal(step(broken,set(initialRuntime(),s,true)).powered[h.id],false);
