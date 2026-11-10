@@ -4,6 +4,7 @@ export function buildingEdges(c,rt,edge){
  if(['neutralBar','earthBar'].includes(c.type))for(let i=1;i<4;i++)edge(key(c,0),key(c,i));
  if(c.type==='magneticBallast')edge(key(c,0),key(c,1));
  if(c.type==='energyMeter'){edge(key(c,0),key(c,1));edge(key(c,2),key(c,3));}
+ if(c.type==='consumerUnit6'){edge(key(c,2),key(c,10));if(v&64){edge(key(c,1),key(c,9));for(let i=0;i<6;i++)if(v&(1<<i))edge(key(c,0),key(c,i+3));}}
  if(c.type==='consumerUnit'){edge(key(c,4),key(c,5));if(v){edge(key(c,0),key(c,2));edge(key(c,1),key(c,3));}}
  if(c.type==='dimmerSwitch'&&v>0)edge(key(c,0),key(c,1));
 }
@@ -21,6 +22,7 @@ export function solveBuilding(doc,rt,{adj,potentials,reach,powered,frames,timedD
  for(const c of [...starters,...ballasts]){powered[c.id]=false;frames[c.id]=0;}
  for(const c of doc.components){
  const v=Number(rt.manual[c.id]??c.initial??0);
+ if(c.type==='consumerUnit6'){frames[c.id]=v;states[c.id]=(v&64?'MAIN ON · ':'MAIN OFF · ตัดทั้งตู้ · ')+'เบรกเกอร์ย่อยเปิดใช้งาน '+Array.from({length:6},(_,i)=>!!(v&(1<<i))).filter(Boolean).length+'/6 · แตะ Q1–Q6 เพื่อสลับ';}
  if(c.type==='dimmerSwitch'){powered[c.id]=v>0&&phase(at(c,0));frames[c.id]=v;states[c.id]=['ปิด','หรี่แสง · ระดับสาธิต','สว่างเต็ม · ระดับสาธิต'][v]||'ปิด';}
  if(c.type==='photoSwitch'){powered[c.id]=!!v&&phase(at(c,0))&&at(c,1)==='N';frames[c.id]=v;states[c.id]=(v?'กลางคืน':'กลางวัน')+(phase(at(c,0))&&at(c,1)==='N'?' · มีไฟเลี้ยง':' · ต้องต่อ L และ N');}
  if(c.type==='socketOutlet'){powered[c.id]=phase(at(c,0))&&at(c,1)==='N';states[c.id]=powered[c.id]?(at(c,2)==='PE'?'L / N / PE ต่อครบ':'มีไฟ L–N · ยังไม่ได้ต่อ PE'):ln(at(c,0),at(c,1))?'สลับขั้ว L / N · ตรวจการต่อสาย':'ยังไม่มี L–N ที่ถูกต้อง';if(at(c,2)&&at(c,2)!=='PE')states[c.id]+=' · ขั้ว PE ต่อผิด';}
