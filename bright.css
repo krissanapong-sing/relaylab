@@ -31,3 +31,5 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline-color:#226
 @media print{.canvas-wrap{background:white}}
 
 .component-card[data-group="Building Wiring"]{--card-accent:#deaa36;--card-tint:#fff9e9}
+
+.example-locked .port,.example-locked .port-hit{display:none}.example-locked .component{cursor:default}.example-locked .sim-interactive{cursor:pointer}button:disabled{opacity:.4;cursor:not-allowed}

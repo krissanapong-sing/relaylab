@@ -1,4 +1,4 @@
-import {buildingCatalog} from './building-catalog.js';
+import {buildingCatalog} from './building-catalog.js?v=cu-main-lock-20261110';
 const line=d=>`<path d="${d}"/>`;
 export function buildingSymbol(c,{on=false,closed=false,frame=0,preview=false}={},escape){
  const d=buildingCatalog[c.type],t=c.type,state=frame||0;let body='';
@@ -15,6 +15,12 @@ export function buildingSymbol(c,{on=false,closed=false,frame=0,preview=false}={
  if(t==='dimmerSwitch')body=box(-20,-20,40,40)+line('M0 -40V-20 M0 20V40 M-28 24L28 -24 M18 -24H28V-14')+text(0,4,['OFF','DIM','FULL'][state]||'OFF');
  if(t==='neutralBar'||t==='earthBar')body=`<rect x="-66" y="-8" width="132" height="16" fill="${t==='earthBar'?'#e2f4b5':'#dcefff'}"/>`+[-60,-20,20,60].map(x=>line(`M${x} 8V20`)).join('')+text(0,-16,t==='earthBar'?'PE':'N');
  if(t==='consumerUnit')body=box(-60,-38,120,76)+[-40,40].map(x=>line(`M${x} -60V-12 M${x} 12V60 M${x} -12L${x+(closed?0:12)} 12`)).join('')+line('M80 0V40')+text(0,4,'2P');
+ if(t==='consumerUnit6'){
+  const mask=Number(frame??c.initial??127),main=!!(mask&64);
+  body=box(-300,-100,480,180)+text(-40,-82,'CONSUMER UNIT · MAIN 2P + 6 CIRCUIT BREAKERS')+line('M-260 -120V-16 M-220 -120V-16 M-260 16V40H-190V-40H60 M-220 16V40H-200V-60H100V100 M160 -120V100')+text(118,-50,'N')+text(174,-50,'PE');
+  body+=`<g data-cu-breaker="6" style="cursor:pointer"><title>MAIN 2P · ${main?'ON':'OFF'}</title><rect x="-280" y="-30" width="80" height="65" rx="3" fill="${main?'#d4e9ff':'#f0f3f4'}"/>${[-260,-220].map(x=>line(`M${x} -30V-16 M${x} 16V35 M${x} -16L${x+(main?0:12)} 16`)).join('')}${text(-240,-45,'MAIN 2P')}${text(-240,64,main?'ON':'OFF')}</g>`;
+  body+=Array.from({length:6},(_,i)=>{const x=-140+i*40,closed=!!(mask&(1<<i));return `<g data-cu-breaker="${i}" style="cursor:pointer"><title>Q${i+1} · ${closed?'ON':'OFF'}</title><rect x="${x-17}" y="-22" width="34" height="76" rx="3" fill="${closed?'#e0f3e9':'#f0f3f4'}"/>${line(`M${x} -40V-10 M${x} 24V100 M${x} -10L${x+(closed?0:12)} 24`)}${text(x,43,'Q'+(i+1))}${text(x,68,closed?'ON':'OFF')}</g>`;}).join('');
+ }
  if(t==='energyMeter')body=box(-70,-40,140,75)+line('M-60 60V35 M-20 60V35 M20 60V35 M60 60V35')+text(0,-12,'kWh')+text(0,14,'WIRING');
  const labels=d.terminals.map(([x,y],i)=>text(x+(x<0?-3:3),y+(y>=20?15:-7),d.nodeLabels[i])).join('');
  const tag=preview?'':`<text class="component-tag" x="${-d.width/2-10}" y="0" text-anchor="middle" transform="rotate(-90 ${-d.width/2-10} 0)">${escape(c.tag)}</text>`;
