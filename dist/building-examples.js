@@ -11,7 +11,7 @@ export function buildingExample(kind,builder){
  const entry=buildingExamples.find(e=>e[0]===kind);if(!entry)return null;
  const {d,add,wire}=builder(entry[2]);
  d.sourceExample={title:entry[2],lesson:entry[3]};
- add('text',400,20,null,{label:'วงจรตัวอย่างเพื่อศึกษา · '+entry[3],fontSize:14,color:'#536579'});
+ add('text',400,20,null,{label:entry[2],fontSize:14,color:'#536579'});
  const source=(type,x,y,tag)=>add(type,x,y,tag,{rotation:180});
  const l=source('sim_sourceL1',120,120,'L1'),n=source('sim_sourceN',120,600,'N');
  if(kind==='homeFluorescent'){
