@@ -1,5 +1,5 @@
-import {buildingSymbol} from './building-symbols.js?v=cu-main-lock-20261110';
-import {catalog} from './catalog.js?v=cu-main-lock-20261110';
+import {buildingSymbol} from './building-symbols.js?v=classroom-20261111';
+import {catalog} from './catalog.js?v=classroom-20261111';
 import {referenceSymbol} from './reference-renderer.js?v=dimmer-fix-20261109';
 export const escapeHTML=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function symbol(c,{on=false,closed=false,preview=false,frame,variant}={}){const d=catalog[c.type];if(d.shape==='building')return buildingSymbol(c,{on,closed,preview,frame},escapeHTML);if(d.reference)return referenceSymbol(c,{on,preview,frame:frame??(on?1:0),variant});const s=d.shape,tag=escapeHTML(c.tag);let body='';const path=v=>`<path d="${v}"/>`,line=(x1,y1,x2,y2)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`,circle=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}"/>`;

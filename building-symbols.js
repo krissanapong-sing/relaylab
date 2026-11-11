@@ -1,4 +1,4 @@
-import {buildingCatalog} from './building-catalog.js?v=cu-main-lock-20261110';
+import {buildingCatalog} from './building-catalog.js?v=classroom-20261111';
 const line=d=>`<path d="${d}"/>`;
 export function buildingSymbol(c,{on=false,closed=false,frame=0,preview=false}={},escape){
  const d=buildingCatalog[c.type],t=c.type,state=frame||0;let body='';
@@ -16,13 +16,18 @@ export function buildingSymbol(c,{on=false,closed=false,frame=0,preview=false}={
  if(t==='neutralBar'||t==='earthBar')body=`<rect x="-66" y="-8" width="132" height="16" fill="${t==='earthBar'?'#e2f4b5':'#dcefff'}"/>`+[-60,-20,20,60].map(x=>line(`M${x} 8V20`)).join('')+text(0,-16,t==='earthBar'?'PE':'N');
  if(t==='consumerUnit')body=box(-60,-38,120,76)+[-40,40].map(x=>line(`M${x} -60V-12 M${x} 12V60 M${x} -12L${x+(closed?0:12)} 12`)).join('')+line('M80 0V40')+text(0,4,'2P');
  if(t==='consumerUnit6'){
-  const mask=Number(frame??c.initial??127),main=!!(mask&64);
-  body=box(-300,-100,480,180)+text(-40,-82,'CONSUMER UNIT · MAIN 2P + 6 CIRCUIT BREAKERS')+line('M-260 -120V-16 M-220 -120V-16 M-260 16V40H-190V-40H60 M-220 16V40H-200V-60H100V100 M160 -120V100')+text(118,-50,'N')+text(174,-50,'PE');
-  body+=`<g data-cu-breaker="6" style="cursor:pointer"><title>MAIN 2P · ${main?'ON':'OFF'}</title><rect x="-280" y="-30" width="80" height="65" rx="3" fill="${main?'#d4e9ff':'#f0f3f4'}"/>${[-260,-220].map(x=>line(`M${x} -30V-16 M${x} 16V35 M${x} -16L${x+(main?0:12)} 16`)).join('')}${text(-240,-45,'MAIN 2P')}${text(-240,64,main?'ON':'OFF')}</g>`;
-  body+=Array.from({length:6},(_,i)=>{const x=-140+i*40,closed=!!(mask&(1<<i));return `<g data-cu-breaker="${i}" style="cursor:pointer"><title>Q${i+1} · ${closed?'ON':'OFF'}</title><rect x="${x-17}" y="-22" width="34" height="76" rx="3" fill="${closed?'#e0f3e9':'#f0f3f4'}"/>${line(`M${x} -40V-10 M${x} 24V100 M${x} -10L${x+(closed?0:12)} 24`)}${text(x,43,'Q'+(i+1))}${text(x,68,closed?'ON':'OFF')}</g>`;}).join('');
+  const mask=Number(frame??c.initial??127),main=!!(mask&64),xs=[-20,20,60,100,140,180];
+  // Phase and neutral cross without joining: the neutral conductor bridges L.
+  body=line('M-160 -60V0 M-120 -60V0 M-160 40V120H-60V-20H180 M-120 40V100H-152 Q-160 84 -168 100 H-220V90');
+  body+=`<rect x="-228" y="-30" width="16" height="120" fill="#dcefff"/>`+text(-220,-40,'N');
+  body+=[-20,0,20,40,60,80].map(y=>line(`M-240 ${y}H-228`)).join('');
+  body+=`<rect x="-36" y="-120" width="232" height="16" fill="#e2f4b5"/>`+text(80,-132,'PE')+line('M-60 -120H-44V-112H-36');
+  body+=xs.map(x=>line(`M${x} -104V-80`)).join('');
+  body+=`<g data-cu-breaker="6" style="cursor:pointer"><title>MAIN 2P · ${main?'ON':'OFF'}</title><rect x="-180" y="-12" width="80" height="64" fill="transparent" stroke="none"/>${[-160,-120].map(x=>line(`M${x} 40V30 L${x-(main?0:10)} 0 M${x-3} -3L${x+3} 3 M${x+3} -3L${x-3} 3`)).join('')}<path d="M${-160-(main?0:5)} 15H${-120-(main?0:5)}" stroke-dasharray="3 2"/>${text(-140,-24,'MAIN 2P')}${text(-140,66,main?'ON':'OFF')}</g>`;
+  body+=xs.map((x,i)=>{const closed=!!(mask&(1<<i));return `<g data-cu-breaker="${i}" style="cursor:pointer"><title>Q${i+1} · ${closed?'ON':'OFF'}</title><rect x="${x-17}" y="-10" width="34" height="60" fill="transparent" stroke="none"/>${line(`M${x} -20V0 M${x} 30V80 M${x} 30L${x-(closed?0:10)} 0 M${x-3} -3L${x+3} 3 M${x+3} -3L${x-3} 3`)}<circle cx="${x}" cy="-20" r="2.6" fill="currentColor"/>${text(x-15,25,'Q'+(i+1))}</g>`;}).join('');
  }
  if(t==='energyMeter')body=box(-70,-40,140,75)+line('M-60 60V35 M-20 60V35 M20 60V35 M60 60V35')+text(0,-12,'kWh')+text(0,14,'WIRING');
- const labels=d.terminals.map(([x,y],i)=>text(x+(x<0?-3:3),y+(y>=20?15:-7),d.nodeLabels[i])).join('');
- const tag=preview?'':`<text class="component-tag" x="${-d.width/2-10}" y="0" text-anchor="middle" transform="rotate(-90 ${-d.width/2-10} 0)">${escape(c.tag)}</text>`;
+ const labels=d.terminals.map(([x,y],i)=>t==='consumerUnit6'&&y===-80?text(x,-64,d.nodeLabels[i]):t==='consumerUnit6'&&x===-240?`<text x="-246" y="${y+3}" text-anchor="end" font-size="9">${d.nodeLabels[i]}</text>`:text(x+(x<0?-3:3),y+(y>=20?15:-7),d.nodeLabels[i])).join('');
+ const tag=preview?'':t==='consumerUnit6'?`<text class="component-tag" x="-140" y="-94" text-anchor="middle">${escape(c.tag)}</text>`:`<text class="component-tag" x="${-d.width/2-10}" y="0" text-anchor="middle" transform="rotate(-90 ${-d.width/2-10} 0)">${escape(c.tag)}</text>`;
  return `<g class="symbol building-symbol ${on?'energized':''}" style="color:${on?'#087f6c':'#263d37'}">${body}${labels}${tag}</g>`;
 }
