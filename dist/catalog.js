@@ -1,4 +1,4 @@
-import {buildingCatalog} from './building-catalog.js?v=cu-main-lock-20261110';
+import {buildingCatalog} from './building-catalog.js?v=classroom-20261111';
 import {referenceSymbols} from './reference-symbols.js';
 export {referenceSymbols};
 // Original component definitions. Coordinates are local to each symbol.

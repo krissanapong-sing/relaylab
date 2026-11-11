@@ -5,10 +5,10 @@ import {groupFaults} from './fault-display.js';
 import {matchesCatalogSearch} from './catalog-search.js';
 import {runtimeSummary} from './runtime-display.js?v=dimmer-fix-20261109';
 import {crossingPlan,bridgeArc} from './wire-crossings.js?v=wire-grid-20261028';
-import {catalog,groups,component,terminals,interactive,coilTypes,kind,listedCatalog,upgradeDocument,referenceSymbols} from './catalog.js?v=cu-main-lock-20261110';
-import {nearestPort,nearestWire,overlappingWires,insertWireJunction} from './editor-geometry.js?v=dimmer-fix-20261109';
-import {initialRuntime,step,validateDocument} from './engine.js?v=cu-main-lock-20261110';
-import {symbol,icon,escapeHTML as esc} from './symbols.js?v=cu-main-lock-20261110';
+import {catalog,groups,component,terminals,interactive,coilTypes,kind,listedCatalog,upgradeDocument,referenceSymbols} from './catalog.js?v=classroom-20261111';
+import {nearestPort,nearestWire,overlappingWires,insertWireJunction} from './editor-geometry.js?v=classroom-20261111';
+import {initialRuntime,step,validateDocument} from './engine.js?v=classroom-20261111';
+import {symbol,icon,escapeHTML as esc} from './symbols.js?v=classroom-20261111';
 import {example,examples} from './examples.js?v=dimmer-fix-20261109';
 import {wireRoute,routePath,dragSegment,dragBend,nearestSegment,addDogleg,snapToGrid} from './wire-routing.js?v=wire-grid-20261028';
 const $=id=>document.getElementById(id),svg=$('canvas'),wrap=$('canvasWrap');
@@ -122,11 +122,13 @@ svg.addEventListener('pointerdown',e=>{if(e.button!==0&&e.button!==1)return;flus
  if(!doc.sourceExample&&!running&&!paused&&mode==='boxSelect'){gesture={kind:'marquee',origin:p,current:p,previous:[...selected],add:e.shiftKey};renderCanvas();return;}
  if(!doc.sourceExample&&!running&&!paused&&e.target.closest('[data-group-move]')){startGroupMove(p);return;}
  const handle=e.target.closest('[data-wire-handle]');if(handle&&!doc.sourceExample&&!running&&!paused){const target=doc.wires.find(w=>w.id===handle.dataset.routeWire);if(target){startWireDrag(target,Number(handle.dataset.routeIndex),handle.dataset.wireHandle,p);return;}}
- const c=doc.components.find(c=>c.id===e.target.closest('[data-component]')?.dataset.component),w=e.target.closest('[data-wire]')?.dataset.wire||(!placing&&(mode==='wire'||pending)?nearestWire(doc.wires,portMap(),p,view.scale)?.id:null),directPort=e.target.closest('[data-port]')?.dataset.port,port=!placing&&(mode==='wire'||pending||directPort||touchInput)?(nearestPort(portMap(),p,view.scale,touchInput?22:10)?.key||directPort):null;
+ const c=doc.components.find(c=>c.id===e.target.closest('[data-component]')?.dataset.component),w=e.target.closest('[data-wire]')?.dataset.wire||(!placing&&(mode==='wire'||pending)?nearestWire(doc.wires,portMap(),p,view.scale)?.id:null),directPort=e.target.closest('[data-port]')?.dataset.port,port=!placing&&(mode==='wire'||pending||directPort||(touchInput&&!c))?(nearestPort(portMap(),p,view.scale,touchInput?22:10)?.key||directPort):null;
  if(mode==='pan'||e.button===1){gesture={kind:'pan',x:e.clientX,y:e.clientY,vx:view.x,vy:view.y};return;}
  if(running||paused){if(c&&interactive.has(c.type)){selected=new Set([c.id]);if(c.type==='consumerUnit6'){const index=Number(e.target.closest('[data-cu-breaker]')?.dataset.cuBreaker);if(Number.isInteger(index)&&index>=0&&index<7)manual(c,Number(rt.manual[c.id]??c.initial??0)^(1<<index));}else if((catalog[c.type].reference?.info.type==='button'||['buttonNO','buttonNC','buttonMixed','buttonChangeover','buttonCrossover'].includes(c.type))){manual(c,true);gesture={kind:'momentary',id:c.id};}else if(catalog[c.type].positions){manual(c,(Number(rt.manual[c.id]??c.initial??0)+1)%catalog[c.type].positions);}else if(catalog[c.type].reference?.info.positions){const positions=catalog[c.type].reference.info.positions.split(',');manual(c,(Number(rt.manual[c.id]??c.initial??0)+1)%positions.length);}else manual(c,!(rt.manual[c.id]??c.initial??false));}else if(c){selected=new Set([c.id]);properties();}else {selected.clear();properties();}return;}
  if(doc.sourceExample){selected=c?new Set([c.id]):w?new Set([w]):new Set();if(!c&&!w)gesture={kind:'pan',x:e.clientX,y:e.clientY,vx:view.x,vy:view.y};render();return;}
  if(placing){edit(()=>{const c=component(placing,snap(p.x),snap(p.y),doc.components);doc.components.push(c);selected=new Set([c.id]);});placing=null;library();updateMode();return;}
+ // A transparent device/terminal hit area must not steal a nearby wire drag.
+ if(mode==='select'&&!pending&&!e.target.closest('.symbol')&&!e.target.closest('.port')){const near=nearestWire(doc.wires,portMap(),p,view.scale,(e.pointerType==='touch'||e.pointerType==='pen')?12:8);if(near){startWireDrag(near,nearestSegment(wireRoute(near,portMap()),p),'segment',p);return;}}
  if(c&&selected.size>1&&selected.has(c.id)&&mode==='select'&&!pending){startGroupMove(p);return;}
  if(port){selected=new Set([port.split(':')[0]]);connect(port);return;}
  if(w&&(mode==='wire'||pending)){const target=doc.wires.find(x=>x.id===w),start=pending;edit(()=>{const key=insertWireJunction(doc,target,portMap(),p);if(!key)return;if(start&&start.from!==key){doc.wires.push({id:crypto.randomUUID(),from:start.from,to:key,points:start.points});pending=null;}else {guidanceCollapsed=false;pending={from:key,points:[],pointer:portMap().get(key)};}selected=new Set([key.split(':')[0]]);});return;}

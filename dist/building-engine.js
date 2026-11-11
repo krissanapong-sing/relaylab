@@ -4,7 +4,7 @@ export function buildingEdges(c,rt,edge){
  if(['neutralBar','earthBar'].includes(c.type))for(let i=1;i<4;i++)edge(key(c,0),key(c,i));
  if(c.type==='magneticBallast')edge(key(c,0),key(c,1));
  if(c.type==='energyMeter'){edge(key(c,0),key(c,1));edge(key(c,2),key(c,3));}
- if(c.type==='consumerUnit6'){edge(key(c,2),key(c,10));if(v&64){edge(key(c,1),key(c,9));for(let i=0;i<6;i++)if(v&(1<<i))edge(key(c,0),key(c,i+3));}}
+ if(c.type==='consumerUnit6'){edge(key(c,2),key(c,10));for(let i=11;i<=15;i++)edge(key(c,9),key(c,i));for(let i=16;i<=20;i++)edge(key(c,10),key(c,i));if(v&64){edge(key(c,1),key(c,9));for(let i=0;i<6;i++)if(v&(1<<i))edge(key(c,0),key(c,i+3));}}
  if(c.type==='consumerUnit'){edge(key(c,4),key(c,5));if(v){edge(key(c,0),key(c,2));edge(key(c,1),key(c,3));}}
  if(c.type==='dimmerSwitch'&&v>0)edge(key(c,0),key(c,1));
 }

@@ -19,6 +19,8 @@ test('six breakers independently control six outputs for all 128 main/branch sta
   lamps.forEach((l,i)=>assert.equal(r.powered[l.id],!!(mask&64)&&!!(mask&(1<<i)),`mask ${mask}, branch ${i+1}`));
   assert.deepEqual(r.potentials[cu.id+':9']||[],mask&64?['N']:[]);
   assert.deepEqual(r.potentials[cu.id+':10'],['PE']);
+  for(let i=11;i<=15;i++)assert.deepEqual(r.potentials[cu.id+':'+i]||[],mask&64?['N']:[]);
+  for(let i=16;i<=20;i++)assert.deepEqual(r.potentials[cu.id+':'+i],['PE']);
   assert.equal(r.frames[cu.id],mask);
  }
  const r=initialRuntime();r.manual[cu.id]=0;
