@@ -1,4 +1,4 @@
-import {buildingCatalog} from './building-catalog.js?v=classroom-20261111';
+import {buildingCatalog} from './building-catalog.js?v=cu-frame-20261111';
 const line=d=>`<path d="${d}"/>`;
 export function buildingSymbol(c,{on=false,closed=false,frame=0,preview=false}={},escape){
  const d=buildingCatalog[c.type],t=c.type,state=frame||0;let body='';
@@ -18,7 +18,7 @@ export function buildingSymbol(c,{on=false,closed=false,frame=0,preview=false}={
  if(t==='consumerUnit6'){
   const mask=Number(frame??c.initial??127),main=!!(mask&64),xs=[-20,20,60,100,140,180];
   // Phase and neutral cross without joining: the neutral conductor bridges L.
-  body=line('M-160 -60V0 M-120 -60V0 M-160 40V120H-60V-20H180 M-120 40V100H-152 Q-160 84 -168 100 H-220V90');
+  body='<rect class="consumer-unit-frame" x="-280" y="-155" width="500" height="295" fill="none" stroke="#536f68" stroke-width="1.5" pointer-events="none"/>'+line('M-160 -60V0 M-120 -60V0 M-160 40V120H-60V-20H180 M-120 40V100H-152 Q-160 84 -168 100 H-220V90');
   body+=`<rect x="-228" y="-30" width="16" height="120" fill="#dcefff"/>`+text(-220,-40,'N');
   body+=[-20,0,20,40,60,80].map(y=>line(`M-240 ${y}H-228`)).join('');
   body+=`<rect x="-36" y="-120" width="232" height="16" fill="#e2f4b5"/>`+text(80,-132,'PE')+line('M-60 -120H-44V-112H-36');
