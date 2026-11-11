@@ -1,5 +1,5 @@
-import {buildingEdges,solveBuilding} from './building-engine.js?v=classroom-20261111';
-import {catalog,coilTypes,kind} from './catalog.js?v=classroom-20261111';
+import {buildingEdges,solveBuilding} from './building-engine.js?v=cu-frame-20261111';
+import {catalog,coilTypes,kind} from './catalog.js?v=cu-frame-20261111';
 const sourceNames={positive:'DC+',negative:'DC-',l1:'L1',l2:'L2',l3:'L3',neutral:'N'};
 export function initialRuntime(){return {time:0,tags:Object.create(null),manual:{},devices:{},powered:{},potentials:{},frames:{},motorStates:{},faults:[],events:[],status:'stopped'};}
 const key=(c,i)=>c.id+':'+i;
