@@ -1,0 +1,63 @@
+// Qualitative teaching model: connectivity, supply/exhaust and trapped chambers.
+// Deliberately not a force, compressible-flow or real-time sizing calculation.
+export const TYPES={
+ source:{name:'แหล่งจ่ายลม',short:'P',ports:[[0,-30,'P']],hint:'จ่ายลมเข้าสู่วงจร · เปิด/ปิดได้ขณะจำลอง'},
+ valve32:{name:'วาล์ว 3/2 ปุ่มกด–สปริง',short:'V',ports:[[0,45,'1'],[-20,-45,'2'],[20,45,'3']],hint:'ปกติ 2→3 · กดค้าง 1→2 · ปล่อยคืนด้วยสปริง'},
+ valve52:{name:'วาล์ว 5/2 ปุ่มกด–สปริง',short:'V',ports:[[0,45,'1'],[20,-45,'2'],[30,45,'3'],[-20,-45,'4'],[-30,45,'5']],hint:'ปกติ 1→2 และ 4→5 · กดค้าง 1→4 และ 2→3'},
+ single:{name:'กระบอกสูบทางเดียว',short:'A',ports:[[-50,35,'A']],hint:'ลมดันให้ยืด · ระบายลมแล้วสปริงดึงกลับ'},
+ double:{name:'กระบอกสูบสองทาง',short:'A',ports:[[-50,35,'A'],[50,35,'B']],hint:'จ่าย A / ระบาย B เพื่อยืด · จ่าย B / ระบาย A เพื่อหด'},
+ junction:{name:'ข้อต่อสามทาง',short:'T',ports:[[-30,0,'1'],[30,0,'2'],[0,-30,'3']],hint:'ใช้แยกท่อลม · เส้นที่ตัดกันไม่ถือว่าต่อถึงกัน'},
+ exhaust:{name:'ทางระบายลม',short:'R',ports:[[0,-25,'R']],hint:'ระบายออกสู่บรรยากาศ · ใช้ต่อปลายท่อระบาย'}
+};
+export const key=(id,p)=>`${id}:${p}`;
+export function portPoint(c,p){const a=TYPES[c.type].ports[p];return {x:c.x+a[0],y:c.y+a[1]};}
+export function initialState(doc){return {time:0,active:{},off:{},position:Object.fromEntries(doc.components.filter(c=>['single','double'].includes(c.type)).map(c=>[c.id,0])),chambers:{}};}
+export function solve(doc,state){
+ const parent=new Map(),connected=new Set();
+ for(const c of doc.components)TYPES[c.type].ports.forEach((_,p)=>parent.set(key(c.id,p),key(c.id,p)));
+ const find=x=>{let a=x;while(parent.get(a)!==a)a=parent.get(a);while(x!==a){const n=parent.get(x);parent.set(x,a);x=n;}return a;};
+ const join=(a,b)=>{if(parent.has(a)&&parent.has(b))parent.set(find(a),find(b));};
+ for(const w of doc.wires){const a=key(w.a[0],w.a[1]),b=key(w.b[0],w.b[1]);join(a,b);connected.add(a);connected.add(b);}
+ for(const c of doc.components){const j=(a,b)=>join(key(c.id,a),key(c.id,b));
+  if(c.type==='junction'){j(0,1);j(1,2);}
+  if(c.type==='valve32'){if(state.active[c.id])j(0,1);else j(1,2);}
+  if(c.type==='valve52'){if(state.active[c.id]){j(0,3);j(1,2);}else{j(0,1);j(3,4);}}
+ }
+ const groups=new Map();for(const k of parent.keys()){const r=find(k);if(!groups.has(r))groups.set(r,{supply:false,vent:false});}
+ for(const c of doc.components)TYPES[c.type].ports.forEach((_,p)=>{
+  const k=key(c.id,p),g=groups.get(find(k));
+  if(c.type==='source'&&!state.off[c.id])g.supply=true;
+  if(c.type==='exhaust'||(c.type==='source'&&state.off[c.id])||!connected.has(k))g.vent=true;
+ });
+ const ports={},warnings=[];
+ for(const [r,g] of groups)if(g.supply&&g.vent)warnings.push('ลมจ่ายถึงทางเปิด/ทางระบายโดยตรง: ตรวจพอร์ตและปลายท่อ');
+ for(const k of parent.keys()){const g=groups.get(find(k));ports[k]=g.supply?(g.vent?'leak':'supply'):(g.vent?'vent':'trapped');}
+ return {ports,warnings:[...new Set(warnings)],wireStates:Object.fromEntries(doc.wires.map(w=>[w.id,ports[key(...w.a)]]))};
+}
+export function step(doc,state,dt){
+ const net=solve(doc,state);dt=Math.max(0,Math.min(.1,Number(dt)||0));state.time+=dt;
+ for(const c of doc.components){if(!['single','double'].includes(c.type))continue;
+  const a=net.ports[key(c.id,0)],b=net.ports[key(c.id,1)];
+  // Preserve trapped pressure; movement is allowed only with a verified exhaust path.
+  TYPES[c.type].ports.forEach((_,p)=>{const k=key(c.id,p),s=net.ports[k];if(s==='supply')state.chambers[k]=true;else if(s==='vent')state.chambers[k]=false;});
+  let direction=0;
+  if(c.type==='single'){if(a==='supply')direction=1;else if(a==='vent')direction=-1;}
+  else{if(a==='supply'&&b==='vent')direction=1;else if(b==='supply'&&a==='vent')direction=-1;}
+  state.position[c.id]=Math.max(0,Math.min(1,(state.position[c.id]||0)+direction*dt*.45));
+ }
+ return net;
+}
+export function validateDoc(raw){
+ if(!raw||raw.format!=='relaylab-pneumatic'||raw.version!==1||!Array.isArray(raw.components)||!Array.isArray(raw.wires)||raw.components.length>150||raw.wires.length>500)throw Error('รูปแบบไฟล์นิวเมติกส์ไม่ถูกต้อง หรือวงจรใหญ่เกินกำหนด');
+ const ids=new Set();const components=raw.components.map(c=>{if(!c||!Object.hasOwn(TYPES,c.type)||!/^c[0-9]+$/.test(c.id)||ids.has(c.id)||![c.x,c.y].every(n=>Number.isFinite(n)&&Math.abs(n)<100000))throw Error('ข้อมูลอุปกรณ์ไม่ถูกต้อง');ids.add(c.id);return {id:c.id,type:c.type,x:c.x,y:c.y};});
+ const map=new Map(components.map(c=>[c.id,c])),wids=new Set(),pairs=new Set();
+ const wires=raw.wires.map(w=>{if(!w||!/^w[0-9]+$/.test(w.id)||wids.has(w.id))throw Error('ข้อมูลท่อไม่ถูกต้อง');wids.add(w.id);for(const p of [w.a,w.b])if(!Array.isArray(p)||p.length!==2||!map.has(p[0])||!Number.isInteger(p[1])||!TYPES[map.get(p[0]).type].ports[p[1]])throw Error('ท่อต่อกับพอร์ตที่ไม่มีอยู่');const pair=[key(...w.a),key(...w.b)].sort().join('|');if(key(...w.a)===key(...w.b)||pairs.has(pair))throw Error('มีท่อซ้ำหรือต่อกลับพอร์ตเดิม');pairs.add(pair);return {id:w.id,a:[...w.a],b:[...w.b]};});
+ return {format:'relaylab-pneumatic',version:1,title:String(raw.title||'วงจรนิวเมติกส์').slice(0,80),components,wires};
+}
+export function emptyDoc(){return {format:'relaylab-pneumatic',version:1,title:'วงจรนิวเมติกส์ของฉัน',components:[],wires:[]};}
+export function example(type){
+ const d=emptyDoc();d.title=type==='single'?'ควบคุมกระบอกสูบทางเดียว':'ควบคุมกระบอกสูบสองทาง';
+ d.components=[{id:'c1',type:'source',x:440,y:500},{id:'c2',type:type==='single'?'valve32':'valve52',x:440,y:350},{id:'c3',type,x:420,y:150}];
+ d.wires=[{id:'w1',a:['c1',0],b:['c2',0]},{id:'w2',a:['c2',type==='single'?1:3],b:['c3',0]}];
+ if(type==='double')d.wires.push({id:'w3',a:['c2',1],b:['c3',1]});return d;
+}
