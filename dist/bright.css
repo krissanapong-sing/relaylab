@@ -1,4 +1,11 @@
 /* Colour belongs to the editor chrome; circuit and potential colours stay semantic. */
+.topbar .mode-switch{display:flex;align-items:center;gap:5px;flex-shrink:0}
+.topbar .mode-switch a{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:8px 11px;border-radius:7px;color:#ddf5ff;font-size:12px;white-space:nowrap;text-decoration:none}
+.topbar .mode-switch a:hover{background:#ffffff18}
+.topbar .mode-switch a[aria-current=page]{background:#ffffff25;box-shadow:inset 0 -2px #a4f5df;color:white}
+.topbar .mode-switch a:focus-visible{outline:2px solid #ffdc80;outline-offset:2px}
+.focus-mode .toolbar .more-menu{display:block}
+@media(max-width:600px){.topbar .project-title{display:none}.topbar .mode-switch{margin-left:auto;gap:2px}.topbar .mode-switch a{font-size:11px;padding:7px 8px;min-height:38px}}
 :root{--line:#dce7f0;--muted:#657b90;color:#263e56;background:#f4f8ff}
 .topbar{background:linear-gradient(110deg,#086c98 0%,#087d91 55%,#146caa 100%);color:white}
 .brand>svg{stroke:#9cffe2}.brand-light{color:#bcffdf}.project-title{border-color:#ffffff40}.project-title span{color:#d4efff}.top-button{color:#fff}.top-button:hover{background:#ffffff20}.free-badge{color:#fff0a9;border-color:#ffffff55;background:#ffffff12}.free-badge i{background:#ffe37e}
