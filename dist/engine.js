@@ -54,7 +54,16 @@ function graph(doc,rt,tags){const adj=new Map(),frames={},timedDevices={};const 
  if(['powerSupply','powerSupply2'].includes(t))on=enabledSupplies.has(c.id);
  if(t==='generator')on=frames[c.id]===1;
  if(!['switch','button','relayContact','source','junction','arrow','text','diode','generator','motorDc','motor3ph'].includes(t))frames[c.id]=on?1:0;
- if(t==='motor3ph'&&d.reference.info.motorType==='singleMotor')frames[c.id]=on?1:0;
+ if(t==='motor3ph'&&d.reference.info.motorType==='singleMotor'){
+  const windings=[phaseAt(0),phaseAt(1)];
+  const ac=value=>['L1','L2','L3','N'].includes(value);
+  on=windings.every(ac)&&windings[0]!==windings[1];
+  frames[c.id]=on?1:0;
+  windings.forEach((value,i)=>{
+   if(value==='PE')faults.push({node:key(c,i),message:'ขดลวดมอเตอร์ 1 เฟสต่อกับ PE · ตรวจสายที่ขั้วขดลวด'});
+   if(value==='DC+'||value==='DC-')faults.push({node:key(c,i),message:'ขดลวดมอเตอร์ AC 1 เฟสได้รับไฟ DC · ตรวจแหล่งจ่าย'});
+  });
+ }
  if(k==='blinkLamp')frames[c.id]=on&&Math.floor(rt.time/Math.max(.05,c.delay||.5))%2===0?1:0;
  if(coilTypes.has(c.type)||['load','motor3ph','motorDc','generator','powerSupply','powerSupply2'].includes(t))powered[c.id]=on;
  }else if(coilTypes.has(c.type)||['lamp','blinkLamp','buzzer','motor','motor3','motorSCL4','solenoid'].includes(k))powered[c.id]=on;

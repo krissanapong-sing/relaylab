@@ -12,3 +12,21 @@ test('native power supply produces DC only while its AC input is supplied',()=>{
 test('native star/delta motor recognizes labelled winding connections',()=>{for(const delta of [false,true]){const b=build(),src=b.add('sourceL1L2L3'),m=b.add('motorStarDelta');[0,1,2].forEach(i=>b.wire(src,i,m,i));if(delta)[[0,3],[1,4],[2,5]].forEach(([a,z])=>b.wire(m,a,m,z));else{b.wire(m,3,m,4);b.wire(m,4,m,5);}const r=step(b.d,initialRuntime());assert.equal(r.powered[m.id],true);assert.equal(r.frames[m.id],delta?3:1);assert.equal(r.faults.length,0);}});
 test('native two-speed and Dahlander distinguish low and high terminal configurations',()=>{for(const name of ['motorTwoSpeeds','motorDhalander'])for(const high of [false,true]){const b=build(),src=b.add('sourceL1L2L3'),m=b.add(name);for(let i=0;i<3;i++)b.wire(src,i,m,i+(high?3:0));if(high&&name==='motorDhalander'){b.wire(m,0,m,1);b.wire(m,1,m,2);}const r=step(b.d,initialRuntime());assert.equal(r.powered[m.id],true,name);assert.equal(r.frames[m.id],high?3:1,name);}});
 test('native generator supports ON, OFF, and AUTO remote bridging',()=>{for(const position of [0,1,2])for(const bridge of [false,true]){const b=build(),g=b.add('generator3ph'),h=b.add('lamp');b.wire(g,0,h,0);b.wire(g,3,h,1);if(bridge)b.wire(g,4,g,5);const r=initialRuntime();r.manual[g.id]=position;const result=step(b.d,r);assert.equal(result.powered[h.id],position===1||(position===0&&bridge));}});
+
+test('single phase AC motor checks winding supplies independently of case earth',()=>{
+ for(const [first,second,powered,fault] of [
+  ['sourceL1','sourceN',true,false],['sourceN','sourceL2',true,false],
+  ['sourceL1',null,false,false],['sourceL1','sourceL1',false,false],
+  ['sourceN','sourcePE',false,true],['sourcePE','sourceL1',false,true],
+  ['sourcePlus','sourceNegative',false,true]
+ ]){
+  const b=build(),motor=b.add('motor1ph'),earth=b.add('sourcePE');
+  b.wire(earth,0,motor,2);
+  [first,second].forEach((source,i)=>{if(source)b.wire(b.add(source),0,motor,i);});
+  const result=step(b.d,initialRuntime());
+  assert.equal(result.powered[motor.id],powered);
+  assert.equal(result.frames[motor.id],Number(powered));
+  assert.equal(result.faults.length>0,fault);
+  assert.ok(result.faults.every(f=>[motor.id+':0',motor.id+':1'].includes(f.node)));
+ }
+});
