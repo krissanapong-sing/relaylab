@@ -9,6 +9,7 @@ export function powerControls(fields,c,{doc,rt,live,locked,edit,advance}){
   input.onchange=()=>edit(()=>change(input.value));};
  const button=(label,fn)=>{const b=document.createElement('button');b.textContent=word(label);b.type='button';b.onclick=fn;fields.append(b);};
  if(d.reference?.info.type==='button'||['sim_lamp','sim_lampBlink'].includes(c.type))select('colorCode','iecColor',Object.keys(codes).map(x=>[x,x]),actuatorCode(c),v=>{c.colorCode=v;c.color=codes[v];});
+ if(d.reference?.info.type==='source')select('busbar','sourceStyle',[['circle','Circle'],['rail','Busbar rail']],c.busbar?'rail':'circle',v=>c.busbar=v==='rail');
  if(c.type==='timerDIN')select('timerMode','timerMode',[['ton','On-delay'],['toff','Off-delay'],['flasher','Flasher']],c.timerMode||'ton',v=>c.timerMode=v);
  if(c.type==='controlTransformer')for(const [key,values,defaultValue] of [['primary',[110,230,400],230],['secondary',[12,24,48,110,230],24]])select(key,key,values.map(v=>[v,v+' V']),c[key]||defaultValue,v=>c[key]=Number(v));
  if(/^strip\d+$/.test(c.type)){

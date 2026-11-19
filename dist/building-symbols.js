@@ -28,6 +28,6 @@ export function buildingSymbol(c,{on=false,closed=false,frame=0,preview=false}={
  }
  if(t==='energyMeter')body=box(-70,-40,140,75)+line('M-60 60V35 M-20 60V35 M20 60V35 M60 60V35')+text(0,-12,'kWh')+text(0,14,'WIRING');
  const labels='<g class="building-terminals">'+d.terminals.map(([x,y],i)=>t==='consumerUnit6'&&y===-80?text(x,-64,d.nodeLabels[i]):t==='consumerUnit6'&&x===-240?`<text x="-246" y="${y+3}" text-anchor="end" font-size="9">${d.nodeLabels[i]}</text>`:text(x+(x<0?-3:3),y+(y>=20?15:-7),d.nodeLabels[i])).join('')+'</g>';
- const tag=preview?'':t==='consumerUnit6'?`<text class="component-tag" x="-140" y="-94" text-anchor="middle">${escape(c.tag)}</text>`:`<text class="component-tag" x="${-d.width/2-10}" y="0" text-anchor="middle" transform="rotate(-90 ${-d.width/2-10} 0)">${escape(c.tag)}</text>`;
+ const tag=preview?'':t==='consumerUnit6'?`<text class="component-tag" x="-140" y="-94" text-anchor="middle">${escape(c.tag)}</text>`:`<text class="component-tag" x="${-d.width/2+8}" y="0" text-anchor="middle" transform="rotate(-90 ${-d.width/2+8} 0)">${escape(c.tag)}</text>`;
  return `<g class="symbol building-symbol ${on?'energized':''}" style="color:${on?'#087f6c':'#263d37'}">${body}${labels}${tag}</g>`;
 }

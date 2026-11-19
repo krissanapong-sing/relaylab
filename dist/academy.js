@@ -40,13 +40,14 @@ export async function initAcademy(api){
   return out+esc(value.slice(last));
  }
  const dialog=document.createElement('dialog');dialog.id='studyDialog';document.body.append(dialog);
- const nav=document.createElement('nav');nav.className='study-nav';nav.innerHTML=btn('labs')+btn('glossary')+btn('tools');document.querySelector('.canvas-top').before(nav);
- const strip=document.createElement('div');strip.className='study-strip';strip.hidden=true;nav.after(strip);
+ const nav=document.createElement('nav');nav.className='study-nav';nav.innerHTML=btn('labs')+btn('glossary')+btn('tools');dialog.append(nav);
+ const strip=document.createElement('div');strip.className='study-strip';strip.hidden=true;document.querySelector('.canvas-top').after(strip);
  const timeline=document.createElement('section');timeline.className='study-timing';timeline.hidden=true;document.querySelector('.statusbar').before(timeline);
  let traceSignature=null,page=null,backPage=null,guideLab=null,guideIndex=0,meter=null,firstProbe=null,reading='',history=[],traceDoc=null,lastTime=0,flashDeck=[],flashWord='',flashShown=false,search='',category='',selectedAssignment=null;
  function languageSwitch(){return '<button type="button" data-lang="th" aria-pressed="'+(lang==='th')+'">ไทย</button><button type="button" data-lang="en" aria-pressed="'+(lang==='en')+'">English</button>';}
  function show(heading,html,redraw){
-  page=redraw;dialog.innerHTML='<header><h2>'+esc(heading)+'</h2><div>'+languageSwitch()+btn('close')+'</div></header><section class="study-body">'+html+'</section>';
+  page=redraw;dialog.innerHTML='<header><h2>'+esc(heading)+'</h2><div>'+languageSwitch()+btn('close')+'</div></header>'+nav.outerHTML+'<section class="study-body">'+html+'</section>';
+  for(const b of dialog.querySelectorAll('.study-nav button'))b.setAttribute('aria-pressed',String(b.dataset.go===(redraw===glossary?'glossary':redraw===library||redraw===guide?'labs':'tools')));
   if(!dialog.open)dialog.showModal();
  }
  function tools(){show(t('tools'),'<div class="study-grid">'+['labs','glossary','inspect','trouble','timing','assign','report','presentation'].map(k=>btn(k)).join('')+'</div><h3>'+t('designation')+'</h3><select id="studyStyle">'+option('iec','IEC 81346',style==='iec')+option('classic','Classic',style==='classic')+'</select><p>'+rich(t('designationNote'))+'</p>',tools);}
@@ -98,10 +99,11 @@ export async function initAcademy(api){
    }
   }
  }
+ function wordFor(c){const d=catalog[c.type];return c.type==='timerDIN'||/DelayOn/.test(c.type)?'on-delay timer':/DelayOff/.test(c.type)?'off-delay timer':/overload/i.test(c.type)?'overload relay':c.type==='mechanicalLock'?'interlock':isCoil(c)?'coil':isContact(c)?'auxiliary contact':isLamp(c)?'pilot light':/button/i.test(c.type)?'pushbutton':/roller/i.test(c.type)?'limit switch':/fuse/i.test(c.type)?'fuse':/breaker/i.test(c.type)?'circuit breaker':d.group==='Contactors'?'contactor':null;}
  function inspector(c){
   const prev=$('teachingInspector');if(prev)prev.remove();glossify($('properties'));if(!c)return;
   const box=document.createElement('section');box.id='teachingInspector';
-  const d=catalog[c.type],term=isCoil(c)?'coil':isContact(c)?'auxiliary contact':isLamp(c)?'pilot light':/button/i.test(c.type)?'pushbutton':/roller/i.test(c.type)?'limit switch':/fuse/i.test(c.type)?'fuse':/breaker/i.test(c.type)?'circuit breaker':d.group==='Contactors'?'contactor':null;
+  const term=wordFor(c);
   const contacts=isCoil(c)?doc().components.filter(o=>isContact(o)&&o.tag===c.tag):[];
   box.innerHTML='<h3>'+esc(title(c))+'</h3><div>'+languageSwitch()+'</div>'+(term?'<p>'+rich(gloss()[term].definition)+'</p>':'')+'<h4>'+t('terminals')+'</h4><p>'+rich(t('terminalGuide'))+'</p>'+(isCoil(c)?'<h4>'+t('related')+'</h4>'+(contacts.map(o=>'<button data-focus="'+esc(o.id)+'">'+esc(label(o))+'</button>').join('')||t('noContacts')):'');$('properties').append(box);
  }
@@ -217,7 +219,7 @@ export async function initAcademy(api){
   const bom=new Map();for(const c of doc().components){const n=title(c);bom.set(n,(bom.get(n)||0)+1);}
   try{const blob=await exportReport({heading:t('reportTitle',l),title:activity()?.title||doc().name,student:name+' · '+id,date:new Date().toLocaleString(l==='en'?'en-GB':'th-TH'),svg:api.exportSVG(),timing:timingCanvas(),sections:[[t('bom',l),[...bom].map(([n,q])=>q+' × '+n)],[t('result',l),results],[t('studentSequence',l),[sequence]]],circuitHeading:t('diagram',l),timingHeading:t('timing',l)});api.download(blob,'RelayLab-'+id.replace(/[^\w-]/g,'_')+'.pdf');}catch{say('pdfFail');}
  }
- for(const panel of document.querySelectorAll('.library,.inspector')){
+ for(const panel of document.querySelectorAll('.inspector')){
   const buttons=document.createElement('div');buttons.className='locale-control';buttons.innerHTML=languageSwitch();panel.querySelector('.panel-heading')?.after(buttons);
  }
  function changeLanguage(l){lang=l;localStorage.setItem('relaylab.language',l);window.dispatchEvent(new Event('relay-language'));for(const box of document.querySelectorAll('.locale-control'))box.innerHTML=languageSwitch()+(box.closest('#simLog')?btn('inspect'):'');if(dialog.open)page?.();if($('modal').open){translatePanelText($('modal'));api.refreshModal?.();}api.refresh();}
@@ -267,15 +269,15 @@ export async function initAcademy(api){
     const matches=parts.filter(o=>isContact(o)&&o.tag===c.tag);
     let table=g.querySelector('.cross-ref');
     if(!table){table=document.createElementNS('http://www.w3.org/2000/svg','g');table.setAttribute('class','cross-ref');g.append(table);}
-    const zoom=g.getScreenCTM()?.a||1,row=Math.max(28,44/Math.max(.12,Math.hypot(g.getScreenCTM()?.a||0,g.getScreenCTM()?.b||0)||Math.abs(zoom)));
+    const row=18,columns=[...new Set(parts.filter(isContact).map(o=>o.x))].sort((a,b)=>a-b);
     table.setAttribute('transform','rotate('+(-c.rotation)+') translate(0 '+((catalog[c.type].height||80)/2+14)+')');
-    table.innerHTML=matches.map((o,i)=>{const def=catalog[o.type],kind=[...new Set(def.reference.contacts.map(k=>k.type.toUpperCase()))].join('/');if(showLinks)links.push('<path d="M'+c.x+' '+c.y+'L'+o.x+' '+o.y+'"/>');return '<g role="button" data-xref="'+esc(o.id)+'" transform="translate(0 '+(row*i)+')"><rect x="'+(-Math.max(55,row/2))+'" y="0" width="'+Math.max(110,row)+'" height="'+row+'" rx="4"/><text x="0" y="'+(row/2+4)+'" text-anchor="middle">'+esc(kind+' · '+Math.round(o.x/20)+','+Math.round(o.y/20))+'</text></g>';}).join('');
+    table.innerHTML=matches.map((o,i)=>{const def=catalog[o.type],kind=def.reference.contacts.map(k=>k.type.toUpperCase()+' '+[k.nodeId1,k.nodeId2].map(id=>def.nodeLabels[def.nodeIds.indexOf(id)]).join('-')).join(' / ');if(showLinks)links.push('<path d="M'+c.x+' '+c.y+'L'+o.x+' '+o.y+'"/>');return '<g role="button" data-xref="'+esc(o.id)+'" transform="translate(0 '+(row*i)+')"><rect x="'+(-Math.max(55,row/2))+'" y="0" width="'+Math.max(110,row)+'" height="'+row+'" rx="4"/><text x="0" y="'+(row/2+4)+'" text-anchor="middle">'+esc(kind+' · /'+(1+columns.indexOf(o.x)))+'</text></g>';}).join('');
    }
    let caption=g.querySelector('.projector-name');
    if(document.body.classList.contains('presenting')){if(!caption){caption=document.createElementNS('http://www.w3.org/2000/svg','text');caption.setAttribute('class','projector-name');g.append(caption);}caption.setAttribute('y',(catalog[c.type].height||90)/2+26);caption.setAttribute('text-anchor','middle');caption.setAttribute('transform','rotate('+(-c.rotation)+')');caption.textContent=title(c);}else caption?.remove();
   }
   $('linkageLayer').innerHTML=links.join('');
  }
- return {focusContact:id=>api.focus([id]),probe,record,reset,storeTrace,decorate,glossify,inspector,inspect,allowed:type=>!state().assignment||state().assignment.allowed.includes(type),fault:()=>state().exercise?.fault,languageSwitch,language:()=>lang,rich,openLabs:library};
+ return {description:type=>{const word=wordFor({type});return word?gloss()[word].definition:null;},focusContact:id=>api.focus([id]),probe,record,reset,storeTrace,decorate,glossify,inspector,inspect,allowed:type=>!state().assignment||state().assignment.allowed.includes(type),fault:()=>state().exercise?.fault,languageSwitch,language:()=>lang,rich,openLabs:library};
 }
 

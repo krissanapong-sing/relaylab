@@ -108,25 +108,31 @@
       "sim_buttonNC",
       "S2",
       100,
-      220
+      220,
+      {
+        "colorCode": "RD"
+      }
     ],
     [
       "sim_buttonNO",
       "S1",
       140,
-      480
+      480,
+      {
+        "colorCode": "GN"
+      }
     ],
     [
       "sim_switchNO",
       "S3",
       420,
-      350
+      360
     ],
     [
       "sim_contactNO",
       "KM1",
       420,
-      510
+      520
     ],
     [
       "sim_coil",
@@ -144,7 +150,7 @@
       "sim_sourceN",
       "N",
       300,
-      850
+      840
     ]
   ],
   "wires": [

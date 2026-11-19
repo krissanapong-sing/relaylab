@@ -97,7 +97,7 @@
       "sim_sourceN",
       "N",
       660,
-      550
+      560
     ],
     [
       "sim_overload1p",
@@ -108,32 +108,32 @@
     [
       "overloadChangeover",
       "F1",
-      450,
+      440,
       220
     ],
     [
       "sim_coil",
       "KM1",
-      350,
-      430
+      360,
+      440
     ],
     [
       "sim_lamp",
       "H1",
       600,
-      430
+      440
     ],
     [
       "sim_motor1ph",
       "M1",
       100,
-      430
+      440
     ],
     [
       "sim_contactor1p",
       "KM1",
       140,
-      330
+      320
     ]
   ],
   "wires": [
