@@ -40,3 +40,13 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline-color:#226
 .component-card[data-group="Building Wiring"]{--card-accent:#deaa36;--card-tint:#fff9e9}
 
 .example-locked .port,.example-locked .port-hit{display:none}.example-locked .component{cursor:default}.example-locked .sim-interactive{cursor:pointer}button:disabled{opacity:.4;cursor:not-allowed}
+
+.tablet-hint{display:none}
+@media screen and (any-pointer:coarse) and (min-width:601px) and (max-width:1440px){
+ .library-subhead .drag-hint{display:none}
+ .library-subhead .tablet-hint{display:inline}
+ #libraryToggle,#inspectorToggle,#focusToggle,#collapseLibrary,#collapseInspector,#categorySelect,#search{min-height:44px}
+ #collapseLibrary,#collapseInspector{min-width:44px}
+ #search,#categorySelect{font-size:16px}
+ .component-list{touch-action:pan-y}
+}
