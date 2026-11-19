@@ -1,0 +1,61 @@
+[data-group]{--tint:#F1EFE8;--edge:#B4B2A9;--ink:#444441}
+[data-group="Sources"]{--tint:#FCEBEB;--edge:#F09595;--ink:#791F1F}
+[data-group="Switches"]{--tint:#E6F1FB;--edge:#85B7EB;--ink:#0C447C}
+:is([data-group="Coils"],[data-group="Auxiliaries"]){--tint:#EEEDFE;--edge:#AFA9EC;--ink:#3C3489}
+[data-group="Contactors"]{--tint:#E1F5EE;--edge:#5DCAA5;--ink:#085041}
+[data-group="Protections"]{--tint:#FAEEDA;--edge:#EF9F27;--ink:#633806}
+:is([data-group="Loads"],[data-group="Building Wiring"]){--tint:#FBEAF0;--edge:#ED93B1;--ink:#72243E}
+[data-group="Motors"]{--tint:#EAF3DE;--edge:#97C459;--ink:#27500A}
+body{word-break:keep-all}
+#projectName{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#componentList{display:flex;flex-direction:column;min-height:80px}
+#categories{display:flex;flex-wrap:wrap;gap:5px;max-height:29%;overflow:auto;flex-shrink:0}
+#categories button,.component-list .component-card[data-group]{background:var(--tint);color:var(--ink);border:1px solid var(--edge)}
+#categories button{border-radius:20px;padding:5px 9px;min-height:32px}
+#categories [aria-pressed=true],#componentList .selected{box-shadow:inset 0 0 0 2px var(--ink)}
+#componentList .component-card{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:center;min-height:72px;padding:7px;gap:8px;text-align:start}
+#componentList .component-card svg{width:48px;height:54px;color:var(--ink)}
+#componentList .component-card span{max-width:none;text-align:start;line-height:1.4}
+.device-name{display:block;font-weight:650}
+.device-english{display:block;font-weight:400;margin-top:2px}
+#canvas .device-tint{fill:var(--tint);stroke:var(--edge);stroke-width:1;pointer-events:none;vector-effect:non-scaling-stroke}
+#canvas .component-tag,#canvas .native-terminal-label,#canvas .building-terminals text{fill:var(--ink);font-size:var(--label-size,14px)!important;paint-order:stroke fill;stroke:#fff;stroke-width:2px;stroke-linejoin:round}
+#canvas .component.coil-on .symbol{filter:drop-shadow(0 0 5px var(--edge))}
+#canvas .component.coil-on .device-tint{stroke:var(--ink);stroke-width:2}
+#canvas .component.actuated .symbol{transform:translateY(2px);color:var(--ink)}
+#canvas .component.actuated .device-tint{fill:var(--edge)}
+.motor-motion{pointer-events:none;transform-box:fill-box;transform-origin:center;animation:relay-spin 1.15s linear infinite}
+.motor-motion.reverse{animation-direction:reverse}
+@keyframes relay-spin{to{transform:rotate(360deg)}}
+body.paused .motor-motion{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){.motor-motion{animation:none}}
+.sim-strip{display:none;padding:5px 10px;color:#123f75;background:#e3edff;border-left:5px solid #3669ac;font-weight:650;flex:none}
+.simulation-active .sim-strip{display:block}
+.simulation-active #canvasWrap{outline:3px solid #3669ac;outline-offset:-3px}
+body .toolbar button.tool-tile,body .toolbar summary.tool-tile{display:inline-flex!important;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1.12;height:auto!important;min-height:52px!important;padding:4px 7px!important}
+body .toolbar button.tool-tile .tool-caption,body .toolbar summary.tool-tile .tool-caption{display:block!important;font-size:14px!important;line-height:1.2;color:inherit;white-space:nowrap}
+body .toolbar #boxSelectBtn.tool-tile span.tool-caption{display:block!important}
+.tool-glyph{display:block;font-size:18px;line-height:1}
+body .toolbar .run-controls #runBtn{background:#08785d;color:white}
+body .toolbar .run-controls #resetBtn{background:#a93444;color:white}
+body .panel-actions :is(#libraryToggle,#inspectorToggle,#focusToggle){background:#f5f8fc;border:1px solid #bdcad9;color:#284567}
+body .panel-actions :is(#libraryToggle,#inspectorToggle,#focusToggle).active{box-shadow:inset 0 0 0 1px #59718d}
+body .statusbar{flex-wrap:wrap;min-height:32px;height:auto;padding:3px 8px}
+body :is(button,summary,label,small,kbd,select,.component-card span,.statusbar,.statusbar span,.topbar small,.topbar span:not(.brand-light),.library-subhead,.library-subhead span,.library-footer,.field-note,.field label,.canvas-hint,.canvas-note,.panel-heading span,.modal-note,.eyebrow,.runtime-state,.example-badge,.sim-strip,.property-empty,.toast,.tip-icon,.simulation-log,.inspector-bottom p,.inspector-bottom .version,.no-results,.connection-bar,.placing-bar,.export-options small,.help-content p,.help-content li,.library-footer a,.terminal-potentials){font-size:14px!important}
+body .toolbar .more-menu-items button{text-align:start}
+body .indicator-colors{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+.indicator-colors button{display:flex;align-items:center;gap:4px;min-height:36px;border:1px solid #bdcad9;background:white;color:#25384a}
+.indicator-colors i{width:12px;height:12px;border-radius:50%;border:1px solid #777}
+.indicator-colors [aria-pressed=true]{outline:2px solid #456482}
+@media(min-width:900px){body .toolbar>.file-actions,body .toolbar>.edit-actions{display:flex}}
+@media(max-width:600px){body .toolbar{gap:3px}.topbar .brand small,.canvas-note{display:none}body .statusbar{gap:4px}.library-subhead span:last-child{display:none}}
+
+
+body .toolbar .tool-tile .tool-glyph,body .toolbar #boxSelectBtn.tool-tile .tool-glyph{display:block!important;font-size:18px!important;line-height:18px!important}
+body .tool-tile svg.tool-icon{width:18px;height:18px}
+body .topbar .mode-switch a,body .property-empty strong,body .inspector-bottom h3,body .example-card b,body .inspector-hero b,body .inspector-hero small,body .simulation-log p,body .notice,body #toast,body .field-note,body .png-download,body .placing-bar span,body .connection-bar span,body .fault-row p{font-size:14px!important}
+body .brand>span,body .brand .brand-light{font-size:22px!important}
+body .modal-actions .primary,body .png-download{background:#285783;color:white}
+body .free-badge i,body .library-footer>i,body .status-dot.running{background:#4372a5}
+body #toast{background:#25364a;color:white}
+@media(max-width:720px){body .toolbar .tool-tile .tool-glyph{display:block!important}}

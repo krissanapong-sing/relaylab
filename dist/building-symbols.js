@@ -6,7 +6,7 @@ export function buildingSymbol(c,{on=false,closed=false,frame=0,preview=false}={
  const text=(x,y,s)=>`<text x="${x}" y="${y}" text-anchor="middle" font-size="10">${s}</text>`;
  if(t==='oneWaySwitch')body=line(`M0 -40V-16 M0 16V40 M0 -16L${closed?0:18} 16`);
  if(t==='twoWaySwitch')body=line(`M0 -40V-16 M-20 40V16 M20 40V16 M0 -16L${closed?20:-20} 16`);
- if(t==='incandescentLamp')body=line('M0 -40V-22 M0 22V40')+`<circle r="22" fill="${on?'#ffe17b':'none'}" fill-opacity="${state===1?.35:1}"/>`+line('M-15 -15L15 15 M15 -15L-15 15');
+ if(t==='incandescentLamp')body=line('M0 -40V-22 M0 22V40')+`<circle r="22" fill="${on?escape(c.color||'#ffe17b'):'none'}" fill-opacity="${state===1?.35:1}"/>`+line('M-15 -15L15 15 M15 -15L-15 15');
  if(t==='fluorescentTube')body=`<rect x="-60" y="-25" width="120" height="50" rx="12" fill="${on?'#fff0a6':state===1?'#ffdfb5':'none'}"/>`+line('M-80 -20H-50V-12Q-34 0 -50 12V20H-80 M80 -20H50V-12Q34 0 50 12V20H80')+text(0,4,on?'LIGHT':state===1?'PREHEAT':'FL');
  if(t==='magneticBallast')body=line('M-40 0H-24 Q-18 -20 -12 0 Q-6 -20 0 0 Q6 -20 12 0 Q18 -20 24 0 H40 M-24 9H24 M-24 14H24');
  if(t==='glowStarter')body='<circle r="23"/>'+line(`M-40 0H-13 M13 0H40 M-13 0L${state===1?13:4} ${state===1?0:-12}`)+text(0,17,'ST');
@@ -27,7 +27,7 @@ export function buildingSymbol(c,{on=false,closed=false,frame=0,preview=false}={
   body+=xs.map((x,i)=>{const closed=!!(mask&(1<<i));return `<g data-cu-breaker="${i}" style="cursor:pointer"><title>Q${i+1} · ${closed?'ON':'OFF'}</title><rect x="${x-17}" y="-10" width="34" height="60" fill="transparent" stroke="none"/>${line(`M${x} -20V0 M${x} 30V80 M${x} 30L${x-(closed?0:10)} 0 M${x-3} -3L${x+3} 3 M${x+3} -3L${x-3} 3`)}<circle cx="${x}" cy="-20" r="2.6" fill="currentColor"/>${text(x-15,25,'Q'+(i+1))}</g>`;}).join('');
  }
  if(t==='energyMeter')body=box(-70,-40,140,75)+line('M-60 60V35 M-20 60V35 M20 60V35 M60 60V35')+text(0,-12,'kWh')+text(0,14,'WIRING');
- const labels=d.terminals.map(([x,y],i)=>t==='consumerUnit6'&&y===-80?text(x,-64,d.nodeLabels[i]):t==='consumerUnit6'&&x===-240?`<text x="-246" y="${y+3}" text-anchor="end" font-size="9">${d.nodeLabels[i]}</text>`:text(x+(x<0?-3:3),y+(y>=20?15:-7),d.nodeLabels[i])).join('');
+ const labels='<g class="building-terminals">'+d.terminals.map(([x,y],i)=>t==='consumerUnit6'&&y===-80?text(x,-64,d.nodeLabels[i]):t==='consumerUnit6'&&x===-240?`<text x="-246" y="${y+3}" text-anchor="end" font-size="9">${d.nodeLabels[i]}</text>`:text(x+(x<0?-3:3),y+(y>=20?15:-7),d.nodeLabels[i])).join('')+'</g>';
  const tag=preview?'':t==='consumerUnit6'?`<text class="component-tag" x="-140" y="-94" text-anchor="middle">${escape(c.tag)}</text>`:`<text class="component-tag" x="${-d.width/2-10}" y="0" text-anchor="middle" transform="rotate(-90 ${-d.width/2-10} 0)">${escape(c.tag)}</text>`;
  return `<g class="symbol building-symbol ${on?'energized':''}" style="color:${on?'#087f6c':'#263d37'}">${body}${labels}${tag}</g>`;
 }
