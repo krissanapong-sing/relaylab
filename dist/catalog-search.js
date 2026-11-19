@@ -1,24 +1,23 @@
-import './messages.js';
 // Thai search aliases preserve the original component names and symbols.
 const aliases=[
- [/fluorescent/, (globalThis.relayWord?.("model047"))],[/ballast/,(globalThis.relayWord?.("model048"))],[/starter/,(globalThis.relayWord?.("model049"))],[/socket/,(globalThis.relayWord?.("model050"))],[/one-way/,(globalThis.relayWord?.("model051"))],[/two-way/,(globalThis.relayWord?.("model052"))],[/photo switch/,(globalThis.relayWord?.("model053"))],[/dimmer/,(globalThis.relayWord?.("model054"))],[/consumer unit/,(globalThis.relayWord?.("model055"))],[/energy meter/,(globalThis.relayWord?.("model056"))],[/busbar/,(globalThis.relayWord?.("model057"))],
- [/light|lamp/, (globalThis.relayWord?.("model058"))],
- [/switch|button|isolator|roller|breaker|fuse switch/, (globalThis.relayWord?.("model059"))],
- [/button|emergency/, (globalThis.relayWord?.("model060"))],
- [/relay|coil|contactor|contact/, (globalThis.relayWord?.("model061"))],
- [/coil|solenoid/, (globalThis.relayWord?.("model062"))],
- [/contactor/, (globalThis.relayWord?.("model063"))],
- [/contact|contactor/, (globalThis.relayWord?.("model064"))],
- [/delay|timer|flasher|blink/, (globalThis.relayWord?.("model065"))],
- [/motor/, (globalThis.relayWord?.("model066"))],
- [/breaker|rcbo|rccb|isolator/, (globalThis.relayWord?.("model067"))],
- [/fuse/, (globalThis.relayWord?.("model068"))], [/overload/, (globalThis.relayWord?.("model069"))],
- [/battery/, (globalThis.relayWord?.("model070"))], [/source|power|battery|generator/, (globalThis.relayWord?.("model071"))],
- [/phase/, (globalThis.relayWord?.("model072"))], [/neutral|phase n/, (globalThis.relayWord?.("model073"))],
- [/ground|earth/, (globalThis.relayWord?.("model074"))], [/diode/, (globalThis.relayWord?.("model075"))],
- [/buzzer|bell|ring/, (globalThis.relayWord?.("model076"))], [/siren/, (globalThis.relayWord?.("model077"))],
- [/junction|connection/, (globalThis.relayWord?.("model078"))], [/generator/, (globalThis.relayWord?.("model079"))],
- [/sensor|roller/, (globalThis.relayWord?.("model080"))],
- [/text/, (globalThis.relayWord?.("model081"))], [/counter/, (globalThis.relayWord?.("model082"))], [/arrow/, (globalThis.relayWord?.("model083"))]
+ [/fluorescent/, 'ฟลูออเรสเซนต์ ฟลูออเรสเซน หลอดเรืองแสง'],[/ballast/,'บัลลาสต์ บัลลาส บัสลาสต์'],[/starter/,'สตาร์ตเตอร์ สตาร์ทเตอร์'],[/socket/,'เต้ารับ ปลั๊ก'],[/one-way/,'สวิตช์ทางเดียว'],[/two-way/,'สวิตช์สองทาง สวิตช์ 2 ทาง'],[/photo switch/,'สวิตช์แสงแดด กลางวัน กลางคืน'],[/dimmer/,'หรี่ไฟ หรี่แสง'],[/consumer unit/,'ตู้ไฟ ตู้คอนซูมเมอร์ เมน'],[/energy meter/,'มิเตอร์ กิโลวัตต์'],[/busbar/,'บัสบาร์'],
+ [/light|lamp/, 'หลอด หลอดไฟ ไฟแสดงสถานะ โคมไฟ'],
+ [/switch|button|isolator|roller|breaker|fuse switch/, 'สวิตช์ สวิทช์'],
+ [/button|emergency/, 'ปุ่ม ปุ่มกด ปุ่มฉุกเฉิน หยุดฉุกเฉิน'],
+ [/relay|coil|contactor|contact/, 'รีเลย์ รีเล'],
+ [/coil|solenoid/, 'คอยล์ ขดลวด โซลินอยด์'],
+ [/contactor/, 'คอนแทคเตอร์ แมกเนติก แมกเนติกคอนแทคเตอร์'],
+ [/contact|contactor/, 'หน้าสัมผัส คอนแทค'],
+ [/delay|timer|flasher|blink/, 'ไทเมอร์ หน่วงเวลา หน่วงเปิด หน่วงปิด กระพริบ'],
+ [/motor/, 'มอเตอร์ มอเตอร มอเตอร์ไฟฟ้า'],
+ [/breaker|rcbo|rccb|isolator/, 'เบรกเกอร์ เซอร์กิตเบรกเกอร์ ตัดไฟ'],
+ [/fuse/, 'ฟิวส์ ฟิวส'], [/overload/, 'โอเวอร์โหลด โอเวอร์โหลดรีเลย์'],
+ [/battery/, 'แบตเตอรี่ แบตเตอรี แบต'], [/source|power|battery|generator/, 'แหล่งจ่าย แหล่งจ่ายไฟ ไฟเลี้ยง'],
+ [/phase/, 'เฟส เฟสไฟฟ้า'], [/neutral|phase n/, 'นิวทรัล นิวตรอน สายนิวทรัล'],
+ [/ground|earth/, 'กราวด์ สายดิน กราวด'], [/diode/, 'ไดโอด'],
+ [/buzzer|bell|ring/, 'ออด กระดิ่ง กริ่ง'], [/siren/, 'ไซเรน สัญญาณเตือน'],
+ [/junction|connection/, 'จุดต่อ จุดจั๊ม จุดจัม'], [/generator/, 'เครื่องกำเนิด เครื่องกำเนิดไฟฟ้า'],
+ [/sensor|roller/, 'เซนเซอร์ ลิมิตสวิตช์ ลูกกลิ้ง แรงดัน ระดับ การไหล อุณหภูมิ'],
+ [/text/, 'ข้อความ ตัวหนังสือ'], [/counter/, 'เคาน์เตอร์ ตัวนับ'], [/arrow/, 'ลูกศร']
 ];
 export function matchesCatalogSearch(d,query){const q=query.trim().toLocaleLowerCase();if(!q)return true;const base=[d.name,d.englishName,d.type,d.refName,d.prefix,d.group].filter(Boolean).join(' ').toLocaleLowerCase();const words=aliases.filter(([re])=>re.test(base)).map(([,terms])=>terms).join(' ');return (base+' '+words).includes(q);}
