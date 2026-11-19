@@ -22,3 +22,7 @@ body .statusbar #saveStatus{display:inline}
 @media(max-width:720px){body .toolbar>.run-controls{order:-1}body .toolbar>.modes{margin:0}body .toolbar .run-controls select,body .toolbar #stepBtn{display:none}body .toolbar .modes,body .toolbar .history-actions{pointer-events:auto}body .topbar .mode-switch{display:none}body .topbar .project-title{display:flex}body .toolbar .more-menu summary span{display:inline;font-size:13px}body .statusbar #timeLabel{margin-left:0}}
 .student-fields{display:grid;gap:8px}.student-fields label{display:grid;gap:4px}.student-fields input{font:inherit;padding:8px;border:1px solid #abbfc9;border-radius:6px}
 
+
+.simulation-active .component.sim-interactive>.hit-area{pointer-events:all}
+
+#quickActions.docked{position:static;flex-shrink:0}.canvas-top:has(#quickActions.docked:not([hidden])){flex-wrap:wrap;height:auto}

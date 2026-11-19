@@ -1,5 +1,5 @@
-import {nearestSegment,simplifyRoute} from './wire-routing.js?v=wire-grid-20261028';
-import {wireRoute} from './wire-routing.js?v=wire-grid-20261028';
+import {nearestSegment,simplifyRoute} from './wire-routing.js?v=route-38';
+import {wireRoute} from './wire-routing.js?v=route-38';
 import {component} from './catalog.js?v=cu-frame-20261111';
 
 // Distances are measured in screen pixels so touch targets survive zooming.
