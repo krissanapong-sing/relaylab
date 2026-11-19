@@ -10,15 +10,13 @@ export const currentLanguage=()=>browser&&localStorage.getItem('relaylab.languag
 globalThis.relayWord=(key,lang=currentLanguage())=>dictionaries[lang].ui[key]??key;
 globalThis.studyText=key=>dictionaries[currentLanguage()].study[key]??key;
 export function localizeExisting(value){const l=currentLanguage();for(const [key,text] of Object.entries(dictionaries[l==='en'?'th':'en'].ui))if(text===value)return dictionaries[l].ui[key];return value;}
-const token=/\{\{(ui\d+)\}\}/g;
 const bindings=[];
-function translateTemplate(s){return s.replace(token,(_,key)=>globalThis.relayWord(key));}
 function hydrate(){
- const walker=document.createTreeWalker(document.documentElement,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT);
- while(walker.nextNode()){
-  const n=walker.currentNode;
-  if(n.nodeType===3){const s=n.nodeValue;if(s.includes('{{ui'))bindings.push(()=>n.nodeValue=translateTemplate(s));}
-  else for(const a of [...n.attributes])if(a.value.includes('{{ui')){const {name,value}=a;bindings.push(()=>n.setAttribute(name,translateTemplate(value)));}
+ for(const n of document.querySelectorAll('*')){
+  for(const a of n.attributes){
+   if(a.name==='data-i18n')bindings.push(()=>n.textContent=globalThis.relayWord(a.value));
+   else if(a.name.startsWith('data-i18n-'))bindings.push(()=>n.setAttribute(a.name.slice(10),globalThis.relayWord(a.value)));
+  }
  }
  for(const apply of bindings)apply();
  document.documentElement.lang=currentLanguage();

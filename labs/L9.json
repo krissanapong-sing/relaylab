@@ -101,13 +101,19 @@
       "sim_buttonNC",
       "S2",
       80,
-      240
+      240,
+      {
+        "colorCode": "RD"
+      }
     ],
     [
       "sim_buttonNO",
       "S1",
       160,
-      380
+      380,
+      {
+        "colorCode": "GN"
+      }
     ],
     [
       "sim_contactNO",
@@ -131,7 +137,10 @@
       "sim_buttonNO",
       "S3",
       600,
-      380
+      380,
+      {
+        "colorCode": "GN"
+      }
     ],
     [
       "sim_contactNO",
@@ -155,7 +164,7 @@
       "sim_sourceN",
       "N",
       400,
-      850
+      840
     ],
     [
       "sim_contactor3p",

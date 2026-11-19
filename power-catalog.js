@@ -19,7 +19,7 @@ export function addPowerDevices(catalog){
  // Keep changeover common above its two throws and keep the supply pair at the left.
  for(const type of ['timerDIN','interface2CO','ptcRelay']){
   const d=catalog[type],dual=type==='interface2CO';
-  d.terminals=dual?[[-80,-40],[-80,40],[-15,-40],[-35,40],[5,40],[65,-40],[45,40],[85,40]]:[[-40,-40],[-40,40],[20,-40],[0,40],[40,40]];
+  d.terminals=dual?[[-80,-40],[-80,40],[-20,-40],[-40,40],[0,40],[60,-40],[40,40],[80,40]]:[[-40,-40],[-40,40],[20,-40],[0,40],[40,40]];
   d.width=dual?200:120;
  }
  for(let n=1;n<=16;n++){const type='strip'+n;unit(type,'Terminal strip · '+n,'Others','X',Array.from({length:n*2},(_,i)=>String(1+(i>>1))),'X');catalog[type].listed=n===4;}
