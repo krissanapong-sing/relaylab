@@ -15,7 +15,7 @@ import {powerControls} from './power-controls.js';
 import {catalog,groups,component,terminals,interactive,coilTypes,kind,listedCatalog,upgradeDocument,referenceSymbols} from './catalog.js?v=cu-frame-20261111';
 import {nearestPort,nearestWire,overlappingWires,insertWireJunction} from './editor-geometry.js?v=route-38';
 import {initialRuntime,step,validateDocument} from './engine.js?v=academy-1';
-import {symbol,icon,escapeHTML as esc} from './symbols.js?v=classroom-39';
+import {symbol,icon,escapeHTML as esc} from './symbols.js?v=motor-pe-43';
 import {example,examples} from './examples.js?v=dimmer-fix-20261109';
 import {wireRoute,routePath,dragSegment,dragBend,nearestSegment,addDogleg,snapToGrid} from './wire-routing.js?v=route-38';
 const $=id=>document.getElementById(id),svg=$('canvas'),wrap=$('canvasWrap');
