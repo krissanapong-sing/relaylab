@@ -1,0 +1,298 @@
+{
+  "id": "L3",
+  "title": "Jog (Inching) vs Run",
+  "vocabulary": [
+    "jog",
+    "selector switch",
+    "pushbutton",
+    "self-holding",
+    "auxiliary contact",
+    "coil"
+  ],
+  "objectives": {
+    "th": [
+      "เปรียบเทียบการ jog ที่ต้องกดค้างกับการ run ที่มี self-holding",
+      "ใช้ selector switch เปิดหรือปิดเฉพาะทาง holding โดยไม่ข้าม Stop"
+    ],
+    "en": [
+      "Compare hold-to-run jogging with maintained running.",
+      "Use a selector switch to enable only the holding path while keeping Stop effective."
+    ]
+  },
+  "sequence": [
+    {
+      "tag": "S3",
+      "text": {
+        "th": "ปล่อย selector switch S3 ไว้ที่ Jog (OFF) ทาง holding จะเปิดอยู่",
+        "en": "Set selector S3 to Jog (OFF) to open the holding path."
+      }
+    },
+    {
+      "tag": "S1",
+      "text": {
+        "th": "กด Start S1 ทำให้ KM1 ทำงานเฉพาะช่วงกด ปล่อยแล้ว coil ดับ",
+        "en": "Press Start S1. KM1 operates only while S1 is held, then drops out."
+      }
+    },
+    {
+      "tag": "S3",
+      "text": {
+        "th": "เลือก Run (ON) ด้วย S3 จากนั้นกดและปล่อย S1 ทาง auxiliary contact รักษา KM1 ไว้",
+        "en": "Select Run (ON) with S3, then press and release S1. The auxiliary path holds KM1."
+      }
+    },
+    {
+      "tag": "S2",
+      "text": {
+        "th": "กด Stop S2 เพื่อเปิดวงจรร่วมของทั้งสองโหมด",
+        "en": "Press Stop S2 to open the shared supply path in either mode."
+      }
+    }
+  ],
+  "task": {
+    "th": "สร้างวงจรสองโหมด ใช้ S3 อนุญาตเฉพาะทาง self-holding ใน Run เมื่อเลือก Jog การปล่อย S1 ต้องทำให้ pilot light H1 ดับ",
+    "en": "Build a two-mode circuit. S3 enables self-holding only in Run. In Jog, releasing S1 must turn pilot light H1 off."
+  },
+  "questions": [
+    {
+      "prompt": "What defines jogging in this circuit?",
+      "choices": [
+        "Starting after a delay",
+        "Output stays on only while Start is pressed",
+        "Reversing the motor"
+      ],
+      "answer": 1,
+      "why": {
+        "th": "Jog ใช้คำสั่งช่วงสั้นตามเวลาที่กด pushbutton",
+        "en": "Jog follows the duration of a momentary pushbutton command."
+      }
+    },
+    {
+      "prompt": "Which branch should the mode selector enable in Run?",
+      "choices": [
+        "The Stop bypass",
+        "The neutral return only",
+        "The auxiliary holding path"
+      ],
+      "answer": 2,
+      "why": {
+        "th": "selector อนุญาตทาง holding แต่ Stop ยังคุมวงจรร่วม",
+        "en": "The selector enables the holding path while Stop still controls the common feed."
+      }
+    },
+    {
+      "prompt": "With Start released, what happens when a running circuit is switched to Jog?",
+      "choices": [
+        "KM1 drops out",
+        "KM1 pulses twice",
+        "KM1 accelerates"
+      ],
+      "answer": 0,
+      "why": {
+        "th": "การเปลี่ยนเป็น Jog เปิดทาง holding ซึ่งเป็นทางจ่ายไฟที่เหลืออยู่",
+        "en": "Switching to Jog opens the only remaining holding path."
+      }
+    }
+  ],
+  "components": [
+    [
+      "sim_sourceL1",
+      "L1",
+      100,
+      80,
+      {
+        "rotation": 180
+      }
+    ],
+    [
+      "sim_buttonNC",
+      "S2",
+      100,
+      220
+    ],
+    [
+      "sim_buttonNO",
+      "S1",
+      140,
+      480
+    ],
+    [
+      "sim_switchNO",
+      "S3",
+      420,
+      350
+    ],
+    [
+      "sim_contactNO",
+      "KM1",
+      420,
+      510
+    ],
+    [
+      "sim_coil",
+      "KM1",
+      200,
+      700
+    ],
+    [
+      "sim_lamp",
+      "H1",
+      460,
+      700
+    ],
+    [
+      "sim_sourceN",
+      "N",
+      300,
+      850
+    ]
+  ],
+  "wires": [
+    [
+      0,
+      0,
+      1,
+      0
+    ],
+    [
+      1,
+      1,
+      2,
+      0
+    ],
+    [
+      1,
+      1,
+      3,
+      0
+    ],
+    [
+      3,
+      1,
+      4,
+      0
+    ],
+    [
+      2,
+      1,
+      4,
+      1
+    ],
+    [
+      2,
+      1,
+      5,
+      0
+    ],
+    [
+      2,
+      1,
+      6,
+      0
+    ],
+    [
+      7,
+      0,
+      5,
+      1
+    ],
+    [
+      7,
+      0,
+      6,
+      1
+    ]
+  ],
+  "steps": [
+    {
+      "input": null,
+      "value": 0,
+      "seconds": 0,
+      "expect": {
+        "H1": false
+      }
+    },
+    {
+      "input": "S1",
+      "value": 1,
+      "seconds": 0,
+      "expect": {
+        "KM1": true,
+        "H1": true
+      }
+    },
+    {
+      "input": "S1",
+      "value": 0,
+      "seconds": 0,
+      "expect": {
+        "KM1": false,
+        "H1": false
+      }
+    },
+    {
+      "input": "S3",
+      "value": 1,
+      "seconds": 0,
+      "expect": {
+        "KM1": false
+      }
+    },
+    {
+      "input": "S1",
+      "value": 1,
+      "seconds": 0,
+      "expect": {
+        "KM1": true
+      }
+    },
+    {
+      "input": "S1",
+      "value": 0,
+      "seconds": 0,
+      "expect": {
+        "H1": true
+      }
+    },
+    {
+      "input": "S3",
+      "value": 0,
+      "seconds": 0,
+      "expect": {
+        "KM1": false
+      }
+    },
+    {
+      "input": "S3",
+      "value": 1,
+      "seconds": 0,
+      "expect": {
+        "KM1": false
+      }
+    },
+    {
+      "input": "S1",
+      "value": 1,
+      "seconds": 0,
+      "expect": {
+        "KM1": true
+      }
+    },
+    {
+      "input": "S1",
+      "value": 0,
+      "seconds": 0,
+      "expect": {
+        "KM1": true
+      }
+    },
+    {
+      "input": "S2",
+      "value": 1,
+      "seconds": 0,
+      "expect": {
+        "KM1": false
+      }
+    }
+  ]
+}

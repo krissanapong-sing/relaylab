@@ -1,3 +1,4 @@
+import './messages.js';
 const key=(c,i)=>c.id+':'+i;
 export function buildingEdges(c,rt,edge){
  const v=Number(rt.manual[c.id]??c.initial??0);
@@ -22,15 +23,15 @@ export function solveBuilding(doc,rt,{adj,potentials,reach,powered,frames,timedD
  for(const c of [...starters,...ballasts]){powered[c.id]=false;frames[c.id]=0;}
  for(const c of doc.components){
  const v=Number(rt.manual[c.id]??c.initial??0);
- if(c.type==='consumerUnit6'){frames[c.id]=v;states[c.id]=(v&64?'MAIN ON · ':'MAIN OFF · ตัดทั้งตู้ · ')+'เบรกเกอร์ย่อยเปิดใช้งาน '+Array.from({length:6},(_,i)=>!!(v&(1<<i))).filter(Boolean).length+'/6 · แตะ Q1–Q6 เพื่อสลับ';}
- if(c.type==='dimmerSwitch'){powered[c.id]=v>0&&phase(at(c,0));frames[c.id]=v;states[c.id]=['ปิด','หรี่แสง · ระดับสาธิต','สว่างเต็ม · ระดับสาธิต'][v]||'ปิด';}
- if(c.type==='photoSwitch'){powered[c.id]=!!v&&phase(at(c,0))&&at(c,1)==='N';frames[c.id]=v;states[c.id]=(v?'กลางคืน':'กลางวัน')+(phase(at(c,0))&&at(c,1)==='N'?' · มีไฟเลี้ยง':' · ต้องต่อ L และ N');}
- if(c.type==='socketOutlet'){powered[c.id]=phase(at(c,0))&&at(c,1)==='N';states[c.id]=powered[c.id]?(at(c,2)==='PE'?'L / N / PE ต่อครบ':'มีไฟ L–N · ยังไม่ได้ต่อ PE'):ln(at(c,0),at(c,1))?'สลับขั้ว L / N · ตรวจการต่อสาย':'ยังไม่มี L–N ที่ถูกต้อง';if(at(c,2)&&at(c,2)!=='PE')states[c.id]+=' · ขั้ว PE ต่อผิด';}
+ if(c.type==='consumerUnit6'){frames[c.id]=v;states[c.id]=(v&64?'MAIN ON · ':(globalThis.relayWord?.("model023")+" "))+(globalThis.relayWord?.("model024")+" ")+Array.from({length:6},(_,i)=>!!(v&(1<<i))).filter(Boolean).length+(globalThis.relayWord?.("model025"));}
+ if(c.type==='dimmerSwitch'){powered[c.id]=v>0&&phase(at(c,0));frames[c.id]=v;states[c.id]=[(globalThis.relayWord?.("model026")),(globalThis.relayWord?.("model027")),(globalThis.relayWord?.("model028"))][v]||(globalThis.relayWord?.("model026"));}
+ if(c.type==='photoSwitch'){powered[c.id]=!!v&&phase(at(c,0))&&at(c,1)==='N';frames[c.id]=v;states[c.id]=(v?(globalThis.relayWord?.("model029")):(globalThis.relayWord?.("model030")))+(phase(at(c,0))&&at(c,1)==='N'?(" "+globalThis.relayWord?.("model031")):(" "+globalThis.relayWord?.("model032")));}
+ if(c.type==='socketOutlet'){powered[c.id]=phase(at(c,0))&&at(c,1)==='N';states[c.id]=powered[c.id]?(at(c,2)==='PE'?(globalThis.relayWord?.("model033")):(globalThis.relayWord?.("model034"))):ln(at(c,0),at(c,1))?(globalThis.relayWord?.("model035")):(globalThis.relayWord?.("model036"));if(at(c,2)&&at(c,2)!=='PE')states[c.id]+=(" "+globalThis.relayWord?.("model037"));}
  if(c.type==='incandescentLamp'){
  powered[c.id]=ln(at(c,0),at(c,1));frames[c.id]=powered[c.id]?2:0;
  if(powered[c.id]&&[0,1].some(i=>phase(at(c,i))&&!fullFeed.has(key(c,i))))frames[c.id]=1;
  }
- if(c.type==='energyMeter')states[c.id]='ฝึกการต่อ L-IN/L-OUT และ N-IN/N-OUT · ยังไม่คำนวณ kWh';
+ if(c.type==='energyMeter')states[c.id]=(globalThis.relayWord?.("model038"));
  if(c.type!=='fluorescentTube')continue;
  let match=null;
  for(const [a,b] of [[0,2],[0,3],[1,2],[1,3],[2,0],[2,1],[3,0],[3,1]]){
@@ -46,12 +47,12 @@ export function solveBuilding(doc,rt,{adj,potentials,reach,powered,frames,timedD
  if(st&&!reach(key(c,spareA),key(c,spareB)))match={bal,st};
  }
  }
- if(!match){powered[c.id]=false;frames[c.id]=0;timedDevices[c.id]={input:false};states[c.id]='ดับ · ตรวจ L/N, บัลลาสต์อนุกรม และสตาร์ตเตอร์ที่ไส้หลอดคนละด้าน';continue;}
+ if(!match){powered[c.id]=false;frames[c.id]=0;timedDevices[c.id]={input:false};states[c.id]=(globalThis.relayWord?.("model039"));continue;}
  const previous=rt.devices[c.id]||{},since=previous.input?previous.since:rt.time,lit=rt.time-since>=1.2-1e-8;
  timedDevices[c.id]={input:true,since,output:lit};powered[c.id]=lit;frames[c.id]=lit?2:1;
  powered[match.bal.id]=true;powered[match.st.id]=!lit;frames[match.st.id]=lit?0:1;
- states[c.id]=lit?'ติดสว่าง · สตาร์ตเตอร์เปิด':'กำลังอุ่นไส้หลอด · ระยะสาธิต 1.2 วินาที';
- states[match.st.id]=lit?'เปิดหน้าสัมผัสหลังจุดหลอด':'อุ่นไส้หลอด';
+ states[c.id]=lit?(globalThis.relayWord?.("model040")):(globalThis.relayWord?.("model041"));
+ states[match.st.id]=lit?(globalThis.relayWord?.("model042")):(globalThis.relayWord?.("model043"));
  }
  return states;
 }

@@ -1,0 +1,331 @@
+{
+  "id": "L5",
+  "title": "On-Delay / Off-Delay Timers",
+  "vocabulary": [
+    "on-delay timer",
+    "off-delay timer",
+    "coil",
+    "pilot light",
+    "energize",
+    "de-energize"
+  ],
+  "objectives": {
+    "th": [
+      "แยกเวลาที่ coil ได้ไฟออกจากเวลาที่ timed contact เปลี่ยนสถานะ",
+      "เปรียบเทียบขอบขาขึ้นของ on-delay กับขอบขาลงของ off-delay ที่ตั้งไว้ 2 s"
+    ],
+    "en": [
+      "Distinguish coil energization from a timed contact's transition.",
+      "Compare a two-second on-delay at the rising edge with a two-second off-delay at the falling edge."
+    ]
+  },
+  "sequence": [
+    {
+      "tag": "S1",
+      "text": {
+        "th": "เปิด S1 เพื่อจ่ายไฟให้ timer KT1 และ KT2 พร้อมกัน",
+        "en": "Close S1 to energize timers KT1 and KT2 together."
+      }
+    },
+    {
+      "tag": "H2",
+      "text": {
+        "th": "H2 ติดทันทีจาก off-delay output ส่วน H1 ยังรอ KT1 ครบ 2 s",
+        "en": "H2 turns on immediately through the off-delay output while H1 waits for KT1's two-second interval."
+      }
+    },
+    {
+      "tag": "H1",
+      "text": {
+        "th": "เมื่อครบเวลา H1 ติด เปิดวงจร S1 แล้วสังเกต H1 ดับทันที",
+        "en": "H1 turns on at timeout. Open S1 and observe H1 turn off immediately."
+      }
+    },
+    {
+      "tag": "KT2",
+      "text": {
+        "th": "แม้ input ของ KT2 ดับ timed contact ยังจ่าย H2 ต่ออีก 2 s จึงเปิด",
+        "en": "After KT2 loses its input, its timed contact keeps H2 on for another two seconds before opening."
+      }
+    }
+  ],
+  "task": {
+    "th": "ให้ S1 คุม timer สองตัวขนานกัน ตั้ง KT1 เป็น On-Delay และ KT2 เป็น Off-Delay อย่างละ 2 s ใช้หน้าสัมผัสตาม tag ของแต่ละ timer จ่าย H1 และ H2 จากไฟที่ไม่ผ่าน S1",
+    "en": "Use S1 to drive two timer inputs in parallel. Set KT1 to On-Delay and KT2 to Off-Delay, each at 2 s. Feed H1 and H2 through their matching contacts from the unswitched supply."
+  },
+  "questions": [
+    {
+      "prompt": "Which signal should rise immediately when S1 closes?",
+      "choices": [
+        "H1 only",
+        "Neither light",
+        "H2"
+      ],
+      "answer": 2,
+      "why": {
+        "th": "off-delay หน่วงการดับ ส่วนการติดตาม input ทันที",
+        "en": "The off-delay delays turn-off and follows turn-on immediately."
+      }
+    },
+    {
+      "prompt": "Why feed the lamps from the unswitched supply?",
+      "choices": [
+        "To preserve H2 power during the off-delay",
+        "To bypass both timer contacts",
+        "To shorten KT1 delay"
+      ],
+      "answer": 0,
+      "why": {
+        "th": "เมื่อปล่อย S1 วงจรหลอด H2 ยังต้องมีไฟให้หน้าสัมผัสหน่วงเวลาส่งผ่าน",
+        "en": "After S1 opens, H2 still needs a supply for the delayed contact to switch."
+      }
+    },
+    {
+      "prompt": "S1 is opened after one second. What should H1 do?",
+      "choices": [
+        "Flash once",
+        "Remain off",
+        "Stay on for two seconds"
+      ],
+      "answer": 1,
+      "why": {
+        "th": "เวลา energize สั้นกว่า preset ของ KT1 จึงยังไม่ครบเงื่อนไข",
+        "en": "KT1 loses its input before reaching its preset."
+      }
+    }
+  ],
+  "components": [
+    [
+      "sim_sourceL1",
+      "L1",
+      100,
+      80,
+      {
+        "rotation": 180
+      }
+    ],
+    [
+      "sim_switchNO",
+      "S1",
+      160,
+      240
+    ],
+    [
+      "sim_coilDelayOn",
+      "KT1",
+      120,
+      500,
+      {
+        "delay": 2
+      }
+    ],
+    [
+      "sim_coilDelayOff",
+      "KT2",
+      340,
+      500,
+      {
+        "delay": 2
+      }
+    ],
+    [
+      "sim_contactNO",
+      "KT1",
+      560,
+      240
+    ],
+    [
+      "sim_contactNO",
+      "KT2",
+      780,
+      240
+    ],
+    [
+      "sim_lamp",
+      "H1",
+      560,
+      500
+    ],
+    [
+      "sim_lamp",
+      "H2",
+      780,
+      500
+    ],
+    [
+      "sim_sourceN",
+      "N",
+      400,
+      680
+    ]
+  ],
+  "wires": [
+    [
+      0,
+      0,
+      1,
+      0
+    ],
+    [
+      0,
+      0,
+      4,
+      0
+    ],
+    [
+      0,
+      0,
+      5,
+      0
+    ],
+    [
+      1,
+      1,
+      2,
+      0
+    ],
+    [
+      1,
+      1,
+      3,
+      0
+    ],
+    [
+      4,
+      1,
+      6,
+      0
+    ],
+    [
+      5,
+      1,
+      7,
+      0
+    ],
+    [
+      8,
+      0,
+      2,
+      1
+    ],
+    [
+      8,
+      0,
+      3,
+      1
+    ],
+    [
+      8,
+      0,
+      6,
+      1
+    ],
+    [
+      8,
+      0,
+      7,
+      1
+    ]
+  ],
+  "steps": [
+    {
+      "input": null,
+      "value": 0,
+      "seconds": 0,
+      "expect": {
+        "H1": false,
+        "H2": false
+      }
+    },
+    {
+      "input": "S1",
+      "value": 1,
+      "seconds": 0,
+      "expect": {
+        "H1": false,
+        "H2": true
+      }
+    },
+    {
+      "input": null,
+      "value": 0,
+      "seconds": 1,
+      "expect": {
+        "H1": false,
+        "H2": true
+      }
+    },
+    {
+      "input": "S1",
+      "value": 0,
+      "seconds": 0,
+      "expect": {
+        "H1": false,
+        "H2": true
+      }
+    },
+    {
+      "input": null,
+      "value": 0,
+      "seconds": 2.1,
+      "expect": {
+        "H1": false,
+        "H2": false
+      }
+    },
+    {
+      "input": "S1",
+      "value": 1,
+      "seconds": 0,
+      "expect": {
+        "H1": false,
+        "H2": true
+      }
+    },
+    {
+      "input": null,
+      "value": 0,
+      "seconds": 1.9,
+      "expect": {
+        "H1": false,
+        "H2": true
+      }
+    },
+    {
+      "input": null,
+      "value": 0,
+      "seconds": 0.2,
+      "expect": {
+        "H1": true,
+        "H2": true
+      }
+    },
+    {
+      "input": "S1",
+      "value": 0,
+      "seconds": 0,
+      "expect": {
+        "H1": false,
+        "H2": true
+      }
+    },
+    {
+      "input": null,
+      "value": 0,
+      "seconds": 1.9,
+      "expect": {
+        "H1": false,
+        "H2": true
+      }
+    },
+    {
+      "input": null,
+      "value": 0,
+      "seconds": 0.2,
+      "expect": {
+        "H1": false,
+        "H2": false
+      }
+    }
+  ]
+}
