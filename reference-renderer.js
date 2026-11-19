@@ -19,7 +19,8 @@ export function referenceSymbol(c,{frame=0,preview=false,on=false,variant=0}={})
  let body='',caption='',w=Math.max(20,d.width/2-10);
  const actuator=['button','switch'].includes(t)&&d.group==='Switches';
  const tagX=actuator?Math.min(...points.map(p=>p[0]))-42:points.some(([x,y])=>x<=-d.width/2&&Math.abs(y)<20)?-d.width/2+8:-w-8;
- const leads=(radius=17)=>points.map(([x,y],i)=>labels[i]==='PE'?line(x,y,x-9,y)+path('M'+(x-9)+' -5v10'):line(x,y,Math.abs(x)>radius?Math.sign(x)*radius:x,Math.sign(y)*radius)).join('');
+ const caseEarth=d.group==='Motors'?labels.indexOf('PE'):-1;
+ const leads=(radius=17)=>points.map(([x,y],i)=>i===caseEarth?'':labels[i]==='PE'?line(x,y,x-9,y)+path('M'+(x-9)+' -5v10'):line(x,y,Math.abs(x)>radius?Math.sign(x)*radius:x,Math.sign(y)*radius)).join('');
  const pair=(i,j,made)=>{const [x,y]=points[i],[u,v]=points[j],sx=x,sy=y*.24,ex=u,ey=v*.24;return line(x,y,sx,sy)+line(u,v,ex,ey)+line(sx,sy,ex+(made?0:10),ey-(made?0:4));};
  if(n==='overloadChangeover'){body=pair(0,1,!closed)+pair(2,3,closed)+'<path stroke-dasharray="3 3" d="M-19 0h38"/>';}
  else if(/^strip\d+$/.test(n)){for(let i=0;i<points.length;i+=2){const [x]=points[i];body+=pair(i,i+1,true)+circle(x,0,5)+line(x-3,3,x+3,-3);}}
@@ -55,6 +56,11 @@ export function referenceSymbol(c,{frame=0,preview=false,on=false,variant=0}={})
  }else if(t==='coil'){body=leads(12)+path('M-18 -12h36v24h-36z');if(r.info.timerType)body+=path('M4 -12v24')+path(({delayOn:'M6 5v-8h9',delayOff:'M6 -4h6v9h4',flash:'M6 5v-8h4v8h4v-8'})[r.info.timerType]||'M6 5l10 -10');if(on&&!preview)body+=print(25,4,'ON','tiny');}
  else if(['motor3ph','motorDc','motorSCL4','revMotor','fieldMotor','generator'].includes(t)){
   body=leads(18)+circle(0,0,20)+print(0,3,t==='generator'?'G':'M','symbol-letter')+print(0,15,t==='motorDc'||t==='fieldMotor'?'⎓':t==='motor3ph'&&r.info.motorType!=='singleMotor'?'3~':'1~','tiny');
+  if(caseEarth>=0){
+   const [x,y]=points[caseEarth],length=Math.hypot(x,y);
+   const lead=line(20*x/length,20*y/length,x,y);
+   body+='<g class="motor-pe" color="#24643d" stroke="currentColor" font-size="10" font-weight="700">'+lead+circle(x,y,3.5)+print(x-10,y-7,'PE','motor-pe-label')+'</g>';
+  }
   if(frame>0&&frame<5){const ccw=t==='motorDc'||t==='fieldMotor'?frame===1:[2,4].includes(frame);caption='<g transform="rotate('+(-Number(c.rotation||0))+')">'+print(w+15,18,ccw?'↺ CCW':'↻ CW','motor-direction-label')+'</g>';body+='<g class="motor-arrow">'+path(ccw?'M-13 -18l-6 0 1 -6':'M13 -18h6l-1 -6')+'</g>';}
  }else if(t==='load'&&n.startsWith('lamp'))body=leads(14)+circle(0,0,14,on||frame?pen:'white')+path('M-10 -10L10 10M10 -10L-10 10');
  else if(['pnp','npn','photoSensor'].includes(n)){
@@ -64,7 +70,7 @@ export function referenceSymbol(c,{frame=0,preview=false,on=false,variant=0}={})
  }
  else if(t==='diode')body=leads(10)+path('M-9 -9h18L0 7zM-10 8h20');
  else {body=leads(14)+path('M-'+w+' -14H'+w+'v28H-'+w+'z')+print(0,5,d.mark||({powerSupply:'~ / ⎓',powerSupply2:'~ / ⎓',load:'♪'})[t]||d.prefix,'tiny');}
- if(!preview){body+=points.map(([x,y],i)=>labels[i]&&t!=='source'?print(x+(y?15:-10),y+(y<0?12:-5),(/^strip\d+$/.test(c.type)?c.tag+':':'')+labels[i]):'').join('');if(!['text','source','junction'].includes(t))body+='<g transform="rotate(-90 '+tagX+' 0)">'+print(tagX,0,c.tag,'component-tag')+'</g>';}
+ if(!preview){body+=points.map(([x,y],i)=>labels[i]&&i!==caseEarth&&t!=='source'?print(x+(y?15:-10),y+(y<0?12:-5),(/^strip\d+$/.test(c.type)?c.tag+':':'')+labels[i]):'').join('');if(!['text','source','junction'].includes(t))body+='<g transform="rotate(-90 '+tagX+' 0)">'+print(tagX,0,c.tag,'component-tag')+'</g>';}
  if(t==='button'||n?.startsWith('lamp'))body+=print(12,d.height/2+15,code,'tiny');
  return '<g class="symbol native-symbol original-symbol" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">'+body+caption+'</g>';
 }
