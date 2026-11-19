@@ -1,12 +1,11 @@
-import './messages.js';
 export const buildingExamples=[
- ['homeOneWay','B1','One-way lighting',(globalThis.relayWord?.("model208"))],
- ['homeTwoWay','B2','Two-way lighting',(globalThis.relayWord?.("model209"))],
- ['homeSocket','B3','Socket outlet + PE',(globalThis.relayWord?.("model210"))],
- ['homePhoto','B4','Photo switch',(globalThis.relayWord?.("model211"))],
- ['homeFluorescent','B5','Fluorescent lamp',(globalThis.relayWord?.("model212"))],
- ['homeBoard','B6','House distribution',(globalThis.relayWord?.("model213"))],
- ['homeDimmer','B7','Dimmer + incandescent',(globalThis.relayWord?.("model214"))]
+ ['homeOneWay','B1','One-way lighting','บท 2, 3 · ใบงาน 3–4 · สวิตช์ทางเดียว'],
+ ['homeTwoWay','B2','Two-way lighting','บท 3, 6 · ใบงาน 5–6, 12 · สวิตช์สองทาง'],
+ ['homeSocket','B3','Socket outlet + PE','บท 6 · ใบงาน 8, 12 · เต้ารับและสายดิน'],
+ ['homePhoto','B4','Photo switch','บท 3, 6 · ใบงาน 7, 13 · กลางวัน/กลางคืน'],
+ ['homeFluorescent','B5','Fluorescent lamp','บท 6 · ใบงาน 11 · หลอด 4 ขั้ว + บัลลาสต์ + สตาร์ตเตอร์'],
+ ['homeBoard','B6','House distribution','บท 6, 8 · ใบงาน 14 · แยกวงจรแสงสว่างและเต้ารับ'],
+ ['homeDimmer','B7','Dimmer + incandescent','บท 3 · สาธิต OFF / DIM / FULL']
 ];
 export function buildingExample(kind,builder){
  const entry=buildingExamples.find(e=>e[0]===kind);if(!entry)return null;
@@ -19,13 +18,13 @@ export function buildingExample(kind,builder){
  const sw=add('oneWaySwitch',240,220,'S1'),bal=add('magneticBallast',400,180,'B1'),tube=add('fluorescentTube',560,340,'H1'),st=add('glowStarter',560,480,'ST1');
  wire(l,0,sw,0,[{x:240,y:160}]);wire(sw,1,bal,0,[{x:300,y:260},{x:300,y:180}]);wire(bal,1,tube,0,[{x:480,y:180}]);wire(tube,2,n,0,[{x:760,y:320},{x:760,y:640},{x:120,y:640}]);
  wire(tube,1,st,0,[{x:480,y:480}]);wire(tube,3,st,1,[{x:640,y:480}]);
- add('text',500,560,null,{label:(globalThis.relayWord?.("model215")),fontSize:13});
+ add('text',500,560,null,{label:'แตะ S1 → อุ่นไส้หลอด → ติดสว่าง · ระยะเวลาสาธิต',fontSize:13});
  }else if(kind==='homeTwoWay'){
  const a=add('twoWaySwitch',260,260,'S1'),b=add('twoWaySwitch',520,260,'S2',{rotation:180}),h=add('incandescentLamp',680,460,'H1');
  wire(l,0,a,0,[{x:260,y:160}]);wire(a,1,b,1,[{x:240,y:360},{x:540,y:360},{x:540,y:220}]);wire(a,2,b,2,[{x:280,y:400},{x:460,y:400},{x:460,y:180},{x:500,y:180}]);wire(b,0,h,0,[{x:680,y:340}]);wire(h,1,n,0,[{x:680,y:640},{x:120,y:640}]);
  }else if(kind==='homePhoto'){
  const ps=add('photoSwitch',360,280,'PS1'),h=add('incandescentLamp',600,440,'H1');wire(l,0,ps,0,[{x:320,y:160}]);wire(n,0,ps,1,[{x:180,y:640},{x:180,y:200},{x:400,y:200}]);wire(ps,2,h,0,[{x:600,y:340}]);wire(h,1,n,0,[{x:600,y:640},{x:120,y:640}]);
- add('text',420,540,null,{label:(globalThis.relayWord?.("model216")),fontSize:14});
+ add('text',420,540,null,{label:'แตะ PS1 เพื่อสลับ DAY / NIGHT',fontSize:14});
  }else if(kind==='homeSocket'){
  const pe=source('sim_sourcePE',760,120,'PE'),q=add('sim_breaker1p',280,260,'Q1',{initial:true}),x=add('socketOutlet',520,420,'X1');wire(l,0,q,0,[{x:280,y:160}]);wire(q,1,x,0,[{x:480,y:320}]);wire(n,0,x,1,[{x:520,y:640}]);wire(pe,0,x,2,[{x:760,y:240},{x:560,y:240}]);
  }else if(kind==='homeBoard'){

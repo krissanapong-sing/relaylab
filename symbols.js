@@ -1,11 +1,28 @@
-import './messages.js';
-import {buildingSymbol} from './building-symbols.js?v=classroom-39';
+import {buildingSymbol} from './building-symbols.js?v=cu-frame-20261111';
 import {catalog} from './catalog.js?v=cu-frame-20261111';
-import {referenceSymbol} from './reference-renderer.js?v=motor-pe-43';
+import {referenceSymbol} from './reference-renderer.js?v=dimmer-fix-20261109';
 export const escapeHTML=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-export function symbol(c,{on=false,closed=false,preview=false,frame,variant}={}){const d=catalog[c.type];if(d.shape==='building')return buildingSymbol(c,{on,closed,preview,frame},escapeHTML);if(d.reference||['powerUnit','revMotor','fieldMotor','motorSCL4'].includes(d.shape))return referenceSymbol(c,{on,preview,frame:frame??(on||closed?1:0),variant});const s=d.shape,tag=escapeHTML(c.tag);let body='';const path=v=>`<path d="${v}"/>`,line=(x1,y1,x2,y2)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`,circle=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}"/>`;
+function motorEarth(d){
+ const [x,y]=d.terminals[d.nodeLabels.indexOf('PE')];
+ const radius=d.shape==='motorSCL4'?26:d.reference.info.type==='motorDc'?30:70*2/3;
+ return `<g class="motor-pe" pointer-events="none"><path d="M${radius} 0H${x}" stroke="#23623c" stroke-width="2"/><text class="motor-pe-label" x="${x}" y="${y-7}" text-anchor="middle" font-size="10" font-weight="700" fill="#23623c" stroke="none">PE</text></g>`;
+}
+export function symbol(c,{on=false,closed=false,preview=false,frame,variant}={}){const d=catalog[c.type];if(d.shape==='building')return buildingSymbol(c,{on,closed,preview,frame},escapeHTML);if(d.reference){const drawing=referenceSymbol(c,{on,preview,frame:frame??(on?1:0),variant});return d.group==='Motors'?drawing+motorEarth(d):drawing;}const s=d.shape,tag=escapeHTML(c.tag);let body='';const path=v=>`<path d="${v}"/>`,line=(x1,y1,x2,y2)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`,circle=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}"/>`;
  const contact=(x,nc=false)=>line(x,-40,x,-14)+line(x,14,x,40)+line(x,-14,x+(closed?0:20),14)+(nc?line(x-8,8,x+24,-8):'');
  if(s==='battery')body=path('M0 -40V-8 M-20 -8H20 M-11 8H11 M0 8V40')+'<text class="tiny" x="27" y="-5">+</text>';
+ else if(s==='motorSCL4'){
+ const state=frame??(on?1:0),ccw=state===1,active=on||state>0;
+ body=path('M-60 -40H-40L-20 -20 M60 -40H40L20 -20 M-60 40H-40L-20 20 M60 40H40L20 20')+`<circle r="26" fill="${active?escapeHTML(c.color):'white'}"/>`+'<text class="symbol-letter" x="0" y="1">M</text><text class="tiny" x="0" y="16" text-anchor="middle">1~</text>';
+ body+=[[-60,-40,'U1'],[60,-40,'U2'],[-60,40,'Z1'],[60,40,'Z2']].map(([x,y,n])=>`<text class="tiny" x="${x}" y="${y-8}" text-anchor="middle">${n}</text>`).join('');
+ body+=motorEarth(d);
+ body+='<text class="tiny" x="0" y="63" text-anchor="middle">SCL(F) · 4 ขั้ว</text>';
+ if(active&&state)body+=`<g transform="rotate(${-Number(c.rotation||0)})"><path class="motor-arrow" d="${ccw?'M34 0A34 34 0 0 0 -34 0':'M-34 0A34 34 0 0 1 34 0'}" fill="none" stroke="#ff0000" stroke-width="6"/><path class="motor-arrow" d="${ccw?'M-44 -8L-34 10L-24 -8Z':'M24 -8L34 10L44 -8Z'}" fill="#ff0000" stroke="none"/><text class="motor-direction-label" x="0" y="-57" text-anchor="middle">${ccw?'↺ CCW':'↻ CW'}</text></g>`;
+ }
+ else if(s==='overloadChangeover'){
+ const tripped=frame===undefined?closed:frame>0, contactEnd=tripped?50:-10, linkEnd=20+(contactEnd-20)*16/28;
+ body=path('M-68 -13.333H-28V13.333H-68Z M-48 -40V-6.667H-34.667V6.667H-48V40 M20 -40V-16 M-20 40V12H-10 M60 40V12H50')+`<path stroke-dasharray="4 3" d="M-28 0H${linkEnd}"/>`+line(20,-16,contactEnd,12);
+ body+=[ [20,-40,'11'],[-20,40,'12'],[60,40,'13'] ].map(([x,y,n])=>`<text class="tiny" x="${x+8}" y="${y<0?y+12:y-8}">${n}</text>`).join('');
+ }
  else if(s==='generator')body='<rect x="-53" y="-26" width="106" height="42" rx="5"/>'+[-42,-14,14,42].map((x,i)=>line(x,16,x,40)+`<text class="tiny" x="${x}" y="0" text-anchor="middle">${['L1','L2','L3','N'][i]}</text>`).join('');
  else if(s==='source'){body=line(0,0,0,24)+circle(0,0,15)+`<text x="0" y="5" class="symbol-letter">${escapeHTML(d.prefix)}</text>`;}
  else if(s==='earth')body=line(0,0,0,16)+path('M-18 16H18 M-12 22H12 M-5 28H5');
@@ -18,7 +35,7 @@ export function symbol(c,{on=false,closed=false,preview=false,frame,variant}={})
  else if(['lamp','buzzer','motor','motor3'].includes(s)){if(s==='motor3')body+=path('M-24 -40V-18 M0 -40V-25 M24 -40V-18');else body+=line(0,-40,0,-23)+line(0,23,0,40);body+=`<circle r="23" class="load-fill" style="${on&&s==='lamp'?'fill:'+c.color+';fill-opacity:.4':''}"/>`;if(s==='lamp')body+=path('M-16 -16L16 16 M16 -16L-16 16');else body+=`<text class="symbol-letter" x="0" y="6">${s==='buzzer'?'♪':s==='motor3'?'M3':'M'}</text>`;if(on&&s.startsWith('motor'))body+='<path class="spin" d="M-13 -6L13 6 M6 -13L-6 13"/>';}
  else if(s==='fuse'){for(let i=0;i<d.poles;i++){const x=(i-(d.poles-1)/2)*28;body+=line(x,-40,x,40)+`<rect x="${x-9}" y="-20" width="18" height="40"/>`+(closed?'':path(`M${x-10} -10L${x+10} 10`));}}
  else if(s==='diode')body=line(0,-40,0,-16)+line(0,16,0,40)+path('M-16 -16L0 16L16 -16Z M-18 16H18');
- const leftmost=Math.min(0,...d.terminals.map(([x])=>x)),baseX=Math.min(-26,leftmost-18),flipped=((Number(c.rotation||0)%360)+360)%360>=180,labelX=baseX-(flipped?10:0),labelAngle=flipped?90:-90;const label=s==='text'||c.type==='wireJunction'||preview?'':`<text class="component-tag" x="${labelX}" y="0" text-anchor="middle" transform="rotate(${labelAngle} ${labelX} 0)">${tag}</text>${['timer','counter'].includes(s)?`<text class="tiny" x="32" y="14">${s==='counter'?'≥ '+c.preset:c.delay+' s'}</text>`:''}`;
+ const leftmost=Math.min(0,...d.terminals.map(([x])=>x)),baseX=s==='overloadChangeover'?-82:s==='motorSCL4'?leftmost-18:Math.min(-26,leftmost-18),flipped=((Number(c.rotation||0)%360)+360)%360>=180,labelX=baseX-(flipped?10:0),labelAngle=flipped?90:-90;const label=s==='text'||c.type==='wireJunction'||preview?'':`<text class="component-tag" x="${labelX}" y="0" text-anchor="middle" transform="rotate(${labelAngle} ${labelX} 0)">${tag}</text>${['timer','counter'].includes(s)?`<text class="tiny" x="32" y="14">${s==='counter'?'≥ '+c.preset:c.delay+' s'}</text>`:''}`;
  return `<g class="symbol ${on?'energized':''}" style="--active:${c.color||'#13a88a'}">${body}${label}</g>`;
 }
 export function icon(type){const d=catalog[type],w=d.width||100,h=d.height||80;return `<svg viewBox="${-w/2-8} ${-h/2-8} ${w+16} ${h+16}" aria-hidden="true">${symbol({type,tag:'',color:'#0d9c82',variant:d.variant||0},{preview:true,closed:['nc','buttonNC','breaker','fuse','overload'].includes(type)})}</svg>`;}

@@ -1,20 +1,8 @@
-import {avoidDevices} from './avoid-devices.js';
 const same=(a,b)=>a.x===b.x&&a.y===b.y;
 export const GRID_SIZE=20;
 export const snapToGrid=(value,grid=GRID_SIZE)=>Math.round(value/grid)*grid;
 export function simplifyRoute(points){const result=[];for(const point of points){const p={x:point.x,y:point.y};if(result.length&&same(result.at(-1),p))continue;result.push(p);while(result.length>=3){const [a,b,c]=result.slice(-3);if((a.x===b.x&&b.x===c.x)||(a.y===b.y&&b.y===c.y))result.splice(result.length-2,1);else break;}}return result;}
-const sceneRoutes=new WeakMap();
-function sceneRoute(w,a,b){
- const boxes=a.boxes||b.boxes;
- let cache=sceneRoutes.get(boxes);
- if(!cache){cache=new WeakMap();sceneRoutes.set(boxes,cache);}
- const key=JSON.stringify([a.key,b.key,a.x,a.y,b.x,b.y,w.points]);
- const previous=cache.get(w);
- if(previous?.key===key)return previous.route;
- const route=simplifyRoute(avoidDevices(a,b,w.points||[],GRID_SIZE));
- cache.set(w,{key,route});return route;
-}
-export function wireRoute(w,ports){const a=ports.get(w.from),b=ports.get(w.to);if(!a||!b)return [];if(a.boxes||b.boxes)return sceneRoute(w,a,b);const points=[a,...(w.points||[]),b],out=[a];for(let i=1;i<points.length;i++){const start=points[i-1],end=points[i];if(start.x!==end.x&&start.y!==end.y){if(i===points.length-1&&!w.points?.length){const mid=snapToGrid((start.y+end.y)/2);out.push({x:start.x,y:mid},{x:end.x,y:mid});}else out.push({x:end.x,y:start.y});}out.push(end);}return simplifyRoute(out);}
+export function wireRoute(w,ports){const a=ports.get(w.from),b=ports.get(w.to);if(!a||!b)return [];const points=[a,...(w.points||[]),b],out=[a];for(let i=1;i<points.length;i++){const start=points[i-1],end=points[i];if(start.x!==end.x&&start.y!==end.y){if(i===points.length-1&&!w.points?.length){const mid=snapToGrid((start.y+end.y)/2);out.push({x:start.x,y:mid},{x:end.x,y:mid});}else out.push({x:end.x,y:start.y});}out.push(end);}return simplifyRoute(out);}
 export function routePath(points){return points.length?'M'+points.map(p=>p.x+' '+p.y).join('L'):'';}
 export function dragSegment(route,index,delta){if(index<0||index>=route.length-1)return route;const a=route[index],b=route[index+1],horizontal=a.y===b.y;const axis=snapToGrid(horizontal?a.y+delta.y:a.x+delta.x),movedA=horizontal?{x:a.x,y:axis}:{x:axis,y:a.y},movedB=horizontal?{x:b.x,y:axis}:{x:axis,y:b.y};return simplifyRoute([...(index===0?[route[0]]:route.slice(0,index)),movedA,movedB,...(index===route.length-2?[route.at(-1)]:route.slice(index+2))]);}
 export function dragBend(route,index,delta){if(index<=0||index>=route.length-1)return route;const a=route[index-1],b=route[index],c=route[index+1],moved={x:snapToGrid(b.x+delta.x),y:snapToGrid(b.y+delta.y)};const before=a.x===b.x?{x:moved.x,y:a.y}:{x:a.x,y:moved.y},after=b.x===c.x?{x:moved.x,y:c.y}:{x:c.x,y:moved.y};return simplifyRoute([...(index===1?[route[0]]:route.slice(0,index-1)),before,moved,after,...(index===route.length-2?[route.at(-1)]:route.slice(index+2))]);}
