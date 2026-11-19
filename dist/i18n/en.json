@@ -858,8 +858,8 @@
     "ui292": "COM–1 connected",
     "ui293": "Contact closed · circuit complete",
     "ui294": "Contact open · circuit interrupted",
-    "ui295": "Tripped · 11–13 conducts",
-    "ui296": "Normal · 11–12 conducts",
+    "ui295": "97–98 closed · 95–96 open",
+    "ui296": "95–96 closed · 97–98 open",
     "ui297": "Closed contact:",
     "ui298": "Contact open",
     "ui299": "Energized / operating",
@@ -1097,7 +1097,26 @@
     "model213": "บท 6, 8 · ใบงาน 14 · แยกวงจรแสงสว่างและเต้ารับ",
     "model214": "บท 3 · สาธิต OFF / DIM / FULL",
     "model215": "แตะ S1 → อุ่นไส้หลอด → ติดสว่าง · ระยะเวลาสาธิต",
-    "model216": "แตะ PS1 เพื่อสลับ DAY / NIGHT"
+    "model216": "แตะ PS1 เพื่อสลับ DAY / NIGHT",
+    "motorHum": "No start · humming",
+    "directionConflict": "ไฟเข้า CW และ CCW พร้อมกัน ต้องมี interlock / CW and CCW live together. Interlock required.",
+    "iecColor": "Colour code",
+    "timerMode": "Timer mode",
+    "primary": "Primary voltage",
+    "secondary": "Secondary voltage",
+    "firstTag": "First contactor",
+    "secondTag": "Second contactor",
+    "stripCount": "Terminal count",
+    "simulateOverload": "Simulate overload",
+    "resetProtection": "Reset protection",
+    "detected": "Object detected",
+    "sensorState": "Toggle condition",
+    "linkage": "Show mechanical linkage",
+    "phaseClash": "หน้าสัมผัสกำลังทำงานพร้อมกันจนเฟสลัดวงจร / Simultaneous power contacts caused a phase short",
+    "ui317": "Show mechanical linkage",
+    "ui318": "State",
+    "ui319": "Terminals",
+    "ui320": "Show first two states"
   },
   "safety": {
     "short": "Short circuit: ",
@@ -1214,7 +1233,7 @@
       "รีเลย์กระพริบ"
     ],
     "counter": [
-      "เคาน์เตอร์นับพัลส์"
+      "Counter relay"
     ],
     "lamp": [
       "หลอดไฟแสดงสถานะ"
@@ -1379,10 +1398,10 @@
       "จุดจั๊มสาย"
     ],
     "overloadChangeover": [
-      "Overload changeover contact manual trip"
+      "Overload relay · 95-96 NC / 97-98 NO"
     ],
     "motorSCL4": [
-      "Single-Phase Motor · 4 terminals, SCL(F)"
+      "Single-Phase Motor · Capacitor-start (U1-U2, Z1-Z2)"
     ],
     "sim_arrowDestination": [
       "Destination Arrow"
@@ -1950,6 +1969,9 @@
     ],
     "energyMeter": [
       "Energy Meter 1-Phase"
+    ],
+    "voltMeter": [
+      "Voltmeter"
     ]
   },
   "groups": {

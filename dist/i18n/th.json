@@ -858,8 +858,8 @@
     "ui292": "COM–1 ต่อถึงกัน",
     "ui293": "หน้าสัมผัสปิด · ต่อวงจร",
     "ui294": "หน้าสัมผัสเปิด · ตัดวงจร",
-    "ui295": "ตัดแล้ว · 11–13 ต่อถึงกัน",
-    "ui296": "ปกติ · 11–12 ต่อถึงกัน",
+    "ui295": "97–98 closed · 95–96 open",
+    "ui296": "95–96 closed · 97–98 open",
     "ui297": "หน้าสัมผัสปิด:",
     "ui298": "หน้าสัมผัสเปิด",
     "ui299": "มีไฟเลี้ยง / ทำงาน",
@@ -1097,7 +1097,26 @@
     "model213": "บท 6, 8 · ใบงาน 14 · แยกวงจรแสงสว่างและเต้ารับ",
     "model214": "บท 3 · สาธิต OFF / DIM / FULL",
     "model215": "แตะ S1 → อุ่นไส้หลอด → ติดสว่าง · ระยะเวลาสาธิต",
-    "model216": "แตะ PS1 เพื่อสลับ DAY / NIGHT"
+    "model216": "แตะ PS1 เพื่อสลับ DAY / NIGHT",
+    "motorHum": "ไม่สตาร์ต · humming",
+    "directionConflict": "ไฟเข้า CW และ CCW พร้อมกัน ต้องมี interlock / CW and CCW live together. Interlock required.",
+    "iecColor": "Colour code",
+    "timerMode": "Timer mode",
+    "primary": "Primary voltage",
+    "secondary": "Secondary voltage",
+    "firstTag": "First contactor",
+    "secondTag": "Second contactor",
+    "stripCount": "Terminal count",
+    "simulateOverload": "Simulate overload",
+    "resetProtection": "Reset protection",
+    "detected": "Object detected",
+    "sensorState": "Toggle condition",
+    "linkage": "Show mechanical linkage",
+    "phaseClash": "หน้าสัมผัสกำลังทำงานพร้อมกันจนเฟสลัดวงจร / Simultaneous power contacts caused a phase short",
+    "ui317": "Show mechanical linkage",
+    "ui318": "สถานะ",
+    "ui319": "ขั้วต่อ",
+    "ui320": "Show first two states"
   },
   "safety": {
     "short": "ลัดวงจร: ",
@@ -1214,7 +1233,7 @@
       "รีเลย์กระพริบ"
     ],
     "counter": [
-      "เคาน์เตอร์นับพัลส์"
+      "เคาน์เตอร์รีเลย์"
     ],
     "lamp": [
       "หลอดสัญญาณ"
@@ -1379,10 +1398,10 @@
       "จุดจั๊มสาย"
     ],
     "overloadChangeover": [
-      "หน้าสัมผัสสลับโอเวอร์โหลด 11–12–13"
+      "รีเลย์โอเวอร์โหลด 95-96 / 97-98"
     ],
     "motorSCL4": [
-      "มอเตอร์ 1 เฟส 4 ขั้ว SCL(F)"
+      "มอเตอร์คาปาซิเตอร์สตาร์ต"
     ],
     "sim_arrowDestination": [
       "ลูกศรปลายทาง"
@@ -1950,6 +1969,96 @@
     ],
     "energyMeter": [
       "มิเตอร์พลังงานไฟฟ้า 1 เฟส"
+    ],
+    "mechanicalLock": [
+      "อินเตอร์ล็อกทางกล"
+    ],
+    "controlTransformer": [
+      "หม้อแปลงควบคุม"
+    ],
+    "timerDIN": [
+      "ไทเมอร์รางดิน"
+    ],
+    "interface2CO": [
+      "อินเตอร์เฟซรีเลย์สองชุด"
+    ],
+    "pnp": [
+      "เซนเซอร์พร็อกซิมิตี PNP"
+    ],
+    "npn": [
+      "เซนเซอร์พร็อกซิมิตี NPN"
+    ],
+    "photoSensor": [
+      "เซนเซอร์แสง PNP"
+    ],
+    "floatSensor": [
+      "สวิตช์ลูกลอย"
+    ],
+    "pressureSensor": [
+      "สวิตช์ความดัน"
+    ],
+    "thermostat": [
+      "เทอร์โมสตัท"
+    ],
+    "ptcRelay": [
+      "รีเลย์เทอร์มิสเตอร์ PTC"
+    ],
+    "revMotor": [
+      "มอเตอร์กลับทิศสามสาย"
+    ],
+    "fieldMotor": [
+      "มอเตอร์กระแสตรงแยกสนาม"
+    ],
+    "strip1": [
+      "แถบขั้วต่อ 1"
+    ],
+    "strip2": [
+      "แถบขั้วต่อ 2"
+    ],
+    "strip3": [
+      "แถบขั้วต่อ 3"
+    ],
+    "strip4": [
+      "แถบขั้วต่อ 4"
+    ],
+    "strip5": [
+      "แถบขั้วต่อ 5"
+    ],
+    "strip6": [
+      "แถบขั้วต่อ 6"
+    ],
+    "strip7": [
+      "แถบขั้วต่อ 7"
+    ],
+    "strip8": [
+      "แถบขั้วต่อ 8"
+    ],
+    "strip9": [
+      "แถบขั้วต่อ 9"
+    ],
+    "strip10": [
+      "แถบขั้วต่อ 10"
+    ],
+    "strip11": [
+      "แถบขั้วต่อ 11"
+    ],
+    "strip12": [
+      "แถบขั้วต่อ 12"
+    ],
+    "strip13": [
+      "แถบขั้วต่อ 13"
+    ],
+    "strip14": [
+      "แถบขั้วต่อ 14"
+    ],
+    "strip15": [
+      "แถบขั้วต่อ 15"
+    ],
+    "strip16": [
+      "แถบขั้วต่อ 16"
+    ],
+    "voltMeter": [
+      "โวลต์มิเตอร์"
     ]
   },
   "groups": {

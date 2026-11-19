@@ -21,3 +21,10 @@ body.presenting .canvas-top button,body.presenting .study-nav button{font-size:1
 body .categories button,body .panel-actions button,body .panel-close,body .panel-pin,body .canvas-controls button,body .top-button,body .statusbar button,body .toolbar summary,body .selected-tools button{min-width:44px!important;min-height:44px!important}
 @media(max-width:600px){.study-body{padding:10px}.study-nav{gap:2px}.study-nav button{padding-inline:6px}}
 
+
+.mechanical-link{display:none}.with-linkage .mechanical-link{display:inline}
+#linkageLayer path{fill:none;stroke:#6b6894;stroke-width:1.5;stroke-dasharray:5 5}
+.cross-ref rect{fill:#faf9ff;stroke:#b3accc}.cross-ref text{font:14px sans-serif;fill:#35314d}.cross-ref{cursor:pointer}
+.original-symbol path,.original-symbol circle{stroke-width:2}.property-fields select,.property-fields button{min-height:44px}
+
+.motor-state{fill:#273d27;font-size:14px;paint-order:stroke;stroke:white;stroke-width:3px}.original-symbol{stroke-width:2}.original-symbol .tiny{font-size:12px}.cross-ref g:focus rect{stroke:#3c3489}
