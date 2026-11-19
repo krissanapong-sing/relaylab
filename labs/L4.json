@@ -1,0 +1,337 @@
+{
+  "id": "L4",
+  "title": "Forward/Reverse with Interlock",
+  "vocabulary": [
+    "forward/reverse",
+    "interlock",
+    "contactor",
+    "normally closed",
+    "auxiliary contact",
+    "self-holding"
+  ],
+  "objectives": {
+    "th": [
+      "ใช้ NC auxiliary contact ของ contactor ฝั่งตรงข้ามทำ electrical interlock",
+      "ตรวจลำดับเดินหน้า หยุด และถอยหลังจากสถานะของ coil สองตัว"
+    ],
+    "en": [
+      "Use each opposing contactor's NC auxiliary contact as an electrical interlock.",
+      "Verify the forward, stop and reverse sequence from the two coil states."
+    ]
+  },
+  "sequence": [
+    {
+      "tag": "S1",
+      "text": {
+        "th": "กด Forward S1 ให้ KM1 ค้างผ่าน NO auxiliary contact ของตัวเอง",
+        "en": "Press Forward S1 to latch KM1 through its own NO auxiliary."
+      }
+    },
+    {
+      "tag": "KM2",
+      "text": {
+        "th": "เมื่อ KM1 ทำงาน NC ของ KM1 จะเปิดวงจร KM2 ลองกด Reverse S3 ขณะนี้",
+        "en": "While KM1 operates, its NC contact opens the KM2 circuit. Try Reverse S3 now."
+      }
+    },
+    {
+      "tag": "S2",
+      "text": {
+        "th": "ปล่อย Reverse แล้วกดและปล่อย Stop S2 ให้ KM1 ดับ ก่อนสั่ง Reverse ใหม่",
+        "en": "Release Reverse, then press and release Stop S2 to drop KM1 before a fresh reverse command."
+      }
+    },
+    {
+      "tag": "S3",
+      "text": {
+        "th": "กด Reverse S3 ให้ KM2 ค้าง และทดสอบว่า Forward ถูก interlock เช่นกัน",
+        "en": "Press Reverse S3 to latch KM2 and verify that Forward is now inhibited."
+      }
+    }
+  ],
+  "task": {
+    "th": "ต่อวงจรควบคุมสองทิศทางให้แต่ละ coil มี self-holding กับ interlock ฝั่งตรงข้าม S1 เป็น Forward, S3 เป็น Reverse และ S2 เป็น Stop ร่วม ประเมินวงจรควบคุมเท่านั้น",
+    "en": "Wire two direction-control branches with individual holding contacts and opposing interlocks. Use S1 for Forward, S3 for Reverse and S2 as common Stop. This exercise evaluates the control circuit."
+  },
+  "questions": [
+    {
+      "prompt": "Which contact is in series with the reverse coil?",
+      "choices": [
+        "Reverse NO holding contact",
+        "Forward NC auxiliary",
+        "Forward NO auxiliary"
+      ],
+      "answer": 1,
+      "why": {
+        "th": "NC ของ Forward เปิดเมื่อ KM1 ทำงาน จึงไม่อนุญาต KM2",
+        "en": "The forward NC opens when KM1 picks up, preventing KM2 pickup."
+      }
+    },
+    {
+      "prompt": "What should Reverse do while Forward remains latched?",
+      "choices": [
+        "Energize both coils",
+        "Immediately reverse the motor",
+        "Leave KM2 off"
+      ],
+      "answer": 2,
+      "why": {
+        "th": "electrical interlock ต้องบล็อกการสั่งทิศตรงข้ามขณะ KM1 ยังทำงาน",
+        "en": "The electrical interlock blocks the opposing command while KM1 remains active."
+      }
+    },
+    {
+      "prompt": "Which test checks interlocking in both directions?",
+      "choices": [
+        "Attempt Reverse in Forward and Forward in Reverse",
+        "Press Stop twice",
+        "Measure only the supply"
+      ],
+      "answer": 0,
+      "why": {
+        "th": "การทดสอบสองทิศช่วยตรวจ NC interlock ทั้งสองแขนง",
+        "en": "Testing both directions exercises both NC interlock paths."
+      }
+    }
+  ],
+  "components": [
+    [
+      "sim_sourceL1",
+      "L1",
+      80,
+      80,
+      {
+        "rotation": 180
+      }
+    ],
+    [
+      "sim_buttonNC",
+      "S2",
+      80,
+      240
+    ],
+    [
+      "sim_buttonNO",
+      "S1",
+      160,
+      380
+    ],
+    [
+      "sim_contactNO",
+      "KM1",
+      320,
+      380
+    ],
+    [
+      "sim_contactNC",
+      "KM2",
+      180,
+      540
+    ],
+    [
+      "sim_coil",
+      "KM1",
+      180,
+      700
+    ],
+    [
+      "sim_buttonNO",
+      "S3",
+      600,
+      380
+    ],
+    [
+      "sim_contactNO",
+      "KM2",
+      780,
+      380
+    ],
+    [
+      "sim_contactNC",
+      "KM1",
+      620,
+      540
+    ],
+    [
+      "sim_coil",
+      "KM2",
+      620,
+      700
+    ],
+    [
+      "sim_sourceN",
+      "N",
+      400,
+      850
+    ]
+  ],
+  "wires": [
+    [
+      0,
+      0,
+      1,
+      0
+    ],
+    [
+      1,
+      1,
+      2,
+      0
+    ],
+    [
+      1,
+      1,
+      3,
+      0
+    ],
+    [
+      1,
+      1,
+      6,
+      0
+    ],
+    [
+      1,
+      1,
+      7,
+      0
+    ],
+    [
+      2,
+      1,
+      3,
+      1
+    ],
+    [
+      2,
+      1,
+      4,
+      0
+    ],
+    [
+      4,
+      1,
+      5,
+      0
+    ],
+    [
+      6,
+      1,
+      7,
+      1
+    ],
+    [
+      6,
+      1,
+      8,
+      0
+    ],
+    [
+      8,
+      1,
+      9,
+      0
+    ],
+    [
+      10,
+      0,
+      5,
+      1
+    ],
+    [
+      10,
+      0,
+      9,
+      1
+    ]
+  ],
+  "steps": [
+    {
+      "input": null,
+      "value": 0,
+      "seconds": 0,
+      "expect": {
+        "KM1": false,
+        "KM2": false
+      }
+    },
+    {
+      "input": "S1",
+      "value": 1,
+      "seconds": 0,
+      "expect": {
+        "KM1": true,
+        "KM2": false
+      }
+    },
+    {
+      "input": "S1",
+      "value": 0,
+      "seconds": 0,
+      "expect": {
+        "KM1": true
+      }
+    },
+    {
+      "input": "S3",
+      "value": 1,
+      "seconds": 0,
+      "expect": {
+        "KM1": true,
+        "KM2": false
+      }
+    },
+    {
+      "input": "S3",
+      "value": 0,
+      "seconds": 0,
+      "expect": {
+        "KM2": false
+      }
+    },
+    {
+      "input": "S2",
+      "value": 1,
+      "seconds": 0,
+      "expect": {
+        "KM1": false,
+        "KM2": false
+      }
+    },
+    {
+      "input": "S2",
+      "value": 0,
+      "seconds": 0,
+      "expect": {
+        "KM1": false,
+        "KM2": false
+      }
+    },
+    {
+      "input": "S3",
+      "value": 1,
+      "seconds": 0,
+      "expect": {
+        "KM1": false,
+        "KM2": true
+      }
+    },
+    {
+      "input": "S3",
+      "value": 0,
+      "seconds": 0,
+      "expect": {
+        "KM2": true
+      }
+    },
+    {
+      "input": "S1",
+      "value": 1,
+      "seconds": 0,
+      "expect": {
+        "KM1": false,
+        "KM2": true
+      }
+    }
+  ]
+}

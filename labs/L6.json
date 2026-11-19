@@ -1,0 +1,314 @@
+{
+  "id": "L6",
+  "title": "Star-Delta Starter",
+  "vocabulary": [
+    "star-delta starter",
+    "on-delay timer",
+    "main contact",
+    "interlock",
+    "contactor",
+    "normally closed",
+    "coil"
+  ],
+  "objectives": {
+    "th": [
+      "อธิบายลำดับ Main → Star → Delta จากวงจรควบคุมและ timed contact",
+      "ตรวจว่า Star และ Delta ไม่ทำงานพร้อมกันทั้งก่อนและหลังจุดเปลี่ยน"
+    ],
+    "en": [
+      "Explain the Main, Star and Delta sequence from the control circuit and timer contacts.",
+      "Verify that Star and Delta do not operate together before or after changeover."
+    ]
+  },
+  "sequence": [
+    {
+      "tag": "S1",
+      "text": {
+        "th": "เปิด S1 ให้ main coil KM1 และ on-delay timer KT1 ได้ไฟ",
+        "en": "Close S1 to energize main coil KM1 and on-delay timer KT1."
+      }
+    },
+    {
+      "tag": "KM2",
+      "text": {
+        "th": "ระหว่างช่วง 3 s แรก NC ของ KT1 จ่ายให้ Star coil KM2 ผ่าน NC interlock ของ KM3",
+        "en": "During the first three seconds, KT1's NC contact supplies star coil KM2 through KM3's NC interlock."
+      }
+    },
+    {
+      "tag": "KM3",
+      "text": {
+        "th": "เมื่อครบเวลา NC ของ KT1 เปิดและ NO ปิด KM2 ปล่อย ทำให้วงจร Delta coil KM3 ทำงานได้",
+        "en": "At timeout, KT1's NC opens and its NO closes. KM2 drops out, permitting delta coil KM3 to pick up."
+      }
+    },
+    {
+      "tag": "KM1",
+      "text": {
+        "th": "ปิด S1 เพื่อปลดทั้งสาม coil และรีเซ็ต timer ตรวจว่าเปิดใหม่แล้วเริ่มที่ Star",
+        "en": "Open S1 to release all three coils and reset the timer. A new start must begin in Star."
+      }
+    }
+  ],
+  "task": {
+    "th": "สร้างวงจรควบคุม Main KM1, Star KM2 และ Delta KM3 ใช้ KT1 หน่วง 3 s พร้อม NC interlock ไขว้ของ KM2/KM3 โมเดลนี้ตรวจลำดับ logic เท่านั้น ไม่มีการจำลองเวลาเปิดเชิงกลหรือ winding ของมอเตอร์",
+    "en": "Build the control logic for main KM1, star KM2 and delta KM3 using a three-second KT1 and opposing NC interlocks. The model checks logic states; mechanical transition times and motor windings are outside this exercise."
+  },
+  "questions": [
+    {
+      "prompt": "Which coils should be active before the timer expires?",
+      "choices": [
+        "KM2 and KM3",
+        "KM1 and KM2",
+        "KM1 and KM3"
+      ],
+      "answer": 1,
+      "why": {
+        "th": "ช่วงเริ่มต้น main และ star ได้ไฟ ส่วน delta ถูก interlock",
+        "en": "During starting, main and star are energized and delta is inhibited."
+      }
+    },
+    {
+      "prompt": "Which device commands the changeover in this lab?",
+      "choices": [
+        "An on-delay timer",
+        "A blown fuse",
+        "A second supply"
+      ],
+      "answer": 0,
+      "why": {
+        "th": "KT1 เปลี่ยนสถานะ contact หลัง input ค้างครบ preset",
+        "en": "KT1 changes contact state after its input persists for the preset interval."
+      }
+    },
+    {
+      "prompt": "What must be true before KM3 can energize?",
+      "choices": [
+        "KM1 is off",
+        "Star and delta are both on",
+        "KT1 has timed out and KM2 has released"
+      ],
+      "answer": 2,
+      "why": {
+        "th": "ต้องได้ทั้งคำสั่ง Delta จาก timer และทางผ่าน NC ของ Star",
+        "en": "Both the timer's delta command and the star NC permissive are required."
+      }
+    }
+  ],
+  "components": [
+    [
+      "sim_sourceL1",
+      "L1",
+      60,
+      80,
+      {
+        "rotation": 180
+      }
+    ],
+    [
+      "sim_switchNO",
+      "S1",
+      100,
+      220
+    ],
+    [
+      "sim_coil",
+      "KM1",
+      100,
+      650
+    ],
+    [
+      "sim_coilDelayOn",
+      "KT1",
+      320,
+      650,
+      {
+        "delay": 3
+      }
+    ],
+    [
+      "sim_contactNC",
+      "KT1",
+      520,
+      360
+    ],
+    [
+      "sim_contactNO",
+      "KT1",
+      820,
+      360
+    ],
+    [
+      "sim_contactNC",
+      "KM3",
+      520,
+      500
+    ],
+    [
+      "sim_contactNC",
+      "KM2",
+      820,
+      500
+    ],
+    [
+      "sim_coil",
+      "KM2",
+      520,
+      650
+    ],
+    [
+      "sim_coil",
+      "KM3",
+      820,
+      650
+    ],
+    [
+      "sim_sourceN",
+      "N",
+      400,
+      830
+    ]
+  ],
+  "wires": [
+    [
+      0,
+      0,
+      1,
+      0
+    ],
+    [
+      1,
+      1,
+      2,
+      0
+    ],
+    [
+      1,
+      1,
+      3,
+      0
+    ],
+    [
+      1,
+      1,
+      4,
+      0
+    ],
+    [
+      1,
+      1,
+      5,
+      0
+    ],
+    [
+      4,
+      1,
+      6,
+      0
+    ],
+    [
+      6,
+      1,
+      8,
+      0
+    ],
+    [
+      5,
+      1,
+      7,
+      0
+    ],
+    [
+      7,
+      1,
+      9,
+      0
+    ],
+    [
+      10,
+      0,
+      2,
+      1
+    ],
+    [
+      10,
+      0,
+      3,
+      1
+    ],
+    [
+      10,
+      0,
+      8,
+      1
+    ],
+    [
+      10,
+      0,
+      9,
+      1
+    ]
+  ],
+  "steps": [
+    {
+      "input": null,
+      "value": 0,
+      "seconds": 0,
+      "expect": {
+        "KM1": false,
+        "KM2": false,
+        "KM3": false
+      }
+    },
+    {
+      "input": "S1",
+      "value": 1,
+      "seconds": 0,
+      "expect": {
+        "KM1": true,
+        "KM2": true,
+        "KM3": false
+      }
+    },
+    {
+      "input": null,
+      "value": 0,
+      "seconds": 2.8,
+      "expect": {
+        "KM1": true,
+        "KM2": true,
+        "KM3": false
+      }
+    },
+    {
+      "input": null,
+      "value": 0,
+      "seconds": 0.3,
+      "expect": {
+        "KM1": true,
+        "KM2": false,
+        "KM3": true
+      }
+    },
+    {
+      "input": "S1",
+      "value": 0,
+      "seconds": 0,
+      "expect": {
+        "KM1": false,
+        "KM2": false,
+        "KM3": false
+      }
+    },
+    {
+      "input": "S1",
+      "value": 1,
+      "seconds": 0,
+      "expect": {
+        "KM1": true,
+        "KM2": true,
+        "KM3": false
+      }
+    }
+  ]
+}

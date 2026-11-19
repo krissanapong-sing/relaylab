@@ -1,0 +1,235 @@
+{
+  "id": "L2",
+  "title": "Start/Stop with Self-Holding Contact",
+  "vocabulary": [
+    "contactor",
+    "coil",
+    "auxiliary contact",
+    "normally open",
+    "normally closed",
+    "self-holding",
+    "de-energize"
+  ],
+  "objectives": {
+    "th": [
+      "อธิบายว่า auxiliary contact รักษาทางจ่ายไฟให้ coil หลังปล่อย Start ได้อย่างไร",
+      "จัดตำแหน่ง Stop ให้ตัดทั้งทาง Start และทาง self-holding"
+    ],
+    "en": [
+      "Explain how an auxiliary contact maintains coil current after Start is released.",
+      "Place Stop so it interrupts both the starting and holding paths."
+    ]
+  },
+  "sequence": [
+    {
+      "tag": "S1",
+      "text": {
+        "th": "กด Start S1 ให้ coil KM1 ได้ไฟผ่าน Stop S2 ซึ่งเป็น NC",
+        "en": "Press Start S1 to energize KM1 through the NC Stop S2."
+      }
+    },
+    {
+      "tag": "KM1",
+      "text": {
+        "th": "เมื่อ KM1 ทำงาน auxiliary contact NO ที่ใช้ tag เดียวกันจะปิด ขนานกับ S1",
+        "en": "When KM1 operates, its matching NO auxiliary contact closes in parallel with S1."
+      }
+    },
+    {
+      "tag": "S2",
+      "text": {
+        "th": "ปล่อย S1 แล้วกด Stop S2 ทางร่วมถูกตัด KM1 และ pilot light H1 ดับ แม้จะปล่อย Stop อีกครั้ง",
+        "en": "Release S1, then press Stop S2. Opening the common path drops KM1 and H1. Releasing Stop leaves them off."
+      }
+    }
+  ],
+  "task": {
+    "th": "ต่อ Stop NC ไว้ก่อนจุดแยก ต่อ Start NO ขนานกับ auxiliary contact ของ KM1 และต่อ H1 ขนานกับ coil ทดสอบว่าการปล่อย Stop ไม่ทำให้เริ่มใหม่",
+    "en": "Wire NC Stop ahead of the branch, wire NO Start in parallel with a KM1 auxiliary contact, and place H1 across the coil. Verify that releasing Stop does not restart it."
+  },
+  "questions": [
+    {
+      "prompt": "Which contact belongs in parallel with Start?",
+      "choices": [
+        "KM1 NO auxiliary",
+        "KM1 NC auxiliary",
+        "Stop NC"
+      ],
+      "answer": 0,
+      "why": {
+        "th": "NO ของ KM1 ปิดหลัง coil ได้ไฟ จึงรับช่วงจาก Start",
+        "en": "KM1's NO auxiliary closes after pickup to take over from Start."
+      }
+    },
+    {
+      "prompt": "Where must Stop interrupt the circuit?",
+      "choices": [
+        "Only the holding branch",
+        "Only the Start branch",
+        "The common feed for both branches"
+      ],
+      "answer": 2,
+      "why": {
+        "th": "ถ้าตัดแค่ทางเดียว อีกทางอาจยังจ่ายไฟแก่ coil",
+        "en": "Breaking only one branch can leave the coil fed through the other."
+      }
+    },
+    {
+      "prompt": "What happens after Stop is pressed and released with Start released?",
+      "choices": [
+        "KM1 restarts",
+        "KM1 remains off",
+        "KM1 pulses once"
+      ],
+      "answer": 1,
+      "why": {
+        "th": "เมื่อ coil ดับ auxiliary contact จะเปิด จึงไม่มีทางเริ่มใหม่",
+        "en": "Once the coil drops out, its auxiliary opens and the restart path is absent."
+      }
+    }
+  ],
+  "components": [
+    [
+      "sim_sourceL1",
+      "L1",
+      120,
+      80,
+      {
+        "rotation": 180
+      }
+    ],
+    [
+      "sim_buttonNC",
+      "S2",
+      120,
+      220
+    ],
+    [
+      "sim_buttonNO",
+      "S1",
+      180,
+      380
+    ],
+    [
+      "sim_contactNO",
+      "KM1",
+      400,
+      380
+    ],
+    [
+      "sim_coil",
+      "KM1",
+      200,
+      560
+    ],
+    [
+      "sim_lamp",
+      "H1",
+      440,
+      560
+    ],
+    [
+      "sim_sourceN",
+      "N",
+      260,
+      720
+    ]
+  ],
+  "wires": [
+    [
+      0,
+      0,
+      1,
+      0
+    ],
+    [
+      1,
+      1,
+      2,
+      0
+    ],
+    [
+      1,
+      1,
+      3,
+      0
+    ],
+    [
+      2,
+      1,
+      3,
+      1
+    ],
+    [
+      2,
+      1,
+      4,
+      0
+    ],
+    [
+      2,
+      1,
+      5,
+      0
+    ],
+    [
+      6,
+      0,
+      4,
+      1
+    ],
+    [
+      6,
+      0,
+      5,
+      1
+    ]
+  ],
+  "steps": [
+    {
+      "input": null,
+      "value": 0,
+      "seconds": 0,
+      "expect": {
+        "KM1": false,
+        "H1": false
+      }
+    },
+    {
+      "input": "S1",
+      "value": 1,
+      "seconds": 0,
+      "expect": {
+        "KM1": true,
+        "H1": true
+      }
+    },
+    {
+      "input": "S1",
+      "value": 0,
+      "seconds": 0,
+      "expect": {
+        "KM1": true,
+        "H1": true
+      }
+    },
+    {
+      "input": "S2",
+      "value": 1,
+      "seconds": 0,
+      "expect": {
+        "KM1": false,
+        "H1": false
+      }
+    },
+    {
+      "input": "S2",
+      "value": 0,
+      "seconds": 0,
+      "expect": {
+        "KM1": false,
+        "H1": false
+      }
+    }
+  ]
+}
