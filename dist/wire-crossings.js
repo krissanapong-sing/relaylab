@@ -1,4 +1,4 @@
-import {wireRoute,routePath} from './wire-routing.js?v=wire-grid-20261028';
+import {wireRoute,routePath} from './wire-routing.js?v=route-38';
 // A bridge changes only the drawing; electrical endpoints and editable routes stay intact.
 export function crossingPlan(wires,ports,scale=1){
  const routes=new Map(wires.map(w=>[w.id,wireRoute(w,ports)])),horizontal=[],vertical=[],bridges=new Map(wires.map(w=>[w.id,[]]));
