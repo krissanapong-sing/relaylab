@@ -1,0 +1,436 @@
+{
+  "id": "L9",
+  "title": "Single-Phase Forward/Reverse with Interlock",
+  "vocabulary": [
+    "forward/reverse",
+    "interlock",
+    "contactor",
+    "normally closed",
+    "auxiliary contact",
+    "self-holding"
+  ],
+  "objectives": {
+    "th": [
+      "กลับทิศโดยสลับ Z1/Z2",
+      "ทดสอบ interlock ทั้งสองทิศ"
+    ],
+    "en": [
+      "Reverse the auxiliary winding.",
+      "Verify both interlocks."
+    ]
+  },
+  "sequence": [
+    {
+      "tag": "S1",
+      "text": {
+        "th": "กด Forward ให้ U1 กับ Z1 อยู่เฟสเดียวกัน",
+        "en": "Press Forward to place U1 and Z1 on the same phase."
+      }
+    },
+    {
+      "tag": "S2",
+      "text": {
+        "th": "กด Stop เพื่อปลดทั้งสองวงจร",
+        "en": "Press Stop to release the contactors."
+      }
+    },
+    {
+      "tag": "S3",
+      "text": {
+        "th": "กด Reverse เพื่อตรวจทิศ CCW",
+        "en": "Press Reverse and verify CCW rotation."
+      }
+    }
+  ],
+  "task": {
+    "th": "ต่อ power contacts ให้กลับเฉพาะขดช่วย และทดสอบการกดคำสั่งตรงข้าม",
+    "en": "Wire the power contacts to reverse only the auxiliary winding and challenge the opposing command."
+  },
+  "questions": [
+    {
+      "prompt": "Which leads are exchanged?",
+      "choices": [
+        "U1 and PE",
+        "Z1 and Z2",
+        "L and PE"
+      ],
+      "answer": 1,
+      "why": {
+        "th": "กลับขั้วขดช่วย Z1/Z2",
+        "en": "Reverse the auxiliary winding."
+      }
+    },
+    {
+      "prompt": "Which contact inhibits reverse?",
+      "choices": [
+        "Forward NC",
+        "Forward NO",
+        "Stop NO"
+      ],
+      "answer": 0,
+      "why": {
+        "th": "NC ของ Forward จะเปิดเมื่อทำงาน",
+        "en": "The forward NC contact opens when energized."
+      }
+    },
+    {
+      "prompt": "With only U1/U2 energized the motor will…",
+      "choices": [
+        "Run CW",
+        "Run CCW",
+        "Hum at standstill"
+      ],
+      "answer": 2,
+      "why": {
+        "th": "ขดช่วยขาดทำให้ไม่มีแรงบิดเริ่มต้นในโมเดลนี้",
+        "en": "The model needs both windings for starting torque."
+      }
+    }
+  ],
+  "components": [
+    [
+      "sim_sourceL1",
+      "L1",
+      80,
+      80,
+      {
+        "rotation": 180
+      }
+    ],
+    [
+      "sim_buttonNC",
+      "S2",
+      80,
+      240
+    ],
+    [
+      "sim_buttonNO",
+      "S1",
+      160,
+      380
+    ],
+    [
+      "sim_contactNO",
+      "KM1",
+      320,
+      380
+    ],
+    [
+      "sim_contactNC",
+      "KM2",
+      180,
+      540
+    ],
+    [
+      "sim_coil",
+      "KM1",
+      180,
+      700
+    ],
+    [
+      "sim_buttonNO",
+      "S3",
+      600,
+      380
+    ],
+    [
+      "sim_contactNO",
+      "KM2",
+      780,
+      380
+    ],
+    [
+      "sim_contactNC",
+      "KM1",
+      620,
+      540
+    ],
+    [
+      "sim_coil",
+      "KM2",
+      620,
+      700
+    ],
+    [
+      "sim_sourceN",
+      "N",
+      400,
+      850
+    ],
+    [
+      "sim_contactor3p",
+      "KM1",
+      1000,
+      300
+    ],
+    [
+      "sim_contactor3p",
+      "KM2",
+      1320,
+      300
+    ],
+    [
+      "motorSCL4",
+      "M1",
+      1180,
+      660
+    ]
+  ],
+  "wires": [
+    [
+      0,
+      0,
+      1,
+      0
+    ],
+    [
+      1,
+      1,
+      2,
+      0
+    ],
+    [
+      1,
+      1,
+      3,
+      0
+    ],
+    [
+      1,
+      1,
+      6,
+      0
+    ],
+    [
+      1,
+      1,
+      7,
+      0
+    ],
+    [
+      2,
+      1,
+      3,
+      1
+    ],
+    [
+      2,
+      1,
+      4,
+      0
+    ],
+    [
+      4,
+      1,
+      5,
+      0
+    ],
+    [
+      6,
+      1,
+      7,
+      1
+    ],
+    [
+      6,
+      1,
+      8,
+      0
+    ],
+    [
+      8,
+      1,
+      9,
+      0
+    ],
+    [
+      10,
+      0,
+      5,
+      1
+    ],
+    [
+      10,
+      0,
+      9,
+      1
+    ],
+    [
+      10,
+      0,
+      13,
+      1
+    ],
+    [
+      0,
+      0,
+      11,
+      0
+    ],
+    [
+      11,
+      1,
+      13,
+      0
+    ],
+    [
+      0,
+      0,
+      11,
+      2
+    ],
+    [
+      10,
+      0,
+      11,
+      4
+    ],
+    [
+      11,
+      3,
+      13,
+      2
+    ],
+    [
+      11,
+      5,
+      13,
+      3
+    ],
+    [
+      0,
+      0,
+      12,
+      0
+    ],
+    [
+      12,
+      1,
+      13,
+      0
+    ],
+    [
+      0,
+      0,
+      12,
+      2
+    ],
+    [
+      10,
+      0,
+      12,
+      4
+    ],
+    [
+      12,
+      3,
+      13,
+      3
+    ],
+    [
+      12,
+      5,
+      13,
+      2
+    ]
+  ],
+  "steps": [
+    {
+      "input": null,
+      "value": 0,
+      "seconds": 0,
+      "expect": {
+        "KM1": false,
+        "KM2": false,
+        "M1": "OFF"
+      }
+    },
+    {
+      "input": "S1",
+      "value": 1,
+      "seconds": 0,
+      "expect": {
+        "KM1": true,
+        "KM2": false,
+        "M1": "CW"
+      }
+    },
+    {
+      "input": "S1",
+      "value": 0,
+      "seconds": 0,
+      "expect": {
+        "KM1": true,
+        "M1": "CW"
+      }
+    },
+    {
+      "input": "S3",
+      "value": 1,
+      "seconds": 0,
+      "expect": {
+        "KM1": true,
+        "KM2": false,
+        "M1": "CW"
+      }
+    },
+    {
+      "input": "S3",
+      "value": 0,
+      "seconds": 0,
+      "expect": {
+        "KM2": false,
+        "M1": "CW"
+      }
+    },
+    {
+      "input": "S2",
+      "value": 1,
+      "seconds": 0,
+      "expect": {
+        "KM1": false,
+        "KM2": false,
+        "M1": "OFF"
+      }
+    },
+    {
+      "input": "S2",
+      "value": 0,
+      "seconds": 0,
+      "expect": {
+        "KM1": false,
+        "KM2": false,
+        "M1": "OFF"
+      }
+    },
+    {
+      "input": "S3",
+      "value": 1,
+      "seconds": 0,
+      "expect": {
+        "KM1": false,
+        "KM2": true,
+        "M1": "CCW"
+      }
+    },
+    {
+      "input": "S3",
+      "value": 0,
+      "seconds": 0,
+      "expect": {
+        "KM2": true,
+        "M1": "CCW"
+      }
+    },
+    {
+      "input": "S1",
+      "value": 1,
+      "seconds": 0,
+      "expect": {
+        "KM1": false,
+        "KM2": true,
+        "M1": "CCW"
+      }
+    }
+  ]
+}

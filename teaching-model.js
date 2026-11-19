@@ -1,4 +1,5 @@
 import {catalog,component,coilTypes,interactive,upgradeDocument} from './catalog.js?v=cu-frame-20261111';
+import {voltage} from './power-engine.js';
 import {initialRuntime,step} from './engine.js?v=academy-1';
 export const isContact=c=>catalog[c.type]?.reference?.info.type==='relayContact';
 export const isCoil=c=>coilTypes.has(c.type);
@@ -49,7 +50,8 @@ export function checkSequence(doc,steps,allowed=[],trainingFault){
   if(rt.faults.length){results.push({i,pass:false,error:'fault'});break;}
   for(const [tag,expected] of Object.entries(s.expect)){
    const c=doc.components.find(c=>c.tag===tag&&!isContact(c)&&!interactive.has(c.type))||doc.components.find(c=>c.tag===tag);
-   results.push({i,input:s.input,value:s.value,tag,id:c?.id,expected,actual:c?outputState(c,rt):null,pass:!!c&&outputState(c,rt)===expected});
+   const actual=!c?null:typeof expected==='string'?(rt.powered[c.id]?(rt.motorStates[c.id]||'').includes('CCW')?'CCW':'CW':'OFF'):outputState(c,rt);
+   results.push({i,input:s.input,value:s.value,tag,id:c?.id,expected,actual,pass:!!c&&actual===expected});
   }
  }
  return results;
@@ -82,6 +84,7 @@ export function meterVoltage(rt,a,b){
  const p=rt.potentials[a]||[],q=rt.potentials[b]||[];
  if(p.length!==1||q.length!==1)return null;
  const x=p[0],y=q[0];if(x===y)return 0;
+ if(x.startsWith('TX/')||y.startsWith('TX/'))return voltage(x,y);
  if(x.startsWith('DC')&&y.startsWith('DC'))return 24;
  if(x.startsWith('DC')||y.startsWith('DC'))return null;
  if(/^L[123]$/.test(x)&&/^L[123]$/.test(y))return 400;
