@@ -30,3 +30,21 @@ test('single phase AC motor checks winding supplies independently of case earth'
   assert.ok(result.faults.every(f=>[motor.id+':0',motor.id+':1'].includes(f.node)));
  }
 });
+test('application loads switch on only with their specified supply and survive reopening',()=>{
+ const loads=listedCatalog().filter(d=>d.shape==='applicationLoad');
+ assert.equal(loads.length,12);
+ for(const d of loads){
+  const b=build(),ac=d.supply==='AC',load=component(d.type,100,100);
+  b.d.components.push(load);
+  const supply=b.add(ac?'sourceL1':'sourcePlus'),returnPath=b.add(ac?'sourceN':'sourceNegative');
+  if(ac)b.wire(b.add('sourcePE'),0,load,2);
+  b.wire(supply,0,load,0);
+  assert.equal(step(b.d,initialRuntime()).powered[load.id],false);
+  b.wire(returnPath,0,load,1);
+  const reopened=upgradeDocument(validateDocument(JSON.parse(JSON.stringify(b.d))));
+  assert.equal(step(reopened,initialRuntime()).powered[load.id],true,d.type);
+  assert.ok(symbol(load,{on:true}).includes(d.activeText));
+  b.d.wires.at(-1).from=b.add(ac?'sourcePE':'sourceN').id+':0';
+  assert.equal(step(b.d,initialRuntime()).powered[load.id],false,d.type);
+ }
+});

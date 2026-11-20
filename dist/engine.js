@@ -32,6 +32,12 @@ function graph(doc,rt,tags){const adj=new Map(),frames={},timedDevices={};const 
  const faults=[];for(const [node,p] of Object.entries(potentials))if(p.size>1)faults.push({node,message:'ลัดวงจร: '+[...p].join(' ↔ ')});
  const powered={},motorStates={};for(const c of doc.components){const d=catalog[c.type],k=kind(c),a=potentials[key(c,0)]||new Set(),b=potentials[key(c,1)]||new Set();let on=across(key(c,0),key(c,1));
  if(c.type==='motor3'){const ps=[0,1,2].map(i=>potentials[key(c,i)]||new Set());on=['L1','L2','L3'].every(p=>ps.some(s=>s.has(p)))&&ps.every(p=>p.size===1);}
+ if(d.shape==='applicationLoad'){
+  const validPair=(first,second)=>a.size===1&&b.size===1&&a.has(first)&&b.has(second);
+  on=d.supply==='DC'?validPair('DC+','DC-'):['L1','L2','L3'].some(phase=>validPair(phase,'N'));
+  powered[c.id]=on;
+  frames[c.id]=Number(on);
+ }
  if(k==='motorSCL4'){
  // The manual's U1-Z1 / U2-Z2 connection is CCW viewed from the drive end.
  // Windings are loads, never graph edges: joining opposite supply nets would short them.
