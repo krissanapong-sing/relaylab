@@ -46,6 +46,27 @@ for(const motor of Object.values(catalog).filter(d=>d.listed&&d.group==='Motors'
  motor.terminals.push([portX,0]);
  motor.nodeLabels.push('PE');
 }
+const classroomLoads=[
+ ['waterPump','ปั๊มน้ำ','Water pump','AC','P','สูบน้ำ','M-12 8V-8H4L14 0 4 8ZM-4 -5V5L4 0Z'],
+ ['ventFan','พัดลมระบายอากาศ','Ventilation fan','AC','M','ระบายอากาศ','M0 0Q-18 -2 -9 -12Q-2 -16 0 0Q11 -15 15 -3Q15 5 0 0Q4 17 -8 12Q-16 8 0 0Z'],
+ ['beltConveyor','สายพานลำเลียง','Belt conveyor','AC','M','ลำเลียง','M-13 3H13Q19 3 19 8T13 13H-13Q-19 13 -19 8T-13 3ZM-8 2V-9H3V2'],
+ ['tankMixer','เครื่องกวนถังผสม','Tank agitator mixer','AC','M','กำลังกวน','M-14 -7V12H14V-7M0 -14V6M-9 3L8 9M-8 9L9 3'],
+ ['compressorLoad','เครื่องอัดอากาศ','Air compressor','AC','M','อัดอากาศ','M-13 0H13Q18 0 18 6T13 12H-13Q-18 12 -18 6T-13 0ZM-8 0V-8H3V0M3 -6H11V0'],
+ ['heatElement','ฮีตเตอร์ถังน้ำ','Tank immersion heater','AC','E','ให้ความร้อน','M-16 10H-12V-7Q-12 -13 -8 -13T-4 -7V6Q-4 12 0 12T4 6V-7Q4 -13 8 -13T12 -7V10H16'],
+ ['ovenLoad','เตาอบไฟฟ้า','Electric oven','AC','E','ให้ความร้อน','M-16 -12H16V13H-16ZM-11 -6H11M-9 6Q-6 -1 -3 6T3 6T9 6'],
+ ['coolantPump','ปั๊มน้ำหล่อเย็น','DC coolant pump','DC','P','หมุนเวียนน้ำ','M-15 9V-7H-3L7 1 -3 9ZM8 -2Q8 2 12 2T16 -2M8 5Q8 9 12 9T16 5'],
+ ['inletValve','วาล์วน้ำเข้า','DC inlet solenoid valve','DC','Y','เปิดวาล์ว','M-16 -3L16 11V-3L-16 11ZM0 4V-6M-6 -13H6V-6H-6Z'],
+ ['liftMagnet','แม่เหล็กไฟฟ้ายกชิ้นงาน','DC lifting electromagnet','DC','Y','ดูดชิ้นงาน','M-12 8V-5A12 12 0 0 1 12 -5V8H5V-5A5 5 0 0 0 -5 -5V8ZM-14 13H14'],
+ ['workLight','ไฟส่องชิ้นงาน','DC LED work light','DC','H','ส่องสว่าง','M-12 -8L4 -12 8 1 -8 5ZM-4 5V12H6M9 -9L15 -12M12 -4H18M11 1L17 4'],
+ ['warningBeacon','ไฟเตือนสีเหลือง','DC amber warning beacon','DC','H','ไฟเตือนติด','M-13 10H13V13H-13ZM-10 10V0A10 10 0 0 1 10 0V10M0 -12V-16M-13 -7L-17 -10M13 -7L17 -10']
+];
+for(const [type,title,englishName,supply,prefix,activeText,pictogram] of classroomLoads){
+ const ac=supply==='AC';
+ catalog[type]={type,refName:type,name:title+' · '+supply,englishName,group:'Loads',shape:'applicationLoad',prefix,
+  supply,activeText,pictogram,listed:true,poles:1,width:120,height:100,
+  terminals:ac?[[-20,-40],[20,-40],[60,0]]:[[-20,-40],[20,-40]],
+  nodeLabels:ac?['L','N','PE']:['+','−']};
+}
 Object.assign(catalog,buildingCatalog);
 for(const d of Object.values(catalog))if(d.group==='Protections'||['sim_sourceL1','sim_sourceN','sim_sourcePE','sim_sourceGnd','sim_junctionPE'].includes(d.type))d.building=true;
 export const categoryOrder=['Building Wiring','Sources','Others','Coils','Auxiliaries','Switches','Loads','Contactors','Protections','Motors'];

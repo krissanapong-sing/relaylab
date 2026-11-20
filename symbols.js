@@ -9,7 +9,15 @@ function motorEarth(d){
 }
 export function symbol(c,{on=false,closed=false,preview=false,frame,variant}={}){const d=catalog[c.type];if(d.shape==='building')return buildingSymbol(c,{on,closed,preview,frame},escapeHTML);if(d.reference){const drawing=referenceSymbol(c,{on,preview,frame:frame??(on?1:0),variant});return d.group==='Motors'?drawing+motorEarth(d):drawing;}const s=d.shape,tag=escapeHTML(c.tag);let body='';const path=v=>`<path d="${v}"/>`,line=(x1,y1,x2,y2)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`,circle=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}"/>`;
  const contact=(x,nc=false)=>line(x,-40,x,-14)+line(x,14,x,40)+line(x,-14,x+(closed?0:20),14)+(nc?line(x-8,8,x+24,-8):'');
- if(s==='battery')body=path('M0 -40V-8 M-20 -8H20 M-11 8H11 M0 8V40')+'<text class="tiny" x="27" y="-5">+</text>';
+ if(s==='applicationLoad'){
+  body=path('M-20 -40V-20M20 -40V-20')+(d.supply==='AC'?path('M28 0H60'):'');
+  body+=`<rect x="-28" y="-20" width="56" height="40" rx="5" style="fill:${on?(c.type==='warningBeacon'?'#ffcd51':'#b4edcf'):'#fff'}"/><path d="${d.pictogram}" fill="none" stroke="currentColor" stroke-width="2"/>`;
+  if(!preview){
+   body+=d.terminals.map(([x,y],i)=>`<text class="tiny" text-anchor="middle" x="${x+(y?8:-7)}" y="${y+(y?12:-5)}">${d.nodeLabels[i]}</text>`).join('');
+   body+=`<text class="tiny" text-anchor="middle" y="35">${on?d.activeText:d.name.split(' · ')[0]}</text>`;
+  }
+ }
+ else if(s==='battery')body=path('M0 -40V-8 M-20 -8H20 M-11 8H11 M0 8V40')+'<text class="tiny" x="27" y="-5">+</text>';
  else if(s==='motorSCL4'){
  const state=frame??(on?1:0),ccw=state===1,active=on||state>0;
  body=path('M-60 -40H-40L-20 -20 M60 -40H40L20 -20 M-60 40H-40L-20 20 M60 40H40L20 20')+`<circle r="26" fill="${active?escapeHTML(c.color):'white'}"/>`+'<text class="symbol-letter" x="0" y="1">M</text><text class="tiny" x="0" y="16" text-anchor="middle">1~</text>';
