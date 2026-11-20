@@ -71,7 +71,8 @@ for(const baseType of ['waterPump','coolantPump','ventFan','beltConveyor','tankM
  const base=catalog[baseType],type=baseType+'3ph';
  catalog[type]={...base,type,refName:type,name:base.name.split(' · ')[0]+' · 3 เฟส',
   englishName:'Three-phase '+base.englishName.replace(/^DC /,''),supply:'3~',poles:3,
-  terminals:[[-20,-40],[0,-40],[20,-40],[60,0]],nodeLabels:['U','V','W','PE']};
+  width:catalog.sim_motor3ph.width,height:catalog.sim_motor3ph.height,
+  terminals:catalog.sim_motor3ph.terminals.map(point=>[...point]),nodeLabels:['U','V','W','PE']};
 }
 Object.assign(catalog,buildingCatalog);
 for(const d of Object.values(catalog))if(d.group==='Protections'||['sim_sourceL1','sim_sourceN','sim_sourcePE','sim_sourceGnd','sim_junctionPE'].includes(d.type))d.building=true;
