@@ -1,14 +1,15 @@
 import {buildingEdges,solveBuilding} from './building-engine.js?v=cu-frame-20261111';
 import {catalog,coilTypes,kind} from './catalog.js?v=cu-frame-20261111';
+import {advancePlant,plantContacts,solvePlant,equipment} from './plant-model.js';
 const sourceNames={positive:'DC+',negative:'DC-',l1:'L1',l2:'L2',l3:'L3',neutral:'N'};
 export function initialRuntime(){return {time:0,tags:Object.create(null),manual:{},devices:{},powered:{},potentials:{},frames:{},motorStates:{},faults:[],events:[],status:'stopped'};}
 const key=(c,i)=>c.id+':'+i;
 function closed(c,rt,tags){const v=rt.manual[c.id]??c.initial??false;switch(kind(c)){case 'no':case 'contact2':case 'contact3':case 'contact4':return !!tags[c.tag];case 'nc':return !tags[c.tag];case 'buttonNC':case 'limitNC':return !v;default:return !!v;}}
-function graph(doc,rt,tags){const adj=new Map(),frames={},timedDevices={};const edge=(a,b,directed=false)=>{if(!adj.has(a))adj.set(a,new Set());adj.get(a).add(b);if(!directed)edge(b,a,true);};
+function graph(doc,rt,tags){const adj=new Map(),frames={},timedDevices={},plantDrive={};const edge=(a,b,directed=false)=>{if(!adj.has(a))adj.set(a,new Set());adj.get(a).add(b);if(!directed)edge(b,a,true);};
  for(const c of doc.components)for(let i=0;i<catalog[c.type].terminals.length;i++)adj.set(key(c,i),new Set());
  for(const w of doc.wires)if(adj.has(w.from)&&adj.has(w.to))edge(w.from,w.to);
  const arrowGroups=new Map();
- for(const c of doc.components){const d=catalog[c.type],k=kind(c);buildingEdges(c,rt,edge);if(d.reference){const r=d.reference,t=r.info.type;let frame=Number(rt.manual[c.id]??c.initial??0);if(t==='relayContact'){frame=tags[c.tag]?1:0;if(r.info.timerType){timedDevices[c.id]=output({...c,type:r.info.timerType==='delayOn'?'ton':'toff'},!!tags[c.tag],rt.devices[c.id]||{},rt.time);frame=timedDevices[c.id].output?1:0;}}frames[c.id]=frame;
+ for(const c of doc.components){const d=catalog[c.type],k=kind(c);buildingEdges(c,rt,edge);plantContacts(c,rt.plant,edge);if(d.reference){const r=d.reference,t=r.info.type;let frame=Number(rt.plant?.[c.id]?.active??rt.manual[c.id]??c.initial??0);if(t==='relayContact'){frame=tags[c.tag]?1:0;if(r.info.timerType){timedDevices[c.id]=output({...c,type:r.info.timerType==='delayOn'?'ton':'toff'},!!tags[c.tag],rt.devices[c.id]||{},rt.time);frame=timedDevices[c.id].output?1:0;}}frames[c.id]=frame;
  for(const contact of r.contacts){const enabled=contact.enableFrames?.split(',').map(Number)||[1];if(enabled[frame]){const a=d.nodeIds.indexOf(contact.nodeId1),b=d.nodeIds.indexOf(contact.nodeId2);if(a>=0&&b>=0)edge(key(c,a),key(c,b));}}
  if(t==='junction')for(let i=1;i<d.terminals.length;i++)edge(key(c,0),key(c,i));
  if(t==='diode')edge(key(c,0),key(c,1),true);
@@ -33,7 +34,8 @@ function graph(doc,rt,tags){const adj=new Map(),frames={},timedDevices={};const 
  const powered={},motorStates={};for(const c of doc.components){const d=catalog[c.type],k=kind(c),a=potentials[key(c,0)]||new Set(),b=potentials[key(c,1)]||new Set();let on=across(key(c,0),key(c,1));
  if(c.type==='motor3'){const ps=[0,1,2].map(i=>potentials[key(c,i)]||new Set());on=['L1','L2','L3'].every(p=>ps.some(s=>s.has(p)))&&ps.every(p=>p.size===1);}
  const phaseAt=i=>{const p=potentials[key(c,i)];return p?.size===1?[...p][0]:null;},validPhaseSet=ids=>new Set(ids.map(phaseAt)).size===3&&ids.every(i=>['L1','L2','L3'].includes(phaseAt(i))),direction=ids=>{const nums=ids.map(i=>['L1','L2','L3'].indexOf(phaseAt(i)));let inv=0;for(let i=0;i<3;i++)for(let j=i+1;j<3;j++)if(nums[i]>nums[j])inv++;return inv%2?2:1;};
- if(d.supply==='3~'){
+ if(equipment[c.type])solvePlant(c,rt.plant,phaseAt,plantDrive,frames,powered,motorStates,faults);
+ else if(d.supply==='3~'){
   const phases=[0,1,2];
   on=validPhaseSet(phases);
   const frame=on?direction(phases):0;
@@ -80,7 +82,7 @@ function graph(doc,rt,tags){const adj=new Map(),frames={},timedDevices={};const 
  if(k==='blinkLamp')frames[c.id]=on&&Math.floor(rt.time/Math.max(.05,c.delay||.5))%2===0?1:0;
  if(coilTypes.has(c.type)||['load','motor3ph','motorDc','generator','powerSupply','powerSupply2'].includes(t))powered[c.id]=on;
  }else if(coilTypes.has(c.type)||['lamp','blinkLamp','buzzer','motor','motor3','motorSCL4','solenoid'].includes(k))powered[c.id]=on;
- }const buildingStates=solveBuilding(doc,rt,{adj,potentials,reach,powered,frames,timedDevices,sourceSeeds});return {buildingStates,potentials:Object.fromEntries(Object.entries(potentials).map(([k,v])=>[k,[...v]])),powered,faults,frames,motorStates,timedDevices};}
+ }const buildingStates=solveBuilding(doc,rt,{adj,potentials,reach,powered,frames,timedDevices,sourceSeeds});return {buildingStates,plantDrive,potentials:Object.fromEntries(Object.entries(potentials).map(([k,v])=>[k,[...v]])),powered,faults,frames,motorStates,timedDevices};}
 function output(c,powered,previous,time){c={...c,type:kind(c)};const d={...previous};const rising=powered&&!d.input;
  if(powered&&!d.input)d.since=time;
  if(!powered&&d.input)d.fell=time;
@@ -93,20 +95,20 @@ function output(c,powered,previous,time){c={...c,type:kind(c)};const d={...previ
  if(c.type==='flasher')value=powered&&Math.floor((time-(d.since??time)+1e-8)/delay)%2===0;
  if(c.type==='counter'){if(rising)d.count=(d.count||0)+1;value=(d.count||0)>=Math.max(1,c.preset||1);}
  d.input=powered;d.output=!!value;return d;}
-export function step(doc,rt,dt=0){const time=rt.time+Math.max(0,dt);let tags=Object.assign(Object.create(null),rt.tags),solved,devices={},stable=false;const seen=new Set();let faults=[];
+export function step(doc,rt,dt=0){rt={...rt,plant:advancePlant(doc,rt,Math.max(0,dt))};const time=rt.time+Math.max(0,dt);let tags=Object.assign(Object.create(null),rt.tags),solved,devices={},stable=false;const seen=new Set();let faults=[];
  for(let iteration=0;iteration<64;iteration++){
  solved=graph(doc,{...rt,time},tags);if(solved.faults.length){faults=solved.faults;break;}
  const next=Object.create(null);devices={...solved.timedDevices};for(const c of doc.components)if(coilTypes.has(c.type)){
  const p=!!solved.powered[c.id];devices[c.id]=output(c,p,rt.devices[c.id]||{},time);
  if(c.type==='latchSet'||c.type==='latchReset')continue;
  next[c.tag]=!!next[c.tag]||devices[c.id].output;}
- for(const c of doc.components){const r=catalog[c.type].reference;if(r?.info.type==='switch'&&r.info.indexAuxFrame!==undefined)next[c.tag]=!!(rt.manual[c.id]??c.initial??0);}
+ for(const c of doc.components){const r=catalog[c.type].reference;if(r?.info.type==='switch'&&r.info.indexAuxFrame!==undefined)next[c.tag]=!!(rt.plant?.[c.id]?.active??rt.manual[c.id]??c.initial??0);}
  const latches=doc.components.filter(c=>c.type==='latchSet'||c.type==='latchReset');for(const c of latches)next[c.tag]=tags[c.tag]??false;for(const c of latches)if(solved.powered[c.id]&&c.type==='latchSet')next[c.tag]=true;for(const c of latches)if(solved.powered[c.id]&&c.type==='latchReset')next[c.tag]=false;
  const signature=JSON.stringify(Object.entries(next).sort());if(signature===JSON.stringify(Object.entries(tags).sort())){tags=next;stable=true;break;}if(seen.has(signature)){faults=[{message:'วงจรสั่น: หน้าสัมผัสสลับสถานะไม่คงที่ โปรดตรวจวงจรป้อนกลับ'}];break;}seen.add(signature);tags=next;
  }
  if(!stable&&!faults.length)faults=[{message:'วงจรไม่ลู่เข้าสู่สถานะคงที่'}];
  const events=[...rt.events];for(const c of doc.components)if(coilTypes.has(c.type)&&!!rt.tags[c.tag]!==!!tags[c.tag]&&!events.some(e=>e.time===time&&e.tag===c.tag))events.push({time,tag:c.tag,on:!!tags[c.tag]});
- return {...rt,time,tags,devices,powered:solved?.powered||{},potentials:solved?.potentials||{},frames:solved?.frames||{},motorStates:solved?.motorStates||{},buildingStates:solved?.buildingStates||{},faults,events:events.slice(-120),status:faults.length?'fault':'running'};
+ return {...rt,time,tags,devices,plantDrive:solved?.plantDrive||{},powered:solved?.powered||{},potentials:solved?.potentials||{},frames:solved?.frames||{},motorStates:solved?.motorStates||{},buildingStates:solved?.buildingStates||{},faults,events:events.slice(-120),status:faults.length?'fault':'running'};
 }
 export function validateDocument(doc){if(!doc||doc.format!=='relaylab'||doc.version!==1||typeof doc.name!=='string'||doc.name.length>100||!Array.isArray(doc.components)||!Array.isArray(doc.wires))throw Error('ไฟล์นี้ไม่ใช่โครงการ RelayLab เวอร์ชัน 1');if(doc.components.length>5000||doc.wires.length>20000)throw Error('ไฟล์ใหญ่เกินขีดจำกัดการนำเข้าเพื่อป้องกันเบราว์เซอร์ค้าง');const ids=new Set(),ports=new Set();
  for(const c of doc.components){if(!Object.hasOwn(catalog,c.type)||typeof c.id!=='string'||c.id.length>100||c.id.includes(':')||ids.has(c.id)||!Number.isFinite(c.x)||!Number.isFinite(c.y)||Math.abs(c.x)>1e6||Math.abs(c.y)>1e6||!Number.isFinite(c.rotation)||typeof c.tag!=='string'||c.tag.length>100||typeof c.label!=='string'||c.label.length>1000||!Number.isFinite(c.delay)||c.delay<0||!Number.isFinite(c.preset)||c.preset<1||!/^#[0-9a-f]{6}$/i.test(c.color)||(c.fontSize!==undefined&&(!Number.isFinite(c.fontSize)||c.fontSize<10||c.fontSize>72))||(c.initial!==undefined&&typeof c.initial!=='boolean'&&(!Number.isInteger(c.initial)||c.initial<0||c.initial>(c.type==='consumerUnit6'?127:2))))throw Error('ข้อมูลอุปกรณ์ไม่ถูกต้อง');ids.add(c.id);catalog[c.type].terminals.forEach((_,i)=>ports.add(key(c,i)));}
