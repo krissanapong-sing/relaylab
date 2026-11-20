@@ -1,7 +1,7 @@
 import {plantSymbol} from './plant-symbols.js?v=pins52';
 import {buildingSymbol} from './building-symbols.js?v=cu-frame-20261111';
 import {catalog} from './catalog.js?v=cu-frame-20261111';
-import {referenceSymbol} from './reference-renderer.js?v=dimmer-fix-20261109';
+import {referenceSymbol} from './reference-renderer.js?v=dc55';
 import {applicationPicture} from './load-pictures.js?v=belt53';
 export const escapeHTML=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function motorEarth(d){
