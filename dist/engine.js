@@ -32,7 +32,14 @@ function graph(doc,rt,tags){const adj=new Map(),frames={},timedDevices={};const 
  const faults=[];for(const [node,p] of Object.entries(potentials))if(p.size>1)faults.push({node,message:'ลัดวงจร: '+[...p].join(' ↔ ')});
  const powered={},motorStates={};for(const c of doc.components){const d=catalog[c.type],k=kind(c),a=potentials[key(c,0)]||new Set(),b=potentials[key(c,1)]||new Set();let on=across(key(c,0),key(c,1));
  if(c.type==='motor3'){const ps=[0,1,2].map(i=>potentials[key(c,i)]||new Set());on=['L1','L2','L3'].every(p=>ps.some(s=>s.has(p)))&&ps.every(p=>p.size===1);}
- if(d.shape==='applicationLoad'){
+ const phaseAt=i=>{const p=potentials[key(c,i)];return p?.size===1?[...p][0]:null;},validPhaseSet=ids=>new Set(ids.map(phaseAt)).size===3&&ids.every(i=>['L1','L2','L3'].includes(phaseAt(i))),direction=ids=>{const nums=ids.map(i=>['L1','L2','L3'].indexOf(phaseAt(i)));let inv=0;for(let i=0;i<3;i++)for(let j=i+1;j<3;j++)if(nums[i]>nums[j])inv++;return inv%2?2:1;};
+ if(d.supply==='3~'){
+  const phases=[0,1,2];
+  on=validPhaseSet(phases);
+  const frame=on?direction(phases):0;
+  powered[c.id]=on;frames[c.id]=frame;
+  motorStates[c.id]=on?(frame===1?d.activeText+' · หมุนตามลำดับเฟส':'หมุนกลับทิศ'):'หยุด · ต้องมี L1, L2, L3 ครบที่ U/V/W';
+ }else if(d.shape==='applicationLoad'){
   const validPair=(first,second)=>a.size===1&&b.size===1&&a.has(first)&&b.has(second);
   on=d.supply==='DC'?validPair('DC+','DC-'):['L1','L2','L3'].some(phase=>validPair(phase,'N'));
   powered[c.id]=on;
@@ -48,7 +55,7 @@ function graph(doc,rt,tags){const adj=new Map(),frames={},timedDevices={};const 
  frames[c.id]=on?(same?1:2):0;
  motorStates[c.id]=on?(same?'ทวนเข็ม CCW · มองจากด้านเพลาขับ':'ตามเข็ม CW · มองจากด้านเพลาขับ'):'หยุด · ต้องจ่าย AC ครบทั้งขดหลัก U1/U2 และขดช่วย Z1/Z2';
  }
- if(d.reference){const t=d.reference.info.type,phaseAt=i=>{const p=potentials[key(c,i)];return p?.size===1?[...p][0]:null;},validPhaseSet=ids=>new Set(ids.map(phaseAt)).size===3&&ids.every(i=>['L1','L2','L3'].includes(phaseAt(i))),direction=ids=>{const nums=ids.map(i=>['L1','L2','L3'].indexOf(phaseAt(i)));let inv=0;for(let i=0;i<3;i++)for(let j=i+1;j<3;j++)if(nums[i]>nums[j])inv++;return inv%2?2:1;};
+ if(d.reference){const t=d.reference.info.type;
  if(t==='motorDc'){on=across(key(c,0),key(c,1))&&[...a,...b].every(p=>p.startsWith('DC'));frames[c.id]=on?(a.has('DC+')?1:2):0;motorStates[c.id]=on?(a.has('DC+')?'หมุนทวนเข็ม':'หมุนตามเข็ม'):'หยุด';}
  if(t==='motor3ph'&&d.reference.info.motorType!=='singleMotor'){const top=validPhaseSet([0,1,2]),bottom=validPhaseSet([3,4,5]),lowerJoined=reach(key(c,3),key(c,4))&&reach(key(c,4),key(c,5)),upperJoined=reach(key(c,0),key(c,1))&&reach(key(c,1),key(c,2));let state=0;
  if(k==='motor3')state=top?direction([0,1,2]):0;

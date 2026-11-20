@@ -67,6 +67,12 @@ for(const [type,title,englishName,supply,prefix,activeText,pictogram] of classro
   terminals:ac?[[-20,-40],[20,-40],[60,0]]:[[-20,-40],[20,-40]],
   nodeLabels:ac?['L','N','PE']:['+','−']};
 }
+for(const baseType of ['waterPump','coolantPump','ventFan','beltConveyor','tankMixer','compressorLoad']){
+ const base=catalog[baseType],type=baseType+'3ph';
+ catalog[type]={...base,type,refName:type,name:base.name.split(' · ')[0]+' · 3 เฟส',
+  englishName:'Three-phase '+base.englishName.replace(/^DC /,''),supply:'3~',poles:3,
+  terminals:[[-20,-40],[0,-40],[20,-40],[60,0]],nodeLabels:['U','V','W','PE']};
+}
 Object.assign(catalog,buildingCatalog);
 for(const d of Object.values(catalog))if(d.group==='Protections'||['sim_sourceL1','sim_sourceN','sim_sourcePE','sim_sourceGnd','sim_junctionPE'].includes(d.type))d.building=true;
 export const categoryOrder=['Building Wiring','Sources','Others','Coils','Auxiliaries','Switches','Loads','Contactors','Protections','Motors'];

@@ -31,7 +31,7 @@ test('single phase AC motor checks winding supplies independently of case earth'
  }
 });
 test('application loads switch on only with their specified supply and survive reopening',()=>{
- const loads=listedCatalog().filter(d=>d.shape==='applicationLoad');
+ const loads=listedCatalog().filter(d=>d.shape==='applicationLoad'&&d.supply!=='3~');
  assert.equal(loads.length,12);
  for(const d of loads){
   const b=build(),ac=d.supply==='AC',load=component(d.type,100,100);
@@ -46,5 +46,27 @@ test('application loads switch on only with their specified supply and survive r
   assert.ok(symbol(load,{on:true}).includes(d.activeText));
   b.d.wires.at(-1).from=b.add(ac?'sourcePE':'sourceN').id+':0';
   assert.equal(step(b.d,initialRuntime()).powered[load.id],false,d.type);
+ }
+});
+test('three-phase machinery checks all winding inputs, sequence and separate case earth',()=>{
+ const loads=listedCatalog().filter(d=>d.supply==='3~');
+ assert.equal(loads.length,6);
+ for(const d of loads){
+  assert.deepEqual(d.nodeLabels,['U','V','W','PE']);
+  const b=build(),load=component(d.type,200,200);
+  b.d.components.push(load);
+  const source=b.add('sourceL1L2L3'),earth=b.add('sourcePE');
+  b.wire(earth,0,load,3);
+  for(const [order,frame] of [[[0,1,2],1],[[1,2,0],1],[[0,2,1],2],[[0,1,1],0],[[0,1],0]]){
+   b.d.wires.splice(1);
+   order.forEach((phase,i)=>b.wire(source,phase,load,i));
+   const reopened=upgradeDocument(validateDocument(JSON.parse(JSON.stringify(b.d))));
+   const r=step(reopened,initialRuntime());
+   assert.equal(r.frames[load.id],frame,d.type);
+   assert.equal(r.powered[load.id],frame!==0);
+   if(frame===2)assert.match(symbol(load,{on:true,frame}),/หมุนกลับทิศ/);
+  }
+  b.wire(earth,0,load,2);
+  assert.equal(step(b.d,initialRuntime()).powered[load.id],false);
  }
 });

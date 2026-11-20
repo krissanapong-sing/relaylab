@@ -30,7 +30,7 @@ try{const saved=localStorage.getItem('relaylab.current');doc=saved?validateDocum
 doc=upgradeDocument(doc);
 const snapshot=()=>JSON.stringify(doc);
 function refVariant(c){const d=catalog[c.type];if(!d.reference)return 0;if(c.variant>=0)return c.variant;const coil=doc.components.find(x=>x.tag===c.tag&&catalog[x.type].reference?.info.indexAuxFrame!==undefined);return Number(catalog[coil?.type]?.reference?.info.indexAuxFrame)||0;}
-function refFrame(c){const d=catalog[c.type];if(d.shape==='building')return (running||paused)?rt.frames[c.id]??Number(rt.manual[c.id]??c.initial??0):Number(c.initial||0);if(c.type==='motorSCL4')return (running||paused)?rt.frames[c.id]??0:0;if(!d.reference)return undefined;if(running||paused)return rt.frames[c.id]??0;return ['switch','button'].includes(d.reference.info.type)?Number(c.initial||0):0;}
+function refFrame(c){const d=catalog[c.type];if(d.shape==='building')return (running||paused)?rt.frames[c.id]??Number(rt.manual[c.id]??c.initial??0):Number(c.initial||0);if(c.type==='motorSCL4'||d.supply==='3~')return (running||paused)?rt.frames[c.id]??0:0;if(!d.reference)return undefined;if(running||paused)return rt.frames[c.id]??0;return ['switch','button'].includes(d.reference.info.type)?Number(c.initial||0):0;}
 function keepNamesClearOfSymbols(){
  // Measure the rendered shape, since timers and breakers extend beyond their terminals.
  const byId=new Map(doc.components.map(c=>[c.id,c])),updates=[];
