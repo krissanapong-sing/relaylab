@@ -1,6 +1,7 @@
 import {buildingSymbol} from './building-symbols.js?v=cu-frame-20261111';
 import {catalog} from './catalog.js?v=cu-frame-20261111';
 import {referenceSymbol} from './reference-renderer.js?v=dimmer-fix-20261109';
+import {applicationPicture} from './load-pictures.js';
 export const escapeHTML=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function motorEarth(d){
  const [x,y]=d.terminals[d.nodeLabels.indexOf('PE')];
@@ -12,7 +13,7 @@ export function symbol(c,{on=false,closed=false,preview=false,frame,variant}={})
  if(s==='applicationLoad'){
   const threePhase=d.supply==='3~',halfWidth=threePhase?70*2/3:28,halfHeight=threePhase?halfWidth:20;
   body=d.terminals.map(([x,y],i)=>d.nodeLabels[i]==='PE'?line(halfWidth,0,x,y):line(x,y,x,-halfHeight)).join('');
-  body+=`<rect x="${-halfWidth}" y="${-halfHeight}" width="${2*halfWidth}" height="${2*halfHeight}" rx="5" style="fill:${on?(c.type==='warningBeacon'?'#ffcd51':'#b4edcf'):'#fff'}"/><path d="${d.pictogram}" transform="scale(${threePhase?1.8:1})" fill="none" stroke="currentColor" stroke-width="2"/>`;
+  body+=`<rect x="${-halfWidth}" y="${-halfHeight}" width="${2*halfWidth}" height="${2*halfHeight}" rx="5" style="fill:${on?(c.type==='warningBeacon'?'#ffcd51':'#b4edcf'):'#fff'}"/>${applicationPicture(d,on&&!preview,frame)}`;
   if(d.supply==='3~')body+='<text class="tiny" x="24" y="-30">3~</text>';
   if(!preview){
    body+=d.terminals.map(([x,y],i)=>`<text class="tiny" text-anchor="middle" x="${x+(y?8:-7)}" y="${y+(y?12:-5)}">${d.nodeLabels[i]}</text>`).join('');

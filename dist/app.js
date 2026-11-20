@@ -8,7 +8,7 @@ import {crossingPlan,bridgeArc} from './wire-crossings.js?v=wire-grid-20261028';
 import {catalog,groups,component,terminals,interactive,coilTypes,kind,listedCatalog,upgradeDocument,referenceSymbols} from './catalog.js?v=cu-frame-20261111';
 import {nearestPort,nearestWire,overlappingWires,insertWireJunction} from './editor-geometry.js?v=cu-frame-20261111';
 import {initialRuntime,step,validateDocument} from './engine.js?v=motor-ac-46';
-import {symbol,icon,escapeHTML as esc} from './symbols.js?v=cu-frame-20261111';
+import {symbol,icon,escapeHTML as esc} from './symbols.js?v=load-motion';
 import {example,examples} from './examples.js?v=dimmer-fix-20261109';
 import {wireRoute,routePath,dragSegment,dragBend,nearestSegment,addDogleg,snapToGrid} from './wire-routing.js?v=wire-grid-20261028';
 const $=id=>document.getElementById(id),svg=$('canvas'),wrap=$('canvasWrap');
