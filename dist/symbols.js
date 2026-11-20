@@ -1,4 +1,4 @@
-import {plantSymbol} from './plant-symbols.js';
+import {plantSymbol} from './plant-symbols.js?v=pins52';
 import {buildingSymbol} from './building-symbols.js?v=cu-frame-20261111';
 import {catalog} from './catalog.js?v=cu-frame-20261111';
 import {referenceSymbol} from './reference-renderer.js?v=dimmer-fix-20261109';
