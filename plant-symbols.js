@@ -20,8 +20,15 @@ export function plantSymbol(d,tag,frame,preview,status){
   case 'flow':drawing=path('M-22 -10H22M-22 10H22M-14 0H13M7 -5L13 0 7 5');break;
   case 'pressure':drawing=path('M-18 10a18 18 0 0 1 36 0M0 10L'+(n?'-10 0':'9 -1'));break;
  }
- const half=Math.max(44,d.width/2-10);
- const leads=d.terminals.map(([x,y],i)=>d.nodeLabels[i]==='PE'?path('M'+half+' 0H'+x):path('M'+x+' '+y+'V-33')).join('');
- const labels=preview?'':d.terminals.map(([x,y],i)=>text(x+(y?0:-4),y+(y?11:-6),d.nodeLabels[i])).join('');
- return `<g class="symbol plant-symbol" fill="none" stroke="currentColor" stroke-width="2">${leads}${box(-half,-33,2*half,65,'#f6faf9')}${drawing}${labels}${preview?'':text(0,48,tag+' · '+d.name.split(' · ')[0])+text(0,62,status||'')}</g>`;
+ const earth=d.nodeLabels.indexOf('PE');
+ const half=earth>=0?d.terminals[earth][0]-10:Math.max(44,d.width/2-3);
+ const top=-50;
+ const leads=d.terminals.map(([x,y],i)=>d.nodeLabels[i]==='PE'?path('M'+half+' 0H'+x):path('M'+x+' '+y+'V'+top)).join('');
+ const labels=preview?'':d.terminals.map(([x],i)=>{
+  if(i===earth)return text(half-13,-7,'PE');
+  // Keep outer labels inside the body too, including the last limit-switch terminal.
+  const labelX=Math.max(-half+17,Math.min(half-17,x));
+  return text(labelX,top+15,d.nodeLabels[i]);
+ }).join('');
+ return `<g class="symbol plant-symbol" fill="none" stroke="currentColor" stroke-width="2">${leads}${box(-half,top,2*half,32-top,'#f6faf9')}${drawing}${labels}${preview?'':text(0,48,tag+' · '+d.name.split(' · ')[0])+text(0,62,status||'')}</g>`;
 }

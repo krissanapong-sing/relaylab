@@ -17,6 +17,11 @@ device('flowSensor','สวิตช์ตรวจการไหล','Flow swi
 device('thermalSensor','เทอร์โมสตัท · หน้าสัมผัส','Temperature switch','Sensors','B',['COM','NO','NC'],'thermal');
 device('pressureSensor','สวิตช์แรงดันต่ำ','Low pressure switch','Sensors','B',['COM','NO','NC'],'pressure');
 device('boosterStation','ชุดจำลองแรงดันปั๊มคู่','Duty assist pressure controller','Sensors','PS',['COM1','RUN1','COM2','RUN2'],'booster');
+const travelNote='U, V, W รับไฟมอเตอร์ 3 เฟส · PE สายดินที่โครง · TOP1–TOP2 เป็นหน้าสัมผัสที่ปิดวงจรเมื่อถึงตำแหน่งบนสุด · BOT1–BOT2 ปิดวงจรเมื่อถึงตำแหน่งล่างสุด';
+equipment.chainHoist.note=travelNote;
+equipment.rollingDoor.note=travelNote;
+equipment.airDamper.note='OPEN+ รับไฟบวก DC เพื่อสั่งเปิด · CLOSE+ รับไฟบวก DC เพื่อสั่งปิด · 0V เป็นขั้วลบร่วม · OPEN1–OPEN2 ปิดวงจรเมื่อเปิดสุด · SHUT1–SHUT2 ปิดวงจรเมื่อปิดสุด';
+equipment.stackLight.note='R+ รับไฟบวก DC เพื่อเปิดไฟแดง · Y+ ไฟเหลือง · G+ ไฟเขียว · 0V เป็นขั้วลบร่วมของทั้งสามสี';
 export {equipment};
 export const isBelt=t=>['beltConveyor','beltConveyor3ph'].includes(t);
 const isPump=t=>['waterPump','waterPump3ph','coolantPump','coolantPump3ph'].includes(t);
