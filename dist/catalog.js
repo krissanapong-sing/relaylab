@@ -75,6 +75,7 @@ for(const baseType of ['waterPump','coolantPump','ventFan','beltConveyor','tankM
   width:catalog.sim_motor3ph.width,height:catalog.sim_motor3ph.height,
   terminals:catalog.sim_motor3ph.terminals.map(point=>[...point]),nodeLabels:['U','V','W','PE']};
 }
+catalog.splitButtonPair={...catalog.sim_buttonNONC,type:'splitButtonPair',refName:'splitButtonPair',shape:'splitButtonPair',reference:null,group:'Switches',name:'ปุ่มกด NO + NC · แยกตำแหน่ง',englishName:'Split push button NO NC linked contacts'};
 Object.assign(catalog,buildingCatalog,equipment);
 Object.assign(catalog.counter,{listed:true,refName:'counter',group:'Coils',nodeLabels:['IN','COM']});
 for(const d of Object.values(catalog))if(d.group==='Protections'||['sim_sourceL1','sim_sourceN','sim_sourcePE','sim_sourceGnd','sim_junctionPE'].includes(d.type))d.building=true;
