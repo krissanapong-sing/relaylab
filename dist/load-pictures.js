@@ -8,11 +8,19 @@ function pump(d){
  return outline(casing)+'<g transform="translate(-3 0)">'+rotor+'</g>';
 }
 
+function conveyor(d,process){
+ const phase=process?.phase??.5;
+ const x=-14+20*phase;
+ const fill=process?(process.metal?'#536575':'#c69a56'):'none';
+ return outline('M-14 2H14a5 5 0 0 1 0 10H-14a5 5 0 0 1 0 -10Z')+
+  `<rect class="belt-item" x="${x}" y="-8" width="8" height="9" fill="${fill}"/>`+
+  `<path d="M-13 7H13" stroke-dasharray="3 3" stroke-dashoffset="${-12*phase}"/>`;
+}
+
 const operatingPictures={
  waterPump:pump,coolantPump:pump,
  ventFan:d=>`<path class="load-spin" d="${d.pictogram}"/>`,
- beltConveyor:()=>outline('M-14 2H14a5 5 0 0 1 0 10H-14a5 5 0 0 1 0 -10Z')+
-  '<path class="load-travel" d="M-5 -8H3V1H-5Z"/><path class="load-flow" d="M-13 7H13" stroke-dasharray="3 3"/>',
+ beltConveyor:conveyor,
  tankMixer:()=>outline('M-14 -7V12H14V-7M0 -14V3')+'<g transform="translate(0 5) scale(1 .45)"><path class="load-spin" d="M-11 0H11M0 -9V9M6 -3L11 0"/></g>',
  compressorLoad:()=>outline('M-13 0H13Q18 0 18 6T13 12H-13Q-18 12 -18 6T-13 0ZM-9 0V-11H2V0M2 -8H11V0')+
   '<path class="load-piston" d="M-8 -7H1M-4 -7V-2"/><g transform="translate(4 6) scale(.7)">'+rotor+'</g>',
@@ -24,10 +32,10 @@ const operatingPictures={
  warningBeacon:d=>`<path class="load-beacon" d="${d.pictogram}" fill="#ffb52c"/>`
 };
 
-export function applicationPicture(d,on,frame){
+export function applicationPicture(d,on,frame,process){
  const type=d.type.replace(/3ph$/,'');
  const draw=operatingPictures[type];
  const active=on&&draw;
- const picture=active?draw(d):outline(d.pictogram);
+ const picture=type==='beltConveyor'&&process?conveyor(d,process):active?draw(d):outline(d.pictogram);
  return `<g class="load-picture${active?' operating':''}${frame===2?' reversed':''}" transform="scale(${d.supply==='3~'?1.8:1})" fill="none" stroke="currentColor" stroke-width="2">${picture}</g>`;
 }
