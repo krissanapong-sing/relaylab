@@ -81,3 +81,23 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline-color:#226
 .toolbar button:disabled{opacity:.38;cursor:default}
 .wire-mode .component .port:not(.pending){rx:50%;fill:white;stroke:#08786b;stroke-width:2;vector-effect:non-scaling-stroke}
 .wire-mode .component .port.pending{rx:50%;fill:#ffce60;stroke:#794000;stroke-width:3;vector-effect:non-scaling-stroke;filter:none}
+
+#simOptionsBtn{display:none}
+.sim-options{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.sim-options select,.sim-options button{min-height:44px;padding:5px 10px}
+@media(max-width:1200px),(pointer:coarse){
+ .toolbar .more-menu{display:block}
+ .more-menu-items{position:fixed;left:var(--menu-left,8px);top:var(--menu-top,55px);max-height:65dvh;overflow:auto}
+ .toolbar .file-actions #openBtn,.toolbar .file-actions #pngSaveBtn,.toolbar .file-actions #exportBtn{display:none}
+ .toolbar #simOptionsBtn{display:inline-block;font-size:12px}
+ .toolbar .run-controls #speed,.toolbar .run-controls #stepBtn{display:none}
+}
+@media(min-width:601px) and (max-width:1200px){
+ .toolbar .file-actions{display:flex}
+ .more-menu-items [data-action="newBtn"]{display:none}
+}
+@media(max-width:600px){.toolbar #simOptionsBtn{padding:2px 5px}}
+@media print{
+ body.example-locked>*{display:none!important}
+ body.example-locked::after{content:"วงจรตัวอย่างสำหรับฝึก · กรุณาสร้างวงจรของตนเองเพื่อส่งงาน";display:block;padding:2em;font-size:18pt}
+}
