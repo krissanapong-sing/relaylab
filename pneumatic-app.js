@@ -1,4 +1,4 @@
-import {TYPES,key,portPoint,initialState,solve,step,validateDoc,emptyDoc,example} from './pneumatic-model.js?v=pneu-20261112';
+import {TYPES,key,portPoint,initialState,solve,step,validateDoc,emptyDoc,example} from './pneumatic-model.js?v=layout57';
 import {symbol,defs,esc} from './pneumatic-symbols.js?v=pneu-20261112';
 const $=id=>document.getElementById(id),svg=$('canvas'),STORE='relaylab-pneumatic-v1',colors={supply:'#007fb6',vent:'#c27b20',trapped:'#8c6bb1',leak:'#d54444'};
 let doc=emptyDoc(),locked=false,sim,running=false,net,mode='select',placing=null,pending=null,selection=null,gesture=null,history=[],future=[],counter=1,view={x:0,y:0,scale:1},last=0,lastPaint=0;
