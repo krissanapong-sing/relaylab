@@ -16,12 +16,9 @@ export const conductorCSS=`
 .pe-stripe{display:none;fill:none;pointer-events:none;vector-effect:non-scaling-stroke}
 .wire.conductor-PE .pe-stripe{display:block;stroke:#ffe34b;stroke-width:3.6;stroke-dasharray:7 7;stroke-linecap:butt}
 .wire.conductor-dc-positive .wire-path{stroke:#c62828}
-.wire.conductor-dc-negative .wire-path{stroke:#fff;stroke-width:1.8;stroke-linecap:round}
-.dc-outline{display:none;fill:none;pointer-events:none;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
-.wire.conductor-dc-negative .dc-outline{display:block;stroke:#798b99;stroke-width:3.4}
-.wire.fault .dc-outline,.wire.fault-focused .dc-outline{display:none}
+.wire.conductor-dc-negative .wire-path{stroke:#299c80;stroke-width:2.8;stroke-linecap:round}
 .wire.fault .wire-path{stroke:#d95353;stroke-width:3}
 .wire.fault .pe-stripe,.wire.fault-focused .pe-stripe{display:none}
 .wire.fault-focused .wire-path{stroke:#923cc3!important}
 `;
-export function conductorPath(d){return `<path class="dc-outline" d="${d}"/><path class="wire-path" d="${d}"/><path class="pe-stripe" d="${d}"/>`;}
+export function conductorPath(d){return `<path class="wire-path" d="${d}"/><path class="pe-stripe" d="${d}"/>`;}
