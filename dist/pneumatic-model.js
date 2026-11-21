@@ -56,7 +56,7 @@ export function validateDoc(raw){
 }
 export function emptyDoc(){return {format:'relaylab-pneumatic',version:1,title:'วงจรนิวเมติกส์ของฉัน',components:[],wires:[]};}
 export function example(type){
- const d=emptyDoc();d.title=type==='single'?'ควบคุมกระบอกสูบทางเดียว':'ควบคุมกระบอกสูบสองทาง';
+ const d=emptyDoc();d.title=type==='single'?'Single-Acting Cylinder Control':'Double-Acting Cylinder Control';
  d.components=[{id:'c1',type:'source',x:440,y:500},{id:'c2',type:type==='single'?'valve32':'valve52',x:440,y:350},{id:'c3',type,x:420,y:150}];
  d.wires=[{id:'w1',a:['c1',0],b:['c2',0]},{id:'w2',a:['c2',type==='single'?1:3],b:['c3',0]}];
  if(type==='double')d.wires.push({id:'w3',a:['c2',1],b:['c3',1]});return d;

@@ -1,4 +1,4 @@
-import {TYPES} from './pneumatic-model.js?v=pneu-20261112';
+import {TYPES} from './pneumatic-model.js?v=layout57';
 export const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const line=(x1,y1,x2,y2,extra='')=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" ${extra}/>`;
 const arrow=(x1,y1,x2,y2)=>line(x1,y1,x2,y2,'marker-end="url(#airArrow)"');
