@@ -11,7 +11,15 @@ function motorEarth(d){
 }
 export function symbol(c,{on=false,closed=false,preview=false,frame,variant,status,count,process}={}){const d=catalog[c.type];if(d.shape==='splitButtonPair')return referenceSymbol({...c,type:'sim_buttonNONC'},{preview,frame:0});if(d.shape==='plant')return plantSymbol(d,escapeHTML(c.tag),frame,preview,escapeHTML(status||''));if(d.shape==='building')return buildingSymbol(c,{on,closed,preview,frame},escapeHTML);if(d.reference){const drawing=referenceSymbol(c,{on,preview,frame:frame??(on?1:0),variant});return d.group==='Motors'?drawing+motorEarth(d):drawing;}const s=d.shape,tag=escapeHTML(c.tag);let body='';const path=v=>`<path d="${v}"/>`,line=(x1,y1,x2,y2)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`,circle=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}"/>`;
  const contact=(x,nc=false)=>line(x,-40,x,-14)+line(x,14,x,40)+line(x,-14,x+(closed?0:20),14)+(nc?line(x-8,8,x+24,-8):'');
- if(s==='applicationLoad'){
+ if(s==='commercial'){
+  const w=d.width;
+  body='<rect x="'+(-w/2)+'" y="-31" width="'+w+'" height="62" rx="4"/>';
+  d.terminals.forEach(([x,y],i)=>{
+   body+=line(x,y,x,Math.sign(y)*31)+'<text class="tiny" text-anchor="middle" x="'+x+'" y="'+(y<0?-18:26)+'">'+d.nodeLabels[i]+'</text>';
+  });
+  body+='<text class="tiny" text-anchor="middle" y="-2">'+d.model+'</text>';
+  if(!preview&&status)body+='<text class="tiny" text-anchor="middle" y="12">'+escapeHTML(status)+'</text>';
+ }else if(s==='applicationLoad'){
   const threePhase=d.supply==='3~',halfWidth=threePhase?70*2/3:28,halfHeight=threePhase?halfWidth:20;
   body=d.terminals.map(([x,y],i)=>d.nodeLabels[i]==='PE'?line(halfWidth,0,x,y):line(x,y,x,-halfHeight)).join('');
   body+=`<rect x="${-halfWidth}" y="${-halfHeight}" width="${2*halfWidth}" height="${2*halfHeight}" rx="5" style="fill:${on?(c.type==='warningBeacon'?'#ffcd51':'#b4edcf'):'#fff'}"/>${applicationPicture(d,on&&!preview,frame,preview?undefined:process)}`;
