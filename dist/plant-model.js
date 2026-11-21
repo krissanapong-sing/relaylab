@@ -30,6 +30,7 @@ const moving=t=>['chainHoist','airDamper','rollingDoor'].includes(t);
 const bounded=(n,min,max)=>Math.min(max,Math.max(min,n));
 // Existing Roller variants stay manual until the user explicitly links a process.
 export function sensorType(c){
+ if(c.type==='e3z')return 'beamSensor';
  if(/^sim_roller/.test(c.type))return ['','','pressureSensor','levelSensor','flowSensor','thermalSensor'][c.variant]||'';
  return equipment[c.type]?.group==='Sensors'?c.type:'';
 }
@@ -76,12 +77,12 @@ export function advancePlant(doc,rt,dt){
  }
  for(const c of doc.components){
   const sensor=sensorType(c);
-  if(!sensor||sensor==='boosterStation'||(!equipment[c.type]&&!c.processTarget))continue;
+  if(!sensor||sensor==='boosterStation'||(!equipment[c.type]&&c.type!=='e3z'&&!c.processTarget))continue;
   const source=target(c,doc),s=plant[source?.id],old=rt.plant?.[c.id]||{},on=!!rt.powered[source?.id];
   let active=false,value='';
   if(sensor==='beamSensor'||sensor==='inductiveSensor'){
    const present=s&&s.phase>=.45&&s.phase<.7;
-   active=source?!!(present&&(sensor==='beamSensor'||s.metal)):!!rt.manual[c.id];
+   active=source?!!(present&&(sensor==='beamSensor'||s.metal)):!!(rt.manual[c.id]??c.initial);
    value=source?(present?(s.metal?'เหล็ก':'กล่องพลาสติก'):'ช่องว่าง'):'แตะเพื่อจำลอง';
   }else if(sensor==='levelSensor'){
    const level=bounded((old.level??30)+dt*(on?14:-5),0,100);
