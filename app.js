@@ -1,4 +1,4 @@
-import {conductorClass,conductorCSS,conductorPath} from './wire-colors.js?v=dc55';
+import {conductorClass,conductorCSS,conductorPath} from './wire-colors.js?v=dc56';
 const conductorStyle=document.createElement('style');conductorStyle.textContent=conductorCSS;document.head.append(conductorStyle);
 import {enclosedComponents,groupWirePositions,translateGroupWires} from './group-selection.js';
 import {groupFaults} from './fault-display.js';
