@@ -1,8 +1,9 @@
 // Thai search aliases preserve the original component names and symbols.
 const aliases=[
- [/intermediateswitch/,'สวิตช์กลาง สวิตช์ไขว้ สวิตช์สี่ทาง สวิตช์ 4 ทาง'],
- [/twogangswitch/,'สวิตช์คู่ สวิตช์สองปุ่ม สวิตช์ 2 ปุ่ม two gang switch'],
- [/emergencylamp/,'ไฟฉุกเฉิน แบตเตอรี่สำรอง'], [/ledlampac/,'หลอดแอลอีดี หลอด led'], [/sim_buttonno\b/,'ปุ่มกดกริ่ง ปุ่มกดชั่วขณะ'],
+ [/ventfan/, 'พัดลมระบายอากาศ'],
+ [/intermediateswitch/,'สวิตช์กลาง 4 ขั้ว สวิตช์ไขว้ สวิตช์สี่ทาง สวิตช์ 4 ทาง'],
+ [/twogangswitch/,'สวิตช์ทางเดียว 2 ปุ่ม สวิตช์คู่ สวิตช์สองปุ่ม สวิตช์ 2 ปุ่ม two gang switch'],
+ [/emergencylamp/,'โคมไฟฉุกเฉิน แบตเตอรี่สำรอง'], [/ledlampac/,'โคมไฟ led หลอดแอลอีดี หลอด led'], [/sim_buttonno\b/,'ปุ่มกดกริ่ง ปุ่มกดชั่วขณะ'],
 
  [/fluorescent/, 'ฟลูออเรสเซนต์ ฟลูออเรสเซน หลอดเรืองแสง'],[/ballast/,'บัลลาสต์ บัลลาส บัสลาสต์'],[/starter/,'สตาร์ตเตอร์ สตาร์ทเตอร์'],[/socket/,'เต้ารับ ปลั๊ก'],[/one-way/,'สวิตช์ทางเดียว'],[/two-way/,'สวิตช์สองทาง สวิตช์ 2 ทาง'],[/photo switch/,'สวิตช์แสงแดด กลางวัน กลางคืน'],[/dimmer/,'หรี่ไฟ หรี่แสง'],[/consumer unit/,'ตู้ไฟ ตู้คอนซูมเมอร์ เมน'],[/energy meter/,'มิเตอร์ กิโลวัตต์'],[/busbar/,'บัสบาร์'],
  [/light|lamp/, 'หลอด หลอดไฟ ไฟแสดงสถานะ โคมไฟ'],

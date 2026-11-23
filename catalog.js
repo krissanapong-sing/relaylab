@@ -1,6 +1,6 @@
 import {commercialCatalog} from './commercial-devices.js';
 import {equipment} from './plant-model.js';
-import {buildingCatalog} from './building-catalog.js?v=building66';
+import {buildingCatalog} from './building-catalog.js?v=names67';
 import {referenceSymbols} from './reference-symbols.js';
 export {referenceSymbols};
 // Original component definitions. Coordinates are local to each symbol.
@@ -76,6 +76,7 @@ for(const baseType of ['waterPump','coolantPump','ventFan','beltConveyor','tankM
   width:catalog.sim_motor3ph.width,height:catalog.sim_motor3ph.height,
   terminals:catalog.sim_motor3ph.terminals.map(point=>[...point]),nodeLabels:['U','V','W','PE']};
 }
+catalog.ventFan.name='AC Ventilation Fan';
 catalog.splitButtonPair={...catalog.sim_buttonNONC,type:'splitButtonPair',refName:'splitButtonPair',shape:'splitButtonPair',reference:null,group:'Switches',name:'ปุ่มกด NO + NC · แยกตำแหน่ง',englishName:'Split push button NO NC linked contacts'};
 for(const poles of [6,12]){
  const type='terminalBlock'+poles;
