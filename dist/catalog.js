@@ -77,6 +77,18 @@ for(const baseType of ['waterPump','coolantPump','ventFan','beltConveyor','tankM
   terminals:catalog.sim_motor3ph.terminals.map(point=>[...point]),nodeLabels:['U','V','W','PE']};
 }
 catalog.splitButtonPair={...catalog.sim_buttonNONC,type:'splitButtonPair',refName:'splitButtonPair',shape:'splitButtonPair',reference:null,group:'Switches',name:'ปุ่มกด NO + NC · แยกตำแหน่ง',englishName:'Split push button NO NC linked contacts'};
+for(const poles of [6,12]){
+ const type='terminalBlock'+poles;
+ const xs=Array.from({length:poles},(_,i)=>(2*i-poles+1)*20);
+ const name='เทอร์มินอลบล็อก '+poles+' ช่อง';
+ catalog[type]={
+  type,name,englishName:'Terminal Block '+poles+' Way',refName:type,group:'Others',
+  shape:'terminalBlock',prefix:'X',poles,listed:true,width:poles*40,height:90,
+  terminals:[...xs.map(x=>[x,-40]),...xs.map(x=>[x,40])],
+  nodeLabels:['บน','ล่าง'].flatMap(side=>xs.map((_,i)=>(i+1)+' '+side)),
+  note:'ขั้วบนและล่างของช่องหมายเลขเดียวกันต่อถึงกัน แต่ละช่องแยกจากช่องข้างเคียง'
+ };
+}
 Object.assign(catalog,buildingCatalog,equipment,commercialCatalog);
 Object.assign(catalog.counter,{listed:true,refName:'counter',group:'Coils',nodeLabels:['IN','COM']});
 for(const d of Object.values(catalog))if(d.group==='Protections'||['sim_sourceL1','sim_sourceN','sim_sourcePE','sim_sourceGnd','sim_junctionPE'].includes(d.type))d.building=true;
