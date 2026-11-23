@@ -1,6 +1,6 @@
 import {commercialCatalog} from './commercial-devices.js';
 import {equipment} from './plant-model.js';
-import {buildingCatalog} from './building-catalog.js?v=names67';
+import {buildingCatalog} from './building-catalog.js?v=switch68';
 import {referenceSymbols} from './reference-symbols.js';
 export {referenceSymbols};
 // Original component definitions. Coordinates are local to each symbol.
