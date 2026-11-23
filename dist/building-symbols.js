@@ -1,16 +1,18 @@
-import {buildingCatalog} from './building-catalog.js?v=names67';
+import {buildingCatalog} from './building-catalog.js?v=switch68';
 const line=d=>`<path d="${d}"/>`;
 export function buildingSymbol(c,{on=false,closed=false,frame=0,preview=false}={},escape){
  const d=buildingCatalog[c.type],t=c.type,state=frame||0;let body='';
  const box=(x,y,w,h)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3"/>`;
  const text=(x,y,s)=>`<text x="${x}" y="${y}" text-anchor="middle" font-size="10">${s}</text>`;
  if(t==='intermediateSwitch'){
+  const crossed=preview||!!state;
   body=line('M-20 -40V-16 M20 -40V-16 M-20 16V40 M20 16V40')+
-   line(state?'M-20 -16L20 16 M20 -16L4 -3 M-4 3L-20 16':'M-20 -16V16 M20 -16V16');
+   line(crossed?'M-20 -16L20 16 M20 -16L4 -3 M-4 3L-20 16':'M-20 -16V16 M20 -16V16');
+  if(!preview)body+=text(0,71,crossed?'Crossed':'Straight');
  }
  if(t==='twoGangSwitch')body=[-40,40].map((x,i)=>{
   const active=!!(state&(1<<i));
-  return `<g data-gang="${i}" style="cursor:pointer"><rect x="${x-24}" y="-27" width="48" height="54" rx="5" stroke="none" fill="transparent"/>${line(`M${x} -40V-15 M${x} 15V40 M${x} 15L${x+(active?0:15)} -15`)}${text(x-14,4,i+1)}</g>`;
+  return `<g data-gang="${i}" style="cursor:pointer"><rect x="${x-24}" y="-27" width="60" height="106" rx="5" stroke="none" fill="transparent"/>${line(`M${x} -40V-15 M${x} 15V40 M${x} 15L${x+(active?0:15)} -15`)}<text x="${x}" y="75" text-anchor="middle" font-size="16" font-weight="600">Gang ${i+1}</text></g>`;
  }).join('');
  if(t==='ledLampAC')body=line('M0 -40V-20 M0 20V40')+`<circle r="20" fill="${on?'#ffe17b':'none'}"/>`+line('M-14 -14L14 14 M14 -14L-14 14')+text(37,4,'LED');
  if(t==='emergencyLamp')body=line('M-20 -40V-20 M20 -40V-20')+box(-42,-20,84,45)+`<circle cx="-17" cy="2" r="12" fill="${on?'#ffe17b':'none'}"/>`+line('M-25 -6L-9 10 M-25 10L-9 -6 M6 -4H28V9H6Z M28 0H31V5H28')+text(0,40,'EM');
@@ -38,6 +40,7 @@ export function buildingSymbol(c,{on=false,closed=false,frame=0,preview=false}={
  }
  if(t==='energyMeter')body=box(-70,-40,140,75)+line('M-60 60V35 M-20 60V35 M20 60V35 M60 60V35')+text(0,-12,'kWh')+text(0,14,'WIRING');
  const labels=d.terminals.map(([x,y],i)=>{
+  if(t==='twoGangSwitch')return text(x,y+(y>0?15:-7),i<2?'C':'L1');
   if(t==='consumerUnit6' && /^L[1-6]$/.test(d.nodeLabels[i]))return '';
   return t==='consumerUnit6'&&y===-80?text(x,-64,d.nodeLabels[i]):t==='consumerUnit6'&&x===-240?`<text x="-246" y="${y+3}" text-anchor="end" font-size="9">${d.nodeLabels[i]}</text>`:text(x+(x<0?-3:3),y+(y>=20?15:-7),d.nodeLabels[i]);
  }).join('');
