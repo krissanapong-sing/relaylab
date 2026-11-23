@@ -16,10 +16,10 @@ const notes={
  earthBar:'บทที่ 4, 6 · ทุกขั้วในบัสบาร์เดียวกันต่อถึงกัน · ต้องต่อกลับไปแหล่ง PE ในแบบจำลอง'
 };
 const rows=[
- ['intermediateSwitch','สวิตช์กลาง 4 ขั้ว · Intermediate Switch','intermediateSwitch','S',[[-20,-40],[20,-40],[-20,40],[20,40]],['A1','A2','B1','B2'],110,110],
- ['twoGangSwitch','สวิตช์ทางเดียว 2 ปุ่ม · 2-Gang','twoGangSwitch','S',[[-40,-40],[40,-40],[-40,40],[40,40]],['L₁','L₂','OUT₁','OUT₂'],150,115],
- ['ledLampAC','โคมไฟ LED · AC 1 เฟส','ledLampAC','H',[[0,-40],[0,40]],['L','N'],110,110],
- ['emergencyLamp','โคมไฟฉุกเฉิน · Emergency Light','emergencyLamp','EL',[[-20,-40],[20,-40]],['L','N'],120,100],
+ ['intermediateSwitch','Intermediate Switch (4-Terminal)','intermediateSwitch','S',[[-20,-40],[20,-40],[-20,40],[20,40]],['A1','A2','B1','B2'],110,110],
+ ['twoGangSwitch','2-Gang One-Way Switch','twoGangSwitch','S',[[-40,-40],[40,-40],[-40,40],[40,40]],['L₁','L₂','OUT₁','OUT₂'],150,115],
+ ['ledLampAC','Single-Phase AC LED Lamp','ledLampAC','H',[[0,-40],[0,40]],['L','N'],110,110],
+ ['emergencyLamp','Emergency Light (Battery Backup)','emergencyLamp','EL',[[-20,-40],[20,-40]],['L','N'],120,100],
  ['consumerUnit6','Consumer Unit · 6 Circuit Breakers','consumerUnit6','CU',[[-160,-60],[-120,-60],[-60,-120],[-20,80],[20,80],[60,80],[100,80],[140,80],[180,80],[-240,-20],[-20,-80],[-240,0],[-240,20],[-240,40],[-240,60],[-240,80],[20,-80],[60,-80],[100,-80],[140,-80],[180,-80]],['L-IN','N-IN','PE-IN','L1','L2','L3','L4','L5','L6','N1','PE1','N2','N3','N4','N5','N6','PE2','PE3','PE4','PE5','PE6'],580,340],
  ['oneWaySwitch','One-Way Switch','switch','S',[[0,-40],[0,40]],['L','L′'],80,100],
  ['twoWaySwitch','Two-Way Switch','changeover','S',[[0,-40],[-20,40],[20,40]],['COM','1','2'],100,100],

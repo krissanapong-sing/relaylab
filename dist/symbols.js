@@ -1,6 +1,6 @@
-import {plantSymbol} from './plant-symbols.js?v=building66';
-import {buildingSymbol} from './building-symbols.js?v=building66';
-import {catalog} from './catalog.js?v=building66';
+import {plantSymbol} from './plant-symbols.js?v=names67';
+import {buildingSymbol} from './building-symbols.js?v=names67';
+import {catalog} from './catalog.js?v=names67';
 import {referenceSymbol} from './reference-renderer.js?v=dc55';
 import {applicationPicture} from './load-pictures.js?v=belt53';
 export const escapeHTML=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
