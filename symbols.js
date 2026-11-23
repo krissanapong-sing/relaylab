@@ -1,6 +1,6 @@
-import {plantSymbol} from './plant-symbols.js?v=pins52';
-import {buildingSymbol} from './building-symbols.js?v=cu-label64';
-import {catalog} from './catalog.js?v=cu-frame-20261111';
+import {plantSymbol} from './plant-symbols.js?v=terminal65';
+import {buildingSymbol} from './building-symbols.js?v=terminal65';
+import {catalog} from './catalog.js?v=terminal65';
 import {referenceSymbol} from './reference-renderer.js?v=dc55';
 import {applicationPicture} from './load-pictures.js?v=belt53';
 export const escapeHTML=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -11,7 +11,16 @@ function motorEarth(d){
 }
 export function symbol(c,{on=false,closed=false,preview=false,frame,variant,status,count,process}={}){const d=catalog[c.type];if(d.shape==='splitButtonPair')return referenceSymbol({...c,type:'sim_buttonNONC'},{preview,frame:0});if(d.shape==='plant')return plantSymbol(d,escapeHTML(c.tag),frame,preview,escapeHTML(status||''));if(d.shape==='building')return buildingSymbol(c,{on,closed,preview,frame},escapeHTML);if(d.reference){const drawing=referenceSymbol(c,{on,preview,frame:frame??(on?1:0),variant});return d.group==='Motors'?drawing+motorEarth(d):drawing;}const s=d.shape,tag=escapeHTML(c.tag);let body='';const path=v=>`<path d="${v}"/>`,line=(x1,y1,x2,y2)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`,circle=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}"/>`;
  const contact=(x,nc=false)=>line(x,-40,x,-14)+line(x,14,x,40)+line(x,-14,x+(closed?0:20),14)+(nc?line(x-8,8,x+24,-8):'');
- if(s==='commercial'){
+ if(s==='terminalBlock'){
+  // Dashed outline marks the housing; each vertical line is a separate conductor.
+  body='<rect x="'+(-d.width/2+4)+'" y="-28" width="'+(d.width-8)+'" height="56" rx="3" stroke-dasharray="4 3"/>';
+  for(let i=0;i<d.poles;i++){
+   const [x]=d.terminals[i];
+   body+=line(x,-40,x,-22)+circle(x,-18,4)+line(x,-14,x,14)+circle(x,18,4)+line(x,22,x,40);
+   body+='<text x="'+(x+8)+'" y="4" font-size="11">'+(i+1)+'</text>';
+  }
+ }
+ else if(s==='commercial'){
   const w=d.width;
   body='<rect x="'+(-w/2)+'" y="-31" width="'+w+'" height="62" rx="4"/>';
   d.terminals.forEach(([x,y],i)=>{
