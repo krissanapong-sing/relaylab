@@ -1,9 +1,19 @@
-import {buildingCatalog} from './building-catalog.js?v=cu-frame-20261111';
+import {buildingCatalog} from './building-catalog.js?v=building66';
 const line=d=>`<path d="${d}"/>`;
 export function buildingSymbol(c,{on=false,closed=false,frame=0,preview=false}={},escape){
  const d=buildingCatalog[c.type],t=c.type,state=frame||0;let body='';
  const box=(x,y,w,h)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3"/>`;
  const text=(x,y,s)=>`<text x="${x}" y="${y}" text-anchor="middle" font-size="10">${s}</text>`;
+ if(t==='intermediateSwitch'){
+  body=line('M-20 -40V-16 M20 -40V-16 M-20 16V40 M20 16V40')+
+   line(state?'M-20 -16L20 16 M20 -16L4 -3 M-4 3L-20 16':'M-20 -16V16 M20 -16V16');
+ }
+ if(t==='twoGangSwitch')body=[-40,40].map((x,i)=>{
+  const active=!!(state&(1<<i));
+  return `<g data-gang="${i}" style="cursor:pointer"><rect x="${x-24}" y="-27" width="48" height="54" rx="5" stroke="none" fill="transparent"/>${line(`M${x} -40V-15 M${x} 15V40 M${x} 15L${x+(active?0:15)} -15`)}${text(x-14,4,i+1)}</g>`;
+ }).join('');
+ if(t==='ledLampAC')body=line('M0 -40V-20 M0 20V40')+`<circle r="20" fill="${on?'#ffe17b':'none'}"/>`+line('M-14 -14L14 14 M14 -14L-14 14')+text(37,4,'LED');
+ if(t==='emergencyLamp')body=line('M-20 -40V-20 M20 -40V-20')+box(-42,-20,84,45)+`<circle cx="-17" cy="2" r="12" fill="${on?'#ffe17b':'none'}"/>`+line('M-25 -6L-9 10 M-25 10L-9 -6 M6 -4H28V9H6Z M28 0H31V5H28')+text(0,40,'EM');
  if(t==='oneWaySwitch')body=line(`M0 -40V-16 M0 16V40 M0 -16L${closed?0:18} 16`);
  if(t==='twoWaySwitch')body=line(`M0 -40V-16 M-20 40V16 M20 40V16 M0 -16L${closed?20:-20} 16`);
  if(t==='incandescentLamp')body=line('M0 -40V-22 M0 22V40')+`<circle r="22" fill="${on?'#ffe17b':'none'}" fill-opacity="${state===1?.35:1}"/>`+line('M-15 -15L15 15 M15 -15L-15 15');

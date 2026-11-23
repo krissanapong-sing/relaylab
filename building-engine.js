@@ -1,6 +1,11 @@
 const key=(c,i)=>c.id+':'+i;
 export function buildingEdges(c,rt,edge){
  const v=Number(rt.manual[c.id]??c.initial??0);
+ if(c.type==='intermediateSwitch'){
+  edge(key(c,0),key(c,v?3:2));
+  edge(key(c,1),key(c,v?2:3));
+ }
+ if(c.type==='twoGangSwitch')for(let i=0;i<2;i++)if(v&(1<<i))edge(key(c,i),key(c,i+2));
  if(['neutralBar','earthBar'].includes(c.type))for(let i=1;i<4;i++)edge(key(c,0),key(c,i));
  if(c.type==='magneticBallast')edge(key(c,0),key(c,1));
  if(c.type==='energyMeter'){edge(key(c,0),key(c,1));edge(key(c,2),key(c,3));}
@@ -26,6 +31,27 @@ export function solveBuilding(doc,rt,{adj,potentials,reach,powered,frames,timedD
  if(c.type==='dimmerSwitch'){powered[c.id]=v>0&&phase(at(c,0));frames[c.id]=v;states[c.id]=['ปิด','หรี่แสง · ระดับสาธิต','สว่างเต็ม · ระดับสาธิต'][v]||'ปิด';}
  if(c.type==='photoSwitch'){powered[c.id]=!!v&&phase(at(c,0))&&at(c,1)==='N';frames[c.id]=v;states[c.id]=(v?'กลางคืน':'กลางวัน')+(phase(at(c,0))&&at(c,1)==='N'?' · มีไฟเลี้ยง':' · ต้องต่อ L และ N');}
  if(c.type==='socketOutlet'){powered[c.id]=phase(at(c,0))&&at(c,1)==='N';states[c.id]=powered[c.id]?(at(c,2)==='PE'?'L / N / PE ต่อครบ':'มีไฟ L–N · ยังไม่ได้ต่อ PE'):ln(at(c,0),at(c,1))?'สลับขั้ว L / N · ตรวจการต่อสาย':'ยังไม่มี L–N ที่ถูกต้อง';if(at(c,2)&&at(c,2)!=='PE')states[c.id]+=' · ขั้ว PE ต่อผิด';}
+ if(c.type==='intermediateSwitch'){
+  frames[c.id]=v;
+  states[c.id]=v?'ต่อไขว้ · A1–B2 และ A2–B1':'ต่อตรง · A1–B1 และ A2–B2';
+ }
+ if(c.type==='twoGangSwitch'){
+  frames[c.id]=v;
+  states[c.id]='ปุ่ม 1 '+(v&1?'ON':'OFF')+' · ปุ่ม 2 '+(v&2?'ON':'OFF');
+ }
+ if(c.type==='ledLampAC'||c.type==='emergencyLamp'){
+  const mains=phase(at(c,0))&&at(c,1)==='N';
+  if(c.type==='ledLampAC'){
+   powered[c.id]=mains;
+   states[c.id]=mains?'ติดสว่าง':'ดับ · ตรวจไฟเลี้ยง L/N';
+  }else{
+   const armed=mains||!!rt.devices[c.id]?.armed;
+   timedDevices[c.id]={armed};
+   powered[c.id]=armed&&!mains;
+   states[c.id]=mains?'ไฟปกติ · พร้อมสำรอง':armed?'ไฟดับ · ส่องสว่างจากแบตเตอรี่':'รอไฟเลี้ยง L/N ครั้งแรก';
+  }
+  frames[c.id]=powered[c.id]?1:0;
+ }
  if(c.type==='incandescentLamp'){
  powered[c.id]=ln(at(c,0),at(c,1));frames[c.id]=powered[c.id]?2:0;
  if(powered[c.id]&&[0,1].some(i=>phase(at(c,i))&&!fullFeed.has(key(c,i))))frames[c.id]=1;
