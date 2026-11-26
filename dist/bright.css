@@ -101,3 +101,14 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline-color:#226
  body.example-locked>*{display:none!important}
  body.example-locked::after{content:"วงจรตัวอย่างสำหรับฝึก · กรุณาสร้างวงจรของตนเองเพื่อส่งงาน";display:block;padding:2em;font-size:18pt}
 }
+
+/* Float the file commands above the scrollable toolbar and editor panels. */
+.more-menu-items[popover] {
+ position: fixed;
+ inset: var(--menu-top) auto auto var(--menu-left);
+ margin: 0;
+ max-height: calc(100dvh - var(--menu-top) - 8px);
+ overflow-y: auto;
+ color: inherit;
+}
+.more-menu-items[popover]:not(:popover-open) { display: none; }
