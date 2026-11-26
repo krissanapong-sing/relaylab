@@ -276,11 +276,27 @@ $('simOptionsBtn').onclick=()=>{
  $('stepChoice').disabled=$('stepBtn').disabled;
  $('stepChoice').onclick=()=>{$('modal').close();$('stepBtn').click();};
 };
-$('moreMenu').addEventListener('toggle',()=>{
- if($('moreMenu').open){
-  const r=$('moreMenu').getBoundingClientRect();
-  $('moreMenu').style.setProperty('--menu-left',r.left+'px');
-  $('moreMenu').style.setProperty('--menu-top',r.bottom+'px');
+const projectMenu = $('moreMenu');
+const projectCommands = projectMenu.querySelector('.more-menu-items');
+const usesTopLayer = typeof projectCommands.showPopover === 'function';
+if (usesTopLayer) projectCommands.setAttribute('popover', 'manual');
+
+function positionProjectCommands() {
+ const anchor = projectMenu.querySelector('summary').getBoundingClientRect();
+ projectMenu.style.setProperty('--menu-left', anchor.left + 'px');
+ projectMenu.style.setProperty('--menu-top', anchor.bottom + 'px');
+}
+
+projectMenu.addEventListener('toggle', () => {
+ if (projectMenu.open) {
+  positionProjectCommands();
+  if (usesTopLayer) projectCommands.showPopover();
+  window.addEventListener('resize', positionProjectCommands);
+  projectMenu.parentElement.addEventListener('scroll', positionProjectCommands);
+ } else {
+  if (usesTopLayer) projectCommands.hidePopover();
+  window.removeEventListener('resize', positionProjectCommands);
+  projectMenu.parentElement.removeEventListener('scroll', positionProjectCommands);
  }
 });
 $('firstComponent').onclick=()=>{
