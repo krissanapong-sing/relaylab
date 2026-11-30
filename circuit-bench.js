@@ -5,7 +5,7 @@ import {SVGRenderer} from './vendor/SVGRenderer.js';
 const V=(x,y,z)=>new T.Vector3(x,y,z);
 const metal=0xa4b3bc, dark=0x29343c, enamel=0x266695;
 const wireColors={'DC+':0xcd443a,'DC-':0x333941,L1:0xa66038,L2:0x383e47,L3:0x797e87,N:0x3083ca,PE:0x329853};
-export function createBench(host,{read,catalog,kind,interactive,coilTypes,manual}) {
+export function createBench(host,{read,catalog,kind,interactive,coilTypes,manual,portMap,wireRoute,refVariant,icon}) {
   let renderer;
   try{renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));}
   catch{renderer=new SVGRenderer();renderer.setQuality('low');}
@@ -31,8 +31,9 @@ export function createBench(host,{read,catalog,kind,interactive,coilTypes,manual
     if(terminal)label.className='bench-port';
     captions.push({parent,point,label,terminal});return label;
   }
-  let selected=null,pressed=null,down=null,lastTime=read().rt.time;
+  let traced=null,selected=null,pressed=null,down=null,lastTime=read().rt.time;
   const doc=read().doc;
+  const diagramPorts=portMap(),terminalNames=new Map();
   const physical=doc.components.filter(c=>!['text','sim_text'].includes(c.type));
   for(const c of physical){
     const d=catalog[c.type],k=kind(c),g=new T.Group();
@@ -49,64 +50,92 @@ export function createBench(host,{read,catalog,kind,interactive,coilTypes,manual
     g.rotation.y=-(c.rotation||0)*Math.PI/180;
     const terminals=d.terminals||[],width=Math.max(isMotor?3.15:junction?.58:1.65,Math.ceil(terminals.length/2)*.38,multi*.38);
     const depth=isMotor?2:1.55;
-    box(g,0,.09,0,width,.18,depth+.34,junction?metal:dark);
+    const model=new T.Group();g.add(model);
+    const battery=/battery/i.test(c.type);
+    const dcMotor=/motordc/i.test(c.type);
+    const terminalLabels=d.reference?.nodes?.find(n=>Number(n.id)===refVariant(c))?.nodes?.map(n=>n.tag)||d.nodeLabels||[];
+    const name=battery?'แบตเตอรี่':dcMotor?'มอเตอร์ DC':d.refName==='switchCrossover'?'สวิตช์สลับขั้ว':d.name;
+    p.name=name;
+    const tall=isMotor?1.95:1.3;
+    box(model,0,.09,0,width,.18,depth+.34,junction?metal:dark);
     if(isMotor){
-      box(g,-.15,.27,0,1.85,.32,1.2,enamel);
-      cyl(g,-.23,.82,0,.58,1.8,enamel,true);
-      for(let i=0;i<9;i++)cyl(g,-1+i*.19,.82,0,.65,.045,enamel,true);
-      box(g,-.25,1.43,0,.73,.32,.68,enamel);
-      cyl(g,.82,.82,0,.18,.67,metal,true);
-      const wheel=new T.Group();g.add(wheel);wheel.position.set(1.07,.82,0);p.rotor=wheel;
-      cyl(wheel,0,0,0,.72,.29,0x22272b,true);cyl(wheel,.16,0,0,.55,.035,0xd5992b,true);
-      for(let a=0;a<5;a++){const t=a*Math.PI*2/5;cyl(wheel,.184,.33*Math.cos(t),.33*Math.sin(t),.095,.025,dark,true);}
-      box(wheel,.205,.38,0,.035,.28,.065,0xffefab);
+      box(model,-.15,.27,0,1.85,.32,1.2,enamel);
+      cyl(model,-.23,.82,0,.58,1.8,enamel,true);
+      for(let i=0;i<9;i++)cyl(model,-1+i*.19,.82,0,.65,.045,enamel,true);
+      box(model,-.25,1.43,0,.73,.32,.68,enamel);
+      cyl(model,.82,.82,0,.18,.67,metal,true);
+      const wheel=new T.Group();model.add(wheel);wheel.position.set(1.07,.82,0);p.rotor=wheel;
+      cyl(wheel,0,0,0,.25,.48,metal,true);
+      box(wheel,.25,.13,0,.045,.21,.085,0xeebc4c);
+      if(dcMotor){
+        model.scale.set(.77,.86,.83);
+        box(model,-.65,1.51,0,.32,.08,.42,0x25333c);
+      }
+    }else if(battery){
+      box(model,0,.5,0,1.52,.8,1.28,0x334854);
+      box(model,0,.94,0,1.59,.12,1.34,0x202d34);
+      box(model,0,1.04,0,.72,.09,.2,metal);
+      for(const side of [-1,1])cyl(model,0,.27,side*.88,.15,.12,side<0?0xc44839:dark);
+    }else if(d.group==='Protections'||/breaker|fuse/i.test(k)){
+      box(model,0,.53,0,width-.12,.87,1.32,0xd5d8d4);
+      box(model,0,1.00,.06,.88,.07,.91,0x57616a);
+      p.handle=box(model,0,1.14,0,.62,.23,.27,0x293a40);
+      p.breaker=true;
     }else if(input){
-      box(g,0,.36,0,width-.18,.55,1.21,0xc8cdd0);
-      if(multi){for(let i=0;i<multi;i++){const lever=box(g,(i-(multi-1)/2)*.36,.72,0,.26,.27,.43,dark);lever.userData.bit=c.type==='consumerUnit6'?(i+6)%7:i;p.levers.push(lever);}}
-      else{cyl(g,0,.67,0,.48,.11,metal);
-        p.actuator=cyl(g,0,.8,0,.385,.25,momentary?(/NC|stop/i.test(c.type+' '+p.tag)?0xc54437:0x26966b):dark);
-        if(!momentary)p.handle=box(g,0,.98,0,.16,.16,.65,0x778b94);
+      box(model,0,.36,0,width-.18,.55,1.21,0xc8cdd0);
+      if(multi){for(let i=0;i<multi;i++){const lever=box(model,(i-(multi-1)/2)*.36,.72,0,.26,.27,.43,dark);lever.userData.bit=c.type==='consumerUnit6'?(i+6)%7:i;p.levers.push(lever);}}
+      else{cyl(model,0,.67,0,.48,.11,metal);
+        p.actuator=cyl(model,0,.8,0,.385,.25,momentary?(/NC|stop/i.test(c.type+' '+p.tag)?0xc54437:0x26966b):dark);
+        if(!momentary)p.handle=box(model,0,.98,0,.16,.16,.65,0x778b94);
       }
     }else if(lamp){
-      cyl(g,0,.28,0,.47,.36,metal);p.lens=shape(g,geometry('bulb',()=>new T.SphereGeometry(.42,16,12)),0x72776a,0,.65,0);
-    }else if(junction){cyl(g,0,.22,0,.22,.23,metal);}
+      cyl(model,0,.28,0,.47,.36,metal);p.lens=shape(model,geometry('bulb',()=>new T.SphereGeometry(.42,16,12)),0x72776a,0,.65,0);
+    }else if(junction){cyl(model,0,.22,0,.22,.23,metal);}
     else{
-      box(g,0,.46,0,width-.14,.76,1.2,source?0x405569:0xbfc8c9);
-      if(coil){box(g,0,.86,0,.83,.07,.74,dark);p.armature=box(g,0,.95,0,.54,.18,.44,0x537d91);}
-      else for(let i=-2;i<=2;i++)box(g,i*.17,.856,0,.05,.035,.65,dark);
+      box(model,0,.46,0,width-.14,.76,1.2,source?0x405569:0xbfc8c9);
+      if(coil){box(model,0,.86,0,.83,.07,.74,dark);p.armature=box(model,0,.95,0,.54,.18,.44,0x537d91);}
+      else for(let i=-2;i<=2;i++)box(model,i*.17,.856,0,.05,.035,.65,dark);
     }
-    const groupBySide=new Map();
-    terminals.forEach(([x,z],i)=>{
-      const side=z<0?-1:z>0?1:x<0?-1:1;
-      if(!groupBySide.has(side))groupBySide.set(side,[]);groupBySide.get(side).push({i,x,z});
+    terminals.forEach(([dx,dz],i)=>{
+      const x=dx/38,z=dz/38;
+      const key=c.id+':'+i,label=terminalLabels[i]||String(i+1);
+      const h=Math.abs(x)<.46&&Math.abs(z)<.65?1.04:.26;
+      box(g,x,.10,z,.36,.16,.36,dark);
+      cyl(g,x,h-.045,z,.135,.12,0xbb9a62);cyl(g,x,h+.02,z,.074,.025,dark);
+      const point=V(x,h+.035,z);ports.set(key,g.localToWorld(point.clone()));
+      terminalNames.set(key,{part:p,label,name:p.tag+' ['+label+']'});
+      caption(g,V(x,h+.23,z),label,true);
     });
-    for(const [side,list] of groupBySide){
-      list.sort((a,b)=>a.x-b.x||a.z-b.z||a.i-b.i);
-      list.forEach(({i},j)=>{
-        const x=(j-(list.length-1)/2)*Math.min(.46,(width-.22)/list.length),z=side*(depth*.5+.03);
-        cyl(g,x,.23,z,.118,.16,0xbc9a60);cyl(g,x,.315,z,.065,.025,dark);
-        const pt=V(x,.34,z);ports.set(c.id+':'+i,g.localToWorld(pt.clone()));
-        caption(g,V(x,.48,z),d.nodeLabels?.[i]||String(i+1),true);
-      });
+    p.label=caption(g,V(0,tall,0),p.tag+' · '+name);
+    if(!isMotor&&!battery&&!lamp&&!momentary&&!junction){
+      const mark=document.createElement('i');mark.className='device-glyph';mark.innerHTML=icon(c.type);p.label.prepend(mark);
     }
-    p.label=caption(g,V(0,isMotor?1.95:1.3,0),p.tag);
     g.traverse(o=>{if(o.isMesh){o.userData.part=p;pickables.push(o);}});
   }
   doc.wires.forEach((w,i)=>{
     const a=ports.get(w.from),b=ports.get(w.to);if(!a||!b||a.distanceToSquared(b)<.00001)return;
-    const lift=.65+(i%4)*.16;
-    const middle=(w.points||[]).map(pt=>V(pt.x/38,lift,pt.y/38));
-    const points=[a,a.clone().add(V(0,.35,0)),...middle,b.clone().add(V(0,.35,0)),b];
-    if(!middle.length)points.splice(2,0,a.clone().lerp(b,.5).add(V(0,lift,0)));
-    const path=new T.CatmullRomCurve3(points);
-    const mesh=shape(scene,new T.TubeGeometry(path,Math.min(100,points.length*7),.049,6,false),0x537e90,0,0,0);
-    wires.push({w,mesh});
+    const lift=.37+(i%5)*.055;
+    const route=wireRoute(w,diagramPorts);
+    const vertices=[a,...route.map(p=>V(p.x/38,lift,p.y/38)),b]
+      .filter((p,j,all)=>!j||p.distanceToSquared(all[j-1])>.000001);
+    const path=new T.CurvePath();let last=vertices[0];
+    for(let j=1;j<vertices.length-1;j++){
+      const corner=vertices[j],before=vertices[j-1],after=vertices[j+1];
+      const radius=Math.min(.13,corner.distanceTo(before)/3,corner.distanceTo(after)/3);
+      const u=corner.clone().addScaledVector(before.clone().sub(corner).normalize(),radius);
+      const v=corner.clone().addScaledVector(after.clone().sub(corner).normalize(),radius);
+      path.add(new T.LineCurve3(last,u));path.add(new T.QuadraticBezierCurve3(u,corner,v));last=v;
+    }
+    path.add(new T.LineCurve3(last,b));
+    const mesh=shape(scene,new T.TubeGeometry(path,Math.min(250,vertices.length*10),.055,6,false),0x537e90,0,0,0);
+    const ends=[terminalNames.get(w.from),terminalNames.get(w.to)];
+    wires.push({w,mesh,ends,description:ends.map(e=>e.name).join(' ↔ ')});
   });
   const bounds=new T.Box3().setFromObject(scene),center=bounds.isEmpty()?V(0,0,0):bounds.getCenter(V()),extent=bounds.isEmpty()?V(4,2,4):bounds.getSize(V());
   const size=Math.max(extent.x,extent.z,5);
   box(scene,center.x,-.11,center.z,extent.x+3,.2,extent.z+3,0x53626a);
   const grid=new T.GridHelper(Math.ceil(size+4),Math.min(100,Math.ceil(size+4)),0x687a84,0x687a84);
-  grid.position.set(center.x,.001,center.z);scene.add(grid);
+  grid.position.set(center.x,.001,center.z);grid.scale.set((extent.x+3)/Math.ceil(size+4),1,(extent.z+3)/Math.ceil(size+4));scene.add(grid);
   const ray=new T.Raycaster();
   function hit(e){
     const r=surface.getBoundingClientRect();
@@ -138,17 +167,24 @@ export function createBench(host,{read,catalog,kind,interactive,coilTypes,manual
     renderer.render(scene,camera);
     const width=host.clientWidth,height=host.clientHeight;
     for(const {parent,point,label,terminal} of captions){
-      if(terminal&&parent!==selected?.g){label.hidden=true;continue;}
+      if(terminal&&parent!==selected?.g&&!traced?.ends.some(e=>e.part.g===parent)){label.hidden=true;continue;}
       const pos=parent.localToWorld(point.clone()).project(camera);
       label.hidden=pos.z>1||pos.z<0||Math.abs(pos.x)>1||Math.abs(pos.y)>1;
       if(!label.hidden){label.style.left=((pos.x+1)*width/2)+'px';label.style.top=((1-pos.y)*height/2)+'px';}
     }
-    const {rt}=read();status.textContent=!physical.length?'เพิ่มอุปกรณ์ในแผนผังเพื่อเริ่มจำลอง':selected?selected.tag+' · '+(rt.motorStates[selected.c.id]||catalog[selected.c.type].name):physical.length+' อุปกรณ์ · '+wires.length+' สาย';
+    const {rt}=read();status.textContent=traced?traced.description:!physical.length?'เพิ่มอุปกรณ์ในแผนผังเพื่อเริ่มจำลอง':selected?selected.tag+' · '+(rt.motorStates[selected.c.id]||selected.name):physical.length+' อุปกรณ์ · '+wires.length+' สาย';
   }
   function fit(){
     const aspect=host.clientWidth/Math.max(host.clientHeight,1);
-    controls.target.copy(center);const distance=(size+2)*1.75/Math.min(aspect,1);
-    camera.position.copy(center).add(V(.42,.9,1).normalize().multiplyScalar(distance));camera.far=Math.max(2000,distance*12);camera.updateProjectionMatrix();controls.maxDistance=distance*4;controls.update();draw();
+    controls.target.copy(center);
+    const direction=V(.17,1.55,1).normalize(),right=V().crossVectors(V(0,1,0),direction).normalize();
+    const up=V().crossVectors(direction,right),tan=Math.tan(camera.fov*Math.PI/360);
+    let distance=5;
+    for(const x of [-1,1])for(const y of [-1,1])for(const z of [-1,1]){
+      const v=V(x*(extent.x+1)/2,y*(extent.y+.8)/2,z*(extent.z+1)/2);
+      distance=Math.max(distance,v.dot(direction)+Math.max(Math.abs(v.dot(right))/(aspect*tan),Math.abs(v.dot(up))/tan)*1.15);
+    }
+    camera.position.copy(center).addScaledVector(direction,distance);camera.far=Math.max(2000,distance*12);camera.updateProjectionMatrix();controls.maxDistance=distance*4;controls.update();draw();
   }
   function resize(){if(!host.clientWidth)return;camera.aspect=host.clientWidth/host.clientHeight;camera.updateProjectionMatrix();renderer.setSize(host.clientWidth,host.clientHeight);draw();}
   const observer=new ResizeObserver(resize);observer.observe(host);controls.addEventListener('change',draw);resize();fit();
@@ -158,15 +194,15 @@ export function createBench(host,{read,catalog,kind,interactive,coilTypes,manual
       const id=p.c.id,on=!!rt.powered[id],frame=rt.frames[id]||0,value=rt.manual[id]??p.c.initial??0;
       if(p.rotor){
         const state=rt.motorStates[id]||(on?'กำลังหมุน':'หยุด');
-        p.label.textContent=p.tag+' · '+state;p.label.title=state;
+        p.label.textContent=p.tag+' · '+p.name+' · '+state;p.label.title=state;
         if(!running&&!paused)p.rotor.rotation.x=0;else if(on&&!rt.faults.length)p.rotor.rotation.x+=dt*5*([2,4].includes(frame)?-1:1);}
       if(p.lens)p.lens.material=material(on&&(kind(p.c)!=='blinkLamp'||Math.floor(rt.time*2)%2===0)?0xffde65:0x72776a);
-      if(p.handle)p.handle.rotation.y=value?Math.PI*.3:-Math.PI*.3;
+      if(p.breaker)p.handle.rotation.x=value?-.5:.5;else if(p.handle)p.handle.rotation.y=value?Math.PI*.3:-Math.PI*.3;
       if(p.actuator&&p.momentary)p.actuator.position.y=value?.69:.8;
       if(p.armature)p.armature.position.y=on?.86:.95;
       p.levers.forEach(m=>m.rotation.x=Number(value)&(1<<m.userData.bit)?-.55:.55);
     }
-    for(const {w,mesh} of wires){const net=rt.potentials[w.from]||[];mesh.material=material(net.length>1?0xff5a49:wireColors[net[0]]??0x537e90);}
+    for(const line of wires){const {w,mesh}=line;const net=rt.potentials[w.from]||[];mesh.material=material(traced?(line===traced?0xffb034:0x667781):net.length>1?0xff5a49:wireColors[net[0]]??0x537e90);}
     draw();
   }
   function dispose(){
@@ -175,5 +211,5 @@ export function createBench(host,{read,catalog,kind,interactive,coilTypes,manual
     geometries.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());grid.material.dispose();
     renderer.dispose?.();renderer.forceContextLoss?.();host.replaceChildren();
   }
-  return {update,fit,dispose,release};
+  return {update,fit,dispose,release,connections:wires,trace(id){traced=wires.find(line=>line.w.id===id);update();}};
 }
