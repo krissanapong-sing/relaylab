@@ -4,6 +4,26 @@ export function setupEquipment({read,catalog,interactive,coilTypes,kind,manual,r
   const id=name=>document.getElementById(name);
   const dialog=id('equipmentDialog'), rack=id('equipmentRack'), motors=id('equipmentMotors'), angle=id('equipmentAngle');
   const rows=[], held=new Set();
+  const scene=id('stationScene'), pins=id('stationPins'), drive=id('stationDrive'), picker=id('stationMotor');
+  let photo=true;
+  function chooseView(usePhoto){
+    releaseAll();photo=usePhoto;
+    dialog.classList.toggle('station-view',photo);
+    scene.hidden=!photo;
+    id('stationPicker').hidden=!photo||picker.options.length<2;
+    id('photoView').setAttribute('aria-pressed',String(photo));
+    id('modelView').setAttribute('aria-pressed',String(!photo));
+    rows.forEach(row=>{
+      if(row.anchor){
+        if(photo)pins.append(row.card);
+        else row.anchor.after(row.card);
+      }
+    });
+    update();
+  }
+  id('photoView').onclick=()=>chooseView(true);
+  id('modelView').onclick=()=>chooseView(false);
+  picker.onchange=update;
   const node=(tag,parent,text)=>{const el=document.createElement(tag);parent.append(el);if(text)el.textContent=text;return el;};
   function release(c){if(held.delete(c))manual(c,false);}
   function releaseAll(){for(const c of [...held])release(c);}
@@ -12,7 +32,7 @@ export function setupEquipment({read,catalog,interactive,coilTypes,kind,manual,r
     const motor=['motor','motor3','motorSCL4','motorStar','motorTwoSpeeds','motorDahlander'].includes(k)||d.group==='Motors';
     const momentary=ref==='button'||['buttonNO','buttonNC','buttonMixed','buttonChangeover','buttonCrossover'].includes(c.type);
     const control=interactive.has(c.type)&&!['consumerUnit6','twoGangSwitch','dimmerSwitch'].includes(c.type);
-    const lamp=['lamp','blinkLamp'].includes(k);
+    const lamp=['lamp','blinkLamp','ledLampAC','emergencyLamp','fluorescentTube','incandescentLamp'].includes(k);
     if(!motor&&!control&&!lamp&&!coilTypes.has(c.type))return;
     const card=node('div',motor?motors:rack);
     card.className=motor?'equipment-motor':'equipment-device';
@@ -41,7 +61,7 @@ export function setupEquipment({read,catalog,interactive,coilTypes,kind,manual,r
     }
     node('strong',card,label).title=d.name;
     const status=node('small',card);
-    rows.push({c,visual,status,motor,control,lamp,k,spin:0,last:0});
+    rows.push({card,c,visual,status,motor,control,lamp,k,spin:0,last:0});
   }
   function update(){
     if(!dialog.open)return;
@@ -59,9 +79,16 @@ export function setupEquipment({read,catalog,interactive,coilTypes,kind,manual,r
         const delta=Math.max(0,rt.time-row.last);
         if(on&&!fault)row.spin+=(frame===2||frame===4?-1:1)*delta*5;
         if(!running&&!paused)row.spin=0;
-        if(row.angle!==yaw||row.drawn!==row.spin){drawMotor(visual,yaw,row.spin);row.angle=yaw;row.drawn=row.spin;}
+        if(!photo&&(row.angle!==yaw||row.drawn!==row.spin)){drawMotor(visual,yaw,row.spin);row.angle=yaw;row.drawn=row.spin;}
         row.last=rt.time;
         status.textContent=rt.motorStates[c.id]||(on?'กำลังหมุน':'หยุด');
+        if(photo&&picker.value===c.id){
+          drive.querySelector('span').textContent=(c.tag||catalog[c.type].name)+' · '+status.textContent;
+          drive.querySelector('i').style.transform='rotate('+(-row.spin)+'rad)';
+          drive.classList.toggle('active',on&&!fault);
+          scene.style.setProperty('--shaft-travel',(row.spin*3%12)+'px');
+          scene.classList.toggle('shaft-on',on&&!fault);
+        }
       }else{
         const value=rt.manual[c.id]??c.initial??0;
         const active=control?!!value:on&&(k!=='blinkLamp'||Math.floor(rt.time*2)%2===0);
@@ -72,11 +99,22 @@ export function setupEquipment({read,catalog,interactive,coilTypes,kind,manual,r
     }
   }
   id('equipmentBtn').onclick=()=>{
-    rack.replaceChildren();motors.replaceChildren();rows.length=0;
+    rack.replaceChildren();motors.replaceChildren();pins.replaceChildren();picker.replaceChildren();rows.length=0;
     read().doc.components.forEach(mount);
     if(!rack.children.length)node('p',rack,'ไม่มีปุ่มหรือไฟแสดงสถานะที่รองรับในวงจรนี้');
     if(!motors.children.length)node('p',motors,'ไม่มีมอเตอร์ในมุมมองนี้');
-    dialog.showModal();update();
+    const controls=rows.filter(row=>row.control);
+    controls.slice(0,2).forEach((row,index)=>{
+      row.anchor=document.createComment('panel control');row.card.before(row.anchor);
+      row.card.style.setProperty('--pin-y',index?'34%':'22%');
+    });
+    rows.filter(row=>row.motor).forEach(({c})=>picker.add(new Option(c.tag||catalog[c.type].name,c.id)));
+    scene.classList.remove('shaft-on');
+    drive.hidden=false;
+    drive.classList.remove('active');
+    drive.querySelector('i').hidden=!picker.options.length;
+    drive.querySelector('span').textContent=picker.options.length?'':'ไม่มีมอเตอร์ในวงจร';
+    dialog.showModal();chooseView(true);
   };
   angle.oninput=update;
   id('equipmentClose').onclick=()=>dialog.close();
