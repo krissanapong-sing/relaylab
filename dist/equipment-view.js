@@ -1,13 +1,26 @@
-import {drawMotor} from './motor-view.js';
+
 
 export function setupEquipment({read,catalog,interactive,coilTypes,kind,manual,run,stop}) {
   const id=name=>document.getElementById(name);
   const dialog=id('equipmentDialog'), rack=id('equipmentRack'), motors=id('equipmentMotors'), angle=id('equipmentAngle');
   const rows=[], held=new Set();
   const scene=id('stationScene'), pins=id('stationPins'), drive=id('stationDrive'), picker=id('stationMotor');
-  let photo=true;
+  let photo=true,bench=null,opening=0;
+  async function openBench(){
+    const request=++opening;
+    const host=id('benchHost');host.textContent='กำลังเปิดโต๊ะทดลอง 3D…';
+    try{
+      const {createBench}=await import('./circuit-bench.js');
+      if(request!==opening||!dialog.open||photo)return;
+      bench=createBench(host,{read,catalog,kind,interactive,coilTypes,manual});
+      bench.update();
+    }catch(error){if(request===opening)host.textContent='เปิดฉาก 3D ไม่สำเร็จ · '+error.message;}
+  }
+  id('benchFit').onclick=()=>bench?.fit();
   function chooseView(usePhoto){
-    releaseAll();photo=usePhoto;
+    releaseAll();bench?.release();photo=usePhoto;
+    id('benchArea').hidden=photo;dialog.classList.toggle('bench-view',!photo);
+    if(photo){opening++;bench?.dispose();bench=null;}else if(!bench)openBench();
     dialog.classList.toggle('station-view',photo);
     scene.hidden=!photo;
     id('stationPicker').hidden=!photo||picker.options.length<2;
@@ -65,6 +78,7 @@ export function setupEquipment({read,catalog,interactive,coilTypes,kind,manual,r
   }
   function update(){
     if(!dialog.open)return;
+    if(!photo)bench?.update();
     const {doc,rt,running,paused}=read(),fault=rt.faults.length>0;
     id('equipmentRun').textContent=running?'พักจำลอง':paused?'จำลองต่อ':'เริ่มจำลอง';
     id('equipmentRun').disabled=fault||!doc.components.length;
@@ -79,7 +93,7 @@ export function setupEquipment({read,catalog,interactive,coilTypes,kind,manual,r
         const delta=Math.max(0,rt.time-row.last);
         if(on&&!fault)row.spin+=(frame===2||frame===4?-1:1)*delta*5;
         if(!running&&!paused)row.spin=0;
-        if(!photo&&(row.angle!==yaw||row.drawn!==row.spin)){drawMotor(visual,yaw,row.spin);row.angle=yaw;row.drawn=row.spin;}
+
         row.last=rt.time;
         status.textContent=rt.motorStates[c.id]||(on?'กำลังหมุน':'หยุด');
         if(photo&&picker.value===c.id){
@@ -114,12 +128,12 @@ export function setupEquipment({read,catalog,interactive,coilTypes,kind,manual,r
     drive.classList.remove('active');
     drive.querySelector('i').hidden=!picker.options.length;
     drive.querySelector('span').textContent=picker.options.length?'':'ไม่มีมอเตอร์ในวงจร';
-    dialog.showModal();chooseView(true);
+    dialog.showModal();chooseView(false);
   };
   angle.oninput=update;
   id('equipmentClose').onclick=()=>dialog.close();
   id('equipmentRun').onclick=()=>{releaseAll();run();};
   id('equipmentStop').onclick=()=>{releaseAll();stop();};
-  dialog.onclose=releaseAll;window.addEventListener('blur',releaseAll);
+  dialog.onclose=()=>{opening++;releaseAll();bench?.dispose();bench=null;};window.addEventListener('blur',releaseAll);
   return update;
 }

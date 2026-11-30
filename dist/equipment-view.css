@@ -48,3 +48,12 @@
 @media(max-width:600px){#stationDrive i{width:24px;height:24px;font-size:18px;line-height:23px}#stationDrive span{font-size:10px}#stationPins .equipment-device{padding:1px 5px 1px 1px}#stationPins .device-face{width:24px;height:24px;min-width:24px}.eq-views{padding:6px}}
 #stationScene.shaft-on:after{content:'';position:absolute;pointer-events:none;left:74.4%;top:54.6%;width:2.7%;height:3.2%;border-radius:18%;background:repeating-linear-gradient(168deg,transparent 0 6px,#dae2d85c 7px 9px,transparent 10px 12px);background-position-y:var(--shaft-travel);mix-blend-mode:screen}
 #stationDrive{left:67%;top:72%}
+#benchHost{height:clamp(275px,56dvh,600px);position:relative;overflow:hidden;background:#25333d;color:white}
+#benchHost>canvas,#benchHost>svg{width:100%;height:100%;display:block;touch-action:none}
+.bench-labels{position:absolute;inset:0;pointer-events:none}
+.bench-labels span,.bench-readout{background:#17222ae8;color:#edf4f2;border:1px solid #8ba1a66b;border-radius:4px;padding:2px 5px;font:600 11px/1.3 system-ui}
+.bench-labels span{position:absolute;transform:translate(-50%,-100%);max-width:110px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.bench-labels .bench-port{background:#f1d995;color:#302c22;font-size:10px}
+.bench-readout{position:absolute;bottom:8px;left:8px;pointer-events:none}
+.bench-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 14px;background:#edf2f2;font-size:12px}
+.bench-view .eq-room,.bench-view .eq-bar label,#benchArea[hidden]{display:none}
