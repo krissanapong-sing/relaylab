@@ -13,7 +13,7 @@ import {initialRuntime,step,validateDocument} from './engine.js?v=switch68';
 import {symbol,icon,escapeHTML as esc} from './symbols.js?v=switch68';
 import {example,examples} from './examples.js?v=layout57';
 import {wireRoute,routePath,dragSegment,dragBend,nearestSegment,addDogleg,snapToGrid} from './wire-routing.js?v=wire-grid-20261028';
-import {setupEquipment} from './wiring-view-76.js';
+import {setupEquipment} from './wiring-view-76.js?v=77';
 const $=id=>document.getElementById(id),svg=$('canvas'),wrap=$('canvasWrap');
 let doc,selected=new Set(),mode='select',placing=null,pending=null,category='All',view={x:0,y:0,scale:.85},rt=initialRuntime(),running=false,paused=false,history=[],future=[],gesture=null,pointers=new Map(),saveTimer,toastTimer,gridOn=true;
 const updateEquipment=setupEquipment({read:()=>({doc,rt,running,paused}),catalog,interactive,coilTypes,kind,manual,run,stop,exportSVG,portMap,wireRoute,refVariant,icon});

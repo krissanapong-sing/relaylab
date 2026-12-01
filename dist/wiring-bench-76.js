@@ -1,3 +1,4 @@
+import {buildElectricalPart} from './electrical-parts.js';
 import {buildPlantPart,updatePlantPart} from './plant-parts.js';
 import * as T from './vendor/three.module.min.js';
 import {OrbitControls} from './vendor/OrbitControls.js';
@@ -57,7 +58,13 @@ export function createBench(host,{read,catalog,kind,interactive,coilTypes,manual
     const terminalLabels=d.reference?.nodes?.find(n=>Number(n.id)===refVariant(c))?.nodes?.map(n=>n.tag)||d.nodeLabels||[];
     const name=battery?'แบตเตอรี่':dcMotor?'มอเตอร์ DC':d.refName==='switchCrossover'?'สวิตช์สลับขั้ว':d.name;
     p.name=name;
-    const partHeight=buildPlantPart(c.type,model,{box,cyl,shape,geometry,material},p);
+    const rollerVariant=c.variant>=0?c.variant:(d.variant??refVariant(c));
+    const fieldTypes={level:'levelSensor',pressure:'pressureSensor',temperature:'thermalSensor',flow:'flowSensor',
+      levelNC:'levelSensor',pressureNC:'pressureSensor',temperatureNC:'thermalSensor',flowNC:'flowSensor',
+      sim_coilSolenoid:'inletValve',solenoid:'inletValve'};
+    const fieldType=(/^sim_roller/.test(c.type)&&[null,null,'pressureSensor','levelSensor','flowSensor','thermalSensor'][rollerVariant])||fieldTypes[c.type]||c.type;
+    const fieldHeight=buildPlantPart(fieldType,model,{box,cyl,shape,geometry,material},p);
+    const partHeight=fieldHeight||buildElectricalPart(c,d,model,{box,cyl},p);
     const tall=partHeight||(isMotor?1.95:1.3);
     if(!partHeight)box(model,0,.09,0,width,.18,depth+.34,junction?metal:dark);
     if(!partHeight){
@@ -78,7 +85,7 @@ export function createBench(host,{read,catalog,kind,interactive,coilTypes,manual
       box(model,0,.5,0,1.52,.8,1.28,0x334854);
       box(model,0,.94,0,1.59,.12,1.34,0x202d34);
       box(model,0,1.04,0,.72,.09,.2,metal);
-      for(const side of [-1,1])cyl(model,0,.27,side*.88,.15,.12,side<0?0xc44839:dark);
+
     }else if(d.group==='Protections'||/breaker|fuse/i.test(k)){
       box(model,0,.53,0,width-.12,.87,1.32,0xd5d8d4);
       box(model,0,1.00,.06,.88,.07,.91,0x57616a);
@@ -100,20 +107,31 @@ export function createBench(host,{read,catalog,kind,interactive,coilTypes,manual
       else for(let i=-2;i<=2;i++)box(model,i*.17,.856,0,.05,.035,.65,dark);
     }
     }
-    if(partHeight&&terminals.length){
+    if(fieldHeight&&terminals.length){
       // Mount field terminals on a strip and bring a cable from the device to the strip.
-      const rowZ=terminals[0][1]/38;
-      const xs=terminals.filter(pair=>pair[1]===terminals[0][1]).map(pair=>pair[0]/38);
-      const first=Math.min(...xs),last=Math.max(...xs),mid=(first+last)/2;
-      box(g,mid,.095,rowZ,last-first+.45,.11,.39,metal);
-      const cable=new T.CatmullRomCurve3([V(0,.28,0),V(mid+.16,.14,rowZ*.45),V(mid,.16,rowZ)]);
-      shape(g,new T.TubeGeometry(cable,12,.044,7,false),dark,0,0,0);
+      const rows=new Map();
+      for(const [dx,dz] of terminals){
+        const z=dz/38;
+        if(!rows.has(z))rows.set(z,[]);
+        rows.get(z).push(dx/38);
+      }
+      for(const [rowZ,xs] of rows){
+        const first=Math.min(...xs),last=Math.max(...xs),mid=(first+last)/2;
+        box(g,mid,.095,rowZ,last-first+.45,.11,.39,metal);
+        const cable=new T.CatmullRomCurve3([V(0,.28,0),V(mid+.16,.14,rowZ*.45),V(mid,.16,rowZ)]);
+        shape(g,new T.TubeGeometry(cable,12,.044,7,false),dark,0,0,0);
+      }
     }
+    model.updateWorldMatrix(true,true);
+    const topRay=new T.Raycaster();
     terminals.forEach(([dx,dz],i)=>{
       const x=dx/38,z=dz/38;
       const key=c.id+':'+i,label=terminalLabels[i]||d.nodeLabels?.[i]||String(i+1);
-      const h=Math.abs(x)<.46&&Math.abs(z)<.65?1.04:.26;
-      box(g,x,.10,z,.36,.16,.36,dark);
+      const origin=g.localToWorld(V(x,10,z));
+      topRay.set(origin,V(0,-1,0));
+      const top=topRay.intersectObject(model,true)[0];
+      const h=top?Math.max(.26,top.point.y+.12):.26;
+      box(g,x,h-.16,z,.36,.16,.36,battery&&label==='+'?0xc44839:dark);
       cyl(g,x,h-.045,z,.135,.12,0xbb9a62);cyl(g,x,h+.02,z,.074,.025,dark);
       const point=V(x,h+.035,z);ports.set(key,g.localToWorld(point.clone()));
       terminalNames.set(key,{part:p,label,name:p.tag+' ['+label+']'});
@@ -210,7 +228,10 @@ export function createBench(host,{read,catalog,kind,interactive,coilTypes,manual
         const state=rt.motorStates[id]||(on?'กำลังหมุน':'หยุด');
         p.label.textContent=p.tag+' · '+p.name+' · '+state;p.label.title=state;
         if(!running&&!paused)p.rotor.rotation.x=0;else if(on&&!rt.faults.length)p.rotor.rotation.x+=dt*5*([2,4].includes(frame)?-1:1);}
-      if(p.lens)p.lens.material=material(on&&(kind(p.c)!=='blinkLamp'||Math.floor(rt.time*2)%2===0)?0xffde65:0x72776a);
+      if(p.lens||p.lenses){
+        const lit=on&&(kind(p.c)!=='blinkLamp'||Math.floor(rt.time*2)%2===0);
+        for(const lens of p.lenses||[p.lens])lens.material=material(lit?0xffde65:0x93978d);
+      }
       if(p.breaker)p.handle.rotation.x=value?-.5:.5;else if(p.handle)p.handle.rotation.y=value?Math.PI*.3:-Math.PI*.3;
       if(p.actuator&&p.momentary)p.actuator.position.y=value?.69:.8;
       if(p.armature)p.armature.position.y=on?.86:.95;
