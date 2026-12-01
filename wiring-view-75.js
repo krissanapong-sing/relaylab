@@ -29,7 +29,7 @@ export function setupEquipment(options){
     id('benchProject').textContent=read().doc.name||'';
     host.textContent='กำลังเปิดวงจร 3D…';dialog.showModal();update();
     try{
-      const {createBench}=await import('./wiring-bench.js');
+      const {createBench}=await import('./wiring-bench-75.js');
       if(request!==generation||!dialog.open)return;
       bench=createBench(host,options);
       const select=id('benchWire');select.replaceChildren(new Option('แสดงทุกสาย',''));
