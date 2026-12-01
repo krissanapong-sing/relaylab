@@ -98,7 +98,7 @@ export function createBench(host,{read,catalog,kind,interactive,coilTypes,manual
     }
     terminals.forEach(([dx,dz],i)=>{
       const x=dx/38,z=dz/38;
-      const key=c.id+':'+i,label=terminalLabels[i]||String(i+1);
+      const key=c.id+':'+i,label=terminalLabels[i]||d.nodeLabels?.[i]||String(i+1);
       const h=Math.abs(x)<.46&&Math.abs(z)<.65?1.04:.26;
       box(g,x,.10,z,.36,.16,.36,dark);
       cyl(g,x,h-.045,z,.135,.12,0xbb9a62);cyl(g,x,h+.02,z,.074,.025,dark);
