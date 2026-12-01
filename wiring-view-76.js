@@ -3,6 +3,16 @@ export function setupEquipment(options){
   const id=name=>document.getElementById(name);
   const dialog=id('equipmentDialog'),host=id('benchHost'),compare=id('benchCompare'),diagram=id('benchDiagram');
   let bench=null,generation=0,lastDiagramState='';
+  const names=id('benchNames');
+  let showNames=false;
+  try{showNames=localStorage.getItem('relaylab.show3dNames')==='true';}catch{}
+  function setNames(){
+    host.classList.toggle('names-off',!showNames);
+    names.setAttribute('aria-pressed',String(showNames));
+    names.textContent=showNames?'ซ่อนชื่ออุปกรณ์':'แสดงชื่ออุปกรณ์';
+  }
+  setNames();
+  names.onclick=()=>{showNames=!showNames;setNames();try{localStorage.setItem('relaylab.show3dNames',String(showNames));}catch{}};
   function updateDiagram(){
     if(!compare.open)return;
     const {rt,running,paused}=read();
@@ -29,7 +39,7 @@ export function setupEquipment(options){
     id('benchProject').textContent=read().doc.name||'';
     host.textContent='กำลังเปิดวงจร 3D…';dialog.showModal();update();
     try{
-      const {createBench}=await import('./wiring-bench-75.js');
+      const {createBench}=await import('./wiring-bench-76.js');
       if(request!==generation||!dialog.open)return;
       bench=createBench(host,options);
       const select=id('benchWire');select.replaceChildren(new Option('แสดงทุกสาย',''));

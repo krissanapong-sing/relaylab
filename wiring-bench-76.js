@@ -1,3 +1,4 @@
+import {buildPlantPart,updatePlantPart} from './plant-parts.js';
 import * as T from './vendor/three.module.min.js';
 import {OrbitControls} from './vendor/OrbitControls.js';
 import {SVGRenderer} from './vendor/SVGRenderer.js';
@@ -56,8 +57,10 @@ export function createBench(host,{read,catalog,kind,interactive,coilTypes,manual
     const terminalLabels=d.reference?.nodes?.find(n=>Number(n.id)===refVariant(c))?.nodes?.map(n=>n.tag)||d.nodeLabels||[];
     const name=battery?'แบตเตอรี่':dcMotor?'มอเตอร์ DC':d.refName==='switchCrossover'?'สวิตช์สลับขั้ว':d.name;
     p.name=name;
-    const tall=isMotor?1.95:1.3;
-    box(model,0,.09,0,width,.18,depth+.34,junction?metal:dark);
+    const partHeight=buildPlantPart(c.type,model,{box,cyl,shape,geometry,material},p);
+    const tall=partHeight||(isMotor?1.95:1.3);
+    if(!partHeight)box(model,0,.09,0,width,.18,depth+.34,junction?metal:dark);
+    if(!partHeight){
     if(isMotor){
       box(model,-.15,.27,0,1.85,.32,1.2,enamel);
       cyl(model,-.23,.82,0,.58,1.8,enamel,true);
@@ -96,6 +99,16 @@ export function createBench(host,{read,catalog,kind,interactive,coilTypes,manual
       if(coil){box(model,0,.86,0,.83,.07,.74,dark);p.armature=box(model,0,.95,0,.54,.18,.44,0x537d91);}
       else for(let i=-2;i<=2;i++)box(model,i*.17,.856,0,.05,.035,.65,dark);
     }
+    }
+    if(partHeight&&terminals.length){
+      // Mount field terminals on a strip and bring a cable from the device to the strip.
+      const rowZ=terminals[0][1]/38;
+      const xs=terminals.filter(pair=>pair[1]===terminals[0][1]).map(pair=>pair[0]/38);
+      const first=Math.min(...xs),last=Math.max(...xs),mid=(first+last)/2;
+      box(g,mid,.095,rowZ,last-first+.45,.11,.39,metal);
+      const cable=new T.CatmullRomCurve3([V(0,.28,0),V(mid+.16,.14,rowZ*.45),V(mid,.16,rowZ)]);
+      shape(g,new T.TubeGeometry(cable,12,.044,7,false),dark,0,0,0);
+    }
     terminals.forEach(([dx,dz],i)=>{
       const x=dx/38,z=dz/38;
       const key=c.id+':'+i,label=terminalLabels[i]||d.nodeLabels?.[i]||String(i+1);
@@ -107,7 +120,7 @@ export function createBench(host,{read,catalog,kind,interactive,coilTypes,manual
       caption(g,V(x,h+.23,z),label,true);
     });
     p.label=caption(g,V(0,tall,0),p.tag+' · '+name);
-    if(!isMotor&&!battery&&!lamp&&!momentary&&!junction){
+    if(!partHeight&&!isMotor&&!battery&&!lamp&&!momentary&&!junction){
       const mark=document.createElement('i');mark.className='device-glyph';mark.innerHTML=icon(c.type);p.label.prepend(mark);
     }
     g.traverse(o=>{if(o.isMesh){o.userData.part=p;pickables.push(o);}});
@@ -192,6 +205,7 @@ export function createBench(host,{read,catalog,kind,interactive,coilTypes,manual
     const {rt,running,paused}=read(),dt=Math.max(0,rt.time-lastTime);lastTime=rt.time;
     for(const p of parts.values()){
       const id=p.c.id,on=!!rt.powered[id],frame=rt.frames[id]||0,value=rt.manual[id]??p.c.initial??0;
+      updatePlantPart(p,rt,material);
       if(p.rotor){
         const state=rt.motorStates[id]||(on?'กำลังหมุน':'หยุด');
         p.label.textContent=p.tag+' · '+p.name+' · '+state;p.label.title=state;
