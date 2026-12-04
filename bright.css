@@ -122,3 +122,12 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline-color:#226
 .toolbar #runBtn .tool-icon{width:22px;height:22px}
 .toolbar #resetBtn:hover,.toolbar #deleteBtn:hover{color:#b8364f!important}
 .brand>svg{stroke-width:2.6!important;stroke:#c4fff0!important;width:40px;height:40px}
+.panel-actions button span{display:none!important}
+.panel-actions button{display:inline-flex;align-items:center;justify-content:center;min-width:40px;background:transparent!important;color:#1f4f63!important;box-shadow:none!important;border:1px solid transparent}
+.panel-actions button:hover{background:#edf3f6!important}
+.panel-actions button[aria-expanded="true"],.panel-actions button.active{background:#dcecf7!important;color:#124d88!important;border-color:#9cc6e4}
+.panel-actions .tool-icon{width:20px;height:20px}
+.help-icons{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px 14px;margin:6px 0 4px}
+.help-icon{display:flex;align-items:center;gap:10px;font-size:13px;color:#33413f}
+.help-icon .tool-icon{width:22px;height:22px;color:#1f4f63;flex-shrink:0}
+@media(max-width:600px){.panel-actions button{flex:0 0 auto!important}.canvas-top .panel-actions{justify-content:flex-end!important}}
