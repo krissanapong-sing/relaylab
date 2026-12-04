@@ -1,7 +1,7 @@
 import {plantSymbol} from './plant-symbols.js?v=switch68';
 import {buildingSymbol} from './building-symbols.js?v=switch68';
 import {catalog} from './catalog.js?v=switch68';
-import {referenceSymbol} from './reference-renderer.js?v=tn79';
+import {referenceSymbol} from './reference-renderer.js?v=labels-20261205';
 import {applicationPicture} from './load-pictures.js?v=belt53';
 export const escapeHTML=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function motorEarth(d){

@@ -10,7 +10,7 @@ import {targetOptions,equipment,sensorType} from './plant-model.js';
 import {catalog,groups,component,terminals,interactive,coilTypes,kind,listedCatalog,upgradeDocument,referenceSymbols} from './catalog.js?v=switch68';
 import {nearestPort,nearestWire,overlappingWires,insertWireJunction} from './editor-geometry.js?v=cu-frame-20261111';
 import {initialRuntime,step,validateDocument} from './engine.js?v=switch68';
-import {symbol,icon,escapeHTML as esc} from './symbols.js?v=icons85';import {contactTerminalTags} from './terminal-numbers.js?v=tn79';
+import {symbol,icon,escapeHTML as esc} from './symbols.js?v=labels-20261205';import {contactTerminalTags} from './terminal-numbers.js?v=tn79';
 import {example,examples} from './examples.js?v=layout57';
 import {wireRoute,routePath,dragSegment,dragBend,nearestSegment,addDogleg,snapToGrid} from './wire-routing.js?v=wire-grid-20261028';
 import {setupEquipment} from './wiring-view-76.js?v=tn79';
@@ -39,15 +39,23 @@ function terminalTag(c,i){const d=catalog[c.type];return contactTags().get(c.id)
 function refVariant(c){const d=catalog[c.type];if(!d.reference)return 0;if(c.variant>=0)return c.variant;const coil=doc.components.find(x=>x.tag===c.tag&&catalog[x.type].reference?.info.indexAuxFrame!==undefined);return Number(catalog[coil?.type]?.reference?.info.indexAuxFrame)||0;}
 function refFrame(c){const d=catalog[c.type];if(c.type==='consumerUnit6'&&!running&&!paused)return 0;if(d.shape==='building')return (running||paused)?rt.frames[c.id]??Number(rt.manual[c.id]??c.initial??0):Number(c.initial||0);if(d.shape==='plant'||c.type==='motorSCL4'||d.supply==='3~')return (running||paused)?rt.frames[c.id]??0:0;if(!d.reference)return undefined;if(running||paused)return rt.frames[c.id]??0;return ['switch','button'].includes(d.reference.info.type)?Number(c.initial||0):0;}
 function keepNamesClearOfSymbols(){
- // Measure the rendered shape, since timers and breakers extend beyond their terminals.
- const byId=new Map(doc.components.map(c=>[c.id,c])),updates=[];
+ // Device names stay horizontal on screen whatever the symbol rotation: left of an upright symbol, above a sideways one.
+ // Font size grows when zoomed out so names stay readable on a projector (about 12 screen px minimum).
+ const byId=new Map(doc.components.map(c=>[c.id,c])),tagSize=Math.max(14,Math.min(22,12/view.scale)),pinSize=Math.max(9,Math.min(13,8/view.scale));
+ $('componentLayer').style.setProperty('--tag-size',tagSize+'px');$('componentLayer').style.setProperty('--pin-size',pinSize+'px');
+ const updates=[];
  for(const group of $('componentLayer').querySelectorAll('.component')){const text=group.querySelector('.component-tag'),shape=group.querySelector('.reference-geometry'),component=byId.get(group.dataset.component);if(!text||!shape||!component)continue;
-  const t=text.getBoundingClientRect(),a=shape.getBoundingClientRect(),rotation=((Math.round(Number(component.rotation||0)/90)%4)+4)%4,gap=6*view.scale;let distance=0;
-  if(rotation===0)distance=t.right-a.left+gap;else if(rotation===1)distance=t.bottom-a.top+gap;else if(rotation===2)distance=a.right-t.left+gap;else distance=a.bottom-t.top+gap;
-  if(distance>0.01){const x=Number(text.getAttribute('x'))-distance/view.scale,angle=rotation>=2?90:-90;updates.push({text,x,angle});}
+  const m=group.getScreenCTM();if(!m)continue;
+  const a=shape.getBoundingClientRect(),rotation=((Math.round(Number(component.rotation||0)/90)%4)+4)%4,gap=6,k=view.scale||1,
+   left=(a.left-m.e)/k,right=(a.right-m.e)/k,top=(a.top-m.f)/k,bottom=(a.bottom-m.f)/k;
+  if(rotation%2===0)updates.push({text,x:left-gap,y:(top+bottom)/2,anchor:'end',baseline:'central'});
+  else updates.push({text,x:(left+right)/2,y:top-gap,anchor:'middle',baseline:'auto'});
+  updates[updates.length-1].rot=-Number(component.rotation||0);
  }
- for(const {text,x,angle} of updates){text.setAttribute('x',String(x));text.setAttribute('transform',`rotate(${angle} ${x} 0)`);}
+ for(const u of updates){u.text.setAttribute('x',String(u.x));u.text.setAttribute('y',String(u.y));u.text.setAttribute('text-anchor',u.anchor);u.text.setAttribute('dominant-baseline',u.baseline);u.text.setAttribute('transform',`rotate(${u.rot} 0 0)`);}
 }
+
+
 function fitIcons(scope){for(const svg of scope.querySelectorAll('svg')){const group=svg.querySelector('.symbol');if(!group)continue;const b=group.getBBox(),v=svg.viewBox.baseVal,x=Math.min(v.x,b.x-6),y=Math.min(v.y,b.y-6),right=Math.max(v.x+v.width,b.x+b.width+6),bottom=Math.max(v.y+v.height,b.y+b.height+6);svg.setAttribute('viewBox',`${x} ${y} ${right-x} ${bottom-y}`);}}
 function fixReferenceText(){for(const path of $('componentLayer').querySelectorAll('[data-reference-shape]')){const [name,id]=path.dataset.referenceShape.split(':'),shape=referenceSymbols[name]?.shapes[id];if(!shape)continue;if(!shape.bounds){const b=path.getBBox();shape.bounds={x:b.x,y:b.y,width:b.width,height:b.height};}const angle=Number(path.dataset.fixedAngle),b=shape.bounds,pivot=path.dataset.fixedCenter?.split(',').map(Number)||[b.x+b.width/2,b.y+b.height/2],transform=(angle?`rotate(${-angle} ${pivot[0]} ${pivot[1]}) `:'')+(shape.attrs.transform||'');if(transform)path.setAttribute('transform',transform);else path.removeAttribute('transform');}}
 function toast(message){$('toast').textContent=message;$('toast').classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('visible'),3200);}
@@ -81,7 +89,7 @@ function updateSelectionBounds(){
  }
 }
 function updateHitTargets(){const counts=new Map();for(const w of doc.wires)for(const key of [w.from,w.to])counts.set(key,(counts.get(key)||0)+1);const ports=portMap();$('terminalJunctionLayer').innerHTML=[...counts].filter(([key,n])=>n>1&&doc.components.find(c=>c.id===key.split(':')[0])?.type!=='wireJunction').map(([key])=>{const p=ports.get(key);return p?`<circle class="terminal-junction" cx="${p.x}" cy="${p.y}" r="${4.5/view.scale}"/>`:'';}).join('');const touch=touchInput;for(const p of svg.querySelectorAll('.port-hit')){p.setAttribute('r',String((touch?22:9)/view.scale));}for(const p of svg.querySelectorAll('.port')){const r=(p.classList.contains('pending')?7:touch||mode==='wire'||pending?4.5:3.5)/view.scale;p.style.r=r+'px';p.setAttribute('x',Number(p.getAttribute('cx'))-r);p.setAttribute('y',Number(p.getAttribute('cy'))-r);p.setAttribute('width',2*r);p.setAttribute('height',2*r);p.setAttribute('rx',.8/view.scale);}for(const p of svg.querySelectorAll('.wire-junction .symbol>circle'))p.style.r=(4.5/view.scale)+'px';for(const handle of svg.querySelectorAll('.route-handle-hit')){if(handle.tagName==='circle')handle.setAttribute('r',String((touch?18:11)/view.scale));else{const r=(touch?18:11)/view.scale;handle.setAttribute('x',-r);handle.setAttribute('y',-r);handle.setAttribute('width',2*r);handle.setAttribute('height',2*r);}}updateSelectionBounds();}
-function updateView(){const r=svg.getBoundingClientRect();svg.setAttribute('viewBox',`${view.x} ${view.y} ${r.width/view.scale} ${r.height/view.scale}`);$('zoomLabel').textContent=Math.round(view.scale*100)+'%';renderWireGeometry();updateHitTargets();const group=$('overlayLayer').querySelector('.group-selection');if(group){group.remove();$('overlayLayer').insertAdjacentHTML('beforeend',groupOverlay());}}
+function updateView(){const r=svg.getBoundingClientRect();svg.setAttribute('viewBox',`${view.x} ${view.y} ${r.width/view.scale} ${r.height/view.scale}`);$('zoomLabel').textContent=Math.round(view.scale*100)+'%';renderWireGeometry();updateHitTargets();keepNamesClearOfSymbols();const group=$('overlayLayer').querySelector('.group-selection');if(group){group.remove();$('overlayLayer').insertAdjacentHTML('beforeend',groupOverlay());}}
 function zoom(factor,cx,cy){const r=svg.getBoundingClientRect();cx??=r.width/2;cy??=r.height/2;const px=view.x+cx/view.scale,py=view.y+cy/view.scale;view.scale=Math.max(.15,Math.min(3,view.scale*factor));view.x=px-cx/view.scale;view.y=py-cy/view.scale;updateView();}
 function portMap(){return new Map(doc.components.flatMap(c=>terminals(c).map(t=>[t.key,t])));}
 function pathFor(w,ports=portMap()){return routePath(wireRoute(w,ports));}
