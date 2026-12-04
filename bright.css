@@ -193,3 +193,12 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline-color:#226
 .inspector .panel-pin{display:none!important}
 .library .panel-pin{display:none!important}
 }
+/* phone: library button in the free gap of row 2 */
+@media(max-width:600px){
+.toolbar>.edit-actions button,.toolbar>.run-controls button:not(.primary){min-width:40px!important;padding:4px 2px!important}
+.toolbar>.panel-left{display:flex!important;grid-column:1/-1!important;grid-row:2!important;justify-self:start!important;justify-content:flex-start!important;margin-left:126px;border:0!important;padding:0!important;z-index:2;pointer-events:auto}
+.toolbar>.panel-left button{min-width:40px!important;min-height:40px!important;border:1px solid #cfe0ea!important;background:#f2f8fc}
+.more-menu-items [data-action="libraryToggle"]{display:none!important}
+}
+@media(max-width:340px){.toolbar>.panel-left{display:none!important}.more-menu-items [data-action="libraryToggle"]{display:block!important}}
+@media(max-width:370px){.toolbar>.panel-left button{min-width:38px!important;width:38px}}
