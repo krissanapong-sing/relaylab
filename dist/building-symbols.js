@@ -24,7 +24,7 @@ export function buildingSymbol(c,{on=false,closed=false,frame=0,preview=false}={
  if(t==='glowStarter')body='<circle r="23"/>'+line(`M-40 0H-13 M13 0H40 M-13 0L${state===1?13:4} ${state===1?0:-12}`)+text(0,17,'ST');
  if(t==='socketOutlet')body=box(-50,-22,100,58)+line('M-40 -40V-22 M0 -40V-22 M40 -40V-22 M-20 -7V8 M0 -7V8 M22 7V19 M15 19H29 M18 24H26')+text(0,32,on?'L–N ON':'2P+E');
  if(t==='photoSwitch')body=box(-32,-22,64,44)+line('M-40 -40V-30H-16V-22 M40 -40V-30H16V-22 M0 22V40 M-48 -6L-34 1 M-48 7L-34 14')+text(0,4,state?'NIGHT':'DAY');
- if(t==='dimmerSwitch')body=box(-20,-20,40,40)+line('M0 -40V-20 M0 20V40 M-28 24L28 -24 M18 -24H28V-14')+text(0,4,['OFF','DIM','FULL'][state]||'OFF');
+ if(t==='dimmerSwitch')body=box(-20,-20,40,40)+line('M0 -40V-20 M0 20V40 M-14 14L14 -14 M5 -14H14V-5')+`<text x="26" y="4" font-size="10">${['OFF','DIM','FULL'][state]||'OFF'}</text>`;
  if(t==='neutralBar'||t==='earthBar')body=`<rect x="-66" y="-8" width="132" height="16" fill="${t==='earthBar'?'#e2f4b5':'#dcefff'}"/>`+[-60,-20,20,60].map(x=>line(`M${x} 8V20`)).join('')+text(0,-16,t==='earthBar'?'PE':'N');
  if(t==='consumerUnit')body=box(-60,-38,120,76)+[-40,40].map(x=>line(`M${x} -60V-12 M${x} 12V60 M${x} -12L${x+(closed?0:12)} 12`)).join('')+line('M80 0V40')+text(0,4,'2P');
  if(t==='consumerUnit6'){
@@ -38,7 +38,7 @@ export function buildingSymbol(c,{on=false,closed=false,frame=0,preview=false}={
   body+=`<g data-cu-breaker="6" style="cursor:pointer"><title>MAIN 2P · ${main?'ON':'OFF'}</title><rect x="-180" y="-12" width="80" height="64" fill="transparent" stroke="none"/>${[-160,-120].map(x=>line(`M${x} 40V30 L${x-(main?0:10)} 0 M${x-3} -3L${x+3} 3 M${x+3} -3L${x-3} 3`)).join('')}<path d="M${-160-(main?0:5)} 15H${-120-(main?0:5)}" stroke-dasharray="3 2"/>${text(-140,-24,'MAIN 2P')}${text(-140,66,main?'ON':'OFF')}</g>`;
   body+=xs.map((x,i)=>{const closed=!!(mask&(1<<i));return `<g data-cu-breaker="${i}" style="cursor:pointer"><title>Q${i+1} · ${closed?'ON':'OFF'}</title><rect x="${x-17}" y="-10" width="34" height="60" fill="transparent" stroke="none"/>${line(`M${x} -20V0 M${x} 30V80 M${x} 30L${x-(closed?0:10)} 0 M${x-3} -3L${x+3} 3 M${x+3} -3L${x-3} 3`)}<circle cx="${x}" cy="-20" r="2.6" fill="currentColor"/>${text(x-15,25,'Q'+(i+1))}</g>`;}).join('');
  }
- if(t==='energyMeter')body=box(-70,-40,140,75)+line('M-60 60V35 M-20 60V35 M20 60V35 M60 60V35')+text(0,-12,'kWh')+text(0,14,'WIRING');
+ if(t==='energyMeter')body=box(-70,-40,140,75)+line('M-60 60V35 M-20 60V35 M20 60V35 M60 60V35')+`<text x="0" y="-14" text-anchor="middle" font-size="14" font-weight="700">kWh</text><rect x="-36" y="-4" width="72" height="20" rx="2"/><text x="0" y="11" text-anchor="middle" font-size="13" font-family="ui-monospace,monospace" letter-spacing="2">${on?'00128':'00127'}</text>`;
  const labels=d.terminals.map(([x,y],i)=>{
   if(t==='twoGangSwitch')return text(x,y+(y>0?15:-7),i<2?'C':'L1');
   if(t==='consumerUnit6' && /^L[1-6]$/.test(d.nodeLabels[i]))return '';

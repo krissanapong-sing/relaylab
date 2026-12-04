@@ -5,12 +5,10 @@ export function plantSymbol(d,tag,frame,preview,status){
  const n=Number(frame)||0;
  let drawing='';
  switch(d.glyph){
-  case 'hoist':{
-   const y=18-n*.28;
-   drawing=path('M-22 -18H22M-12 -18V-12H12V-18M0 -12V'+y)+path('M0 '+y+'q0 8 7 3');break;
-  }
-  case 'door':drawing=path('M-23 19V-20H23V19')+box(-20,-18,40,36*(1-n/100),'#b7cbd5');break;
-  case 'damper':drawing=box(-24,-15,48,30)+`<g transform="rotate(${n*.85})">${path('M-17 0H17')}</g>`;break;
+  case'hoist':{const y=-2+n*0.18;drawing=path('M-62 -24H62')+box(-14,-24,28,9,'#dfe8ec')+path('M-9 -15V-12M9 -15V-12')+path('M0 -15V'+y)+path('M0 '+y+'v6a6 6 0 1 0 6 6');break;}
+  
+  case'door':{const h=46*(1-n/100);drawing=path('M-44 26V-24H44V26')+box(-40,-22,80,h,'#b7cbd5')+Array.from({length:Math.max(0,Math.floor(h/8))},(_,i)=>path('M-40 '+(-22+8*(i+1))+'H40')).join('');break;}
+  case'damper':{drawing=box(-46,-16,92,32)+path('M-62 0H-46M46 0H62')+`<g transform="rotate(${n*0.85})">${path('M-13 0H13')}<circle r="2.5" fill="currentColor"/></g>`;break;}
   case 'tower':drawing=['#ce4848','#f1bd32','#27a172'].map((color,i)=>box(-9,-24+i*15,18,14,n&(1<<i)?color:'#e0e7e7')).join('');break;
   case 'booster':drawing=path('M-23 12a23 23 0 0 1 46 0')+`<g transform="rotate(${-90+n*3.6} 0 12)">${path('M0 12V-5')}</g>`;break;
   case 'beam':drawing=box(-22,-8,8,16)+box(14,-8,8,16)+path(n?'M-14 0H-4M-4 -8V8':'M-14 0H14');break;
