@@ -131,3 +131,19 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline-color:#226
 .help-icon{display:flex;align-items:center;gap:10px;font-size:13px;color:#33413f}
 .help-icon .tool-icon{width:22px;height:22px;color:#1f4f63;flex-shrink:0}
 @media(max-width:600px){.panel-actions button{flex:0 0 auto!important}.canvas-top .panel-actions{justify-content:flex-end!important}}
+.panel-title{margin:0;font-size:13px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#1f4f63;display:flex;align-items:center;gap:8px}
+.panel-pin{display:inline-flex!important;align-items:center;justify-content:center;min-width:40px;min-height:40px;background:transparent!important;color:#1f4f63!important;box-shadow:none!important;border:1px solid transparent!important;border-radius:9px}
+.panel-pin[aria-pressed="true"]{background:#dcecf7!important;color:#124d88!important;border-color:#9cc6e4!important}
+.panel-pin .tool-icon{width:20px;height:20px}
+.library-subhead{font-size:12px!important;color:#4c5d5a!important;align-items:center}
+.library-subhead .place-hint{font-size:12px;color:#1f4f63;font-weight:600}
+@media(any-pointer:coarse){.search-box kbd{display:none}}
+.panel-heading h2.panel-title{font-size:12px!important;letter-spacing:.9px;white-space:nowrap;margin:0!important}
+.library-subhead span.place-hint{font-size:12px!important;color:#1f4f63!important;font-weight:600;display:inline!important}
+.library .panel-heading{padding-left:16px!important;padding-right:10px!important;gap:6px}
+.panel-heading>div:first-child{min-width:0}
+.panel-heading h2.panel-title{letter-spacing:.5px;gap:6px}
+.panel-heading-actions{display:flex;gap:2px;flex-shrink:0}
+.panel-heading-actions .panel-pin,.panel-heading-actions .panel-close{min-width:36px!important;min-height:36px!important;padding:0!important}
+.library-subhead #catalogCount{font-size:11px;color:#1f4f63;background:#e6f0f4;border-radius:5px;padding:2px 6px;margin-left:4px}
+.library-subhead{display:flex!important;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;white-space:normal!important}
