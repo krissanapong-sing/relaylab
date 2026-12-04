@@ -147,3 +147,13 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline-color:#226
 .panel-heading-actions .panel-pin,.panel-heading-actions .panel-close{min-width:36px!important;min-height:36px!important;padding:0!important}
 .library-subhead #catalogCount{font-size:11px;color:#1f4f63;background:#e6f0f4;border-radius:5px;padding:2px 6px;margin-left:4px}
 .library-subhead{display:flex!important;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;white-space:normal!important}
+.inspector-hero .hero-terminals{color:#1f4f63!important;font-weight:600;margin-top:4px}
+.field input[type=color]{width:56px!important;height:34px!important;padding:3px!important;cursor:pointer}
+.field-note{font-size:11px!important;line-height:1.55!important;color:#5a6b68!important;text-wrap:pretty}
+.position-fields{margin:0 20px 14px;font-size:12px;color:#4c5d5a}
+.position-fields summary{cursor:pointer;padding:6px 0;font-weight:600}
+.position-fields .pair{display:flex;gap:6px;margin-top:6px}
+.position-fields input{width:100%;border:1px solid #dfe7e1;background:#fbfcfb;padding:8px 9px;border-radius:6px;font-size:13px}
+.selected-tools button{display:inline-flex;align-items:center;justify-content:center;color:#1f4f63}
+.selected-tools .tool-icon{width:20px;height:20px}
+.selected-tools .tool-delete:hover{color:#b8364f;background:#fff0ee}
