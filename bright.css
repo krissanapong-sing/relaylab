@@ -170,3 +170,26 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline-color:#226
 .more-menu-items [data-action="libraryToggle"],.more-menu-items [data-action="inspectorToggle"]{display:none}
 @media(max-width:600px){.toolbar .panel-left,.toolbar .panel-right{display:none!important}.more-menu-items [data-action="libraryToggle"],.more-menu-items [data-action="inspectorToggle"]{display:block}.statusbar .canvas-hint{display:none}}
 @media(max-width:1150px){.panel-title .pt-long{display:none}}
+/* phone: panels as bottom sheets */
+@media(max-width:600px){
+.library,.inspector,.inspector.show{top:auto!important;bottom:0!important;left:0!important;right:0!important;width:100%!important;height:46dvh!important;max-height:46dvh!important;border-radius:16px 16px 0 0!important;border:1px solid #d9e3e7!important;border-bottom:0!important;box-shadow:0 -8px 28px #143d2930!important;z-index:7}
+.library .panel-heading,.inspector .panel-heading{padding:8px 12px 4px!important;position:relative}
+.library .panel-heading::before,.inspector .panel-heading::before{content:"";position:absolute;left:50%;top:5px;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:#c9d5da}
+.library .search-box{margin:4px 12px 6px!important;padding:5px 8px!important}
+.library .search-box input{font-size:16px}
+.library .categories{margin:0 12px 6px!important}
+.library .categories select{min-height:36px!important;font-size:14px}
+.library-subhead{margin:0 14px 6px!important}
+.library-subhead .place-hint{display:none!important}
+.component-list{grid-template-columns:repeat(auto-fill,minmax(84px,1fr))!important;gap:6px!important;padding:0 10px 12px!important}
+.component-card{min-height:78px!important;padding:4px 3px!important}
+.component-card svg{width:56px!important;height:38px!important}
+.component-card span{font-size:10px!important;line-height:1.3!important;max-width:100%!important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.component-card small{font-size:9px!important}
+.library-footer{display:none}
+.inspector .inspector-hero{padding:0 12px 8px!important}
+.inspector .property-fields{padding:8px 12px!important}
+.inspector .inspector-bottom{display:none}
+.inspector .panel-pin{display:none!important}
+.library .panel-pin{display:none!important}
+}
