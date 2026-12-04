@@ -112,3 +112,13 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline-color:#226
  color: inherit;
 }
 .more-menu-items[popover]:not(:popover-open) { display: none; }
+
+/* icon-only toolbar */
+.toolbar .tool-group button span,.toolbar .run-controls button span{display:none!important}
+.toolbar .tool-group button,.toolbar .run-controls button{display:inline-flex;align-items:center;justify-content:center;min-width:40px;padding:0 8px;color:#1f4f63!important}
+.toolbar .tool-icon{width:22px;height:22px;stroke-width:1.9}
+.toolbar .modes button.active{background:#dcecf7;color:#124d88!important;box-shadow:inset 0 0 0 1px #9cc6e4}
+.toolbar .run-controls button.primary{color:#fff!important;min-width:56px}
+.toolbar #runBtn .tool-icon{width:22px;height:22px}
+.toolbar #resetBtn:hover,.toolbar #deleteBtn:hover{color:#b8364f!important}
+.brand>svg{stroke-width:2.6!important;stroke:#c4fff0!important;width:40px;height:40px}
