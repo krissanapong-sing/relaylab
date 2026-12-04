@@ -1,7 +1,7 @@
 import {commercialCatalog} from './commercial-devices.js';
 import {equipment} from './plant-model.js';
 import {buildingCatalog} from './building-catalog.js?v=switch68';
-import {referenceSymbols} from './reference-symbols.js';
+import {referenceSymbols} from './reference-symbols.js?v=own-iec-1';
 export {referenceSymbols};
 // Original component definitions. Coordinates are local to each symbol.
 const two=[[0,-40],[0,40]], one=[[0,0]];

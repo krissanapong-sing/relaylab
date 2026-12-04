@@ -1,0 +1,26 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="bright.css">
+<style>body{background:#fff;margin:0;font:11px Inter,sans-serif;color:#333}.sym{display:inline-block;margin:4px;border:1px solid #e3e8ea;border-radius:6px;padding:4px;vertical-align:top}
+.sym h4{margin:0 0 2px;font-size:11px}.cell{display:inline-block;text-align:center;margin:2px}.cell svg{display:block;background:#fff}.cell span{font-size:9px;color:#889}.new svg{background:#f3fbfb}</style></head><body><div id="out"></div>
+<script type="module">
+import {catalog} from './catalog.js';
+import {referenceSymbol} from './reference-renderer.js';
+const q=new URLSearchParams(location.search), cats=(q.get('cats')||'').split(','), only=(q.get('only')||'').split(',').filter(Boolean), mode=q.get('mode')||'old';
+let overrides={};try{overrides=await (await fetch('./_new-shapes.json?'+Date.now())).json()}catch{}
+const byRef=new Map();for(const [t,d] of Object.entries(catalog)){if(d.reference&&d.refName&&!byRef.has(d.refName))byRef.set(d.refName,t)}
+const html=[];
+for(const [ref,t] of [...byRef].sort((a,b)=>a[0].localeCompare(b[0]))){
+  const d=catalog[t],r=d.reference;if(only.length?!only.includes(ref):!cats.includes(r.info.category))continue;
+  const W=Number(r.info.width||120),H=Number(r.info.height||120),vw=W*2/3+40,vh=H*2/3+30;
+  const orig=r.shapes;let cells='';
+  for(const fs of r.frames)for(const f of fs.frames){
+    for(const which of (mode==='both'?['old','new']:[mode])){
+      r.shapes=which==='new'&&overrides[ref]?{...orig,...overrides[ref]}:orig;
+      const svg=referenceSymbol({id:'x',type:t,tag:'',delay:3,rotation:0},{frame:Number(f.id),variant:Number(fs.id)});
+      cells+=`<div class="cell ${which}"><svg viewBox="${-vw/2} ${-vh/2} ${vw} ${vh}" width="${vw*1.5}" height="${vh*1.5}">${svg}</svg><span>${which==='new'?'new ':''}v${fs.id} f${f.id}</span></div>`;
+    }
+  }
+  r.shapes=orig;
+  html.push(`<div class="sym" id="s-${ref}"><h4>${ref} · ${r.info.name}</h4>${cells}</div>`);
+}
+document.getElementById('out').innerHTML=html.join('');window.done=true;
+</script></body></html>
