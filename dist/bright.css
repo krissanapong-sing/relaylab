@@ -157,3 +157,16 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline-color:#226
 .selected-tools button{display:inline-flex;align-items:center;justify-content:center;color:#1f4f63}
 .selected-tools .tool-icon{width:20px;height:20px}
 .selected-tools .tool-delete:hover{color:#b8364f;background:#fff0ee}
+/* panel toggles live in the toolbar */
+.toolbar .panel-left{order:0;border-right:1px solid var(--line);padding-right:8px}
+.toolbar .panel-right{border-left:1px solid var(--line);border-right:0!important;padding-left:8px;margin-left:4px}
+.toolbar .panel-left button,.toolbar .panel-right button{display:inline-flex;align-items:center;justify-content:center;min-width:40px;padding:0 8px;color:#1f4f63!important;background:transparent;box-shadow:none;border:1px solid transparent}
+.toolbar .panel-left button span,.toolbar .panel-right button span{display:none!important}
+.toolbar .panel-left button[aria-expanded="true"],.toolbar .panel-right button[aria-expanded="true"],.toolbar .panel-right button.active{background:#dcecf7;color:#124d88!important;border-color:#9cc6e4}
+.statusbar .status-mode{display:flex;align-items:center;gap:4px;white-space:nowrap}
+.statusbar .status-mode b{font-weight:600;color:#345d82}
+.statusbar #docLabel{display:none}
+.statusbar .canvas-hint{color:#7d8f8a}
+.more-menu-items [data-action="libraryToggle"],.more-menu-items [data-action="inspectorToggle"]{display:none}
+@media(max-width:600px){.toolbar .panel-left,.toolbar .panel-right{display:none!important}.more-menu-items [data-action="libraryToggle"],.more-menu-items [data-action="inspectorToggle"]{display:block}.statusbar .canvas-hint{display:none}}
+@media(max-width:1150px){.panel-title .pt-long{display:none}}
