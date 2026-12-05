@@ -1,5 +1,85 @@
 // "How it works" cards: short teaching notes shown beside a selected device (2D inspector and 3D bench).
 // Text reviewed from the draft document "RelayLab · การ์ดหลักการทำงานอุปกรณ์".
+// Every card lists the references its facts were checked against (manufacturer guides, standards
+// summaries, open textbooks). Keep `sources` in step when a card's text changes.
+
+// Reference list, shared between cards: [label, url].
+const S = {
+  seButtons: ['Schneider Electric FAQ · สีปุ่มกดตาม IEC 60204-1:2021', 'https://www.se.com/uk/en/faqs/FA28043/'],
+  abbPilot: ['ABB Training Manual · Pilot Devices 101', 'https://library.e.abb.com/public/3353c204b10b3c12852575d200666f58/1SXU150185X0201.pdf'],
+  siemensAux: ['Siemens SIRIUS · เลขขั้วหน้าสัมผัสช่วย (sequence/function digit)', 'https://cdn.gescan.com/PIM_Docs/Docs/STEP_ASSETS_PDF/13005726.pdf'],
+  seContactor: ['Schneider Electric · Contactor types, uses and working principle', 'https://eshop.se.com/in/blog/post/contactor-types-uses-and-working-principle.html'],
+  otbStarter: ['Basic Motor Control (BCcampus) · Magnetic motor starters', 'https://opentextbc.ca/basicmotorcontrol/chapter/magnetic-motor-starters/'],
+  omronTimer: ['OMRON Technical Guide · Timers', 'https://www.ia.omron.com/support/guide/19/introduction.html'],
+  omronTimerCls: ['OMRON Technical Guide · Timer classifications', 'https://www.ia.omron.com/support/guide/19/classifications.html'],
+  rsTimer: ['RS PRO datasheet · Multifunction time relay (ขั้ว 15-16-18, A1-A2)', 'https://docs.rs-online.com/285b/A700000013708286.pdf'],
+  seLRD: ['Schneider Electric · TeSys LRD thermal overload relay, class 10A', 'https://www.se.com/il/en/product/LRD143/tesys-lrd-thermal-overload-relays-7-10-a-class-10a'],
+  seLRDset: ['Schneider Electric FAQ · การตั้งค่าโอเวอร์โหลดรีเลย์', 'https://www.se.com/uk/en/faqs/FA22893/'],
+  abbMcb: ['ABB · What you need to know about MCB trip curves', 'https://library.e.abb.com/public/b5acf03b2a1f42e3b08ed2fc27672c30/What%20you%20need%20to%20know%20about%20MCB%20trip%20curves.pdf'],
+  seMcb: ['Schneider Electric FAQ · เส้นโค้งการตัด B, C, D', 'https://www.se.com/be/en/faqs/FA290880/'],
+  siuMotor: ['Southern Illinois University · Induction motor (synchronous speed, slip)', 'https://engr.siu.edu/staff/spezia/Web332b/Lecture%20Notes/Lesson%2012a_et332b.pdf'],
+  isuMotor: ['Iowa State University · Production of a rotating magnetic field', 'https://home.engineering.iastate.edu/jdm/OldClasses/ee303-Fall2017/EE.PSE.PE2.pdf'],
+  jcbMotor: ['J.C. Bose UST · Rotating field and reversal (swap two supply terminals)', 'https://jcboseust.ac.in/assets/electrical/images/notes/bee_unit4_lecture1.pdf'],
+  bcSwitching: ['Basic Lighting for Electricians (BCcampus) · Three and four-way switching', 'https://pressbooks.bccampus.ca/basiclightingforelectricianslevel2/chapter/three-and-four-way-switching/'],
+  bcSpdt: ['Basic Lighting for Electricians (BCcampus) · SPDT (3-way) switch', 'https://pressbooks.bccampus.ca/basiclightingforelectricianslevel2/chapter/single-pole-double-throw-spdt-a-k-a-the-3-way-switch/'],
+  seColours: ['Schneider Electric Thailand FAQ · สีสายไฟตาม มอก. 11-2553', 'https://www.se.com/th/en/faqs/FA283236'],
+  eigRcd: ['Electrical Installation Guide · Additional protection: high-sensitivity RCDs', 'https://www.electrical-installation.org/enwiki/Additional_protection:_High_sensitivity_RCDs'],
+  omronLimit: ['OMRON · Technical Explanation for Limit Switches', 'https://www.ia.omron.com/data_pdf/guide/30/limitswitch_apparatus_tg_e_3_2.pdf'],
+  omronD4B: ['OMRON D4B-N datasheet · ขั้ว 11-12 / 13-14 ตาม EN 50013', 'https://www.fa.omron.co.jp/data_pdf/cat/d4b-_n_ds_e_10_12_csm1251.pdf'],
+  abbSelector: ['ABB · Pilot device panorama (selector switches 2/3 position)', 'https://library.e.abb.com/public/49b95093b695d30b85257d820071b38a/1SXU151104B0201_PilotDevicePanorama_LetterFormat.pdf'],
+  siemensHOA: ['Siemens · Start-stop (3-wire) vs selector (2-wire) control', 'https://cache.industry.siemens.com/dl/files/185/109783185/att_1049706/v1/E87010-A0468-T003-A3_A5E44589526A_AC.pdf'],
+  eigSwitching: ['Electrical Installation Guide · Elementary switching devices (fuse gG/aM)', 'https://www.electrical-installation.org/enwiki/Elementary_switching_devices'],
+  seFuseType: ['Schneider Electric FAQ · ฟิวส์ aM / gG ใช้กับอะไร', 'https://www.se.com/uk/en/faqs/FA24940'],
+  seFuseCarrier: ['Schneider Electric · STI fuse carriers (isolation, ห้ามใช้เป็นสวิตช์)', 'https://sy-dep-epc-lpc.web.cern.ch/components/datasheets/epc-lpc%20(converters)/fuses-holder_STI_Schneider.pdf'],
+  seMpcb: ['Schneider Electric · What is a motor protection circuit breaker', 'https://www.se.com/nl/en/product-subcategory/38342932-motor-protection-circuitbreakers/'],
+  seGV2: ['Schneider Electric · TeSys GV2ME07 (thermal-magnetic, magnetic 13 × In)', 'https://www.se.com/mk/en/product/GV2ME07/motor-circuit-breaker-tesys-deca-3p-1-6-to-2-5a-thermal-magnetic-screw-clamp-terminals-button-control'],
+  abbRcd: ['ABB Technical Guide · Protection against earth faults with RCDs', 'https://library.e.abb.com/public/9f0e99de3bc740288bc41ab95667f72f/RCD%20Technical%20Guide%20EN.pdf'],
+  seRM17: ['Schneider Electric · Harmony RM17T phase control relays', 'https://www.productinfo.schneider-electric.com/nadigest/5c51d645347bdf0001f1f280/Master/17723_MAIN%20(bookmap)_0000064354.xml/$/_17723033_Heading2_3'],
+  rm17Sheet: ['Schneider Electric · RM17TG20 product data sheet', 'https://assets.cef.co.uk/downloads/pdg/schneider_rm17tg20_datasheet/schneider_rm17tg20_datasheet.pdf'],
+  aacThreePhase: ['All About Circuits · Three-phase power systems', 'https://www.allaboutcircuits.com/textbook/alternating-current/chpt-10/three-phase-power-systems/'],
+  omronPsu: ['OMRON Technical Guide · Power supplies (switch-mode)', 'https://www.ia.omron.com/support/guide/22/introduction.html'],
+  omronSurge: ['OMRON FAQ · Surge countermeasures for relay coils', 'https://components.omron.com/eu-en/faq/relays/FAQE10041'],
+  omronCoilSurge: ['OMRON FAQ · What is coil surge?', 'https://www.ia.omron.com/support/faq/answer/36/faq03676/'],
+  ascoSolenoid: ['Emerson ASCO · Solenoid valve technology', 'https://emerson.com/en-gb/automation/brands/asco/solenoid-valve-technology'],
+  parkerSolenoid: ['Parker · Solenoid valves 101', 'https://www.parker.com/us/en/divisions/fluid-control-division/resources/solenoid-valves-101.html'],
+  seImpulse: ['Schneider Electric · Modular impulse relays TL (catalogue)', 'https://www.farnell.com/datasheets/313043.pdf'],
+  seITL: ['Schneider Electric · Acti9 iTL impulse relay', 'https://www.se.com/th/en/product-range/7564-acti9-itl/'],
+  omronCounter: ['OMRON Technical Guide · Counters', 'https://www.ia.omron.com/support/guide/11/introduction.html'],
+  omronCounterPdf: ['OMRON · Technical Explanation for Counters (preset, reset)', 'https://www.ia.omron.com/data_pdf/guide/11/counter_tg_e_3_1.pdf'],
+  phoenixTB: ['Phoenix Contact · Terminal blocks', 'https://www.phoenixcontact.com/en-ie/products/terminal-blocks'],
+  digikeyTB: ['Digi-Key × Phoenix Contact · DIN rail terminal blocks (feed-through)', 'https://www.digikey.com/es/ptm/p/phoenix-contact/din-rail-terminal-blocks/tutorial?slide=10'],
+  fluke101: ['Fluke · Fluke 101 Digital Multimeter (spec, CAT III 600 V)', 'https://www.fluke.com/en-th/product/electrical-testing/digital-multimeters/fluke-101'],
+  fluke101Man: ['Fluke 101 Users Manual', 'https://www.manualslib.com/manual/2969971/Fluke-101.html'],
+  cuiBuzzer: ['CUI Devices · Buzzer basics: technologies, tones and drive circuits', 'https://www.mouser.com/catalog/additional/CUI_buzzer_basics_mouser.pdf'],
+  msuSingle: ['Michigan State University Tech Note 313 · Single-phase motor types', 'https://www.maec.msu.edu/application/files/1116/4555/7425/Tech_Note_313_Single_Phase_Motors.pdf'],
+  mmaSingle: ['Maine Maritime Academy · Single-phase motors review', 'https://weh.maritime.edu/EN-3111/images/SinglePhaseMotorReview.pdf'],
+  msuDC: ['Michigan State University Tech Note 318 · DC motors', 'https://www.maec.msu.edu/download_file/view/157/303'],
+  njitDC: ['NJIT lecture · DC motors (commutator, reversing)', 'https://web.njit.edu/~joelsd/electronicsnew/Classnotes/Lecture%2015.pdf'],
+  aacPower: ['All About Circuits · Calculating electric power (Joule’s law)', 'https://www.allaboutcircuits.com/education/textbook-redirect/calculating-electric-power'],
+  openstaxPower: ['OpenStax University Physics 2 · Electrical energy and power', 'https://openstax.org/books/university-physics-volume-2/pages/9-5-electrical-energy-and-power'],
+  abbLiftMag: ['ABB DCS800 · Supply for electric lifting magnets (mains/battery)', 'https://library.e.abb.com/public/8b7200abb602ce2cc1257dee005835eb/3ADW000430R0201%20DCS800%20Lift%20Magnet%20Supply%20e%20b.pdf'],
+  belimoTF: ['Belimo TF230 · Spring-return actuator, principle of operation', 'https://cdn.shopify.com/s/files/1/0229/3052/2190/files/TF_Actuators.pdf'],
+  omronPhoto: ['OMRON Technical Guide · Photoelectric sensors', 'https://www.ia.omron.com/support/guide/43/introduction.html'],
+  omronPhotoTerms: ['OMRON · Photoelectric sensor terms (Light-ON / Dark-ON)', 'https://www.ia.omron.com/support/guide/43/explanation_of_terms.html'],
+  omronProx: ['OMRON FAQ · Principle of E2E proximity sensors', 'https://www.ia.omron.com/support/faq/answer/41/faq00302/index.html'],
+  omronProxGuide: ['OMRON Technical Guide · Proximity sensors', 'https://www.ia.omron.com/support/guide/41/introduction.html'],
+  apgFloat: ['APG Sensors · Normally open vs normally closed float switch', 'https://apgsensors.com/open-vs-closed-float-switch-configuration-guide/'],
+  otbSump: ['Basic Motor Control (BCcampus) · Sump-pump circuit', 'https://opentextbc.ca/basicmotorcontrol/chapter/sump-pump-circuit/'],
+  otbFlow: ['BCcampus Plumbing · Describe switches (flow switch, pressure switch)', 'https://opentextbc.ca/plumbing3f/chapter/describe-switches/'],
+  jciFlow: ['Johnson Controls · F61 flow switch installation (paddle)', 'https://iportal2.schneider-electric.com/Contents/docs/F61%20Installation%20Instructions.pdf'],
+  danfossKP: ['Danfoss · Pressure switches and thermostats type KP (data sheet)', 'https://assets.danfoss.com/documents/162335/AI209986438809en-000602.pdf'],
+  danfossKP2: ['Danfoss · KP and KPI (cut-in, cut-out, differential, KP 44 dry-run)', 'https://assets.danfoss.com/documents/201057/AI000086439001en-001001.pdf'],
+  ietCU: ['IET · Consumer guidance: consumer units', 'https://electrical.theiet.org/courses-resources-career/free-resources/consumer-guidance/consumer-units/'],
+  eigResidential: ['Electrical Installation Guide · Residential distribution board components', 'https://www.electrical-installation.org/enwiki/Residential_electrical_installation_-_Distribution_boards_components'],
+  bcBallast: ['Basic Lighting for Electricians (BCcampus) · Pre-heat ballast', 'https://pressbooks.bccampus.ca/basiclightingforelectricianslevel2/?p=183'],
+  hyperFluor: ['HyperPhysics (Georgia State Univ.) · Fluorescent lighting', 'https://hyperphysics.gsu.edu/hbase/electric/lighting.html'],
+  lucyPhoto: ['Lucy Zodion · Introduction to photocells', 'https://www.lucyzodion.com/knowhow-introduction-to-photocells/'],
+  lutronDim: ['Lutron (IEEE Nashville 2022) · Dimming control, forward/reverse phase', 'https://ewh.ieee.org/r3/nashville/events/2022/Dimming%20Control%20March%208th%202022%20Nashville%20TN.pdf'],
+  doeDim: ['U.S. DOE GATEWAY · Dimming LEDs with phase-cut dimmers', 'https://www1.eere.energy.gov/buildings/publications/pdfs/ssl/2013_gateway_dimming.pdf'],
+  accuKwh: ['Accuenergy · What is kWh metering?', 'https://www.accuenergy.com/page/blog/kilowatt-hour-kwh-metering'],
+  warwickEm: ['Warwickshire Fire & Rescue · Emergency lighting (maintained / non-maintained)', 'https://www.warwickshire.gov.uk/fire-safety-home/emergency-lighting'],
+};
+
 const guides = {
   button: {
     title: 'ปุ่มกด NO / NC และปุ่มหยุดฉุกเฉิน',
@@ -11,14 +91,15 @@ const guides = {
       'ปุ่มหยุดฉุกเฉิน (E-Stop) เป็นหน้าสัมผัส NC แบบกดค้าง ต้องหมุนหรือดึงเพื่อปลด',
     ],
     ordered: true,
-    terminals: 'NO ใช้เลขขั้ว 13–14 ส่วน NC ใช้ 11–12 (หลักหลัง 3–4 = NO, 1–2 = NC)',
-    extra: [['สีปุ่ม', 'STOP และ E-Stop เป็นสีแดง (E-Stop บนพื้นเหลือง) ปุ่ม START ใช้สีเขียวในงานสอนทั่วไป']],
+    terminals: 'เลขขั้วมี 2 หลัก หลักหน่วยบอกชนิด: 1–2 = NC, 3–4 = NO หลักสิบเป็นลำดับชุด เช่น NO ชุดแรก 13–14 และ NC ชุดที่สอง 21–22',
+    extra: [['สีปุ่ม (IEC 60204-1:2021)', 'START/ON ควรเป็นสีขาว (ใช้เทา ดำ หรือเขียวได้ ห้ามใช้แดง) · STOP/OFF ควรเป็นสีดำ (ใช้เทาหรือขาวได้ แดงใช้ได้แต่ไม่แนะนำ ห้ามใช้เขียว) · E-Stop ต้องเป็นปุ่มแดงบนพื้นเหลือง หลายตู้ในงานสอนยังใช้ START เขียว STOP แดงตามแบบเก่า']],
     mistakes: ['ใช้ปุ่ม NO เป็นปุ่ม STOP ทำให้กดหยุดแล้วไม่มีผล', 'ต่อปุ่ม STOP ขนานแทนต่ออนุกรม'],
     tryIt: 'เปิดวงจร Start/Stop กด S1 ค้างไว้แล้วปล่อย สังเกตว่าหลอดยังติดอยู่เพราะอะไร',
+    sources: [S.seButtons, S.abbPilot, S.siemensAux],
   },
   contactor: {
-    title: 'คอนแทคเตอร์ (Contactor)',
-    what: 'สวิตช์ที่สั่งด้วยไฟฟ้า ใช้กระแสเล็กในวงจรควบคุมไปเปิด–ปิดกระแสใหญ่ในวงจรกำลัง เช่น มอเตอร์',
+    title: 'คอนแทคเตอร์ (Contactor) และรีเลย์',
+    what: 'สวิตช์ที่สั่งด้วยไฟฟ้า ใช้กระแสเล็กในวงจรควบคุมไปเปิด–ปิดกระแสใหญ่ในวงจรกำลัง เช่น มอเตอร์ รีเลย์ควบคุมทำงานแบบเดียวกันแต่มีแค่หน้าสัมผัสขนาดเล็ก',
     how: [
       'จ่ายไฟเข้าคอยล์ที่ขั้ว A1–A2 เกิดสนามแม่เหล็กในแกนเหล็ก',
       'แรงแม่เหล็กดึงแกนเหล็กเคลื่อนที่ (armature) ชนะแรงสปริง',
@@ -39,33 +120,37 @@ const guides = {
       'ใช้หน้าสัมผัสช่วยตัดกระแสมอเตอร์ ซึ่งพิกัดไม่พอ',
     ],
     tryIt: 'เปิดโหมด 3D ซูมที่ KM1 กดเริ่มจำลองแล้วกด S1 ดูธงสีเหลืองในช่องมองยุบลงเมื่อคอยล์ดึง',
+    sources: [S.seContactor, S.otbStarter, S.siemensAux],
   },
   timer: {
-    title: 'รีเลย์ตั้งเวลา (Timer) TON / TOFF',
+    title: 'รีเลย์ตั้งเวลา (Timer) TON / TOFF / TP',
     what: 'รีเลย์ที่หน้าสัมผัสเปลี่ยนสถานะช้ากว่าสัญญาณสั่งตามเวลาที่ตั้งไว้ ใช้ในงานที่ต้องหน่วงเวลา เช่น สตาร์-เดลต้า',
     how: [
       'TON (On-delay, หน่วงเวลาเมื่อจ่ายไฟ): จ่ายไฟคอยล์แล้วเริ่มนับเวลา ครบเวลาหน้าสัมผัสจึงเปลี่ยน ตัดไฟคอยล์แล้วหน้าสัมผัสกลับทันที',
       'TOFF (Off-delay, หน่วงเวลาเมื่อตัดไฟ): จ่ายไฟคอยล์แล้วหน้าสัมผัสเปลี่ยนทันที ตัดไฟแล้วจึงเริ่มนับเวลา ครบเวลาหน้าสัมผัสจึงกลับ',
+      'TP (Pulse / one-shot): สั่งแล้วหน้าสัมผัสเปลี่ยนทันทีและค้างไว้เท่ากับเวลาที่ตั้ง จากนั้นกลับเอง',
       'ถ้าตัดไฟก่อนครบเวลา TON จะเริ่มนับใหม่จากศูนย์ในครั้งถัดไป',
     ],
-    terminals: 'คอยล์ A1–A2 หน้าสัมผัสหน่วงเวลามักเป็นชุดเปลี่ยนทาง 15 (COM) – 16 (NC) – 18 (NO)',
+    terminals: 'ไฟเลี้ยง A1–A2 · หน้าสัมผัสหน่วงเวลาเป็นชุดเปลี่ยนทาง 15 (COM) – 16 (NC) – 18 (NO) ชุดที่สองใช้ 25–26–28',
     mistakes: ['สับสนระหว่าง TON กับ TOFF จึงเลือกผิดชนิดในวงจรสตาร์-เดลต้า', 'ลืมว่าตัวตั้งเวลาต้องมีไฟเลี้ยงคอยล์ตลอดช่วงนับเวลา (TON)'],
     tryIt: 'เปิดวงจรสตาร์-เดลต้า ดูเวลาในแถบล่าง แล้วจับเวลาตั้งแต่ KM1 ดึงจนถึงตอนสลับจาก KM2 เป็น KM3',
+    sources: [S.omronTimer, S.omronTimerCls, S.rsTimer],
   },
   overload: {
     title: 'โอเวอร์โหลดรีเลย์ (Thermal Overload Relay)',
     what: 'อุปกรณ์ป้องกันมอเตอร์จากกระแสเกินพิกัดที่ไหลนาน ๆ ใช้คู่กับคอนแทคเตอร์ ไม่ได้ป้องกันการลัดวงจร',
     how: [
       'กระแสมอเตอร์ไหลผ่านขดลวดความร้อนรอบแผ่นไบเมทัลทั้ง 3 เฟส',
-      'กระแสเกินค่าที่ตั้งไว้นานพอ ไบเมทัลร้อนและโค้งงอ',
+      'กระแสเกินค่าที่ตั้งไว้นานพอ ไบเมทัลร้อนและโค้งงอ (เริ่มทริปที่ราว 1.14 เท่าของค่าที่ตั้ง)',
       'ไบเมทัลดันกลไกให้หน้าสัมผัส 95–96 เปิด ตัดไฟคอยล์คอนแทคเตอร์ มอเตอร์หยุด',
       'รอให้เย็นแล้วกดรีเซ็ต (แบบมือหรือแบบอัตโนมัติตามที่ตั้งไว้)',
     ],
     ordered: true,
     terminals: '1/L1, 3/L2, 5/L3 เข้า และ 2/T1, 4/T2, 6/T3 ออกไปมอเตอร์ · 95–96 หน้าสัมผัส NC ต่ออนุกรมในวงจรควบคุม · 97–98 หน้าสัมผัส NO ใช้ต่อหลอดเตือน',
-    extra: [['การตั้งค่า', 'ตั้งกระแสเท่ากับกระแสพิกัดบนป้ายมอเตอร์ (FLA) คลาสการทริป เช่น Class 10 หมายถึงตัดภายในไม่เกิน 10 วินาทีที่กระแส 7.2 เท่าของค่าที่ตั้ง']],
+    extra: [['การตั้งค่า', 'ตั้งกระแส (Ir) เท่ากับกระแสพิกัดบนป้ายมอเตอร์ (FLC) · คลาสการทริปตาม IEC 60947-4-1 เช่น Class 10A ตัดภายใน 2–10 วินาทีเมื่อกระแสเป็น 7.2 เท่าของค่าที่ตั้ง']],
     mistakes: ['ต่อ 97–98 (NO) แทน 95–96 (NC) ในวงจรควบคุม ทำให้มอเตอร์สตาร์ทไม่ได้', 'ตั้งกระแสสูงกว่าพิกัดมอเตอร์ จนป้องกันไม่ได้'],
     tryIt: 'ระหว่างจำลองวงจรมอเตอร์ ทำให้โอเวอร์โหลดทริป แล้วสังเกตว่าคอนแทคเตอร์ปลดเองและหลอดเตือนติด',
+    sources: [S.seLRD, S.seLRDset, S.otbStarter],
   },
   mcb: {
     title: 'เซอร์กิตเบรกเกอร์ลูกย่อย (MCB)',
@@ -82,13 +167,14 @@ const guides = {
     ],
     mistakes: ['เลือกขนาดเบรกเกอร์ตามโหลด โดยไม่ดูขนาดสาย เบรกเกอร์ต้องไม่เกินกระแสที่สายทนได้', 'เข้าใจว่าเบรกเกอร์กันไฟดูด ต้องใช้ RCD/RCBO เพิ่ม'],
     tryIt: 'ในวงจรตู้ไฟบ้าน สับ Q1 ลงระหว่างจำลอง แล้วดูว่าไฟดับแค่วงจรไหน เต้ารับยังมีไฟไหม',
+    sources: [S.abbMcb, S.seMcb],
   },
   lamp: {
     title: 'หลอดไฟแสดงสถานะ (Pilot Lamp) และหลอดไส้',
-    what: 'หลอดไฟแสดงสถานะบอกผู้ใช้ว่าเครื่องทำงานอยู่หรือผิดปกติ ส่วนหลอดไส้เป็นโหลดแสงสว่างในอาคาร',
+    what: 'หลอดไฟแสดงสถานะบอกผู้ใช้ว่าเครื่องทำงานอยู่หรือผิดปกติ ส่วนหลอดไส้และไฟ LED เป็นโหลดแสงสว่าง',
     how: [
       'หลอดไส้: กระแสไหลผ่านไส้ทังสเตน ไส้ร้อนจนเปล่งแสง พลังงานส่วนใหญ่กลายเป็นความร้อน ไส้เย็นมีความต้านทานต่ำ จึงมีกระแสกระชากตอนเปิด',
-      'ไพล็อตแลมป์ปัจจุบัน: ใช้ LED พร้อมวงจรขับในตัว กินไฟน้อยและอายุยาวกว่ามาก',
+      'ไพล็อตแลมป์ ไฟส่องงาน และไฟหมุนเตือนรุ่นใหม่ใช้ LED พร้อมวงจรขับในตัว กินไฟน้อยและอายุยาวกว่ามาก',
     ],
     terminals: 'ไพล็อตแลมป์ X1–X2 · หลอดไส้ L–N',
     table: [
@@ -101,10 +187,11 @@ const guides = {
     ],
     mistakes: ['ต่อหลอดไฟอนุกรมกับคอยล์ แทนที่จะขนาน ทำให้ทั้งคู่ได้แรงดันไม่ครบ'],
     tryIt: 'ในโหมด 3D กด S1 แล้วดูหลอด H1 เรืองแสงพร้อมกับสายที่มีไฟเปลี่ยนสี',
+    sources: [S.abbPilot, S.openstaxPower],
   },
   motor: {
     title: 'มอเตอร์เหนี่ยวนำ 3 เฟส',
-    what: 'มอเตอร์ที่ใช้มากที่สุดในงานอุตสาหกรรม โครงสร้างทนทาน ไม่มีแปรงถ่าน',
+    what: 'มอเตอร์ที่ใช้มากที่สุดในงานอุตสาหกรรม โครงสร้างทนทาน ไม่มีแปรงถ่าน ปั๊ม พัดลม สายพาน ปั๊มลม รอก และประตูม้วน 3 เฟสในคลังอุปกรณ์ก็ขับด้วยมอเตอร์ชนิดนี้',
     how: [
       'ขดลวดสเตเตอร์ 3 ชุดวางห่างกัน 120° เมื่อจ่ายไฟ 3 เฟสจะเกิดสนามแม่เหล็กหมุน',
       'สนามหมุนตัดผ่านโรเตอร์ เหนี่ยวนำให้เกิดกระแสและแรงบิด โรเตอร์หมุนตาม',
@@ -116,6 +203,7 @@ const guides = {
     terminals: 'ต้นขดลวด U1, V1, W1 ปลายขดลวด U2, V2, W2 ต่อแบบสตาร์ (รวมปลาย) หรือเดลต้า (ต่อเป็นวง) ตามแรงดันบนป้าย · PE ต่อโครงมอเตอร์',
     mistakes: ['ในวงจรกลับทางหมุน สลับทั้ง 3 เฟส ทำให้ทิศการหมุนเหมือนเดิม', 'ไม่มีอินเตอร์ล็อก KM1 กับ KM2 ถ้าต่อพร้อมกันจะเกิดลัดวงจรระหว่างเฟส'],
     tryIt: 'เปิดวงจร Forward / Reverse ดูว่าสายเฟสคู่ไหนสลับกันที่ KM2 และลองกด S1 กับ S2 พร้อมกัน',
+    sources: [S.siuMotor, S.isuMotor, S.jcbMotor],
   },
   houseSwitch: {
     title: 'สวิตช์ทางเดียว / สองทาง / สวิตช์กลาง',
@@ -126,9 +214,10 @@ const guides = {
       ['สองทาง', '3 (COM, 1, 2)', '2 จุด', 'ใบสวิตช์ต่อ COM กับขั้ว 1 หรือ 2 สลับกัน'],
       ['สวิตช์กลาง', '4', '3 จุดขึ้นไป (คั่นกลางระหว่างสวิตช์สองทาง)', 'สลับสายเดินคู่ (traveler) ระหว่างต่อตรงกับต่อไขว้'],
     ],
-    note: 'วงจรสองทาง: สาย L เข้า COM ของสวิตช์ตัวแรก สายเดินคู่ 2 เส้นเชื่อมขั้ว 1 และ 2 ของทั้งสองตัว COM ของตัวที่สองไปหลอดไฟ หลอดติดเมื่อสวิตช์ทั้งสองตัว "ตรงกัน"',
+    note: 'วงจรสองทาง: สาย L เข้า COM ของสวิตช์ตัวแรก สายเดินคู่ 2 เส้นเชื่อมขั้ว 1 และ 2 ของทั้งสองตัว COM ของตัวที่สองไปหลอดไฟ หลอดติดเมื่อสวิตช์ทั้งสองตัว "ตรงกัน" สวิตช์สองทางและสวิตช์กลางใช้ตัดไฟเพื่อซ่อมบำรุงไม่ได้',
     mistakes: ['ตัดสาย N แทนสาย L ไฟดับก็จริงแต่ขั้วหลอดยังมีไฟ อันตรายตอนเปลี่ยนหลอด', 'ต่อสายเดินคู่เข้า COM ทำให้ไฟติดได้จากสวิตช์ตัวเดียว'],
     tryIt: 'เปิดวงจร Two-way lighting ในโหมด 3D สลับ S1 และ S2 ทีละตัว แล้วใช้ "ตามสาย" ไล่ดูว่าไฟเดินผ่านสายเดินคู่เส้นไหน',
+    sources: [S.bcSwitching, S.bcSpdt],
   },
   socket: {
     title: 'เต้ารับ 2P+E และบัสบาร์ N / PE',
@@ -148,21 +237,529 @@ const guides = {
     ],
     mistakes: ['ต่อ N และ PE เข้าบัสบาร์เดียวกันในตู้ย่อย ทำให้ RCD ทำงานผิดพลาด', 'สลับสาย L กับ N ที่เต้ารับ'],
     tryIt: 'ใช้ "ตามสาย" ในวงจรตู้ไฟบ้าน ไล่สาย PE จากเต้ารับกลับไปถึงแหล่งจ่าย',
+    sources: [S.seColours, S.eigRcd],
+  },
+
+  // ---- Switches and protection ----
+  selector: {
+    title: 'สวิตช์เลือก / สวิตช์โยก (Selector, Toggle)',
+    what: 'สวิตช์ที่ค้างตำแหน่งเองหลังบิดหรือโยก (maintained) ต่างจากปุ่มกดที่เด้งกลับ ใช้เลือกโหมด เช่น MAN–0–AUTO หรือเปิด–ปิดค้าง',
+    how: [
+      'บิดก้านไปตำแหน่งใด ลูกเบี้ยวด้านหลังจะกดชุดหน้าสัมผัสที่กำหนดไว้สำหรับตำแหน่งนั้น และค้างจนกว่าจะบิดกลับ',
+      'แบบ 2 ตำแหน่ง (0–I) และแบบ 3 ตำแหน่ง (I–0–II) บางรุ่นมีตำแหน่งที่สปริงดีดกลับ',
+      'สวิตช์เปลี่ยนทาง (CON / changeover) มีขั้วร่วม 1 ขั้วต่อไปทางใดทางหนึ่งจาก 2 ทาง ส่วนครอสโอเวอร์สลับการต่อตรงกับต่อไขว้',
+    ],
+    note: 'ปุ่ม START–STOP เป็นการควบคุมแบบ 3 สายที่ต้องมีหน้าสัมผัสค้าง ส่วนสวิตช์เลือกเป็นการควบคุมแบบ 2 สาย เมื่อไฟดับแล้วกลับมา โหลดจะทำงานต่อเองถ้าสวิตช์ยังค้างที่ ON',
+    mistakes: ['ใช้สวิตช์ค้างสั่งมอเตอร์โดยไม่คิดเรื่องไฟกลับมาแล้วเครื่องเดินเอง', 'อ่านตารางหน้าสัมผัสผิด ว่าตำแหน่งไหนต่อชุดไหน'],
+    sources: [S.abbSelector, S.siemensHOA],
+  },
+  limit: {
+    title: 'ลิมิตสวิตช์ (Limit Switch)',
+    what: 'สวิตช์ตรวจตำแหน่งที่ทำงานเมื่อวัตถุเคลื่อนที่มากดก้านหรือลูกกลิ้ง เปลี่ยนการเคลื่อนที่ทางกลเป็นสัญญาณไฟฟ้า ใช้หยุดรอก ประตู หรือโต๊ะเลื่อนที่ปลายทาง',
+    how: [
+      'วัตถุดันก้าน (actuator) เช่น ก้านลูกกลิ้ง ก้านกด หรือก้านสปริง',
+      'แรงถูกส่งผ่านกลไกภายในไปกดสวิตช์ย่อยที่อยู่ในกล่องปิดผนึก',
+      'หน้าสัมผัส NC เปิด และ NO ปิด จนกว่าวัตถุจะเคลื่อนออก',
+    ],
+    ordered: true,
+    terminals: 'ตาม EN 50013 หน้าสัมผัส NC ใช้ 11–12 และ NO ใช้ 13–14',
+    extra: [['งานความปลอดภัย', 'ใช้หน้าสัมผัส NC แบบเปิดตัดโดยตรง (direct opening) ซึ่งกลไกบังคับให้หน้าสัมผัสแยกแม้หน้าสัมผัสจะเชื่อมติด']],
+    mistakes: ['ให้ก้านถูกกดค้างตลอดเวลาหรือกดเกินระยะ (overtravel) ทำให้สวิตช์เสียเร็ว', 'ใช้หน้าสัมผัส NO หยุดเครื่องที่ปลายทาง ถ้าสายขาดเครื่องจะไม่หยุด'],
+    tryIt: 'เปิดตัวอย่าง P3 Chain Hoist Control กดปุ่มยกค้างไว้ แล้วดูว่าลิมิตสวิตช์ตัดคำสั่งเมื่อถึงปลายทาง',
+    sources: [S.omronLimit, S.omronD4B],
+  },
+  fuse: {
+    title: 'ฟิวส์ (Fuse)',
+    what: 'อุปกรณ์ป้องกันกระแสเกินที่ใช้ได้ครั้งเดียว ไส้ฟิวส์หลอมขาดเมื่อกระแสเกินนานพอหรือเมื่อลัดวงจร ต้องเปลี่ยนลูกใหม่',
+    how: [
+      'กระแสไหลผ่านไส้โลหะ เกิดความร้อนตาม I²R',
+      'กระแสเกินมากเท่าไร ไส้ยิ่งหลอมเร็ว ลัดวงจรจะขาดในเสี้ยววินาที',
+    ],
+    table: [
+      ['ชนิด (IEC 60269)', 'ใช้กับ'],
+      ['gG', 'งานทั่วไป ป้องกันทั้งกระแสเกินและลัดวงจร'],
+      ['aM', 'วงจรมอเตอร์ ป้องกันลัดวงจรเป็นหลัก ใช้คู่กับโอเวอร์โหลดรีเลย์'],
+    ],
+    mistakes: ['เปลี่ยนฟิวส์เป็นพิกัดใหญ่ขึ้นเพราะขาดบ่อย โดยไม่หาสาเหตุ', 'ใช้ฟิวส์ aM ป้องกันวงจรทั่วไปที่ต้องการป้องกันกระแสเกินด้วย'],
+    sources: [S.eigSwitching, S.seFuseType],
+  },
+  isolator: {
+    title: 'สวิตช์ตัดตอน และฟิวส์สวิตช์ (Isolator, Fuse Switch)',
+    what: 'สวิตช์ตัดตอนใช้แยกวงจรออกจากแหล่งจ่ายให้ปลอดภัยก่อนซ่อม ส่วนฟิวส์สวิตช์รวมการตัดตอนกับฟิวส์ป้องกันไว้ในตัวเดียว',
+    how: [
+      'ตำแหน่งเปิดมีระยะห่างหน้าสัมผัสตามมาตรฐานการแยกวงจร (isolation) และมองเห็นหรือแสดงสถานะชัดเจน',
+      'สวิตช์ตัดโหลด (switch-disconnector) เปิด–ปิดขณะมีกระแสได้ แต่ตัวแยกวงจรอย่างเดียว (disconnector) ต้องเปิดตอนไม่มีโหลด',
+      'กระบอกฟิวส์ป้องกันกระแสเกินและลัดวงจร เมื่อฟิวส์ขาดให้เปิดสวิตช์ก่อนเปลี่ยน',
+    ],
+    note: 'ขา N ในสวิตช์ 1P+N หรือ 3P+N ไม่มีฟิวส์ และควรตัดหลังเฟสต่อก่อนเฟส ฐานฟิวส์บางรุ่นทำหน้าที่ตัดตอนได้แต่ห้ามใช้เป็นสวิตช์เปิด–ปิดขณะมีโหลด',
+    mistakes: ['ดึงกระบอกฟิวส์ออกขณะมีโหลด ทำให้เกิดอาร์ก', 'เชื่อว่าเปิดสวิตช์แล้วปลอดภัยโดยไม่วัดยืนยันว่าไม่มีไฟ'],
+    sources: [S.eigSwitching, S.seFuseCarrier],
+  },
+  mpcb: {
+    title: 'มอเตอร์เบรกเกอร์ (Motor Protection Circuit Breaker)',
+    what: 'เบรกเกอร์สำหรับมอเตอร์ที่รวมตัวป้องกันโหลดเกินแบบปรับค่าได้กับตัวตัดลัดวงจรไว้ในตัวเดียว ใช้เป็นสวิตช์ตัดตอนและเปิด–ปิดมอเตอร์ด้วยมือได้',
+    how: [
+      'ตั้งค่ากระแสความร้อนเท่ากับกระแสพิกัดมอเตอร์ ตัวตัดความร้อนทำงานคล้ายโอเวอร์โหลดรีเลย์ รวมถึงตอนเฟสหาย',
+      'ตัวตัดแม่เหล็กตัดทันทีเมื่อลัดวงจร เช่นรุ่น GV2 ตั้งไว้ราว 13 เท่าของพิกัด',
+      'ใช้คู่กับคอนแทคเตอร์เมื่อต้องการสั่งเปิด–ปิดจากระยะไกลหรือแบบอัตโนมัติ',
+    ],
+    terminals: 'เข้า 1/L1, 3/L2, 5/L3 ออก 2/T1, 4/T2, 6/T3 แบบเดียวกับคอนแทคเตอร์',
+    mistakes: ['ตั้งค่าความร้อนตามพิกัดเบรกเกอร์แทนพิกัดมอเตอร์', 'ใช้รุ่นแม่เหล็กอย่างเดียวโดยไม่มีโอเวอร์โหลดรีเลย์ร่วม'],
+    sources: [S.seMpcb, S.seGV2],
+  },
+  rcd: {
+    title: 'เครื่องตัดไฟรั่ว (RCCB / RCD)',
+    what: 'อุปกรณ์ตัดวงจรเมื่อมีกระแสรั่วลงดิน ใช้ป้องกันไฟดูดและไฟไหม้จากไฟรั่ว รุ่น RCCB ไม่มีตัวป้องกันกระแสเกินในตัว ต้องใช้คู่กับ MCB',
+    how: [
+      'สาย L และ N (หรือทุกเฟสและ N) ผ่านแกนหม้อแปลงกระแสวงเดียวกัน',
+      'ปกติกระแสไปและกลับเท่ากัน สนามแม่เหล็กหักล้างกันหมด',
+      'ถ้ามีกระแสรั่วลงดิน ผลรวมไม่เป็นศูนย์ ขดลวดตรวจจับสั่งปลดกลไก',
+      'ปุ่ม T จำลองกระแสรั่วเพื่อทดสอบการทำงาน',
+    ],
+    ordered: true,
+    extra: [['ความไว', 'IΔn ≤ 30 mA ใช้ป้องกันเพิ่มเติมสำหรับคน เช่น วงจรเต้ารับทั่วไป ส่วนรุ่น 100–300 mA ใช้ป้องกันไฟไหม้']],
+    mistakes: ['ต่อ N ของวงจรอื่นมาใช้ร่วม ทำให้ RCD ทริปเองตลอด', 'คิดว่า RCD ป้องกันได้เมื่อคนแตะ L กับ N พร้อมกัน ซึ่งกระแสไม่รั่วลงดินจึงไม่ตัด'],
+    sources: [S.eigRcd, S.abbRcd],
+  },
+  phaseRelay: {
+    title: 'รีเลย์ตรวจเฟส (Phase Failure / Phase Sequence Relay)',
+    what: 'รีเลย์ที่เฝ้าดูไฟ 3 เฟสของตัวเอง ถ้าเฟสหาย ลำดับเฟสสลับ หรือ (บางรุ่น) แรงดันไม่สมดุล จะปล่อยหน้าสัมผัสเอาต์พุตเพื่อหยุดมอเตอร์',
+    how: [
+      'ต่อ L1, L2, L3 เข้ารีเลย์ ตัวรีเลย์ใช้ไฟชุดนี้เป็นไฟเลี้ยงไปด้วย',
+      'ไฟปกติและลำดับเฟสถูก รีเลย์เอาต์พุตดึงค้าง ไฟ LED แสดงสถานะ',
+      'เกิดความผิดปกติ รีเลย์เอาต์พุตปล่อย หน้าสัมผัสที่ต่ออนุกรมในวงจรควบคุมตัดไฟคอยล์คอนแทคเตอร์',
+    ],
+    ordered: true,
+    note: 'RM17TG20 ตรวจลำดับเฟสและเฟสหาย (2 เฟสขึ้นไป) มีหน้าสัมผัสเปลี่ยนทาง 2 ชุด เหมาะกับปั๊มหรือคอมเพรสเซอร์ที่หมุนกลับทางแล้วเสียหาย',
+    mistakes: ['ต่อหน้าสัมผัส NO ของรีเลย์ผิดชุด ทำให้มอเตอร์เดินได้เฉพาะตอนไฟผิดปกติ'],
+    sources: [S.seRM17, S.rm17Sheet],
+  },
+
+  // ---- Sources and supplies ----
+  supply: {
+    title: 'แหล่งจ่ายไฟ AC 1 เฟส / 3 เฟส และขั้ว DC',
+    what: 'จุดเริ่มต้นของวงจร ระบบ 3 เฟสมีสายเฟส L1, L2, L3 ที่แรงดันเหลื่อมกัน 120° พร้อมสาย N และสายดิน PE ส่วนวงจรควบคุม DC ใช้ขั้ว + และ −',
+    how: [
+      'เครื่องกำเนิด 3 เฟสมีขดลวด 3 ชุดวางห่างกัน 120° ได้แรงดันไซน์ 3 ชุดที่ถึงยอดไม่พร้อมกัน',
+      'แรงดันระหว่างเฟสกับ N (เฟส) และระหว่างเฟสกับเฟส (ไลน์) ต่างกัน √3 เท่า เช่น 230 V / 400 V',
+      'PE ไม่ใช่สายส่งกำลัง ใช้ต่อโครงโลหะลงดินเพื่อความปลอดภัย',
+    ],
+    formula: 'V_line = √3 × V_phase · 230 V × 1.732 ≈ 400 V',
+    mistakes: ['ใช้สาย N แทน PE หรือกลับกัน', 'วัดแรงดันระหว่างเฟสแล้วคิดว่าเป็นแรงดันเฟส'],
+    sources: [S.aacThreePhase, S.seColours],
+  },
+  dcSupply: {
+    title: 'แหล่งจ่ายไฟ DC (Power Supply) และแบตเตอรี่',
+    what: 'แหล่งจ่าย 24 V DC เลี้ยงวงจรควบคุม เซนเซอร์ และคอยล์ DC แบตเตอรี่ใช้เป็นแหล่งจ่ายสำรองเมื่อไฟหลักดับ',
+    how: [
+      'สวิตชิ่งพาวเวอร์ซัพพลายเรียงกระแสไฟ AC แล้วใช้สารกึ่งตัวนำสวิตช์ที่ความถี่สูง ผ่านหม้อแปลงขนาดเล็ก แล้วเรียงกระแสอีกครั้งเป็น DC',
+      'วงจรป้อนกลับคุมแรงดันขาออกให้คงที่แม้โหลดหรือไฟเข้าเปลี่ยน มีวงจรป้องกันกระแสเกินในตัว',
+      'แบตเตอรี่เก็บพลังงานเคมี จ่าย DC ได้ทันทีเมื่อไม่มีไฟ AC',
+    ],
+    mistakes: ['ใช้โหลดรวมเกินพิกัดวัตต์ ทำให้แรงดันตกหรือเครื่องตัด', 'ต่อขั้ว + และ − ของอุปกรณ์ DC กลับขั้ว'],
+    sources: [S.omronPsu],
+  },
+
+  // ---- Coils and relays ----
+  solenoid: {
+    title: 'โซลินอยด์วาล์ว (Solenoid Valve)',
+    what: 'วาล์วเปิด–ปิดการไหลของน้ำ ลม หรือน้ำมันด้วยไฟฟ้า ขดลวดโซลินอยด์ดึงแกนเหล็ก (plunger) ให้เปิดหรือปิดรูวาล์ว',
+    how: [
+      'แบบ NC (ปกติปิด): ไม่มีไฟ สปริงกดแกนปิดรู ไม่มีการไหล',
+      'จ่ายไฟคอยล์ เกิดสนามแม่เหล็กดึงแกนขึ้น รูเปิด ของเหลวไหลผ่าน',
+      'ตัดไฟ สปริงดันแกนกลับ วาล์วปิด แบบ NO ทำงานกลับกัน',
+    ],
+    ordered: true,
+    mistakes: ['เลือกแบบ NC/NO ไม่ตรงกับสภาพที่ปลอดภัยเมื่อไฟดับ', 'ไม่ใส่ไดโอดคร่อมคอยล์ DC เมื่อสั่งด้วยทรานซิสเตอร์'],
+    tryIt: 'เปิดตัวอย่าง P6 Tank Level and Flow Control ดูว่าวาล์วน้ำเข้าเปิดเมื่อระดับต่ำ และปิดเมื่อถึงระดับบน',
+    sources: [S.ascoSolenoid, S.parkerSolenoid],
+  },
+  impulse: {
+    title: 'รีเลย์อิมพัลส์ / รีเลย์จำค่า (Impulse, Latching Relay)',
+    what: 'รีเลย์ที่มี 2 สถานะคงตัว ทุกครั้งที่ได้รับพัลส์ไฟที่คอยล์ หน้าสัมผัสจะสลับสถานะและค้างไว้โดยไม่ต้องจ่ายไฟต่อ',
+    how: [
+      'กดปุ่มกด (NO) จุดใดก็ได้ ส่งพัลส์สั้น ๆ เข้าคอยล์',
+      'กลไกภายในพลิกหน้าสัมผัส: ปิดอยู่จะเปิด เปิดอยู่จะปิด',
+      'ปุ่มหลายตัวต่อขนานกันได้ จึงคุมไฟดวงเดียวจากหลายจุด เช่น ทางเดินหรือบันได',
+      'รุ่น SET/RESET แยกขั้วสั่งเปิดและสั่งปิดออกจากกัน',
+    ],
+    ordered: true,
+    mistakes: ['ใช้สวิตช์ค้างแทนปุ่มกด ทำให้คอยล์ได้ไฟตลอดและร้อน', 'คาดว่าไฟดับแล้วรีเลย์จะกลับตำแหน่งเดิม ซึ่งไม่กลับ'],
+    sources: [S.seImpulse, S.seITL],
+  },
+  flasher: {
+    title: 'รีเลย์กระพริบ (Flasher Relay)',
+    what: 'รีเลย์ตั้งเวลาแบบกระพริบ เมื่อได้ไฟเลี้ยง หน้าสัมผัสจะเปิด–ปิดสลับกันตามคาบเวลาที่ตั้ง ใช้กับไฟเตือนหรือออด',
+    how: [
+      'จ่ายไฟคอยล์ หน้าสัมผัสเริ่มเปิด–ปิดสลับกันเป็นจังหวะ (บางรุ่นเลือกเริ่มที่ ON หรือ OFF ได้)',
+      'ตั้งเวลาช่วง ON และ OFF ได้ เท่ากันหรือไม่เท่ากันแล้วแต่รุ่น',
+      'ตัดไฟคอยล์ หน้าสัมผัสกลับสถานะปกติทันที',
+    ],
+    ordered: true,
+    mistakes: ['ใช้ช่วงกระพริบเร็วเกินไปกับหลอดไส้หรือคอนแทคเตอร์ ทำให้อายุหน้าสัมผัสสั้น'],
+    sources: [S.omronTimerCls, S.rsTimer],
+  },
+  counter: {
+    title: 'เคาน์เตอร์นับพัลส์ (Preset Counter)',
+    what: 'อุปกรณ์นับจำนวนพัลส์จากเซนเซอร์หรือสวิตช์ เมื่อค่าที่นับได้ถึงค่าที่ตั้งไว้ล่วงหน้า (preset) จะสั่งหน้าสัมผัสเอาต์พุต',
+    how: [
+      'ทุกครั้งที่ขาเข้าสัญญาณนับ (count) ได้รับพัลส์ ค่าปัจจุบันเพิ่มขึ้น 1',
+      'ค่าปัจจุบันถึงค่าที่ตั้ง เอาต์พุตทำงาน เช่น สั่งตัวผลักหรือหยุดสายพาน',
+      'สัญญาณรีเซ็ต (reset) ตั้งค่ากลับเป็นศูนย์และปล่อยเอาต์พุต ระหว่างรีเซ็ตจะไม่นับ',
+    ],
+    ordered: true,
+    mistakes: ['ลืมรีเซ็ตเคาน์เตอร์หลังครบรอบ ทำให้เอาต์พุตค้าง', 'สัญญาณเข้ามีการเด้งของหน้าสัมผัส ทำให้นับเกินจริง'],
+    tryIt: 'เปิดตัวอย่าง P1 Five-Box Conveyor Counter เริ่มจำลอง แล้วดูค่าบนเคาน์เตอร์เพิ่มทีละชิ้นจนสายพานหยุด',
+    sources: [S.omronCounter, S.omronCounterPdf],
+  },
+
+  // ---- Wiring aids and tools ----
+  diode: {
+    title: 'ไดโอด (Diode)',
+    what: 'อุปกรณ์สารกึ่งตัวนำที่ให้กระแสไหลทางเดียว จากแอโนดไปแคโทด (ขีดบนตัวไดโอด) ในงานรีเลย์ใช้คร่อมคอยล์ DC เพื่อดับแรงดันกระชากตอนตัดไฟ',
+    how: [
+      'คอยล์เป็นตัวเหนี่ยวนำ ตอนตัดไฟจะเกิดแรงดันย้อนกลับสูงชั่วขณะ (back EMF)',
+      'ไดโอดต่อคร่อมคอยล์แบบไบอัสกลับ ปกติไม่นำกระแส',
+      'ตอนตัดไฟ แรงดันย้อนกลับทำให้ไดโอดนำ กระแสวนผ่านไดโอดจนหมด ปกป้องหน้าสัมผัสหรือทรานซิสเตอร์ที่สั่งงาน',
+    ],
+    ordered: true,
+    note: 'ผลข้างเคียงคือรีเลย์ปล่อยช้าลงเล็กน้อย คอยล์ AC ใช้วาริสเตอร์หรือ RC แทนไดโอด',
+    mistakes: ['ต่อไดโอดกลับขั้ว (แคโทดลงขั้วลบ) ทำให้ลัดวงจรแหล่งจ่ายทันทีที่สั่งคอยล์'],
+    sources: [S.omronSurge, S.omronCoilSurge],
+  },
+  terminalBlock: {
+    title: 'เทอร์มินัลบล็อก (Terminal Block)',
+    what: 'ขั้วต่อสายบนราง DIN ที่เป็นจุดรอยต่อระหว่างสายในตู้กับสายที่ออกไปภาคสนาม ช่วยให้ไล่สาย ทดสอบ และเปลี่ยนอุปกรณ์ได้ง่าย',
+    how: [
+      'แบบป้อนผ่าน (feed-through) มี 2 จุดต่อ เชื่อมกันด้วยแท่งตัวนำในบล็อก สายเข้าด้านหนึ่ง ออกอีกด้านหนึ่ง',
+      'บล็อกแต่ละช่องแยกจากกันด้วยฉนวน ต่อถึงกันได้ด้วยจัมเปอร์ (bridge) เท่านั้น',
+      'มีชนิดพิเศษ เช่น ขั้ว PE สีเขียวเหลืองยึดกับราง ขั้วฟิวส์ และขั้วตัดแยกสำหรับทดสอบ',
+    ],
+    mistakes: ['ใส่สายสองเส้นต่างขนาดในช่องเดียวโดยไม่ใช้หางปลาคู่ ทำให้สายเส้นเล็กหลวม', 'ไม่ติดเลขกำกับ ทำให้ไล่สายยาก'],
+    sources: [S.phoenixTB, S.digikeyTB],
+  },
+  multimeter: {
+    title: 'มัลติมิเตอร์ Fluke 101',
+    what: 'เครื่องวัดไฟฟ้าแบบดิจิทัล วัดแรงดัน AC/DC ความต้านทาน ความต่อเนื่อง และไดโอด ใน RelayLab ใช้วัดแรงดันระหว่างจุดในวงจรขณะจำลอง',
+    how: [
+      'หมุนสวิตช์เลือกย่านวัด V AC หรือ V DC',
+      'สายสีแดงเสียบขั้ววัด สายสีดำเสียบขั้ว COM',
+      'แตะปลายสายที่จุดทดสอบ 2 จุด อ่านค่าบนจอ',
+      'วัดความต้านทานและความต่อเนื่องเฉพาะตอนวงจรไม่มีไฟ',
+    ],
+    ordered: true,
+    extra: [['ความปลอดภัย', 'พิกัด CAT III 600 V ใช้วัดในตู้ไฟอาคารได้ ห้ามวัดเกินพิกัดและตรวจสายวัดก่อนใช้ทุกครั้ง']],
+    mistakes: ['ตั้งย่านวัดความต้านทานแล้วไปแตะจุดที่มีไฟ', 'วัดแรงดันไฟบ้านด้วยย่าน DC แล้วอ่านได้ศูนย์'],
+    sources: [S.fluke101, S.fluke101Man],
+  },
+
+  // ---- Loads and motors ----
+  buzzer: {
+    title: 'ออด กริ่ง และไซเรน (Buzzer, Bell, Siren)',
+    what: 'อุปกรณ์ส่งเสียงเตือน ใช้คู่กับไฟเตือนเพื่อแจ้งเหตุผิดปกติหรือแจ้งสถานะ',
+    how: [
+      'ออดแม่เหล็ก: กระแสผ่านขดลวดสร้างสนามแม่เหล็กดึงแผ่นโลหะบาง สนามที่เปลี่ยนไปมาทำให้แผ่นสั่นเป็นเสียง',
+      'ออดเพียโซ: แผ่นเซรามิกเพียโซบิดตัวตามแรงดันที่ป้อน แผ่นสั่นจึงเกิดเสียง',
+      'แบบ indicator มีวงจรขับในตัว จ่าย DC ก็ดังทันที แบบ transducer ต้องป้อนสัญญาณสลับจากภายนอก',
+    ],
+    mistakes: ['ใช้ออดแรงดันต่ำต่อไฟ 230 V โดยตรง', 'ต่อขั้วกลับในออด DC ที่มีขั้ว'],
+    sources: [S.cuiBuzzer],
+  },
+  motor1ph: {
+    title: 'มอเตอร์เหนี่ยวนำ 1 เฟส (Capacitor Motor)',
+    what: 'มอเตอร์ที่ใช้ไฟบ้าน 230 V ขดลวดเดียวสร้างแค่สนามที่ "เต้น" ไม่ใช่สนามหมุน จึงต้องมีขดลวดช่วยและคาปาซิเตอร์เพื่อให้สตาร์ทได้ ใช้ในปั๊ม พัดลม และสายพานขนาดเล็ก',
+    how: [
+      'ขดลวดหลัก (run) ต่อกับไฟโดยตรง ขดลวดช่วย (start) ต่ออนุกรมกับคาปาซิเตอร์',
+      'คาปาซิเตอร์ทำให้กระแสในขดลวดช่วยนำหน้าขดลวดหลัก ได้สนามที่หมุนและแรงบิดตอนออกตัว',
+      'แบบ capacitor-start ตัดขดลวดช่วยออกด้วยสวิตช์แรงเหวี่ยงเมื่อรอบสูงพอ แบบ PSC ต่อคาปาซิเตอร์ค้างไว้ตลอด',
+      'กลับทางหมุนด้วยการสลับปลายขดลวดช่วย (หรือขดลวดหลัก) ชุดใดชุดหนึ่ง',
+    ],
+    ordered: true,
+    mistakes: ['สลับสาย L กับ N ที่ขั้วเข้าแล้วคาดว่ามอเตอร์จะกลับทาง ซึ่งไม่กลับ', 'ถอดคาปาซิเตอร์ออก มอเตอร์ครางแต่ไม่หมุน'],
+    sources: [S.msuSingle, S.mmaSingle],
+  },
+  motorDC: {
+    title: 'มอเตอร์ DC (แปรงถ่าน)',
+    what: 'มอเตอร์ไฟตรงที่ปรับความเร็วง่าย ใช้ในปั๊มขนาดเล็ก พัดลม และงานแรงดันต่ำ 12/24 V',
+    how: [
+      'กระแสผ่านขดลวดอาร์เมเจอร์ที่อยู่ในสนามแม่เหล็กของสเตเตอร์ (แม่เหล็กถาวรหรือขดลวดสนาม) เกิดแรงบิด',
+      'คอมมิวเตเตอร์และแปรงถ่านสลับทิศกระแสในขดลวดทุกครึ่งรอบ แรงบิดจึงไปทางเดียวตลอด',
+      'มอเตอร์แม่เหล็กถาวร: กลับขั้ว + และ − ที่ขั้วอาร์เมเจอร์ มอเตอร์จะกลับทางหมุน',
+      'ความเร็วแปรตามแรงดันที่จ่าย',
+    ],
+    ordered: true,
+    mistakes: ['คิดว่ามอเตอร์ทุกแบบกลับทางได้ด้วยการสลับขั้วไฟ มอเตอร์ซีรีส์ (universal) กลับขั้วแล้วยังหมุนทางเดิม'],
+    sources: [S.msuDC, S.njitDC],
+  },
+  heater: {
+    title: 'ฮีตเตอร์และเตาอบไฟฟ้า (Resistive Heater)',
+    what: 'โหลดความต้านทานที่เปลี่ยนพลังงานไฟฟ้าเป็นความร้อนเกือบทั้งหมด เช่น ฮีตเตอร์จุ่มในถังและเตาอบ มักคุมด้วยเทอร์โมสตัทผ่านคอนแทคเตอร์',
+    how: [
+      'กระแสไหลผ่านลวดความต้านทานสูง เกิดความร้อนตามกฎของจูล',
+      'กระแสกับแรงดันอยู่ในเฟสเดียวกัน (power factor ≈ 1) ไม่มีกระแสกระชากมากแบบมอเตอร์',
+      'ควบคุมอุณหภูมิแบบเปิด–ปิด: เทอร์โมสตัทสั่งคอนแทคเตอร์ตัดเมื่อร้อนถึงค่าตั้ง แล้วต่อใหม่เมื่ออุณหภูมิลด',
+    ],
+    ordered: true,
+    formula: 'P = V × I = V² ÷ R · ฮีตเตอร์ 2,000 W ที่ 230 V กินกระแสราว 8.7 A',
+    mistakes: ['ให้หน้าสัมผัสเทอร์โมสตัทตัดกระแสฮีตเตอร์โดยตรงเกินพิกัด แทนที่จะสั่งผ่านคอนแทคเตอร์'],
+    tryIt: 'เปิดตัวอย่าง P7 Thermostatic Oven Control ดูว่าฮีตเตอร์หยุดที่ 65 °C แล้วกลับมาทำงานที่ 48 °C',
+    sources: [S.aacPower, S.openstaxPower],
+  },
+  liftMagnet: {
+    title: 'แม่เหล็กไฟฟ้ายกของ (Lifting Electromagnet)',
+    what: 'แม่เหล็กไฟฟ้ากำลังสูงสำหรับยกหรือจับชิ้นงานเหล็ก แรงยึดมีเฉพาะตอนมีกระแสไหลในขดลวด',
+    how: [
+      'จ่ายไฟ DC เข้าขดลวด เกิดสนามแม่เหล็กดูดชิ้นงานเหล็ก (วัสดุเฟอร์โรแมกเนติก)',
+      'ตัดไฟ สนามหาย ชิ้นงานหลุด',
+      'ระบบจริงมักมีแบตเตอรี่สำรองเพื่อไม่ให้ของหล่นเมื่อไฟดับ และมีวงจรดับแรงดันกระชากจากขดลวด',
+    ],
+    ordered: true,
+    mistakes: ['ใช้แม่เหล็กยกของโดยไม่มีไฟสำรอง', 'คาดว่าดูดอะลูมิเนียมหรือสเตนเลสบางชนิดได้'],
+    tryIt: 'เปิดตัวอย่าง P1 Five-Box Conveyor Counter ดูว่าแม่เหล็กทำงานเฉพาะเมื่อเซนเซอร์พร็อกซิมิตีเห็นชิ้นเหล็ก',
+    sources: [S.abbLiftMag],
+  },
+  damper: {
+    title: 'มอเตอร์ขับแดมเปอร์ลม (Damper Actuator)',
+    what: 'มอเตอร์ขนาดเล็กที่หมุนใบแดมเปอร์ในท่อลมของระบบปรับอากาศ ให้เปิดหรือปิดตามคำสั่ง',
+    how: [
+      'แบบเปิด–ปิด (open/close): จ่ายไฟแล้วมอเตอร์หมุนใบไปตำแหน่งทำงาน',
+      'แบบสปริงคืน (spring return): ระหว่างหมุนไปตำแหน่งทำงานจะขึงสปริงไปด้วย เมื่อไฟดับสปริงดึงใบกลับตำแหน่งปลอดภัย',
+      'หลายรุ่นมีหน้าสัมผัสช่วยบอกตำแหน่งสุดทาง ใช้ยืนยันว่าแดมเปอร์เปิดแล้วก่อนสั่งพัดลม',
+    ],
+    ordered: true,
+    mistakes: ['สั่งพัดลมก่อนแดมเปอร์เปิดสุด ทำให้แรงดันในท่อสูงเกิน'],
+    tryIt: 'เปิดตัวอย่าง P2 AHU Damper and Fan แตะสวิตช์เปิดแดมเปอร์ แล้วดูว่าพัดลมเริ่มหลังหน้าสัมผัสเปิดสุดทำงาน',
+    sources: [S.belimoTF],
+  },
+
+  // ---- Sensors ----
+  photoSensor: {
+    title: 'เซนเซอร์แสงแบบลำแสงตรง (Through-Beam Photoelectric Sensor)',
+    what: 'เซนเซอร์ที่มีตัวส่งแสงกับตัวรับแสงหันหน้าเข้าหากัน ตรวจจับวัตถุที่ผ่านแล้วบังลำแสง ระยะตรวจจับไกลและไม่ขึ้นกับสีหรือผิวของวัตถุ',
+    how: [
+      'ตัวส่ง (emitter) ปล่อยลำแสง LED ไปยังตัวรับ (receiver)',
+      'วัตถุผ่านระหว่างกลาง แสงที่เข้าตัวรับลดลง',
+      'ตัวรับเปลี่ยนสถานะเอาต์พุตตามโหมดที่เลือก',
+    ],
+    ordered: true,
+    table: [
+      ['โหมด', 'เอาต์พุต ON เมื่อ'],
+      ['Light-ON', 'ตัวรับได้รับแสง (ไม่มีวัตถุ)'],
+      ['Dark-ON', 'แสงถูกบัง (มีวัตถุ)'],
+    ],
+    note: 'E3Z-T81 เป็นรุ่นลำแสงตรง ไฟเลี้ยง DC เลือก Light-ON หรือ Dark-ON ได้ด้วยการต่อสาย',
+    mistakes: ['ติดตั้งตัวส่งกับตัวรับไม่ตรงแนว', 'เลือกโหมดสลับกัน ทำให้นับตอนไม่มีวัตถุ'],
+    tryIt: 'เปิดตัวอย่าง P4 Rolling Door with Safety Beam แตะเซนเซอร์เพื่อจำลองสิ่งกีดขวาง แล้วดูว่าคำสั่งลงถูกตัด',
+    sources: [S.omronPhoto, S.omronPhotoTerms],
+  },
+  proximity: {
+    title: 'เซนเซอร์พร็อกซิมิตีแบบเหนี่ยวนำ (Inductive Proximity Sensor)',
+    what: 'เซนเซอร์ตรวจจับโลหะโดยไม่ต้องสัมผัส ไม่มีหน้าสัมผัสกลไกจึงอายุยืน และทนน้ำมันหรือฝุ่นได้ดีกว่าเซนเซอร์แสง',
+    how: [
+      'วงจรออสซิลเลเตอร์ป้อนขดลวดที่หน้าเซนเซอร์ สร้างสนามแม่เหล็กความถี่สูง',
+      'โลหะเข้าใกล้ เกิดกระแสไหลวน (eddy current) ในโลหะ ดึงพลังงานจากวงจร',
+      'การสั่นอ่อนลงหรือหยุด วงจรตรวจระดับสั่งเอาต์พุตเปลี่ยนสถานะ',
+    ],
+    ordered: true,
+    note: 'เหล็กตรวจจับได้ไกลที่สุด อะลูมิเนียมและทองแดงได้ระยะสั้นกว่า วัสดุที่ไม่ใช่โลหะตรวจจับไม่ได้ (ต้องใช้แบบคาปาซิทีฟ)',
+    mistakes: ['ติดตั้งห่างเกินระยะตรวจจับที่ระบุ', 'ใช้ตรวจจับกล่องกระดาษหรือพลาสติก'],
+    tryIt: 'เปิดตัวอย่าง P1 Five-Box Conveyor Counter สังเกตว่าเซนเซอร์ตอบเฉพาะชิ้นงานเหล็ก',
+    sources: [S.omronProx, S.omronProxGuide],
+  },
+  level: {
+    title: 'สวิตช์ลูกลอย (Float Level Switch)',
+    what: 'สวิตช์ที่ลูกลอยขยับขึ้นลงตามระดับของเหลว แล้วเปิดหรือปิดหน้าสัมผัส ใช้สั่งปั๊มเติมหรือสูบออก และแจ้งเตือนระดับสูงหรือต่ำ',
+    how: [
+      'สถานะ NO / NC บอกตอนลูกลอยอยู่ในตำแหน่งปกติ (ถังว่าง ลูกลอยห้อยลง)',
+      'ระดับขึ้นถึงจุดตั้ง ลูกลอยยกตัว หน้าสัมผัสเปลี่ยนสถานะ',
+      'ใช้ลูกลอยสองตัว (สูง–ต่ำ) ร่วมกับวงจรค้าง เพื่อให้ปั๊มไม่ติด–ดับถี่เมื่อผิวน้ำกระเพื่อม',
+    ],
+    ordered: true,
+    table: [
+      ['งาน', 'ชนิดที่ใช้ทั่วไป'],
+      ['ปั๊มเติมเข้าถัง (fill)', 'NC: ถังว่างหน้าสัมผัสต่อ ปั๊มทำงาน เต็มแล้วตัด'],
+      ['ปั๊มสูบออก (empty)', 'NO: ถังเต็มหน้าสัมผัสต่อ ปั๊มทำงาน'],
+    ],
+    mistakes: ['ใช้ลูกลอยตัวเดียวคุมปั๊มโดยตรง ทำให้ปั๊มเปิด–ปิดรัวรอบจุดตั้ง', 'ให้ลูกลอยตัดกระแสปั๊มเกินพิกัดหน้าสัมผัส'],
+    tryIt: 'เปิดตัวอย่าง P6 Tank Level and Flow Control ดูว่าปั๊มเติมถึง 80% แล้วหยุด และเริ่มใหม่เมื่อเหลือ 25%',
+    sources: [S.apgFloat, S.otbSump],
+  },
+  flow: {
+    title: 'สวิตช์การไหล (Flow Switch)',
+    what: 'สวิตช์ยืนยันว่ามีของเหลวไหลในท่อจริง ใช้ป้องกันปั๊มเดินแห้ง และเป็นเงื่อนไขก่อนเปิดฮีตเตอร์หรือหม้อต้ม',
+    how: [
+      'ใบพาย (paddle) สอดเข้าไปในท่อผ่านข้อต่อสามทาง',
+      'ของเหลวไหลดันใบพายเอียงตามทิศการไหล',
+      'กลไกพลิกหน้าสัมผัสเปลี่ยนทาง: ทางหนึ่งต่อ อีกทางหนึ่งตัด เมื่อการไหลหยุด สปริงดึงกลับ',
+    ],
+    ordered: true,
+    mistakes: ['ติดตั้งใกล้ข้องอหรือวาล์วเกินไป ทำให้ใบพายสั่น ควรมีท่อตรงก่อนและหลัง', 'ตัดใบพายยาวจนชนผนังท่อ'],
+    tryIt: 'เปิดตัวอย่าง P6 Tank Level and Flow Control ดูไฟแสดงการไหลติดเฉพาะตอนปั๊มทำงาน',
+    sources: [S.otbFlow, S.jciFlow],
+  },
+  thermostat: {
+    title: 'เทอร์โมสตัท / สวิตช์อุณหภูมิ (Thermostat)',
+    what: 'สวิตช์ที่เปิดหรือปิดหน้าสัมผัสตามอุณหภูมิ ใช้คุมฮีตเตอร์ ตู้เย็น และพัดลมระบายความร้อนแบบเปิด–ปิด',
+    how: [
+      'กระเปาะหรือเบลโลว์รับอุณหภูมิ ของไหลในนั้นขยายตัว ดันกลไกหน้าสัมผัส',
+      'ถึงค่าตั้ง (cut-out) หน้าสัมผัสสแนปเปลี่ยนสถานะทันที',
+      'อุณหภูมิต้องกลับมาเท่ากับค่าตั้งลบค่าส่วนต่าง (differential) ก่อน หน้าสัมผัสจึงกลับ',
+    ],
+    ordered: true,
+    note: 'ส่วนต่างที่กว้างขึ้นทำให้เครื่องเปิด–ปิดน้อยครั้งลงแต่อุณหภูมิแกว่งมากขึ้น',
+    mistakes: ['ตั้งส่วนต่างแคบมาก ทำให้คอนแทคเตอร์ทำงานถี่'],
+    tryIt: 'เปิดตัวอย่าง P7 Thermostatic Oven Control ค่าตั้ง 65 °C และกลับมาทำงานที่ 48 °C คือส่วนต่าง 17 °C',
+    sources: [S.danfossKP, S.danfossKP2],
+  },
+  pressure: {
+    title: 'สวิตช์แรงดัน (Pressure Switch) และชุดปั๊มเพิ่มแรงดัน',
+    what: 'สวิตช์ที่เปลี่ยนสถานะตามแรงดันในท่อหรือถัง ใช้สั่งปั๊มน้ำ ปั๊มลม และป้องกันแรงดันต่ำหรือสูงเกิน',
+    how: [
+      'แรงดันดันเบลโลว์สู้กับสปริงที่ตั้งค่าไว้',
+      'แรงดันถึงค่า cut-out หน้าสัมผัสสแนปเปลี่ยนสถานะ',
+      'ปั๊มเพิ่มแรงดัน: แรงดันลดลงถึงค่า cut-in ปั๊มเริ่ม แรงดันขึ้นถึง cut-out ปั๊มหยุด ระยะห่างของสองค่าคือส่วนต่าง',
+      'สวิตช์แรงดันต่ำด้านดูดหยุดปั๊มเมื่อน้ำต้นทางขาด กันปั๊มเดินแห้ง',
+    ],
+    ordered: true,
+    formula: 'สวิตช์แรงดันสูง: แรงดันเริ่มใหม่ = cut-out − differential · สวิตช์แรงดันต่ำ: แรงดันเริ่มใหม่ = cut-out + differential',
+    mistakes: ['ต่อหน้าสัมผัสผิดชุด (เพิ่มขึ้นแล้วตัด / เพิ่มขึ้นแล้วต่อ) ทำให้ปั๊มทำงานกลับด้าน'],
+    tryIt: 'เปิดตัวอย่าง P5 Duplex Booster Pump Control แตะเกจเพื่อเพิ่มความต้องการน้ำ แล้วดูปั๊มตัวที่สองช่วย',
+    sources: [S.danfossKP, S.danfossKP2],
+  },
+
+  // ---- Home wiring ----
+  consumerUnit: {
+    title: 'ตู้ควบคุมไฟฟ้าในบ้าน (Consumer Unit)',
+    what: 'ตู้แผงย่อยในบ้านที่รับไฟจากมิเตอร์ แล้วแยกจ่ายออกเป็นวงจรย่อย เช่น แสงสว่าง เต้ารับ แอร์ โดยแต่ละวงจรมีอุปกรณ์ป้องกันของตัวเอง',
+    how: [
+      'เมนสวิตช์หรือเมนเบรกเกอร์ 2 ขั้วตัดทั้ง L และ N ของทั้งบ้าน',
+      'บัสบาร์ L ป้อนไฟเข้าเบรกเกอร์ลูกย่อยทุกตัว บัสบาร์ N และบัสบาร์ PE รวมสายของทุกวงจร',
+      'วงจรที่เสี่ยงไฟดูด เช่น เต้ารับ ใช้ RCD 30 mA หรือ RCBO ป้องกันเพิ่ม',
+    ],
+    ordered: true,
+    note: 'เมนสวิตช์แบบตัดตอนอย่างเดียว (isolator) ไม่ได้ป้องกันกระแสเกิน การป้องกันอยู่ที่เบรกเกอร์ลูกย่อยและอุปกรณ์ต้นทาง',
+    mistakes: ['ต่อ N ของวงจรที่อยู่ใต้ RCD ไปที่บัสบาร์ N ที่ไม่ผ่าน RCD ทำให้ RCD ทริปเอง', 'ใช้ลูกย่อยพิกัดใหญ่กว่าสาย'],
+    tryIt: 'เปิดตัวอย่าง B6 House distribution ปิดลูกย่อยทีละตัวระหว่างจำลอง ดูว่าวงจรไหนดับ',
+    sources: [S.ietCU, S.eigResidential],
+  },
+  fluorescent: {
+    title: 'หลอดฟลูออเรสเซนต์ บัลลาสต์ และสตาร์ตเตอร์',
+    what: 'วงจรหลอดฟลูออเรสเซนต์แบบอุ่นไส้ (pre-heat) มีบัลลาสต์ขดลวดต่ออนุกรมกับหลอด และสตาร์ตเตอร์ต่อคร่อมหลอด',
+    how: [
+      'เปิดสวิตช์ สตาร์ตเตอร์เกิดการเรืองแสง (glow) ร้อนจนแผ่นไบเมทัลแตะกัน กระแสไหลผ่านไส้หลอดทั้งสองข้างเพื่ออุ่นไส้',
+      'แผ่นไบเมทัลเย็นลงแล้วแยกออก กระแสถูกตัดทันที สนามแม่เหล็กในบัลลาสต์ยุบตัว เกิดแรงดันเหนี่ยวนำสูง',
+      'แรงดันสูงจุดอาร์กในหลอด ไอปรอทปล่อยรังสี UV ผงฟอสเฟอร์ที่ผิวหลอดเรืองแสง',
+      'หลอดติดแล้วมีความต้านทานต่ำ บัลลาสต์ทำหน้าที่จำกัดกระแสต่อไป',
+    ],
+    ordered: true,
+    mistakes: ['ต่อหลอดตรงเข้าไฟโดยไม่มีบัลลาสต์ กระแสพุ่งจนหลอดเสีย', 'ต่อสตาร์ตเตอร์อนุกรมแทนต่อคร่อมหลอด'],
+    tryIt: 'เปิดตัวอย่าง B5 Fluorescent lamp ไล่สายจากสวิตช์ ผ่านบัลลาสต์ ไส้หลอดข้างหนึ่ง สตาร์ตเตอร์ แล้วไส้อีกข้าง',
+    sources: [S.bcBallast, S.hyperFluor],
+  },
+  photoSwitch: {
+    title: 'สวิตช์แสงแดด (Photo Switch, Dusk-to-Dawn)',
+    what: 'สวิตช์อัตโนมัติสำหรับไฟถนนและไฟภายนอกอาคาร เปิดไฟเมื่อมืดและปิดเมื่อสว่าง',
+    how: [
+      'ตัวรับแสง (เช่น โฟโตเซลล์) วัดความสว่างรอบตัว',
+      'ความสว่างต่ำกว่าค่าตั้ง (เช่น ราว 10 lux ตอนพลบค่ำ) รีเลย์ในตัวต่อไฟไปขั้ว L′',
+      'ความสว่างสูงกว่าค่าปิดซึ่งตั้งไว้สูงกว่าค่าเปิด รีเลย์ตัดไฟ ส่วนต่างนี้ช่วยไม่ให้ไฟกระพริบช่วงหัวค่ำ',
+      'มีการหน่วงเวลาสั้น ๆ กันไฟรถหรือฟ้าแลบทำให้ไฟดับผิดจังหวะ',
+    ],
+    ordered: true,
+    terminals: 'L ไฟเข้า · N นิวทรัลเลี้ยงวงจร · L′ ไฟออกไปหลอด',
+    mistakes: ['ติดตั้งให้หันเข้าหาไฟที่ตัวเองคุม แสงจากหลอดทำให้สวิตช์ปิดไฟเอง'],
+    sources: [S.lucyPhoto],
+  },
+  dimmer: {
+    title: 'สวิตช์หรี่ไฟ (Dimmer)',
+    what: 'สวิตช์ปรับความสว่างของหลอดด้วยการตัดบางส่วนของรูปคลื่นไฟ AC (phase control) แทนการลดแรงดันด้วยตัวต้านทาน',
+    how: [
+      'ในแต่ละครึ่งคาบ ไตรแอกยังไม่นำกระแสจนถึงมุมที่ตั้งไว้ด้วยปุ่มหมุน',
+      'ถึงมุมนั้น ไตรแอกนำกระแสไปจนจบครึ่งคาบ (leading edge / forward phase)',
+      'หน่วงมุมนานขึ้น พลังงานเฉลี่ยที่ไปถึงหลอดน้อยลง ไฟหรี่ลง',
+    ],
+    ordered: true,
+    note: 'หลอดไส้หรี่ได้ดีทุกแบบ หลอด LED ต้องเป็นรุ่น dimmable และเลือกดิมเมอร์ให้เข้ากับไดรเวอร์ (บางรุ่นต้องใช้แบบ trailing edge)',
+    mistakes: ['ใช้ดิมเมอร์กับหลอด LED ที่หรี่ไม่ได้ ทำให้ไฟกระพริบหรือเสียหาย', 'ใช้ดิมเมอร์หลอดไฟไปคุมความเร็วมอเตอร์หรือเต้ารับ'],
+    sources: [S.lutronDim, S.doeDim],
+  },
+  energyMeter: {
+    title: 'มิเตอร์ไฟฟ้า 1 เฟส (Energy Meter, kWh)',
+    what: 'เครื่องวัดพลังงานไฟฟ้าที่ใช้ไปสะสมตามเวลา หน่วยเป็นกิโลวัตต์-ชั่วโมง (kWh หรือ "หน่วย") ใช้คิดค่าไฟ',
+    how: [
+      'วัดแรงดันระหว่าง L กับ N และวัดกระแสที่ไหลผ่านสาย L',
+      'คำนวณกำลังไฟฟ้าขณะนั้น (รวมผลของ power factor)',
+      'สะสมกำลังตามเวลาแล้วแสดงเป็น kWh',
+    ],
+    ordered: true,
+    formula: 'พลังงาน (kWh) = กำลัง (kW) × เวลา (h) · แอร์ 1.2 kW เปิด 5 ชั่วโมง = 6 kWh',
+    terminals: 'L-IN / N-IN จากการไฟฟ้า · L-OUT / N-OUT ไปตู้ควบคุมในบ้าน',
+    mistakes: ['ต่อสายเข้า–ออกสลับกัน มิเตอร์บางรุ่นนับถอยหรือแจ้งเตือน'],
+    sources: [S.accuKwh],
+  },
+  emergencyLight: {
+    title: 'ไฟฉุกเฉิน (Emergency Light)',
+    what: 'โคมไฟที่มีแบตเตอรี่ในตัว ติดเองอัตโนมัติเมื่อไฟหลักดับ ให้แสงสว่างพอสำหรับอพยพออกจากอาคาร',
+    how: [
+      'ขณะมีไฟ วงจรชาร์จประจุแบตเตอรี่ ไฟ LED สีเขียวบอกว่าพร้อมใช้งาน',
+      'ไฟหลักดับ วงจรตรวจจับสลับไปจ่ายจากแบตเตอรี่ทันที',
+      'แบบ non-maintained ติดเฉพาะตอนไฟดับ แบบ maintained ติดตลอดเวลาและยังติดต่อเมื่อไฟดับ',
+      'ปุ่มทดสอบจำลองไฟดับเพื่อตรวจแบตเตอรี่และหลอด',
+    ],
+    ordered: true,
+    mistakes: ['ต่อไฟเลี้ยงผ่านสวิตช์ไฟห้อง ปิดสวิตช์แล้วไฟฉุกเฉินคิดว่าไฟดับจึงติดและใช้แบตหมด', 'ไม่ทดสอบตามรอบ แบตเตอรี่เสื่อมโดยไม่รู้'],
+    sources: [S.warwickEm],
   },
 };
 
 // Which card a catalog type uses.
 export function guideKey(type) {
   const t = String(type || '');
-  if (/^(sim_)?button|^estop|splitButton/i.test(t)) return 'button';
-  if (/Delay(On|Off)|^ton$|^toff$|^tontoff$/.test(t)) return 'timer';
+  if (/^(sim_)?button|^estop|splitButton|^sim_emergency/i.test(t)) return 'button';
+  if (/Delay(On|Off)|^ton$|^toff$|^tontoff$|^pulse$|^(no|nc|changeover)(On|Off)$/.test(t)) return 'timer';
   if (/overload/i.test(t)) return 'overload';
-  if (/^sim_contactor|^contactor$|^sim_coil$|^coil$|^(sim_)?contact(NO|NC|Mixed|CON|NONC)?\d*$/i.test(t)) return 'contactor';
+  if (/^generator$|^sim_generator3ph$/.test(t)) return 'supply';
+  if (/^sim_contactor|^contactor$|^sim_coil$|^coil$|^(sim_)?contact(NO|NC|Mixed|CON|NONC)?\d*$|^(no|nc\d?|relayChangeover)$/i.test(t)) return 'contactor';
   if (/^sim_(tm)?[Bb]reaker|^sim_rcbo|^breaker\d?$/.test(t)) return 'mcb';
-  if (/^sim_lamp|^lamp$|^blinkLamp$|^incandescentLamp$|^stackLight$|^ledLampAC$/.test(t)) return 'lamp';
-  if (/^motor3$|^sim_motor3ph$|StarDelta|Dhalander|TwoSpeeds/.test(t)) return 'motor';
+  if (/^sim_lamp|^lamp$|^blinkLamp$|^incandescentLamp$|^stackLight$|^ledLampAC$|^workLight$|^warningBeacon$/.test(t)) return 'lamp';
+  if (/^motor3$|^sim_motor3ph$|StarDelta|Dhalander|TwoSpeeds|3ph$|^chainHoist$|^rollingDoor$/.test(t)) return 'motor';
   if (/^(oneWay|twoWay|intermediate|twoGang)Switch$/.test(t)) return 'houseSwitch';
   if (/^(socketOutlet|neutralBar|earthBar)$/.test(t)) return 'socket';
+  // Sensors before the generic roller/switch rules: the roller variants _v2.._v5 are sensors.
+  if (/^level|^levelSensor$|^sim_roller\w*_v3$/.test(t)) return 'level';
+  if (/^pressure|^pressureSensor$|^boosterStation$|^sim_roller\w*_v2$/.test(t)) return 'pressure';
+  if (/^flow|^flowSensor$|^sim_roller\w*_v4$/.test(t)) return 'flow';
+  if (/^temperature|^thermalSensor$|^sim_roller\w*_v5$/.test(t)) return 'thermostat';
+  if (/^beamSensor$|^e3z$/.test(t)) return 'photoSensor';
+  if (/^inductiveSensor$/.test(t)) return 'proximity';
+  if (/^limit|^sim_roller/.test(t)) return 'limit';
+  if (/^sim_switch|^switch(\d|NC|Mixed)?$|^changeover$|^crossover$/.test(t)) return 'selector';
+  if (/^sim_fuseSwitch|^fuseSwitch|^sim_isolator/.test(t)) return 'isolator';
+  if (/^sim_fuse|^fuse\d?$/.test(t)) return 'fuse';
+  if (/^sim_motorBreaker|^motorBreaker/.test(t)) return 'mpcb';
+  if (/^sim_rccb/.test(t)) return 'rcd';
+  if (/^sim_phaseFailure$|^rm17$/.test(t)) return 'phaseRelay';
+  if (/^sim_source|^(l1|l2|l3|neutral|earth|positive|negative)$/.test(t)) return 'supply';
+  if (/^sim_powerSupply|^(sim_)?battery$/.test(t)) return 'dcSupply';
+  if (/^sim_coilSolenoid$|^solenoid$|^inletValve$/.test(t)) return 'solenoid';
+  if (/^sim_coilLatch$|^toggleRelay$|^latch(Set|Reset)$/.test(t)) return 'impulse';
+  if (/^sim_coilFlasher$|^flasher$/.test(t)) return 'flasher';
+  if (/^counter$/.test(t)) return 'counter';
+  if (/^(sim_)?diode$/.test(t)) return 'diode';
+  if (/^terminalBlock/.test(t)) return 'terminalBlock';
+  if (/^fluke101$/.test(t)) return 'multimeter';
+  if (/^(sim_)?buzzer$|^sim_ring$|^sim_siren$/.test(t)) return 'buzzer';
+  if (/^sim_motor1ph$|^motorSCL4$|^motor$|^(waterPump|ventFan|beltConveyor|tankMixer|compressorLoad)$/.test(t)) return 'motor1ph';
+  if (/^(sim_)?motorDC$|^coolantPump$/.test(t)) return 'motorDC';
+  if (/^heatElement$|^ovenLoad$/.test(t)) return 'heater';
+  if (/^liftMagnet$/.test(t)) return 'liftMagnet';
+  if (/^airDamper$/.test(t)) return 'damper';
+  if (/^consumerUnit6?$/.test(t)) return 'consumerUnit';
+  if (/^(fluorescentTube|magneticBallast|glowStarter)$/.test(t)) return 'fluorescent';
+  if (/^photoSwitch$/.test(t)) return 'photoSwitch';
+  if (/^dimmerSwitch$/.test(t)) return 'dimmer';
+  if (/^energyMeter$/.test(t)) return 'energyMeter';
+  if (/^emergencyLamp$/.test(t)) return 'emergencyLight';
   return null;
 }
 
@@ -188,12 +785,21 @@ export function guideBody(type) {
     ...(g.extra || []).map(([h, p]) => `<h4>${esc(h)}</h4><p>${esc(p)}</p>`),
     g.mistakes ? `<h4>ข้อผิดพลาดที่พบบ่อย</h4>${list(g.mistakes, false)}` : '',
     g.tryIt ? `<p class="guide-try"><b>ลองใน RelayLab</b> ${esc(g.tryIt)}</p>` : '',
+    g.sources?.length
+      ? `<h4>แหล่งอ้างอิง</h4><ul class="guide-src">${g.sources
+          .map(([label, url]) => `<li><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a></li>`)
+          .join('')}</ul>`
+      : '',
   ].join('');
 }
 
 export function guideTitle(type) {
   return guides[guideKey(type)]?.title || '';
 }
+
+// For tests and the review doc: every card key with its sources.
+export const guideKeys = () => Object.keys(guides);
+export const guideSources = (key) => guides[key]?.sources || [];
 
 // Collapsible card for the 2D inspector; remembers whether the reader keeps it open.
 export function guideCard(type) {
