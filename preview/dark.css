@@ -1,0 +1,114 @@
+/* Night mode. Light mode is the default stylesheet; everything here only applies with
+   <html data-theme="dark">. Exports and prints keep their own white styling. */
+html[data-theme=dark]{
+ --bg:#11181c;--surface:#182127;--surface2:#1f2a31;--surface3:#26333b;--border:#2f3d45;
+ --text:#dce6ea;--muted:#93a4ac;--accent:#43d1ab;--accent-soft:#18392f;--accent-line:#2f7e68;
+ --line:#2f3d45;color-scheme:dark;color:var(--text);background:var(--bg)
+}
+html[data-theme=dark] body{background:var(--bg);color:var(--text)}
+
+/* Bars and panels */
+html[data-theme=dark] .topbar{background:#0c2f44;border-color:#0b2636}
+html[data-theme=dark] .toolbar,
+html[data-theme=dark] .canvas-top,
+html[data-theme=dark] .statusbar,
+html[data-theme=dark] .library,
+html[data-theme=dark] .inspector,
+html[data-theme=dark] .inspector.show,
+html[data-theme=dark] .library-footer,
+html[data-theme=dark] .simulation-log,
+html[data-theme=dark] .more-menu-items,
+html[data-theme=dark] dialog{background:var(--surface)!important;color:var(--text);border-color:var(--border)!important}
+html[data-theme=dark] .library .panel-heading,
+html[data-theme=dark] .inspector .panel-heading,
+html[data-theme=dark] .inspector-bottom{background:var(--surface2)!important;border-color:var(--border)!important}
+html[data-theme=dark] .library .panel-heading::before,
+html[data-theme=dark] .inspector .panel-heading::before{background:var(--border)}
+html[data-theme=dark] .toolbar .tool-group,
+html[data-theme=dark] .panel-heading,
+html[data-theme=dark] .divider,
+html[data-theme=dark] .statusbar,
+html[data-theme=dark] .toolbar{border-color:var(--border)!important}
+html[data-theme=dark] :is(.panel-heading h2,.panel-title,.eyebrow,.library-subhead,.library-subhead span,.inspector-bottom h3,.property-empty strong,.help-content h3,dialog h2,.modal-top h2){color:var(--text)!important}
+html[data-theme=dark] :is(.library-subhead span:last-child,.property-empty,.inspector-bottom p,.version,.field-note,.field label,.modal-note,.help-content,.canvas-hint,.statusbar,.statusbar .canvas-hint,.example-card small,.component-card small,.search-box>span,.position-fields,#emptyState p,.canvas-note,.simulation-log p,.inspector-hero small){color:var(--muted)!important}
+html[data-theme=dark] :is(.canvas-top b,.statusbar .status-mode b,.statusbar #timeLabel,.library-footer a,.inspector-bottom button,.tip-icon,.example-num){color:var(--accent)!important}
+
+/* Buttons and inputs */
+html[data-theme=dark] button{color:inherit}
+html[data-theme=dark] :is(.toolbar .tool-group button,.toolbar .run-controls button,.panel-actions button,.toolbar .panel-left button,.toolbar .panel-right button,.toolbar>.panel-left button,.file-actions button,.selected-tools button,.panel-pin,.panel-close,.canvas-top button,.help-icon,.help-icon .tool-icon,.toolbar .modes button,.canvas-controls button,.more-menu summary,#logToggle,.wire-tools button,.export-options button){color:#c9d6dc!important;background-color:transparent;border-color:var(--border)!important}
+html[data-theme=dark] :is(button:hover,.panel-actions button:hover,.canvas-top button:hover){background-color:var(--surface3)!important}
+html[data-theme=dark] :is(.toolbar .modes button.active,.panel-actions button[aria-expanded="true"],.panel-actions button.active,.toolbar .panel-left button[aria-expanded="true"],.toolbar .panel-right button[aria-expanded="true"],.panel-pin[aria-pressed="true"],.canvas-controls button.active,.categories button.active,.more-menu[open] summary,button.active){background:#173447!important;color:#8fd0ff!important;border-color:#2c5d80!important}
+html[data-theme=dark] .toolbar #wireBtn{color:#f0b65a!important}
+html[data-theme=dark] .toolbar #wireBtn.active{background:#3a2c12!important;color:#ffcf7a!important;border-color:#7a5a20!important}
+html[data-theme=dark] .toolbar #boxSelectBtn{color:#c29cf0!important}
+html[data-theme=dark] :is(.toolbar #deleteBtn,.toolbar #resetBtn){color:#ff8a9c!important}
+html[data-theme=dark] :is(.toolbar #deleteBtn,.toolbar #duplicateBtn,.toolbar #rotateBtn){background:transparent!important}
+html[data-theme=dark] :is(button.primary,.toolbar button.primary,.toolbar .run-controls button.primary,.png-download,#emptyState #firstComponent){background:#0d8a74!important;color:#fff!important;border-color:#0d8a74!important}
+html[data-theme=dark] button:disabled{opacity:.45}
+html[data-theme=dark] :is(input,select,textarea,.search-box,.categories select,.run-controls select,.field input,.field select,.position-fields input){background:var(--surface2)!important;color:var(--text)!important;border-color:var(--border)!important}
+html[data-theme=dark] .project-title input{background:transparent!important;color:#fff!important}
+html[data-theme=dark] .search-box kbd,html[data-theme=dark] .help-content kbd{background:var(--surface3);border-color:var(--border);color:var(--muted)}
+html[data-theme=dark] .library-subhead #catalogCount{background:var(--surface3)!important;color:var(--text)!important}
+
+/* Component library cards keep a light tile so the black IEC symbols stay true to the standard */
+html[data-theme=dark] .component-card{background:var(--surface2);border-color:var(--border)!important;color:var(--text)!important}
+html[data-theme=dark] .component-card:hover{background:var(--surface3)!important}
+html[data-theme=dark] .component-card.selected{background:var(--accent-soft)!important;border-color:var(--accent)!important}
+html[data-theme=dark] .component-card svg{background:#e9eeec;border-radius:6px;color:#1a2420}
+html[data-theme=dark] .component-card .native-symbol{color:#161d19}
+
+/* Canvas */
+html[data-theme=dark] .canvas-wrap,html[data-theme=dark] .bridge-clearance{background:#141c21!important}
+html[data-theme=dark] #gridBg{fill:url(#grid)} html[data-theme=dark] #gridBg.grid-off{fill:#141c21}
+html[data-theme=dark] #grid circle{fill:#35464f}
+html[data-theme=dark] .bridge-clearance{stroke:#141c21!important}
+html[data-theme=dark] :is(.symbol,.native-symbol,.component){color:#dfe8e3!important}
+html[data-theme=dark] .native-symbol .native-terminal-label{fill:#9fb1aa}
+html[data-theme=dark] :is(.symbol.energized,.native-symbol.energized){color:#3fe0aa!important}
+html[data-theme=dark] .component.selected{color:#5ef0c3!important}
+html[data-theme=dark] .component.sim-interactive:hover{color:#6cc8ff!important}
+html[data-theme=dark] .wire-path{stroke:#9db2aa}
+html[data-theme=dark] .wire.selected .wire-path{stroke:#4fe3b6}
+html[data-theme=dark] .wire.live .wire-path{stroke:#38d69f}
+/* Conductor colours keep their meaning; black L2 is drawn white in dark mode so it shows on the dark canvas */
+html[data-theme=dark] .wire.conductor-L1 .wire-path{stroke:#c57a4c}
+html[data-theme=dark] .wire.conductor-L2 .wire-path{stroke:#f4f7f8}
+html[data-theme=dark] .wire.conductor-L3 .wire-path{stroke:#a0a6ad}
+html[data-theme=dark] .wire.conductor-dc-negative .wire-path{stroke:#3cc7a2}
+html[data-theme=dark] :is(.terminal-junction,.wire-junction .symbol>circle){fill:#e9f0ec!important;stroke:#141c21!important}
+html[data-theme=dark] .port{fill:#1f2a31;stroke:#7fb3a0}
+html[data-theme=dark] .wire-mode .port:not(.pending),html[data-theme=dark] .wire-mode .component .port:not(.pending){fill:#163a2f!important;stroke:var(--accent)!important}
+html[data-theme=dark] .motor-direction-label{fill:#e8eef0;stroke:#141c21}
+html[data-theme=dark] .group-selection text{fill:#141c21}
+html[data-theme=dark] :is(.canvas-controls,.connection-bar,.placing-bar,.canvas-wrap>.connection-bar.compact){background:var(--surface2)!important;border-color:var(--border)!important;color:var(--text)!important}
+html[data-theme=dark] .canvas-controls span{background:var(--border)}
+html[data-theme=dark] .example-badge{background:#3a2e17!important;border-color:#6f5626!important;color:#f2cc85!important}
+html[data-theme=dark] #emptyState{color:var(--muted)}
+html[data-theme=dark] #emptyState button:not(#firstComponent){background:var(--surface2);color:var(--accent);border-color:var(--border)}
+
+/* Inspector details */
+html[data-theme=dark] :is(.runtime-state,.runtime-state.off,.inspector-hero svg){background:var(--surface2)!important;border-color:var(--border)!important;color:var(--text)!important}
+html[data-theme=dark] .inspector-hero svg{background:#e9eeec!important;color:#1a2420!important}
+html[data-theme=dark] .inspector-hero .hero-terminals{color:var(--muted)!important}
+
+/* Dialogs, examples, toast */
+html[data-theme=dark] dialog::backdrop{background:#000a}
+html[data-theme=dark] :is(.example-card,.example-card:nth-child(3n+2),.example-card:nth-child(3n)){background:var(--surface2)!important;border-color:var(--border)!important;color:var(--text)}
+html[data-theme=dark] .example-card:hover{border-color:var(--accent)!important}
+html[data-theme=dark] .help-content .notice{background:#2c2614;border-color:#5a4a22;color:#e9cf8f}
+html[data-theme=dark] #toast{background:#203540;color:#e6f2f5;border-color:#2f4c59}
+html[data-theme=dark] .png-preview{background:#fff}
+html[data-theme=dark] .fault-row button{background:#2b1f35;border-color:#5b3d78;color:#d6b4f5}
+
+/* Day / night switch in the top bar */
+.theme-toggle{display:inline-grid;place-items:center;width:34px;height:34px;padding:0;border-radius:8px}
+.theme-toggle svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.theme-toggle .moon{display:none}
+html[data-theme=dark] .theme-toggle .sun{display:none}
+html[data-theme=dark] .theme-toggle .moon{display:block}
+html[data-theme=dark] :is(.component-card,.inspector-hero) :is(.symbol,.native-symbol){color:#1a2420!important}
+/* Load, sensor and building symbols draw light boxes; on the night canvas they become dark panels
+   so their light labels (COM / NO / NC, names) stay readable. */
+html[data-theme=dark] #componentLayer :is(rect[fill="#f6faf9"],rect[fill="#fff"],rect[fill="white"],rect[style*="fill:#fff"],circle[fill="white"],circle[fill="#fff"]){fill:#1d272d!important}
+html[data-theme=dark] #componentLayer :is(rect[fill="#e0e7e7"],rect[fill="#dfe8ec"]){fill:#2c3a42!important}
+html[data-theme=dark] #componentLayer text[style*="fill:#536579"]{fill:#b4c3cb!important}

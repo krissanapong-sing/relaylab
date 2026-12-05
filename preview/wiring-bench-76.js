@@ -1,0 +1,1100 @@
+import { buildElectricalPart } from "./electrical-parts.js?v=ready-20261205";
+import { buildPlantPart, updatePlantPart } from "./plant-parts.js?v=ready-20261205";
+import * as T from "./vendor/three.module.min.js";
+import { OrbitControls } from "./vendor/OrbitControls.js";
+import { SVGRenderer } from "./vendor/SVGRenderer.js";
+
+const V = (x, y, z) => new T.Vector3(x, y, z);
+const metal = 0xa4b3bc,
+  dark = 0x29343c,
+  enamel = 0x266695;
+const wireColors = {
+  "DC+": 0xcd443a,
+  "DC-": 0x333941,
+  L1: 0xa66038,
+  L2: 0x383e47,
+  L3: 0x797e87,
+  N: 0x3083ca,
+  PE: 0x329853,
+};
+const contactKinds = new Set(["no", "nc", "contact2", "contact3", "contact4", "relayContact"]);
+// A schematic shows a contactor as a coil symbol plus one symbol per contact, all with the
+// same tag. On the bench they are one physical device, so group them under the coil.
+export function physicalDevices(components, catalog, kind, coilTypes) {
+  const isHead = (c) => coilTypes.has(c.type) || catalog[c.type].reference?.info.type === "coil";
+  const isContact = (c) =>
+    catalog[c.type].reference?.info.type === "relayContact" || contactKinds.has(kind(c));
+  const members = new Map(),
+    owner = new Map();
+  const byTag = new Map();
+  for (const c of components) {
+    if (!c.tag) continue;
+    if (!byTag.has(c.tag)) byTag.set(c.tag, []);
+    byTag.get(c.tag).push(c);
+  }
+  for (const list of byTag.values()) {
+    const heads = list.filter(isHead);
+    if (heads.length !== 1) continue;
+    const contacts = list.filter((c) => c !== heads[0] && isContact(c));
+    if (!contacts.length) continue;
+    members.set(heads[0].id, contacts);
+    for (const c of contacts) owner.set(c.id, heads[0].id);
+  }
+  return { members, owner };
+}
+export function createBench(
+  host,
+  options,
+) {
+  const { read, catalog, kind, interactive, coilTypes, manual, portMap, wireRoute, refVariant, icon, terminalTag } = options;
+  let renderer;
+  try {
+    renderer = new T.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.toneMapping = T.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = T.PCFSoftShadowMap;
+  } catch {
+    renderer = new SVGRenderer();
+    renderer.setQuality("low");
+  }
+  const surface = renderer.domElement,
+    scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(38, 1, 0.05, 2000);
+  const labels = document.createElement("div");
+  labels.className = "bench-labels";
+  const status = document.createElement("output");
+  status.className = "bench-readout";
+  host.replaceChildren(surface, labels, status);
+  scene.background = new T.Color(0x1f2a31);
+  scene.add(new T.HemisphereLight(0xffffff, 0x6f7f88, 0.9));
+  const sun = new T.DirectionalLight(0xfff4df, 2.1);
+  sun.position.set(-8, 22, 13);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.02;
+  scene.add(sun, sun.target);
+  if (renderer.isWebGLRenderer) {
+    // A small soft-box room gives metal and glossy plastic something to reflect.
+    const room = new T.Scene(),
+      lamp = new T.MeshBasicMaterial({ color: 0xffffff }),
+      wall = new T.MeshBasicMaterial({ color: 0x3c474e, side: T.BackSide });
+    room.add(new T.Mesh(new T.BoxGeometry(20, 12, 20), wall));
+    for (const [x, y, z, w, d] of [[0, 5.9, 0, 9, 6], [-9.9, 2, 0, 0.1, 8], [9.9, 3, -4, 0.1, 5]]) {
+      const panel = new T.Mesh(new T.BoxGeometry(w || 0.1, 0.1, d), lamp);
+      panel.position.set(x, y, z);
+      if (!w || w < 1) panel.scale.set(1, 40, 1);
+      room.add(panel);
+    }
+    const pmrem = new T.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(room, 0.04).texture;
+    scene.environmentIntensity = 0.75;
+    pmrem.dispose();
+    room.traverse((o) => o.geometry?.dispose());
+  }
+  const controls = new OrbitControls(camera, surface);
+  controls.maxPolarAngle = Math.PI * 0.48;
+  controls.minDistance = 2;
+  const parts = new Map(),
+    ports = new Map(),
+    wires = [],
+    captions = [],
+    pickables = [];
+  const mats = new Map(),
+    geos = new Map();
+  // Physically based materials: metals (terminals, steel, brass) reflect the room, plastics are satin,
+  // and the lit-lamp colours glow on their own.
+  const metals = new Set([0xa4b3bc, 0xa9b5bc, 0xb89b60, 0xbb9a62, 0xc7a744, 0xc1cbd0, 0xb89958, 0xd4d9dc, 0x9aa4aa]),
+    glowing = new Set([0xffde65, 0xffdb70, 0xff6a3d, 0x7dff9a]);
+  function material(color) {
+    if (!mats.has(color)) {
+      const lit = glowing.has(color),
+        metal = metals.has(color);
+      const m = renderer.isWebGLRenderer
+        ? new T.MeshStandardMaterial({
+            color,
+            roughness: metal ? 0.32 : lit ? 0.25 : 0.52,
+            metalness: metal ? 0.85 : 0.02,
+            emissive: lit ? color : 0x000000,
+            emissiveIntensity: lit ? 0.85 : 0,
+          })
+        : new T.MeshPhongMaterial({ color, shininess: 48 });
+      mats.set(color, m);
+    }
+    return mats.get(color);
+  }
+  function shape(parent, geometry, color, x, y, z) {
+    const mesh = new T.Mesh(geometry, material(color));
+    mesh.position.set(x, y, z);
+    parent.add(mesh);
+    return mesh;
+  }
+  function geometry(key, create) {
+    if (!geos.has(key)) geos.set(key, create());
+    return geos.get(key);
+  }
+  // Moulded parts have softened edges; very thin parts (slots, plates) stay square.
+  function roundedBox(w, h, d) {
+    const r = Math.min(0.05, Math.min(w, h, d) * 0.18),
+      sw = w / 2 - r,
+      sd = d / 2 - r;
+    const outline = new T.Shape();
+    outline.moveTo(-sw, -sd);
+    outline.lineTo(sw, -sd);
+    outline.lineTo(sw, sd);
+    outline.lineTo(-sw, sd);
+    outline.lineTo(-sw, -sd);
+    const solid = new T.ExtrudeGeometry(outline, {
+      depth: Math.max(0.001, h - 2 * r),
+      bevelEnabled: true,
+      bevelThickness: r,
+      bevelSize: r,
+      bevelSegments: 2,
+      curveSegments: 1,
+    });
+    solid.rotateX(-Math.PI / 2);
+    solid.translate(0, -(h - 2 * r) / 2, 0);
+    solid.computeVertexNormals();
+    return solid;
+  }
+  function box(g, x, y, z, w, h, d, color) {
+    if (Math.min(w, h, d) < 0.09) {
+      const m = shape(g, geometry("box", () => new T.BoxGeometry()), color, x, y, z);
+      m.scale.set(w, h, d);
+      return m;
+    }
+    const key = ["rbox", w, h, d].map((v) => (typeof v === "number" ? v.toFixed(3) : v)).join(":");
+    return shape(g, geometry(key, () => roundedBox(w, h, d)), color, x, y, z);
+  }
+  function cyl(g, x, y, z, r, h, color, side = false) {
+    const m = shape(
+      g,
+      geometry("cyl", () => new T.CylinderGeometry(1, 1, 1, 32)),
+      color,
+      x,
+      y,
+      z,
+    );
+    m.scale.set(r, h, r);
+    if (side) m.rotation.z = Math.PI / 2;
+    return m;
+  }
+  // Engraved legend plate: white text on black, lying on a top face.
+  function legend(parent, text, x, y, z, w, d, bg = "#1d2327", fg = "#f2f2ee") {
+    if (!document.createElement("canvas").getContext) return null;
+    const key = ["plate", text, bg, fg, w.toFixed(2), d.toFixed(2)].join(":");
+    if (!mats.has(key)) {
+      const canvas = document.createElement("canvas"),
+        ratio = w / d;
+      canvas.width = 256;
+      canvas.height = Math.max(32, Math.round(256 / ratio));
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return null;
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = fg;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      let size = canvas.height * 0.62;
+      ctx.font = `700 ${size}px system-ui, sans-serif`;
+      while (ctx.measureText(text).width > canvas.width * 0.88 && size > 8) {
+        size -= 2;
+        ctx.font = `700 ${size}px system-ui, sans-serif`;
+      }
+      ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 1);
+      const texture = new T.CanvasTexture(canvas);
+      texture.colorSpace = T.SRGBColorSpace;
+      texture.anisotropy = 4;
+      mats.set(key, renderer.isWebGLRenderer ? new T.MeshStandardMaterial({ map: texture, roughness: 0.6 }) : new T.MeshBasicMaterial({ map: texture }));
+    }
+    const mesh = new T.Mesh(geometry("plane", () => new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), mats.get(key));
+    mesh.scale.set(w, 1, d);
+    mesh.position.set(x, y, z);
+    parent.add(mesh);
+    return mesh;
+  }
+  function caption(parent, point, text, terminal = false) {
+    const label = document.createElement("span");
+    label.textContent = text;
+    labels.append(label);
+    if (terminal) label.className = "bench-port";
+    captions.push({ parent, point, label, terminal });
+    return label;
+  }
+  let traced = null,
+    selected = null,
+    pressed = null,
+    down = null,
+    lastTime = read().rt.time;
+  const doc = read().doc;
+  const diagramPorts = portMap(),
+    terminalNames = new Map();
+  const physical = doc.components.filter((c) => !["text", "sim_text"].includes(c.type));
+  const devices = physicalDevices(physical, catalog, kind, coilTypes);
+  // Long empty stretches of wire in the drawing become short on the bench: gaps between parts
+  // are capped, while the order of parts and the run of every wire stay as drawn.
+  const anchorOf = (c) => {
+    const contacts = devices.members.get(c.id);
+    return contacts
+      ? [c, ...contacts].reduce((best, m) =>
+          (catalog[m.type].terminals?.length || 0) > (catalog[best.type].terminals?.length || 0) ? m : best,
+        )
+      : c;
+  };
+  const compact = (() => {
+    const anchors = physical.filter((c) => !devices.owner.has(c.id)).map(anchorOf);
+    const axis = (key) => {
+      const spans = anchors
+        .map((c) => [c[key] - 50, c[key] + 50])
+        .sort((a, b) => a[0] - b[0])
+        .reduce((all, s) => {
+          const last = all[all.length - 1];
+          if (last && s[0] <= last[1]) last[1] = Math.max(last[1], s[1]);
+          else all.push([...s]);
+          return all;
+        }, []);
+      const maxGap = 70;
+      return (v) => {
+        let out = v,
+          removed = 0;
+        for (let i = 1; i < spans.length; i++) {
+          const from = spans[i - 1][1],
+            to = spans[i][0],
+            gap = to - from;
+          if (gap <= maxGap) continue;
+          if (v >= to) removed += gap - maxGap;
+          else if (v > from) removed += ((v - from) / gap) * (gap - maxGap);
+        }
+        out = v - removed;
+        return out / 38;
+      };
+    };
+    return { x: axis("x"), z: axis("y") };
+  })();
+  const tagOf = (comp, i) => {
+    if (terminalTag) return terminalTag(comp, i);
+    const d = catalog[comp.type];
+    return (
+      d.reference?.nodes?.find((n) => Number(n.id) === refVariant(comp))?.nodes?.[i]?.tag ||
+      d.nodeLabels?.[i] ||
+      String(i + 1)
+    );
+  };
+  const topRay = new T.Raycaster();
+  function addTerminal(g, model, p, comp, i, x, z, label, red = false) {
+    model.updateWorldMatrix(true, true);
+    topRay.set(g.localToWorld(V(x, 10, z)), V(0, -1, 0));
+    const top = topRay.intersectObject(model, true)[0];
+    const h = top ? Math.max(0.26, g.worldToLocal(top.point.clone()).y + 0.12) : 0.26;
+    box(g, x, h - 0.16, z, 0.36, 0.16, 0.36, red ? 0xc44839 : dark);
+    cyl(g, x, h - 0.045, z, 0.135, 0.12, 0xbb9a62);
+    cyl(g, x, h + 0.02, z, 0.074, 0.025, dark);
+    const key = comp.id + ":" + i;
+    ports.set(key, g.localToWorld(V(x, h + 0.035, z)));
+    terminalNames.set(key, { part: p, label, name: p.tag + " [" + label + "]" });
+    caption(g, V(x, h + 0.23, z), label, true);
+  }
+  // One contactor / relay body carrying the coil and every contact drawn with its tag.
+  // Odd terminal numbers (line side) face the back row, even numbers (load side) the front,
+  // like a DIN-rail contactor: A1 1 3 5 13 21 … over A2 2 4 6 14 22 …
+  function buildAssembly(c, p, g, model, contacts) {
+    const timer = ["ton", "toff", "tontoff", "pulse", "flasher"].includes(kind(c));
+    const order = (comp) =>
+      comp === c ? 0 : catalog[comp.type].terminals.length > 2 ? 1 : kind(comp) === "nc" ? 3 : 2;
+    const columns = [];
+    for (const comp of [c, ...contacts].sort((a, b) => order(a) - order(b))) {
+      const count = catalog[comp.type].terminals?.length || 0;
+      for (let i = 0; i + 1 < count; i += 2) {
+        const pair = [i, i + 1].map((j) => ({ comp, i: j, label: tagOf(comp, j) }));
+        // Keep the line-side (odd / A1) terminal in the back row.
+        if (/^\d+$/.test(pair[0].label) && Number(pair[0].label) % 2 === 0) pair.reverse();
+        columns.push(pair);
+      }
+    }
+    const pitch = 0.52,
+      width = Math.max(1.5, columns.length * pitch + 0.36),
+      depth = 1.9,
+      row = 0.72;
+    // DIN rail under the device, then a moulded body like an LC1D contactor.
+    box(model, 0, 0.04, 0, width + 0.16, 0.06, 0.36, 0xd4d9dc);
+    box(model, 0, 0.42, 0, width, 0.66, depth, timer ? 0x9aa6ad : 0xd9dcda);
+    box(model, 0, 0.84, 0, width - 0.36, 0.3, depth - 0.72, timer ? 0x55606a : 0x60686d);
+    box(model, 0, 1.0, -0.02, 0.62, 0.04, 0.36, 0x1d2327); // flag window
+    p.armature = box(model, 0, 1.06, -0.02, 0.4, 0.1, 0.22, 0xe7c23a);
+    legend(model, p.tag, 0, 0.995, 0.28, Math.min(width - 0.6, 0.9), 0.2, "#f2f2ee", "#1d2327");
+    p.armatureOn = 0.99;
+    p.armatureOff = 1.06;
+    if (timer) {
+      cyl(model, width / 2 - 0.42, 1.04, 0, 0.17, 0.1, 0xd9dcdc);
+      box(model, width / 2 - 0.42, 1.1, -0.07, 0.04, 0.02, 0.16, dark);
+    }
+    columns.forEach((pair, n) => {
+      const x = (n - (columns.length - 1) / 2) * pitch;
+      pair.forEach(({ comp, i, label }, r) => addTerminal(g, model, p, comp, i, x, r ? row : -row, label));
+    });
+    return 1.2;
+  }
+  const homeTypes = new Set([
+    "oneWaySwitch",
+    "twoWaySwitch",
+    "intermediateSwitch",
+    "twoGangSwitch",
+    "dimmerSwitch",
+    "incandescentLamp",
+    "consumerUnit",
+    "consumerUnit6",
+    "photoSwitch",
+  ]);
+  const wallWhite = 0xf3f2ec,
+    wallShade = 0xe2e1da,
+    backBox = 0x3e474d;
+  function wallPlate(model, w = 1.36, d = 1.36) {
+    box(model, 0, 0.12, 0, w - 0.16, 0.24, d - 0.16, backBox); // flush box in the wall
+    box(model, 0, 0.31, 0, w, 0.12, d, wallWhite); // cover plate
+  }
+  function rocker(model, x, w, d) {
+    const pivot = new T.Group();
+    pivot.position.set(x, 0.4, 0);
+    model.add(pivot);
+    box(pivot, 0, 0.04, 0, w, 0.11, d, wallShade);
+    box(pivot, 0, 0.1, -d * 0.28, w * 0.7, 0.012, 0.05, 0xc9c8c0); // "on" mark ridge
+    return pivot;
+  }
+  function buildHomePart(c, model, p) {
+    const t = c.type;
+    if (/Switch$/.test(t) && t !== "photoSwitch") {
+      wallPlate(model, t === "twoGangSwitch" ? 1.7 : 1.36);
+      if (t === "twoGangSwitch") {
+        for (let i = 0; i < 2; i++) {
+          const r = rocker(model, (i - 0.5) * 0.62, 0.54, 0.86);
+          r.userData.bit = i;
+          r.children.forEach((m) => (m.userData.bit = i));
+          p.levers.push(r);
+        }
+        p.leverTilt = 0.16;
+      } else if (t === "dimmerSwitch") {
+        cyl(model, 0, 0.42, 0, 0.36, 0.1, wallShade);
+        p.handle = cyl(model, 0, 0.53, 0, 0.27, 0.16, 0xfafaf6);
+        box(p.handle, 0, 0.6, -0.55, 0.12, 0.3, 0.35, 0x7d8a90);
+      } else {
+        p.rocker = rocker(model, 0, 0.74, 0.9);
+        if (t === "intermediateSwitch") box(model, 0, 0.375, 0.58, 0.32, 0.01, 0.06, 0x7d8a90);
+        if (t === "twoWaySwitch") box(model, 0, 0.375, 0.58, 0.2, 0.01, 0.06, 0x7d8a90);
+      }
+      return;
+    }
+    if (t === "photoSwitch") {
+      box(model, 0, 0.32, 0, 1.2, 0.64, 1.0, wallWhite);
+      const dome = shape(model, geometry("photo-dome", () => new T.SphereGeometry(0.3, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2)), 0x2c3a44, 0, 0.64, 0);
+      dome.scale.y = 0.8;
+      // Output LED: on while it is night and the lamp output is switched on.
+      p.leds = [cyl(model, 0.42, 0.66, 0.36, 0.06, 0.04, 0x5a4a1e)];
+      p.ledMode = "powered";
+      p.ledOn = 0xffd23a;
+      p.ledOff = 0x5a4a1e;
+      return;
+    }
+    if (t === "incandescentLamp") {
+      // Ceiling rose with a lamp holder and a clear bulb that glows when powered.
+      cyl(model, 0, 0.08, 0, 0.62, 0.16, wallWhite);
+      cyl(model, 0, 0.32, 0, 0.24, 0.36, wallWhite);
+      cyl(model, 0, 0.55, 0, 0.17, 0.14, 0xb89b60);
+      p.lens = shape(model, geometry("bulb-glass", () => new T.SphereGeometry(0.42, 32, 20)), 0x9a9580, 0, 0.98, 0);
+      p.lens.scale.set(1, 1.08, 1);
+      if (renderer.isWebGLRenderer) {
+        p.glow = new T.PointLight(0xffc75a, 0, 5, 2);
+        p.glow.position.set(0, 1.1, 0);
+        model.add(p.glow);
+      }
+      return;
+    }
+    if (t === "consumerUnit" || t === "consumerUnit6") {
+      // Consumer unit: white enclosure spanning its terminals, DIN row of breakers with toggles.
+      const six = t === "consumerUnit6",
+        pts = catalog[t].terminals.map(([x, z]) => [x / 38, z / 38]),
+        x0 = Math.min(...pts.map((q) => q[0])) - 0.35,
+        x1 = Math.max(...pts.map((q) => q[0])) + 0.35,
+        z0 = Math.min(...pts.map((q) => q[1])) - 0.35,
+        z1 = Math.max(...pts.map((q) => q[1])) + 0.35,
+        cx = (x0 + x1) / 2,
+        cz = (z0 + z1) / 2;
+      box(model, cx, 0.22, cz, x1 - x0, 0.44, z1 - z0, wallWhite);
+      const count = six ? 7 : 1,
+        rowW = Math.min(x1 - x0 - 0.6, count * 0.5 + 0.3);
+      box(model, cx, 0.47, cz, rowW + 0.2, 0.05, 1.0, 0x5b646a);
+      for (let i = 0; i < count; i++) {
+        const main = i === 0,
+          x = count === 1 ? cx : cx - rowW / 2 + 0.3 + i * 0.5 + (main ? 0 : 0.08),
+          mw = main ? 0.56 : 0.42;
+        box(model, x, 0.66, cz, mw, 0.34, 0.8, 0xfbfbf7);
+        const lever = box(model, x, 0.88, cz, main ? 0.36 : 0.18, 0.15, 0.24, main ? 0x2a6fb0 : 0x2c3338);
+        if (six) {
+          lever.userData.bit = (i + 6) % 7;
+          p.levers.push(lever);
+        } else {
+          p.handle = lever;
+          p.breaker = true;
+        }
+      }
+      p.leverTilt = 0.45;
+      return;
+    }
+  }
+  for (const c of physical) {
+    if (devices.owner.has(c.id)) continue;
+    const contacts = devices.members.get(c.id);
+    const d = catalog[c.type],
+      k = kind(c),
+      g = new T.Group();
+    const isMotor = d.group === "Motors" || ["motor", "motor3", "motorSCL4"].includes(k);
+    const lamp = /lamp|fluorescentTube/i.test(k + " " + c.type);
+    const coil = coilTypes.has(c.type) || d.group === "Contactors";
+    const momentary =
+      d.reference?.info.type === "button" ||
+      ["buttonNO", "buttonNC", "buttonMixed", "buttonChangeover", "buttonCrossover"].includes(c.type);
+    const input = interactive.has(c.type);
+    const source = d.group === "Sources" || ["source", "earth", "battery", "generator"].includes(d.shape);
+    const junction = d.shape === "junction" || c.type === "wireJunction";
+    const multi = c.type === "consumerUnit6" ? 7 : c.type === "twoGangSwitch" ? 2 : 0;
+    // House wiring parts look like what is fitted in a home, not like panel control devices.
+    const home = homeTypes.has(c.type);
+    const p = { c, g, isMotor, lamp, coil, input, momentary, multi, levers: [], tag: c.tag || d.name };
+    parts.set(c.id, p);
+    scene.add(g);
+    // An assembled contactor sits where its main (most-terminal) part is drawn, so the heavy
+    // power wiring stays short and only the thin control wires travel to it.
+    const anchor = anchorOf(c);
+    g.position.set(compact.x(anchor.x), 0, compact.z(anchor.y));
+    g.rotation.y = contacts ? 0 : (-(c.rotation || 0) * Math.PI) / 180;
+    const terminals = d.terminals || [],
+      width = Math.max(
+        isMotor ? 3.15 : junction ? 0.58 : 1.65,
+        Math.ceil(terminals.length / 2) * 0.38,
+        multi * 0.38,
+      );
+    const depth = isMotor ? 2 : 1.55;
+    const model = new T.Group();
+    g.add(model);
+    const battery = /battery/i.test(c.type);
+    const dcMotor = /motordc/i.test(c.type);
+    const terminalLabels =
+      d.reference?.nodes?.find((n) => Number(n.id) === refVariant(c))?.nodes?.map((n) => n.tag) ||
+      d.nodeLabels ||
+      [];
+    const name = contacts
+      ? { ton: "Timer relay", toff: "Timer relay", tontoff: "Timer relay", counter: "Counter relay" }[k] || "Contactor"
+      : battery
+        ? "Battery"
+        : dcMotor
+          ? "DC motor"
+          : d.refName === "switchCrossover"
+            ? "Crossover switch"
+            : d.englishName || d.name;
+    p.name = name;
+    const rollerVariant = c.variant >= 0 ? c.variant : (d.variant ?? refVariant(c));
+    const fieldTypes = {
+      level: "levelSensor",
+      pressure: "pressureSensor",
+      temperature: "thermalSensor",
+      flow: "flowSensor",
+      levelNC: "levelSensor",
+      pressureNC: "pressureSensor",
+      temperatureNC: "thermalSensor",
+      flowNC: "flowSensor",
+      sim_coilSolenoid: "inletValve",
+      solenoid: "inletValve",
+    };
+    const fieldType =
+      (/^sim_roller/.test(c.type) &&
+        [null, null, "pressureSensor", "levelSensor", "flowSensor", "thermalSensor"][rollerVariant]) ||
+      fieldTypes[c.type] ||
+      c.type;
+    const fieldHeight = contacts
+      ? 0
+      : buildPlantPart(fieldType, model, { box, cyl, shape, geometry, material }, p);
+    const partHeight = contacts
+      ? buildAssembly(c, p, g, model, contacts)
+      : fieldHeight || buildElectricalPart(c, d, model, { box, cyl, group: () => new T.Group(), ring: (parent, y, r, color) => shape(parent, new T.TorusGeometry(r, 0.03, 6, 40).rotateX(Math.PI / 2), color, 0, y, 0) }, p);
+    const tall = partHeight || (isMotor ? 1.95 : 1.3);
+    if (!partHeight && !home) box(model, 0, 0.09, 0, width, 0.18, depth + 0.34, junction ? metal : dark);
+    if (!partHeight) {
+      if (isMotor) {
+        box(model, -0.15, 0.27, 0, 1.85, 0.32, 1.2, enamel);
+        cyl(model, -0.23, 0.82, 0, 0.58, 1.8, enamel, true);
+        for (let i = 0; i < 9; i++) cyl(model, -1 + i * 0.19, 0.82, 0, 0.65, 0.045, enamel, true);
+        box(model, -0.25, 1.43, 0, 0.73, 0.32, 0.68, enamel);
+        cyl(model, 0.82, 0.82, 0, 0.18, 0.67, metal, true);
+        const wheel = new T.Group();
+        model.add(wheel);
+        wheel.position.set(1.07, 0.82, 0);
+        p.rotor = wheel;
+        cyl(wheel, 0, 0, 0, 0.25, 0.48, metal, true);
+        box(wheel, 0.25, 0.13, 0, 0.045, 0.21, 0.085, 0xeebc4c);
+        if (dcMotor) {
+          model.scale.set(0.77, 0.86, 0.83);
+          box(model, -0.65, 1.51, 0, 0.32, 0.08, 0.42, 0x25333c);
+        }
+      } else if (battery) {
+        box(model, 0, 0.5, 0, 1.52, 0.8, 1.28, 0x334854);
+        box(model, 0, 0.94, 0, 1.59, 0.12, 1.34, 0x202d34);
+        box(model, 0, 1.04, 0, 0.72, 0.09, 0.2, metal);
+      } else if (/Protection$/.test(d.group) || /breaker|fuse/i.test(k)) {
+        box(model, 0, 0.53, 0, width - 0.12, 0.87, 1.32, 0xd5d8d4);
+        box(model, 0, 1.0, 0.06, 0.88, 0.07, 0.91, 0x57616a);
+        p.handle = box(model, 0, 1.14, 0, 0.62, 0.23, 0.27, 0x293a40);
+        p.breaker = true;
+      } else if (home) {
+        buildHomePart(c, model, p);
+      } else if (input && !multi) {
+        // Single-hole control station (like an XAL box): grey case, darker lid, chrome bezel.
+        const stop = momentary && /NC|stop/i.test(c.type + " " + p.tag);
+        box(model, 0, 0.36, 0, 1.3, 0.56, 1.34, 0x8d969b);
+        box(model, 0, 0.67, 0, 1.36, 0.07, 1.4, 0x5b646a);
+        shape(model, geometry("bezel", () => new T.TorusGeometry(0.4, 0.06, 12, 40).rotateX(Math.PI / 2)), 0xd4d9dc, 0, 0.73, -0.08);
+        if (momentary) {
+          const cap = new T.Group();
+          model.add(cap);
+          cap.position.set(0, 0.8, -0.08);
+          const color = stop ? 0xc8302a : 0x1f9a5c;
+          cyl(cap, 0, 0, 0, 0.33, 0.16, color);
+          const dome = shape(cap, geometry("cap-dome", () => new T.SphereGeometry(0.33, 28, 10, 0, Math.PI * 2, 0, Math.PI / 2)), color, 0, 0.08, 0);
+          dome.scale.y = 0.28;
+          p.actuator = cap;
+          p.actuatorUp = 0.8;
+          p.actuatorDown = 0.72;
+        } else {
+          cyl(model, 0, 0.78, -0.08, 0.32, 0.12, 0x23292d);
+          p.handle = box(model, 0, 0.9, -0.08, 0.15, 0.14, 0.58, 0x23292d);
+        }
+        legend(model, p.tag, 0, 0.705, 0.5, 0.78, 0.22);
+      } else if (input) {
+        box(model, 0, 0.36, 0, width - 0.18, 0.55, 1.21, 0xc8cdd0);
+        if (multi) {
+          for (let i = 0; i < multi; i++) {
+            const lever = box(model, (i - (multi - 1) / 2) * 0.36, 0.72, 0, 0.26, 0.27, 0.43, dark);
+            lever.userData.bit = c.type === "consumerUnit6" ? (i + 6) % 7 : i;
+            p.levers.push(lever);
+          }
+        } else {
+          cyl(model, 0, 0.67, 0, 0.48, 0.11, metal);
+          p.actuator = cyl(
+            model,
+            0,
+            0.8,
+            0,
+            0.385,
+            0.25,
+            momentary ? (/NC|stop/i.test(c.type + " " + p.tag) ? 0xc54437 : 0x26966b) : dark,
+          );
+          if (!momentary) p.handle = box(model, 0, 0.98, 0, 0.16, 0.16, 0.65, 0x778b94);
+        }
+      } else if (lamp) {
+        box(model, 0, 0.36, 0, 1.3, 0.56, 1.34, 0x8d969b);
+        box(model, 0, 0.67, 0, 1.36, 0.07, 1.4, 0x5b646a);
+        shape(model, geometry("bezel", () => new T.TorusGeometry(0.4, 0.06, 12, 40).rotateX(Math.PI / 2)), 0xd4d9dc, 0, 0.73, -0.08);
+        p.lens = shape(
+          model,
+          geometry("lens", () => new T.SphereGeometry(0.36, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2)),
+          0x9a9580,
+          0,
+          0.7,
+          -0.08,
+        );
+        p.lens.scale.y = 0.7;
+        if (renderer.isWebGLRenderer) {
+          p.glow = new T.PointLight(0xffc75a, 0, 4, 2);
+          p.glow.position.set(0, 1.2, -0.08);
+          model.add(p.glow);
+        }
+        legend(model, p.tag, 0, 0.705, 0.5, 0.78, 0.22);
+      } else if (junction) {
+        cyl(model, 0, 0.22, 0, 0.22, 0.23, metal);
+      } else {
+        box(model, 0, 0.46, 0, width - 0.14, 0.76, 1.2, source ? 0x405569 : 0xbfc8c9);
+        if (/powerSupply/i.test(c.type)) {
+          // "DC OK" LED on the front of the supply
+          p.leds = [cyl(model, width / 2 - 0.35, 0.86, 0.42, 0.07, 0.05, 0x234a33)];
+          p.ledMode = "powered";
+          p.ledOn = 0x6dff5a;
+          p.ledOff = 0x234a33;
+        }
+        if (coil) {
+          box(model, 0, 0.86, 0, 0.83, 0.07, 0.74, dark);
+          p.armature = box(model, 0, 0.95, 0, 0.54, 0.18, 0.44, 0x537d91);
+        } else for (let i = -2; i <= 2; i++) box(model, i * 0.17, 0.856, 0, 0.05, 0.035, 0.65, dark);
+      }
+    }
+    if (fieldHeight && terminals.length) {
+      // Mount field terminals on a strip and bring a cable from the device to the strip.
+      const rows = new Map();
+      for (const [dx, dz] of terminals) {
+        const z = dz / 38;
+        if (!rows.has(z)) rows.set(z, []);
+        rows.get(z).push(dx / 38);
+      }
+      for (const [rowZ, xs] of rows) {
+        const first = Math.min(...xs),
+          last = Math.max(...xs),
+          mid = (first + last) / 2;
+        box(g, mid, 0.095, rowZ, last - first + 0.45, 0.11, 0.39, metal);
+        const cable = new T.CatmullRomCurve3([
+          V(0, 0.28, 0),
+          V(mid + 0.16, 0.14, rowZ * 0.45),
+          V(mid, 0.16, rowZ),
+        ]);
+        shape(g, new T.TubeGeometry(cable, 12, 0.044, 7, false), dark, 0, 0, 0);
+      }
+    }
+    if (!contacts)
+      terminals.forEach(([dx, dz], i) => {
+        const label = terminalTag ? tagOf(c, i) : terminalLabels[i] || d.nodeLabels?.[i] || String(i + 1);
+        addTerminal(g, model, p, c, i, dx / 38, dz / 38, label, battery && label === "+");
+      });
+    p.label = caption(g, V(0, tall, 0), p.tag + " · " + name);
+    // Live reading or state (motor direction, meter value, sensor value) on a second line.
+    p.stateEl = document.createElement("b");
+    p.stateEl.className = "bench-state";
+    p.stateEl.hidden = true;
+    p.label.append(p.stateEl);
+    if (!partHeight && !isMotor && !battery && !lamp && !momentary && !junction) {
+      const mark = document.createElement("i");
+      mark.className = "device-glyph";
+      mark.innerHTML = icon(c.type);
+      p.label.prepend(mark);
+    }
+    g.traverse((o) => {
+      if (o.isMesh) {
+        o.userData.part = p;
+        pickables.push(o);
+      }
+    });
+  }
+  // Conductor colour while idle: wires tied (through other wires) to a supply take its colour.
+  const supplyOf = new Map(),
+    wireSupply = new Map();
+  {
+    const parent = new Map(),
+      find = (k) => {
+        if (!parent.has(k)) parent.set(k, k);
+        while (parent.get(k) !== k) k = parent.get(k);
+        return k;
+      };
+    for (const w of doc.wires) parent.set(find(w.from), find(w.to));
+    for (const c of physical) {
+      const t = c.type.replace(/^sim_/, "");
+      const roles = /L1L2L3/.test(t)
+        ? ["L1", "L2", "L3"]
+        : /sourceL1$|^sourceL$/.test(t)
+          ? ["L1"]
+          : /sourceN$/.test(t)
+            ? ["N"]
+            : /sourcePE$|^earth$/.test(t)
+              ? ["PE"]
+              : /sourcePlus$/.test(t)
+                ? ["DC+"]
+                : /sourceNegative$/.test(t)
+                  ? ["DC-"]
+                  : /battery/i.test(t)
+                    ? ["DC+", "DC-"]
+                    : [];
+      roles.forEach((role, i) => supplyOf.set(find(c.id + ":" + i), role));
+    }
+    for (const w of doc.wires) wireSupply.set(w.id, supplyOf.get(find(w.from)));
+  }
+  const idleWire = 0x46525a;
+  // Plan view of each wire (x, z on the plate). Wires to an assembled contactor no longer follow
+  // the schematic, because its contacts moved onto one body: they run square like panel wiring.
+  const isMerged = (key) => {
+    const id = key.split(":")[0];
+    return devices.owner.has(id) || devices.members.has(id);
+  };
+  const plans = doc.wires.map((w) => {
+    const a = ports.get(w.from),
+      b = ports.get(w.to);
+    if (!a || !b || a.distanceToSquared(b) < 0.00001) return null;
+    if (isMerged(w.from) || isMerged(w.to))
+      return [
+        { x: a.x, z: a.z },
+        { x: a.x, z: b.z },
+        { x: b.x, z: b.z },
+      ];
+    return wireRoute(w, diagramPorts).map((p) => ({ x: compact.x(p.x), z: compact.z(p.y) }));
+  });
+  // Lanes: stretches of different wires on the same line are spread side by side,
+  // the way separate conductors lie next to each other in a duct.
+  const lanes = new Map();
+  {
+    const runs = new Map(),
+      key3 = (v) => v.toFixed(3);
+    plans.forEach((r, i) => {
+      if (!r) return;
+      for (let j = 0; j < r.length - 1; j++) {
+        const a = r[j],
+          b = r[j + 1];
+        const vertical = Math.abs(a.x - b.x) < 1e-6,
+          horizontal = Math.abs(a.z - b.z) < 1e-6;
+        if (vertical === horizontal) continue;
+        const key = vertical ? "v" + key3(a.x) : "h" + key3(a.z);
+        const lo = vertical ? Math.min(a.z, b.z) : Math.min(a.x, b.x),
+          hi = vertical ? Math.max(a.z, b.z) : Math.max(a.x, b.x);
+        if (!runs.has(key)) runs.set(key, []);
+        runs.get(key).push({ i, j, lo, hi });
+      }
+    });
+    for (const list of runs.values()) {
+      list.sort((a, b) => a.lo - b.lo);
+      let cluster = [],
+        end = -Infinity;
+      const flush = () => {
+        const ids = [...new Set(cluster.map((s) => s.i))];
+        cluster.forEach((s) => lanes.set(s.i + ":" + s.j, ids.length > 1 ? ids.indexOf(s.i) - (ids.length - 1) / 2 : 0));
+      };
+      for (const seg of list) {
+        if (seg.lo >= end - 1e-6 && cluster.length) {
+          flush();
+          cluster = [];
+        }
+        cluster.push(seg);
+        end = Math.max(end, seg.hi);
+      }
+      if (cluster.length) flush();
+    }
+  }
+  const laneGap = 0.13;
+  doc.wires.forEach((w, i) => {
+    const a = ports.get(w.from),
+      b = ports.get(w.to),
+      plan = plans[i];
+    if (!plan) return;
+    const merged = isMerged(w.from) || isMerged(w.to);
+    // Wires to an assembled device run above the bodies so they never cut through one.
+    const lift = merged ? 1.32 : 0.37;
+    // Shift every corner by the lanes of the segments meeting there.
+    const shifted = plan.map((p, j) => {
+      let dx = 0,
+        dz = 0;
+      for (const s of [j - 1, j]) {
+        if (s < 0 || s >= plan.length - 1) continue;
+        const lane = lanes.get(i + ":" + s) || 0,
+          q = plan[s],
+          r = plan[s + 1];
+        if (Math.abs(q.x - r.x) < 1e-6) dx = lane * laneGap;
+        else if (Math.abs(q.z - r.z) < 1e-6) dz = lane * laneGap;
+      }
+      return V(p.x + dx, lift, p.z + dz);
+    });
+    let vertices = [a, ...shifted, b];
+    vertices = vertices.filter((p, j, all) => !j || p.distanceToSquared(all[j - 1]) > 0.000001);
+    const path = new T.CurvePath();
+    let last = vertices[0];
+    for (let j = 1; j < vertices.length - 1; j++) {
+      const corner = vertices[j],
+        before = vertices[j - 1],
+        after = vertices[j + 1];
+      const radius = Math.min(0.13, corner.distanceTo(before) / 3, corner.distanceTo(after) / 3);
+      const u = corner.clone().addScaledVector(before.clone().sub(corner).normalize(), radius);
+      const v = corner.clone().addScaledVector(after.clone().sub(corner).normalize(), radius);
+      path.add(new T.LineCurve3(last, u));
+      path.add(new T.QuadraticBezierCurve3(u, corner, v));
+      last = v;
+    }
+    path.add(new T.LineCurve3(last, b));
+    const mesh = shape(
+      scene,
+      new T.TubeGeometry(path, Math.min(250, vertices.length * 10), 0.055, 6, false),
+      wireColors[wireSupply.get(w.id)] ?? idleWire,
+      0,
+      0,
+      0,
+    );
+    mesh.castShadow = true;
+    const ends = [terminalNames.get(w.from), terminalNames.get(w.to)];
+    wires.push({ w, mesh, ends, description: ends.map((e) => e.name).join(" ↔ ") });
+  });
+  const bounds = new T.Box3().setFromObject(scene),
+    center = bounds.isEmpty() ? V(0, 0, 0) : bounds.getCenter(V()),
+    extent = bounds.isEmpty() ? V(4, 2, 4) : bounds.getSize(V());
+  const size = Math.max(extent.x, extent.z, 5);
+  scene.traverse((o) => {
+    if (o.isMesh) {
+      o.castShadow = true;
+      o.receiveShadow = true;
+    }
+  });
+  // Mounting plate: plain matte steel like a panel back plate; the grid is only a faint hint of scale.
+  const plate = box(scene, center.x, -0.11, center.z, extent.x + 2, 0.2, extent.z + 2, 0xd5dad7);
+  plate.receiveShadow = true;
+  const shadowSpan = Math.max(extent.x, extent.z) / 2 + 3;
+  Object.assign(sun.shadow.camera, { left: -shadowSpan, right: shadowSpan, top: shadowSpan, bottom: -shadowSpan, near: 1, far: 80 });
+  sun.position.set(center.x - 8, 22, center.z + 13);
+  sun.target.position.copy(center);
+  sun.shadow.camera.updateProjectionMatrix();
+  const grid = new T.GridHelper(Math.ceil(size + 4), Math.min(100, Math.ceil(size + 4)), 0xb3bab5, 0xb3bab5);
+  grid.position.set(center.x, 0.001, center.z);
+  grid.scale.set((extent.x + 2) / Math.ceil(size + 4), 1, (extent.z + 2) / Math.ceil(size + 4));
+  grid.material.transparent = true;
+  grid.material.opacity = 0.22;
+  grid.material.depthWrite = false;
+  scene.add(grid);
+  const ray = new T.Raycaster();
+  function hit(e) {
+    const r = surface.getBoundingClientRect();
+    ray.setFromCamera(
+      new T.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2),
+      camera,
+    );
+    return ray.intersectObjects(pickables, false)[0]?.object;
+  }
+  function release() {
+    if (pressed) {
+      const p = pressed;
+      pressed = null;
+      manual(p.c, false);
+    }
+  }
+  function select(p) {
+    selected = p;
+    draw();
+    options.onSelect?.(p ? p.c : null);
+  }
+  function canAct() {
+    const s = read();
+    return s.running && !s.rt.faults.length;
+  }
+  surface.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || !e.isPrimary) return;
+    const mesh = hit(e),
+      p = mesh?.userData.part;
+    down = { x: e.clientX, y: e.clientY, mesh };
+    if (p) {
+      select(p);
+      if (p.momentary && canAct()) {
+        pressed = p;
+        manual(p.c, true);
+      }
+    }
+  });
+  surface.addEventListener("pointerup", (e) => {
+    if (!e.isPrimary) return;
+    release();
+    const mesh = down?.mesh,
+      p = mesh?.userData.part;
+    if (p?.input && !p.momentary && canAct() && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 6) {
+      const c = p.c,
+        d = catalog[c.type],
+        v = read().rt.manual[c.id] ?? c.initial ?? 0;
+      const n = d.positions || d.reference?.info.positions?.split(",").length;
+      if (p.multi) {
+        if (mesh.userData.bit !== undefined) manual(c, Number(v) ^ (1 << mesh.userData.bit));
+      } else manual(c, n ? (Number(v) + 1) % n : !v);
+    }
+    down = null;
+  });
+  surface.addEventListener("pointercancel", release);
+  // A long press on a phone would otherwise open the system menu instead of holding the button.
+  surface.addEventListener("contextmenu", (e) => e.preventDefault());
+  host.addEventListener("selectstart", (e) => e.preventDefault());
+  window.addEventListener("blur", release);
+  function draw() {
+    if (!host.clientWidth || !host.clientHeight) return;
+    renderer.render(scene, camera);
+    const width = host.clientWidth,
+      height = host.clientHeight;
+    const close = camera.position.distanceTo(controls.target) < fitDistance * 0.62;
+    const placed = [];
+    for (const { parent, point, label, terminal } of captions) {
+      if (terminal && !close && parent !== selected?.g && !traced?.ends.some((e) => e.part.g === parent)) {
+        label.hidden = true;
+        continue;
+      }
+      const pos = parent.localToWorld(point.clone()).project(camera);
+      label.hidden = pos.z > 1 || pos.z < 0 || Math.abs(pos.x) > 1 || Math.abs(pos.y) > 1;
+      if (!label.hidden) {
+        label.style.left = ((pos.x + 1) * width) / 2 + "px";
+        label.style.top = ((1 - pos.y) * height) / 2 + "px";
+        if (!terminal) placed.push({ label, x: ((pos.x + 1) * width) / 2, y: ((1 - pos.y) * height) / 2 });
+      }
+    }
+    // Part names must not sit on top of each other: lift a label above any it would cover.
+    placed.sort((a, b) => b.y - a.y);
+    const boxes = [];
+    for (const item of placed) {
+      const w = item.label.offsetWidth + 4,
+        h = item.label.offsetHeight + 2;
+      let y = item.y;
+      for (let guard = 0; guard < 12; guard++) {
+        const hit = boxes.find((b) => Math.abs(b.x - item.x) < (b.w + w) / 2 && y > b.y - b.h && y - h < b.y);
+        if (!hit) break;
+        y = hit.y - hit.h;
+      }
+      if (y !== item.y) item.label.style.top = y + "px";
+      boxes.push({ x: item.x, y, w, h });
+    }
+    const { rt } = read();
+    status.textContent = traced
+      ? traced.description
+      : !physical.length
+        ? "เพิ่มอุปกรณ์ในแผนผังเพื่อเริ่มจำลอง"
+        : selected
+          ? selected.tag + " · " + (rt.motorStates[selected.c.id] || selected.name)
+          : parts.size + " parts · " + wires.length + " wires";
+  }
+  let fitDistance = 20;
+  function fit() {
+    const aspect = host.clientWidth / Math.max(host.clientHeight, 1);
+    controls.target.copy(center);
+    // Look at the plate from the front at about 45°, square to its edges. A tall layout on a wide
+    // screen is viewed from the side so its long edge runs across the screen.
+    const sideways = extent.z > extent.x * 1.8 && aspect > 1.15;
+    const direction = (sideways ? V(-1, 1.05, 0) : V(0, 1.05, 1)).normalize(),
+      right = V()
+        .crossVectors(V(0, 1, 0), direction)
+        .normalize();
+    const up = V().crossVectors(direction, right),
+      tan = Math.tan((camera.fov * Math.PI) / 360);
+    let distance = 5;
+    for (const x of [-1, 1])
+      for (const y of [-1, 1])
+        for (const z of [-1, 1]) {
+          const v = V((x * (extent.x + 0.6)) / 2, (y * (extent.y + 0.4)) / 2, (z * (extent.z + 0.6)) / 2);
+          distance = Math.max(
+            distance,
+            v.dot(direction) +
+              Math.max(Math.abs(v.dot(right)) / (aspect * tan), Math.abs(v.dot(up)) / tan) * 1.15,
+          );
+        }
+    camera.position.copy(center).addScaledVector(direction, distance);
+    camera.far = Math.max(2000, distance * 12);
+    camera.updateProjectionMatrix();
+    controls.maxDistance = distance * 4;
+    fitDistance = distance;
+    controls.update();
+    draw();
+  }
+  function resize() {
+    if (!host.clientWidth) return;
+    camera.aspect = host.clientWidth / host.clientHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(host.clientWidth, host.clientHeight);
+    draw();
+  }
+  const observer = new ResizeObserver(resize);
+  observer.observe(host);
+  controls.addEventListener("change", draw);
+  resize();
+  fit();
+  const stateTypes = new Set(["photoSwitch", "timeSwitch", "pirSwitch", "energyMeter", "panelVoltmeter", "panelAmmeter", "voltSelector", "currentTransformer", "surgeProtector", "emergencyLamp", "dimmerSwitch", "consumerUnit6"]);
+  function update() {
+    const { rt, running, paused } = read(),
+      dt = Math.max(0, rt.time - lastTime);
+    lastTime = rt.time;
+    for (const p of parts.values()) {
+      const id = p.c.id,
+        on = !!rt.powered[id],
+        frame = rt.frames[id] || 0,
+        value = rt.manual[id] ?? p.c.initial ?? 0;
+      updatePlantPart(p, rt, material);
+      {
+        const state =
+          rt.motorStates[id] ||
+          (stateTypes.has(p.c.type) ? rt.buildingStates?.[id] : "") ||
+          (p.rotor ? (on ? "กำลังหมุน" : "หยุด") : "");
+        const show = !!state && (running || paused);
+        p.stateEl.hidden = !show;
+        if (show && p.stateEl.textContent !== state) p.stateEl.textContent = state;
+        p.label.title = show ? state : "";
+      }
+      if (p.rotor) {
+        if (!running && !paused) p.rotor.rotation.x = 0;
+        else if (on && !rt.faults.length) p.rotor.rotation.x += dt * 5 * ([2, 4].includes(frame) ? -1 : 1);
+      }
+      if (p.spin && on && running && !rt.faults.length) p.spin.rotation.y += dt * 9;
+      if (p.needle) p.needle.rotation.y = p.needleAngle(frame);
+      if (p.dial) p.dial.rotation.y = p.dialZero - (Number(value) || 0) * p.dialStep;
+      if (p.lens || p.lenses) {
+        const lit = on && (kind(p.c) !== "blinkLamp" || Math.floor(rt.time * 2) % 2 === 0);
+        for (const lens of p.lenses || [p.lens]) lens.material = material(lit ? 0xffde65 : 0x9a9580);
+        if (p.glow) p.glow.intensity = lit ? 6 : 0;
+      }
+      if (p.breaker) p.handle.rotation.x = value ? -0.5 : 0.5;
+      else if (p.handle) p.handle.rotation.y = value ? Math.PI * 0.3 : -Math.PI * 0.3;
+      if (p.actuator && p.momentary)
+        p.actuator.position.y = value ? (p.actuatorDown ?? 0.69) : (p.actuatorUp ?? 0.8);
+      if (p.armature) p.armature.position.y = on ? (p.armatureOn ?? 0.86) : (p.armatureOff ?? 0.95);
+      p.levers.forEach((m) => (m.rotation.x = (Number(value) & (1 << m.userData.bit) ? -1 : 1) * (p.leverTilt ?? 0.55)));
+      if (p.rocker) p.rocker.rotation.x = value ? -0.2 : 0.2;
+      // Status shown on the model itself: pressed / tripped / swung parts and indicator LEDs.
+      if (p.press) p.press.position.y = (p.pressBase ?? 0) + (value ? p.pressDown : p.pressUp);
+      if (p.lever) p.lever.rotation.z = value ? -0.42 : 0;
+      if (p.leds) {
+        const plantState = rt.plant?.[id];
+        const lit =
+          p.ledMode === "active"
+            ? !!(plantState?.active ?? value)
+            : p.ledMode === "manual"
+              ? !!value
+              : p.ledMode === "blink"
+                ? on && Math.floor(rt.time * 2) % 2 === 0
+                : on;
+        for (const m of p.leds) m.material = material(lit ? p.ledOn : p.ledOff);
+      }
+      if (p.waves)
+        p.waves.forEach((w, i) => {
+          w.visible = on && running && !rt.faults.length && Math.floor(rt.time * 6 - i) % 3 !== 0;
+        });
+      if (p.pumpLeds) {
+        const s = rt.plant?.[id];
+        p.pumpLeds.forEach((m, i) => (m.material = material(s?.run && (s.lead === i || s.assist) ? 0x6dff5a : 0x234a33)));
+      }
+      if (p.gauge) p.gauge.rotation.z = -0.64 + (Math.min(120, Math.max(25, rt.plant?.[id]?.temp ?? 25)) - 25) / 95 * 1.28;
+    }
+    for (const line of wires) {
+      const { w, mesh } = line;
+      const net = rt.potentials[w.from] || [];
+      mesh.material = material(
+        traced
+          ? line === traced
+            ? 0xffb034
+            : 0x5d6970
+          : net.length > 1
+            ? 0xff5a49
+            : (wireColors[net[0]] ?? wireColors[wireSupply.get(w.id)] ?? idleWire),
+      );
+    }
+    draw();
+  }
+  function dispose() {
+    release();
+    observer.disconnect();
+    controls.dispose();
+    window.removeEventListener("blur", release);
+    const geometries = new Set();
+    scene.traverse((o) => {
+      if (o.geometry) geometries.add(o.geometry);
+    });
+    geometries.forEach((g) => g.dispose());
+    mats.forEach((m) => m.dispose());
+    grid.material.dispose();
+    renderer.dispose?.();
+    renderer.forceContextLoss?.();
+    host.replaceChildren();
+  }
+  return {
+    update,
+    fit,
+    dispose,
+    release,
+    connections: wires,
+    // Which moving or lit features each part has (used by the audit tests).
+    features() {
+      const keys = ["rotor", "spin", "needle", "dial", "lens", "lenses", "glow", "breaker", "handle", "actuator", "armature", "rocker", "slats", "paddle", "fan", "parcel", "light", "tower", "floatArm", "hoistHook", "press", "lever", "leds", "waves", "pumpLeds", "gauge"];
+      return [...parts.values()].map((p) => ({ type: p.c.type, tag: p.tag, features: keys.filter((k) => p[k]).concat(p.levers.length ? ["levers"] : []) }));
+    },
+    trace(id) {
+      traced = wires.find((line) => line.w.id === id);
+      update();
+    },
+  };
+}
