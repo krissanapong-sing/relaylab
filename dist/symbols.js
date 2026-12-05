@@ -1,7 +1,7 @@
 import {plantSymbol} from './plant-symbols.js?v=switch68';
-import {buildingSymbol} from './building-symbols.js?v=switch68';
-import {catalog} from './catalog.js?v=switch68';
-import {referenceSymbol} from './reference-renderer.js?v=labels-20261205';
+import {buildingSymbol} from './building-symbols.js?v=en-20261205';
+import {catalog} from './catalog.js?v=en2-20261205';
+import {referenceSymbol} from './reference-renderer.js?v=en-20261205';
 import {applicationPicture} from './load-pictures.js?v=belt53';
 export const escapeHTML=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function motorEarth(d){
@@ -44,7 +44,7 @@ export function symbol(c,{on=false,closed=false,preview=false,frame,variant,stat
  body=path('M-60 -40H-40L-20 -20 M60 -40H40L20 -20 M-60 40H-40L-20 20 M60 40H40L20 20')+`<circle r="26" fill="${active?escapeHTML(c.color):'white'}"/>`+'<text class="symbol-letter" x="0" y="1">M</text><text class="tiny" x="0" y="16" text-anchor="middle">1~</text>';
  body+=[[-60,-40,'U1'],[60,-40,'U2'],[-60,40,'Z1'],[60,40,'Z2']].map(([x,y,n])=>`<text class="tiny" x="${x}" y="${y-8}" text-anchor="middle">${n}</text>`).join('');
  body+=motorEarth(d);
- body+='<text class="tiny" x="0" y="63" text-anchor="middle">SCL(F) · 4 ขั้ว</text>';
+ body+='<text class="tiny" x="0" y="63" text-anchor="middle">SCL(F) · 4-terminal</text>';
  if(active&&state)body+=`<g transform="rotate(${-Number(c.rotation||0)})"><path class="motor-arrow" d="${ccw?'M34 0A34 34 0 0 0 -34 0':'M-34 0A34 34 0 0 1 34 0'}" fill="none" stroke="#ff0000" stroke-width="6"/><path class="motor-arrow" d="${ccw?'M-44 -8L-34 10L-24 -8Z':'M24 -8L34 10L44 -8Z'}" fill="#ff0000" stroke="none"/><text class="motor-direction-label" x="0" y="-57" text-anchor="middle">${ccw?'↺ CCW':'↻ CW'}</text></g>`;
  }
  else if(s==='overloadChangeover'){

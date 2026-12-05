@@ -25,4 +25,4 @@ const aliases=[
  [/sensor|roller/, 'เซนเซอร์ ลิมิตสวิตช์ ลูกกลิ้ง แรงดัน ระดับ การไหล อุณหภูมิ'],
  [/text/, 'ข้อความ ตัวหนังสือ'], [/counter/, 'เคาน์เตอร์ ตัวนับ'], [/arrow/, 'ลูกศร']
 ];
-export function matchesCatalogSearch(d,query){const q=query.trim().toLocaleLowerCase();if(!q)return true;const base=[d.name,d.englishName,d.type,d.refName,d.prefix,d.group].filter(Boolean).join(' ').toLocaleLowerCase();const words=aliases.filter(([re])=>re.test(base)).map(([,terms])=>terms).join(' ');return (base+' '+words).includes(q);}
+export function matchesCatalogSearch(d,query){const q=query.trim().toLocaleLowerCase();if(!q)return true;const base=[d.name,d.englishName,d.thaiName,d.type,d.refName,d.prefix,d.group].filter(Boolean).join(' ').toLocaleLowerCase();const words=aliases.filter(([re])=>re.test(base)).map(([,terms])=>terms).join(' ');return (base+' '+words).includes(q);}
