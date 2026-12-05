@@ -32,6 +32,9 @@ const server = http.createServer((req, res) => {
         '.png': 'image/png',
         '.jpg': 'image/jpeg',
         '.ico': 'image/x-icon',
+        '.woff2': 'font/woff2',
+        '.webmanifest': 'application/manifest+json',
+        '.txt': 'text/plain; charset=utf-8',
       }[path.extname(p)] || 'application/octet-stream',
     );
     res.end(data);

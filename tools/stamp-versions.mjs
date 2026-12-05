@@ -8,6 +8,8 @@
 //
 // Files under dist/vendor/ are left unversioned so all importers share one module instance.
 //
+// It also writes the offline file list and cache VERSION into dist/sw.js.
+//
 //   node tools/stamp-versions.mjs          rewrite the files
 //   node tools/stamp-versions.mjs --check  exit 1 if any version is out of date
 import { createHash } from 'node:crypto';
@@ -17,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 
 export const DIST = fileURLToPath(new URL('../dist/', import.meta.url));
 const VENDOR = path.join(DIST, 'vendor') + path.sep;
+const SW = path.join(DIST, 'sw.js');
 const REF =
   /(\bfrom\s*|\bimport\s*\(?\s*|\b(?:href|src)\s*=\s*)(['"])((?:\.\/)?[\w\-/.]+?\.(?:js|css))(?:\?v=[\w.\-]*)?\2/g;
 
@@ -74,12 +77,50 @@ export function computeStamps() {
     versions.set(file, version);
     return version;
   };
-  return Object.fromEntries(
+  const result = Object.fromEntries(
     files.map((f) => [
       f,
       { current: current.get(f), stamped: rewrite(f, current.get(f), versionOf) },
     ]),
   );
+  if (result[SW]) result[SW].stamped = precacheBlock(result, versionOf);
+  return result;
+}
+
+// Every file in dist/ the service worker should save for offline use, as the URL pages request.
+function allFiles(dir = DIST) {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(dir, entry.name);
+    return entry.isDirectory() ? allFiles(full) : [full];
+  });
+}
+
+// Fills the GENERATED block of dist/sw.js: the precache URL list and a VERSION that changes
+// whenever any file changes, so browsers install the new service worker and refresh the cache.
+function precacheBlock(result, versionOf) {
+  const files = allFiles()
+    .filter((f) => f !== SW && !/\.(txt|md)$/.test(f))
+    .sort();
+  const hash = createHash('sha256');
+  const urls = files.map((f) => {
+    const rel = path.relative(DIST, f).split(path.sep).join('/');
+    hash.update(rel + '\0' + (result[f]?.stamped ?? readFileSync(f)) + '\0');
+    const versioned = /\.(js|css)$/.test(f) && !f.startsWith(VENDOR);
+    return versioned ? rel + '?v=' + versionOf(f) : rel;
+  });
+  const block = [
+    '// BEGIN GENERATED',
+    `const VERSION = '${hash.digest('hex').slice(0, 8)}';`,
+    'const PRECACHE = [',
+    ...urls.map((u) => `  '${u}',`),
+    '];',
+    '// END GENERATED',
+  ].join('\n');
+  const sw = result[SW].stamped;
+  const start = sw.indexOf('// BEGIN GENERATED');
+  const end = sw.indexOf('// END GENERATED') + '// END GENERATED'.length;
+  if (start < 0 || end < start) throw new Error('dist/sw.js is missing its GENERATED markers');
+  return sw.slice(0, start) + block + sw.slice(end);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

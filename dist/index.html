@@ -9,13 +9,20 @@
       content="RelayLab เว็บออกแบบและจำลองวงจรรีเลย์ฟรี วางอุปกรณ์ ต่อสาย และทดลองวงจรได้ในเบราว์เซอร์"
     />
     <title>RelayLab — ออกแบบและจำลองวงจรฟรี</title>
-    <link rel="stylesheet" href="style.css?v=f96bd8be" />
-    <link rel="stylesheet" href="bright.css?v=b6abb336" />
+    <link rel="stylesheet" href="style.css?v=5d0a1827" />
+    <link rel="stylesheet" href="bright.css?v=b57dcf8e" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="equipment-view.css?v=c63a1878" />
     <link rel="stylesheet" href="dark.css?v=26b0b988" />
     <script>
       try{if(localStorage.getItem('relaylab.theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}
+    </script>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+    <script>
+      // Save the site for offline use (see sw.js). Needs https or localhost.
+      if ('serviceWorker' in navigator)
+        addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
     </script>
   </head>
   <body>
