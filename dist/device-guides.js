@@ -5,105 +5,402 @@
 
 // Reference list, shared between cards: [label, url].
 const S = {
-  seButtons: ['Schneider Electric FAQ · สีปุ่มกดตาม IEC 60204-1:2021', 'https://www.se.com/uk/en/faqs/FA28043/'],
-  abbPilot: ['ABB Training Manual · Pilot Devices 101', 'https://library.e.abb.com/public/3353c204b10b3c12852575d200666f58/1SXU150185X0201.pdf'],
-  siemensAux: ['Siemens SIRIUS · เลขขั้วหน้าสัมผัสช่วย (sequence/function digit)', 'https://cdn.gescan.com/PIM_Docs/Docs/STEP_ASSETS_PDF/13005726.pdf'],
-  seContactor: ['Schneider Electric · Contactor types, uses and working principle', 'https://eshop.se.com/in/blog/post/contactor-types-uses-and-working-principle.html'],
-  otbStarter: ['Basic Motor Control (BCcampus) · Magnetic motor starters', 'https://opentextbc.ca/basicmotorcontrol/chapter/magnetic-motor-starters/'],
-  omronTimer: ['OMRON Technical Guide · Timers', 'https://www.ia.omron.com/support/guide/19/introduction.html'],
-  omronTimerCls: ['OMRON Technical Guide · Timer classifications', 'https://www.ia.omron.com/support/guide/19/classifications.html'],
-  rsTimer: ['RS PRO datasheet · Multifunction time relay (ขั้ว 15-16-18, A1-A2)', 'https://docs.rs-online.com/285b/A700000013708286.pdf'],
-  seLRD: ['Schneider Electric · TeSys LRD thermal overload relay, class 10A', 'https://www.se.com/il/en/product/LRD143/tesys-lrd-thermal-overload-relays-7-10-a-class-10a'],
-  seLRDset: ['Schneider Electric FAQ · การตั้งค่าโอเวอร์โหลดรีเลย์', 'https://www.se.com/uk/en/faqs/FA22893/'],
-  abbMcb: ['ABB · What you need to know about MCB trip curves', 'https://library.e.abb.com/public/b5acf03b2a1f42e3b08ed2fc27672c30/What%20you%20need%20to%20know%20about%20MCB%20trip%20curves.pdf'],
-  seMcb: ['Schneider Electric FAQ · เส้นโค้งการตัด B, C, D', 'https://www.se.com/be/en/faqs/FA290880/'],
-  siuMotor: ['Southern Illinois University · Induction motor (synchronous speed, slip)', 'https://engr.siu.edu/staff/spezia/Web332b/Lecture%20Notes/Lesson%2012a_et332b.pdf'],
-  isuMotor: ['Iowa State University · Production of a rotating magnetic field', 'https://home.engineering.iastate.edu/jdm/OldClasses/ee303-Fall2017/EE.PSE.PE2.pdf'],
-  jcbMotor: ['J.C. Bose UST · Rotating field and reversal (swap two supply terminals)', 'https://jcboseust.ac.in/assets/electrical/images/notes/bee_unit4_lecture1.pdf'],
-  bcSwitching: ['Basic Lighting for Electricians (BCcampus) · Three and four-way switching', 'https://pressbooks.bccampus.ca/basiclightingforelectricianslevel2/chapter/three-and-four-way-switching/'],
-  bcSpdt: ['Basic Lighting for Electricians (BCcampus) · SPDT (3-way) switch', 'https://pressbooks.bccampus.ca/basiclightingforelectricianslevel2/chapter/single-pole-double-throw-spdt-a-k-a-the-3-way-switch/'],
-  seColours: ['Schneider Electric Thailand FAQ · สีสายไฟตาม มอก. 11-2553', 'https://www.se.com/th/en/faqs/FA283236'],
-  eigRcd: ['Electrical Installation Guide · Additional protection: high-sensitivity RCDs', 'https://www.electrical-installation.org/enwiki/Additional_protection:_High_sensitivity_RCDs'],
-  omronLimit: ['OMRON · Technical Explanation for Limit Switches', 'https://www.ia.omron.com/data_pdf/guide/30/limitswitch_apparatus_tg_e_3_2.pdf'],
-  omronD4B: ['OMRON D4B-N datasheet · ขั้ว 11-12 / 13-14 ตาม EN 50013', 'https://www.fa.omron.co.jp/data_pdf/cat/d4b-_n_ds_e_10_12_csm1251.pdf'],
-  abbSelector: ['ABB · Pilot device panorama (selector switches 2/3 position)', 'https://library.e.abb.com/public/49b95093b695d30b85257d820071b38a/1SXU151104B0201_PilotDevicePanorama_LetterFormat.pdf'],
-  siemensHOA: ['Siemens · Start-stop (3-wire) vs selector (2-wire) control', 'https://cache.industry.siemens.com/dl/files/185/109783185/att_1049706/v1/E87010-A0468-T003-A3_A5E44589526A_AC.pdf'],
-  eigSwitching: ['Electrical Installation Guide · Elementary switching devices (fuse gG/aM)', 'https://www.electrical-installation.org/enwiki/Elementary_switching_devices'],
-  seFuseType: ['Schneider Electric FAQ · ฟิวส์ aM / gG ใช้กับอะไร', 'https://www.se.com/uk/en/faqs/FA24940'],
-  seFuseCarrier: ['Schneider Electric · STI fuse carriers (isolation, ห้ามใช้เป็นสวิตช์)', 'https://sy-dep-epc-lpc.web.cern.ch/components/datasheets/epc-lpc%20(converters)/fuses-holder_STI_Schneider.pdf'],
-  seMpcb: ['Schneider Electric · What is a motor protection circuit breaker', 'https://www.se.com/nl/en/product-subcategory/38342932-motor-protection-circuitbreakers/'],
-  seGV2: ['Schneider Electric · TeSys GV2ME07 (thermal-magnetic, magnetic 13 × In)', 'https://www.se.com/mk/en/product/GV2ME07/motor-circuit-breaker-tesys-deca-3p-1-6-to-2-5a-thermal-magnetic-screw-clamp-terminals-button-control'],
-  abbRcd: ['ABB Technical Guide · Protection against earth faults with RCDs', 'https://library.e.abb.com/public/9f0e99de3bc740288bc41ab95667f72f/RCD%20Technical%20Guide%20EN.pdf'],
-  seRM17: ['Schneider Electric · Harmony RM17T phase control relays', 'https://www.productinfo.schneider-electric.com/nadigest/5c51d645347bdf0001f1f280/Master/17723_MAIN%20(bookmap)_0000064354.xml/$/_17723033_Heading2_3'],
-  rm17Sheet: ['Schneider Electric · RM17TG20 product data sheet', 'https://assets.cef.co.uk/downloads/pdg/schneider_rm17tg20_datasheet/schneider_rm17tg20_datasheet.pdf'],
-  aacThreePhase: ['All About Circuits · Three-phase power systems', 'https://www.allaboutcircuits.com/textbook/alternating-current/chpt-10/three-phase-power-systems/'],
-  omronPsu: ['OMRON Technical Guide · Power supplies (switch-mode)', 'https://www.ia.omron.com/support/guide/22/introduction.html'],
-  omronSurge: ['OMRON FAQ · Surge countermeasures for relay coils', 'https://components.omron.com/eu-en/faq/relays/FAQE10041'],
-  omronCoilSurge: ['OMRON FAQ · What is coil surge?', 'https://www.ia.omron.com/support/faq/answer/36/faq03676/'],
-  ascoSolenoid: ['Emerson ASCO · Solenoid valve technology', 'https://emerson.com/en-gb/automation/brands/asco/solenoid-valve-technology'],
-  parkerSolenoid: ['Parker · Solenoid valves 101', 'https://www.parker.com/us/en/divisions/fluid-control-division/resources/solenoid-valves-101.html'],
-  seImpulse: ['Schneider Electric · Modular impulse relays TL (catalogue)', 'https://www.farnell.com/datasheets/313043.pdf'],
-  seITL: ['Schneider Electric · Acti9 iTL impulse relay', 'https://www.se.com/th/en/product-range/7564-acti9-itl/'],
-  omronCounter: ['OMRON Technical Guide · Counters', 'https://www.ia.omron.com/support/guide/11/introduction.html'],
-  omronCounterPdf: ['OMRON · Technical Explanation for Counters (preset, reset)', 'https://www.ia.omron.com/data_pdf/guide/11/counter_tg_e_3_1.pdf'],
-  phoenixTB: ['Phoenix Contact · Terminal blocks', 'https://www.phoenixcontact.com/en-ie/products/terminal-blocks'],
-  digikeyTB: ['Digi-Key × Phoenix Contact · DIN rail terminal blocks (feed-through)', 'https://www.digikey.com/es/ptm/p/phoenix-contact/din-rail-terminal-blocks/tutorial?slide=10'],
-  fluke101: ['Fluke · Fluke 101 Digital Multimeter (spec, CAT III 600 V)', 'https://www.fluke.com/en-th/product/electrical-testing/digital-multimeters/fluke-101'],
-  fluke101Man: ['Fluke 101 Users Manual', 'https://www.manualslib.com/manual/2969971/Fluke-101.html'],
-  cuiBuzzer: ['CUI Devices · Buzzer basics: technologies, tones and drive circuits', 'https://www.mouser.com/catalog/additional/CUI_buzzer_basics_mouser.pdf'],
-  msuSingle: ['Michigan State University Tech Note 313 · Single-phase motor types', 'https://www.maec.msu.edu/application/files/1116/4555/7425/Tech_Note_313_Single_Phase_Motors.pdf'],
-  mmaSingle: ['Maine Maritime Academy · Single-phase motors review', 'https://weh.maritime.edu/EN-3111/images/SinglePhaseMotorReview.pdf'],
-  msuDC: ['Michigan State University Tech Note 318 · DC motors', 'https://www.maec.msu.edu/download_file/view/157/303'],
-  njitDC: ['NJIT lecture · DC motors (commutator, reversing)', 'https://web.njit.edu/~joelsd/electronicsnew/Classnotes/Lecture%2015.pdf'],
-  aacPower: ['All About Circuits · Calculating electric power (Joule’s law)', 'https://www.allaboutcircuits.com/education/textbook-redirect/calculating-electric-power'],
-  openstaxPower: ['OpenStax University Physics 2 · Electrical energy and power', 'https://openstax.org/books/university-physics-volume-2/pages/9-5-electrical-energy-and-power'],
-  abbLiftMag: ['ABB DCS800 · Supply for electric lifting magnets (mains/battery)', 'https://library.e.abb.com/public/8b7200abb602ce2cc1257dee005835eb/3ADW000430R0201%20DCS800%20Lift%20Magnet%20Supply%20e%20b.pdf'],
-  belimoTF: ['Belimo TF230 · Spring-return actuator, principle of operation', 'https://cdn.shopify.com/s/files/1/0229/3052/2190/files/TF_Actuators.pdf'],
-  omronPhoto: ['OMRON Technical Guide · Photoelectric sensors', 'https://www.ia.omron.com/support/guide/43/introduction.html'],
-  omronPhotoTerms: ['OMRON · Photoelectric sensor terms (Light-ON / Dark-ON)', 'https://www.ia.omron.com/support/guide/43/explanation_of_terms.html'],
-  omronProx: ['OMRON FAQ · Principle of E2E proximity sensors', 'https://www.ia.omron.com/support/faq/answer/41/faq00302/index.html'],
-  omronProxGuide: ['OMRON Technical Guide · Proximity sensors', 'https://www.ia.omron.com/support/guide/41/introduction.html'],
-  apgFloat: ['APG Sensors · Normally open vs normally closed float switch', 'https://apgsensors.com/open-vs-closed-float-switch-configuration-guide/'],
-  otbSump: ['Basic Motor Control (BCcampus) · Sump-pump circuit', 'https://opentextbc.ca/basicmotorcontrol/chapter/sump-pump-circuit/'],
-  otbFlow: ['BCcampus Plumbing · Describe switches (flow switch, pressure switch)', 'https://opentextbc.ca/plumbing3f/chapter/describe-switches/'],
-  jciFlow: ['Johnson Controls · F61 flow switch installation (paddle)', 'https://iportal2.schneider-electric.com/Contents/docs/F61%20Installation%20Instructions.pdf'],
-  danfossKP: ['Danfoss · Pressure switches and thermostats type KP (data sheet)', 'https://assets.danfoss.com/documents/162335/AI209986438809en-000602.pdf'],
-  danfossKP2: ['Danfoss · KP and KPI (cut-in, cut-out, differential, KP 44 dry-run)', 'https://assets.danfoss.com/documents/201057/AI000086439001en-001001.pdf'],
-  ietCU: ['IET · Consumer guidance: consumer units', 'https://electrical.theiet.org/courses-resources-career/free-resources/consumer-guidance/consumer-units/'],
-  eigResidential: ['Electrical Installation Guide · Residential distribution board components', 'https://www.electrical-installation.org/enwiki/Residential_electrical_installation_-_Distribution_boards_components'],
-  bcBallast: ['Basic Lighting for Electricians (BCcampus) · Pre-heat ballast', 'https://pressbooks.bccampus.ca/basiclightingforelectricianslevel2/?p=183'],
-  hyperFluor: ['HyperPhysics (Georgia State Univ.) · Fluorescent lighting', 'https://hyperphysics.gsu.edu/hbase/electric/lighting.html'],
-  lucyPhoto: ['Lucy Zodion · Introduction to photocells', 'https://www.lucyzodion.com/knowhow-introduction-to-photocells/'],
-  lutronDim: ['Lutron (IEEE Nashville 2022) · Dimming control, forward/reverse phase', 'https://ewh.ieee.org/r3/nashville/events/2022/Dimming%20Control%20March%208th%202022%20Nashville%20TN.pdf'],
-  doeDim: ['U.S. DOE GATEWAY · Dimming LEDs with phase-cut dimmers', 'https://www1.eere.energy.gov/buildings/publications/pdfs/ssl/2013_gateway_dimming.pdf'],
-  accuKwh: ['Accuenergy · What is kWh metering?', 'https://www.accuenergy.com/page/blog/kilowatt-hour-kwh-metering'],
-  warwickEm: ['Warwickshire Fire & Rescue · Emergency lighting (maintained / non-maintained)', 'https://www.warwickshire.gov.uk/fire-safety-home/emergency-lighting'],
-  abbTrafo: ['ABB · Single-phase control, safety and isolation transformers (IEC 61558-2-2)', 'https://library.e.abb.com/public/1bf3409aade003c5c1257a9f003800e3/2CSC446005B0202.pdf'],
-  murrTrafo: ['Murrelektronik · Control transformer (separate windings, EN 61558-2-2)', 'https://shop.murrelektronik.com/en/Control-Transformer/'],
-  eatonSTI: ['Eaton · STI control transformer 400/230 V', 'https://www.eaton.com/ca/en-gb/skuPage.046640.html'],
-  seVS: ['Schneider Electric · Harmony K cam voltmeter switch, 7 positions', 'https://eshop.se.com/sa/cam-voltmeter-switch-harmony-k-phases-phases-and-phases-neutral-fae-a-16-or-22mm-plastic-7-positions-45-fa-s-a-10a-30x30mm-marked-l3-l1-l2-l3-l1-l2-0-l1-n-l2-n-l3-n-k10f027mch.html'],
-  rayleighVS: ['Rayleigh Instruments · Voltmeter selector switch 7 positions', 'https://www.rayleigh.com/yh-5-3-voltmeter-selector-switch-with-7-positions.html'],
-  seCTopen: ['Schneider Electric FAQ · CT shorting blocks and open-circuit hazard', 'https://www.se.com/us/en/faqs/FA125574'],
-  seCTinst: ['Schneider Electric FAQ · CT installation and safe handling', 'https://www.se.com/in/en/faqs/FA219147/'],
-  littelCT: ['Littelfuse · Current transformers (CT) selection guide', 'https://littelfuse.com/products/protection-relays-and-controls/protection-relays/protection-relay-pages/ct-selection-guide.aspx'],
-  seIH: ['Schneider Electric · IH 24h time switch operating instructions', 'https://res.cloudinary.com/sonepar-fr/raw/upload/s--LuwxDLT5--/v1/documents/1887/D15365_561_01_en.pdf'],
-  hagerTimer: ['Hager · Analogue timers (24 h dial, 96 segments)', 'https://assets.hager.com/step-content/P/HA_70595506/Document/std.lang.all/Hager_Analogue%20Timers%20Flyer.pdf'],
-  wattPIR: ['Legrand Wattstopper · Passive infrared sensor technology', 'https://www.legrand.us/wattstopper/tech-bulletins/passive-infrared-sensor-technology'],
-  levitonPIR: ['Leviton · PRR11 PIR occupancy sensor (time delay)', 'https://leviton.com/products/PRR11-W'],
-  eigSPD: ['Electrical Installation Guide · The Surge Protection Device (SPD)', 'https://www.electrical-installation.org/enwiki/The_Surge_Protection_Device_(SPD)'],
-  seSPD: ['Schneider Electric FAQ · What is an SPD and how does it work?', 'https://www.se.com/be/en/faqs/FAQ000268561'],
-  abbSPD: ['ABB · Surge protective devices SPD T2', 'https://new.abb.com/low-voltage/products/surge-protective-devices/spd-t2'],
-  ietTT: ['IET Wiring Matters · TT earthing considerations', 'https://electrical.theiet.org/wiring-matters/years/2021/87-september-2021/tt-earthing-considerations/'],
-  ietRod: ['IET · Inspection and testing of earth electrodes', 'https://electrical.theiet.org/media/1160/inspection-and-testing-of-earth-electrodes.pdf'],
-  abbEstop: ['ABB Training Guide No. 2 · Emergency stops (ISO 13850, IEC 60947-5-5)', 'https://library.e.abb.com/public/e32f367d17642f29852575d20068205e/1SXU150186X0201.pdf'],
-  omronEstop: ['OMRON FAQ · Emergency stop vs general-purpose push button', 'https://www.ia.omron.com/support/faq/answer/60/faq02455/index.html'],
-  iaeiStarters: ['IAEI Magazine · Standard motor control circuits (wye-delta, open transition)', 'https://iaeimagazine.org/magazine/features/standard-motor-control-circuits/'],
-  eepStarDelta: ['Electrical Engineering Portal · Star-delta starting', 'https://electrical-engineering-portal.com/star-delta-starting-large-horsepower-motors'],
-  eepDahlander: ['Electrical Engineering Portal · Pole-changing (Dahlander) motor circuits', 'https://electrical-engineering-portal.com/?p=86099'],
-  sevaDahlander: ['SEVA-tec · How the Dahlander connection works (Δ / YY)', 'https://www.seva-tec.de/en/blogs/1-1-0-electric-motors-technology/1-1-11-how-does-the-dahlander-connection-work-in-a-pole-changing-motor'],
-  sewTwoSpeed: ['SEW-Eurodrive · Motor connection diagrams (two-speed, two-winding)', 'https://download.sew-eurodrive.com/download/pdf/9PD0048.pdf'],
-  ltWires: ['LibreTexts (Kuphaldt) · Wires and connections in schematics', 'https://workforce.libretexts.org/Bookshelves/Electronics_Technology/Electric_Circuits_V_-_References_(Kuphaldt)/09%3A_Circuit_Schematic_Symbols/9.01%3A_Wires_and_Connections'],
-  otbNumbering: ['Basic Motor Control (BCcampus) · Schematic to wiring diagram, wire numbering', 'https://opentextbc.ca/basicmotorcontrol/chapter/schematic-to-wiring/'],
+  seButtons: [
+    'Schneider Electric FAQ · สีปุ่มกดตาม IEC 60204-1:2021',
+    'https://www.se.com/uk/en/faqs/FA28043/',
+  ],
+  abbPilot: [
+    'ABB Training Manual · Pilot Devices 101',
+    'https://library.e.abb.com/public/3353c204b10b3c12852575d200666f58/1SXU150185X0201.pdf',
+  ],
+  siemensAux: [
+    'Siemens SIRIUS · เลขขั้วหน้าสัมผัสช่วย (sequence/function digit)',
+    'https://cdn.gescan.com/PIM_Docs/Docs/STEP_ASSETS_PDF/13005726.pdf',
+  ],
+  seContactor: [
+    'Schneider Electric · Contactor types, uses and working principle',
+    'https://eshop.se.com/in/blog/post/contactor-types-uses-and-working-principle.html',
+  ],
+  otbStarter: [
+    'Basic Motor Control (BCcampus) · Magnetic motor starters',
+    'https://opentextbc.ca/basicmotorcontrol/chapter/magnetic-motor-starters/',
+  ],
+  omronTimer: [
+    'OMRON Technical Guide · Timers',
+    'https://www.ia.omron.com/support/guide/19/introduction.html',
+  ],
+  omronTimerCls: [
+    'OMRON Technical Guide · Timer classifications',
+    'https://www.ia.omron.com/support/guide/19/classifications.html',
+  ],
+  rsTimer: [
+    'RS PRO datasheet · Multifunction time relay (ขั้ว 15-16-18, A1-A2)',
+    'https://docs.rs-online.com/285b/A700000013708286.pdf',
+  ],
+  seLRD: [
+    'Schneider Electric · TeSys LRD thermal overload relay, class 10A',
+    'https://www.se.com/il/en/product/LRD143/tesys-lrd-thermal-overload-relays-7-10-a-class-10a',
+  ],
+  seLRDset: [
+    'Schneider Electric FAQ · การตั้งค่าโอเวอร์โหลดรีเลย์',
+    'https://www.se.com/uk/en/faqs/FA22893/',
+  ],
+  abbMcb: [
+    'ABB · What you need to know about MCB trip curves',
+    'https://library.e.abb.com/public/b5acf03b2a1f42e3b08ed2fc27672c30/What%20you%20need%20to%20know%20about%20MCB%20trip%20curves.pdf',
+  ],
+  seMcb: [
+    'Schneider Electric FAQ · เส้นโค้งการตัด B, C, D',
+    'https://www.se.com/be/en/faqs/FA290880/',
+  ],
+  siuMotor: [
+    'Southern Illinois University · Induction motor (synchronous speed, slip)',
+    'https://engr.siu.edu/staff/spezia/Web332b/Lecture%20Notes/Lesson%2012a_et332b.pdf',
+  ],
+  isuMotor: [
+    'Iowa State University · Production of a rotating magnetic field',
+    'https://home.engineering.iastate.edu/jdm/OldClasses/ee303-Fall2017/EE.PSE.PE2.pdf',
+  ],
+  jcbMotor: [
+    'J.C. Bose UST · Rotating field and reversal (swap two supply terminals)',
+    'https://jcboseust.ac.in/assets/electrical/images/notes/bee_unit4_lecture1.pdf',
+  ],
+  bcSwitching: [
+    'Basic Lighting for Electricians (BCcampus) · Three and four-way switching',
+    'https://pressbooks.bccampus.ca/basiclightingforelectricianslevel2/chapter/three-and-four-way-switching/',
+  ],
+  bcSpdt: [
+    'Basic Lighting for Electricians (BCcampus) · SPDT (3-way) switch',
+    'https://pressbooks.bccampus.ca/basiclightingforelectricianslevel2/chapter/single-pole-double-throw-spdt-a-k-a-the-3-way-switch/',
+  ],
+  seColours: [
+    'Schneider Electric Thailand FAQ · สีสายไฟตาม มอก. 11-2553',
+    'https://www.se.com/th/en/faqs/FA283236',
+  ],
+  eigRcd: [
+    'Electrical Installation Guide · Additional protection: high-sensitivity RCDs',
+    'https://www.electrical-installation.org/enwiki/Additional_protection:_High_sensitivity_RCDs',
+  ],
+  omronLimit: [
+    'OMRON · Technical Explanation for Limit Switches',
+    'https://www.ia.omron.com/data_pdf/guide/30/limitswitch_apparatus_tg_e_3_2.pdf',
+  ],
+  omronD4B: [
+    'OMRON D4B-N datasheet · ขั้ว 11-12 / 13-14 ตาม EN 50013',
+    'https://www.fa.omron.co.jp/data_pdf/cat/d4b-_n_ds_e_10_12_csm1251.pdf',
+  ],
+  abbSelector: [
+    'ABB · Pilot device panorama (selector switches 2/3 position)',
+    'https://library.e.abb.com/public/49b95093b695d30b85257d820071b38a/1SXU151104B0201_PilotDevicePanorama_LetterFormat.pdf',
+  ],
+  siemensHOA: [
+    'Siemens · Start-stop (3-wire) vs selector (2-wire) control',
+    'https://cache.industry.siemens.com/dl/files/185/109783185/att_1049706/v1/E87010-A0468-T003-A3_A5E44589526A_AC.pdf',
+  ],
+  eigSwitching: [
+    'Electrical Installation Guide · Elementary switching devices (fuse gG/aM)',
+    'https://www.electrical-installation.org/enwiki/Elementary_switching_devices',
+  ],
+  seFuseType: [
+    'Schneider Electric FAQ · ฟิวส์ aM / gG ใช้กับอะไร',
+    'https://www.se.com/uk/en/faqs/FA24940',
+  ],
+  seFuseCarrier: [
+    'Schneider Electric · STI fuse carriers (isolation, ห้ามใช้เป็นสวิตช์)',
+    'https://sy-dep-epc-lpc.web.cern.ch/components/datasheets/epc-lpc%20(converters)/fuses-holder_STI_Schneider.pdf',
+  ],
+  seMpcb: [
+    'Schneider Electric · What is a motor protection circuit breaker',
+    'https://www.se.com/nl/en/product-subcategory/38342932-motor-protection-circuitbreakers/',
+  ],
+  seGV2: [
+    'Schneider Electric · TeSys GV2ME07 (thermal-magnetic, magnetic 13 × In)',
+    'https://www.se.com/mk/en/product/GV2ME07/motor-circuit-breaker-tesys-deca-3p-1-6-to-2-5a-thermal-magnetic-screw-clamp-terminals-button-control',
+  ],
+  abbRcd: [
+    'ABB Technical Guide · Protection against earth faults with RCDs',
+    'https://library.e.abb.com/public/9f0e99de3bc740288bc41ab95667f72f/RCD%20Technical%20Guide%20EN.pdf',
+  ],
+  seRM17: [
+    'Schneider Electric · Harmony RM17T phase control relays',
+    'https://www.productinfo.schneider-electric.com/nadigest/5c51d645347bdf0001f1f280/Master/17723_MAIN%20(bookmap)_0000064354.xml/$/_17723033_Heading2_3',
+  ],
+  rm17Sheet: [
+    'Schneider Electric · RM17TG20 product data sheet',
+    'https://assets.cef.co.uk/downloads/pdg/schneider_rm17tg20_datasheet/schneider_rm17tg20_datasheet.pdf',
+  ],
+  aacThreePhase: [
+    'All About Circuits · Three-phase power systems',
+    'https://www.allaboutcircuits.com/textbook/alternating-current/chpt-10/three-phase-power-systems/',
+  ],
+  omronPsu: [
+    'OMRON Technical Guide · Power supplies (switch-mode)',
+    'https://www.ia.omron.com/support/guide/22/introduction.html',
+  ],
+  omronSurge: [
+    'OMRON FAQ · Surge countermeasures for relay coils',
+    'https://components.omron.com/eu-en/faq/relays/FAQE10041',
+  ],
+  omronCoilSurge: [
+    'OMRON FAQ · What is coil surge?',
+    'https://www.ia.omron.com/support/faq/answer/36/faq03676/',
+  ],
+  ascoSolenoid: [
+    'Emerson ASCO · Solenoid valve technology',
+    'https://emerson.com/en-gb/automation/brands/asco/solenoid-valve-technology',
+  ],
+  parkerSolenoid: [
+    'Parker · Solenoid valves 101',
+    'https://www.parker.com/us/en/divisions/fluid-control-division/resources/solenoid-valves-101.html',
+  ],
+  seImpulse: [
+    'Schneider Electric · Modular impulse relays TL (catalogue)',
+    'https://www.farnell.com/datasheets/313043.pdf',
+  ],
+  seITL: [
+    'Schneider Electric · Acti9 iTL impulse relay',
+    'https://www.se.com/th/en/product-range/7564-acti9-itl/',
+  ],
+  omronCounter: [
+    'OMRON Technical Guide · Counters',
+    'https://www.ia.omron.com/support/guide/11/introduction.html',
+  ],
+  omronCounterPdf: [
+    'OMRON · Technical Explanation for Counters (preset, reset)',
+    'https://www.ia.omron.com/data_pdf/guide/11/counter_tg_e_3_1.pdf',
+  ],
+  phoenixTB: [
+    'Phoenix Contact · Terminal blocks',
+    'https://www.phoenixcontact.com/en-ie/products/terminal-blocks',
+  ],
+  digikeyTB: [
+    'Digi-Key × Phoenix Contact · DIN rail terminal blocks (feed-through)',
+    'https://www.digikey.com/es/ptm/p/phoenix-contact/din-rail-terminal-blocks/tutorial?slide=10',
+  ],
+  fluke101: [
+    'Fluke · Fluke 101 Digital Multimeter (spec, CAT III 600 V)',
+    'https://www.fluke.com/en-th/product/electrical-testing/digital-multimeters/fluke-101',
+  ],
+  fluke101Man: [
+    'Fluke 101 Users Manual',
+    'https://www.manualslib.com/manual/2969971/Fluke-101.html',
+  ],
+  cuiBuzzer: [
+    'CUI Devices · Buzzer basics: technologies, tones and drive circuits',
+    'https://www.mouser.com/catalog/additional/CUI_buzzer_basics_mouser.pdf',
+  ],
+  msuSingle: [
+    'Michigan State University Tech Note 313 · Single-phase motor types',
+    'https://www.maec.msu.edu/application/files/1116/4555/7425/Tech_Note_313_Single_Phase_Motors.pdf',
+  ],
+  mmaSingle: [
+    'Maine Maritime Academy · Single-phase motors review',
+    'https://weh.maritime.edu/EN-3111/images/SinglePhaseMotorReview.pdf',
+  ],
+  msuDC: [
+    'Michigan State University Tech Note 318 · DC motors',
+    'https://www.maec.msu.edu/download_file/view/157/303',
+  ],
+  njitDC: [
+    'NJIT lecture · DC motors (commutator, reversing)',
+    'https://web.njit.edu/~joelsd/electronicsnew/Classnotes/Lecture%2015.pdf',
+  ],
+  aacPower: [
+    'All About Circuits · Calculating electric power (Joule’s law)',
+    'https://www.allaboutcircuits.com/education/textbook-redirect/calculating-electric-power',
+  ],
+  openstaxPower: [
+    'OpenStax University Physics 2 · Electrical energy and power',
+    'https://openstax.org/books/university-physics-volume-2/pages/9-5-electrical-energy-and-power',
+  ],
+  abbLiftMag: [
+    'ABB DCS800 · Supply for electric lifting magnets (mains/battery)',
+    'https://library.e.abb.com/public/8b7200abb602ce2cc1257dee005835eb/3ADW000430R0201%20DCS800%20Lift%20Magnet%20Supply%20e%20b.pdf',
+  ],
+  belimoTF: [
+    'Belimo TF230 · Spring-return actuator, principle of operation',
+    'https://cdn.shopify.com/s/files/1/0229/3052/2190/files/TF_Actuators.pdf',
+  ],
+  omronPhoto: [
+    'OMRON Technical Guide · Photoelectric sensors',
+    'https://www.ia.omron.com/support/guide/43/introduction.html',
+  ],
+  omronPhotoTerms: [
+    'OMRON · Photoelectric sensor terms (Light-ON / Dark-ON)',
+    'https://www.ia.omron.com/support/guide/43/explanation_of_terms.html',
+  ],
+  omronProx: [
+    'OMRON FAQ · Principle of E2E proximity sensors',
+    'https://www.ia.omron.com/support/faq/answer/41/faq00302/index.html',
+  ],
+  omronProxGuide: [
+    'OMRON Technical Guide · Proximity sensors',
+    'https://www.ia.omron.com/support/guide/41/introduction.html',
+  ],
+  apgFloat: [
+    'APG Sensors · Normally open vs normally closed float switch',
+    'https://apgsensors.com/open-vs-closed-float-switch-configuration-guide/',
+  ],
+  otbSump: [
+    'Basic Motor Control (BCcampus) · Sump-pump circuit',
+    'https://opentextbc.ca/basicmotorcontrol/chapter/sump-pump-circuit/',
+  ],
+  otbFlow: [
+    'BCcampus Plumbing · Describe switches (flow switch, pressure switch)',
+    'https://opentextbc.ca/plumbing3f/chapter/describe-switches/',
+  ],
+  jciFlow: [
+    'Johnson Controls · F61 flow switch installation (paddle)',
+    'https://iportal2.schneider-electric.com/Contents/docs/F61%20Installation%20Instructions.pdf',
+  ],
+  danfossKP: [
+    'Danfoss · Pressure switches and thermostats type KP (data sheet)',
+    'https://assets.danfoss.com/documents/162335/AI209986438809en-000602.pdf',
+  ],
+  danfossKP2: [
+    'Danfoss · KP and KPI (cut-in, cut-out, differential, KP 44 dry-run)',
+    'https://assets.danfoss.com/documents/201057/AI000086439001en-001001.pdf',
+  ],
+  ietCU: [
+    'IET · Consumer guidance: consumer units',
+    'https://electrical.theiet.org/courses-resources-career/free-resources/consumer-guidance/consumer-units/',
+  ],
+  eigResidential: [
+    'Electrical Installation Guide · Residential distribution board components',
+    'https://www.electrical-installation.org/enwiki/Residential_electrical_installation_-_Distribution_boards_components',
+  ],
+  bcBallast: [
+    'Basic Lighting for Electricians (BCcampus) · Pre-heat ballast',
+    'https://pressbooks.bccampus.ca/basiclightingforelectricianslevel2/?p=183',
+  ],
+  hyperFluor: [
+    'HyperPhysics (Georgia State Univ.) · Fluorescent lighting',
+    'https://hyperphysics.gsu.edu/hbase/electric/lighting.html',
+  ],
+  lucyPhoto: [
+    'Lucy Zodion · Introduction to photocells',
+    'https://www.lucyzodion.com/knowhow-introduction-to-photocells/',
+  ],
+  lutronDim: [
+    'Lutron (IEEE Nashville 2022) · Dimming control, forward/reverse phase',
+    'https://ewh.ieee.org/r3/nashville/events/2022/Dimming%20Control%20March%208th%202022%20Nashville%20TN.pdf',
+  ],
+  doeDim: [
+    'U.S. DOE GATEWAY · Dimming LEDs with phase-cut dimmers',
+    'https://www1.eere.energy.gov/buildings/publications/pdfs/ssl/2013_gateway_dimming.pdf',
+  ],
+  accuKwh: [
+    'Accuenergy · What is kWh metering?',
+    'https://www.accuenergy.com/page/blog/kilowatt-hour-kwh-metering',
+  ],
+  warwickEm: [
+    'Warwickshire Fire & Rescue · Emergency lighting (maintained / non-maintained)',
+    'https://www.warwickshire.gov.uk/fire-safety-home/emergency-lighting',
+  ],
+  abbTrafo: [
+    'ABB · Single-phase control, safety and isolation transformers (IEC 61558-2-2)',
+    'https://library.e.abb.com/public/1bf3409aade003c5c1257a9f003800e3/2CSC446005B0202.pdf',
+  ],
+  murrTrafo: [
+    'Murrelektronik · Control transformer (separate windings, EN 61558-2-2)',
+    'https://shop.murrelektronik.com/en/Control-Transformer/',
+  ],
+  eatonSTI: [
+    'Eaton · STI control transformer 400/230 V',
+    'https://www.eaton.com/ca/en-gb/skuPage.046640.html',
+  ],
+  seVS: [
+    'Schneider Electric · Harmony K cam voltmeter switch, 7 positions',
+    'https://eshop.se.com/sa/cam-voltmeter-switch-harmony-k-phases-phases-and-phases-neutral-fae-a-16-or-22mm-plastic-7-positions-45-fa-s-a-10a-30x30mm-marked-l3-l1-l2-l3-l1-l2-0-l1-n-l2-n-l3-n-k10f027mch.html',
+  ],
+  rayleighVS: [
+    'Rayleigh Instruments · Voltmeter selector switch 7 positions',
+    'https://www.rayleigh.com/yh-5-3-voltmeter-selector-switch-with-7-positions.html',
+  ],
+  seCTopen: [
+    'Schneider Electric FAQ · CT shorting blocks and open-circuit hazard',
+    'https://www.se.com/us/en/faqs/FA125574',
+  ],
+  seCTinst: [
+    'Schneider Electric FAQ · CT installation and safe handling',
+    'https://www.se.com/in/en/faqs/FA219147/',
+  ],
+  littelCT: [
+    'Littelfuse · Current transformers (CT) selection guide',
+    'https://littelfuse.com/products/protection-relays-and-controls/protection-relays/protection-relay-pages/ct-selection-guide.aspx',
+  ],
+  seIH: [
+    'Schneider Electric · IH 24h time switch operating instructions',
+    'https://res.cloudinary.com/sonepar-fr/raw/upload/s--LuwxDLT5--/v1/documents/1887/D15365_561_01_en.pdf',
+  ],
+  hagerTimer: [
+    'Hager · Analogue timers (24 h dial, 96 segments)',
+    'https://assets.hager.com/step-content/P/HA_70595506/Document/std.lang.all/Hager_Analogue%20Timers%20Flyer.pdf',
+  ],
+  wattPIR: [
+    'Legrand Wattstopper · Passive infrared sensor technology',
+    'https://www.legrand.us/wattstopper/tech-bulletins/passive-infrared-sensor-technology',
+  ],
+  levitonPIR: [
+    'Leviton · PRR11 PIR occupancy sensor (time delay)',
+    'https://leviton.com/products/PRR11-W',
+  ],
+  eigSPD: [
+    'Electrical Installation Guide · The Surge Protection Device (SPD)',
+    'https://www.electrical-installation.org/enwiki/The_Surge_Protection_Device_(SPD)',
+  ],
+  seSPD: [
+    'Schneider Electric FAQ · What is an SPD and how does it work?',
+    'https://www.se.com/be/en/faqs/FAQ000268561',
+  ],
+  abbSPD: [
+    'ABB · Surge protective devices SPD T2',
+    'https://new.abb.com/low-voltage/products/surge-protective-devices/spd-t2',
+  ],
+  ietTT: [
+    'IET Wiring Matters · TT earthing considerations',
+    'https://electrical.theiet.org/wiring-matters/years/2021/87-september-2021/tt-earthing-considerations/',
+  ],
+  ietRod: [
+    'IET · Inspection and testing of earth electrodes',
+    'https://electrical.theiet.org/media/1160/inspection-and-testing-of-earth-electrodes.pdf',
+  ],
+  abbEstop: [
+    'ABB Training Guide No. 2 · Emergency stops (ISO 13850, IEC 60947-5-5)',
+    'https://library.e.abb.com/public/e32f367d17642f29852575d20068205e/1SXU150186X0201.pdf',
+  ],
+  omronEstop: [
+    'OMRON FAQ · Emergency stop vs general-purpose push button',
+    'https://www.ia.omron.com/support/faq/answer/60/faq02455/index.html',
+  ],
+  iaeiStarters: [
+    'IAEI Magazine · Standard motor control circuits (wye-delta, open transition)',
+    'https://iaeimagazine.org/magazine/features/standard-motor-control-circuits/',
+  ],
+  eepStarDelta: [
+    'Electrical Engineering Portal · Star-delta starting',
+    'https://electrical-engineering-portal.com/star-delta-starting-large-horsepower-motors',
+  ],
+  eepDahlander: [
+    'Electrical Engineering Portal · Pole-changing (Dahlander) motor circuits',
+    'https://electrical-engineering-portal.com/?p=86099',
+  ],
+  sevaDahlander: [
+    'SEVA-tec · How the Dahlander connection works (Δ / YY)',
+    'https://www.seva-tec.de/en/blogs/1-1-0-electric-motors-technology/1-1-11-how-does-the-dahlander-connection-work-in-a-pole-changing-motor',
+  ],
+  sewTwoSpeed: [
+    'SEW-Eurodrive · Motor connection diagrams (two-speed, two-winding)',
+    'https://download.sew-eurodrive.com/download/pdf/9PD0048.pdf',
+  ],
+  ltWires: [
+    'LibreTexts (Kuphaldt) · Wires and connections in schematics',
+    'https://workforce.libretexts.org/Bookshelves/Electronics_Technology/Electric_Circuits_V_-_References_(Kuphaldt)/09%3A_Circuit_Schematic_Symbols/9.01%3A_Wires_and_Connections',
+  ],
+  otbNumbering: [
+    'Basic Motor Control (BCcampus) · Schematic to wiring diagram, wire numbering',
+    'https://opentextbc.ca/basicmotorcontrol/chapter/schematic-to-wiring/',
+  ],
 };
 
 const guides = {
@@ -116,8 +413,14 @@ const guides = {
       'ปล่อยมือ สปริงดันหน้าสัมผัสกลับสถานะปกติทันที',
     ],
     ordered: true,
-    terminals: 'เลขขั้วมี 2 หลัก หลักหน่วยบอกชนิด: 1–2 = NC, 3–4 = NO หลักสิบเป็นลำดับชุด เช่น NO ชุดแรก 13–14 และ NC ชุดที่สอง 21–22',
-    extra: [['สีปุ่ม (IEC 60204-1:2021)', 'START/ON ควรเป็นสีขาว (ใช้เทา ดำ หรือเขียวได้ ห้ามใช้แดง) · STOP/OFF ควรเป็นสีดำ (ใช้เทาหรือขาวได้ ห้ามใช้เขียว ใช้แดงได้แต่ไม่ควรติดใกล้ปุ่มหยุดฉุกเฉิน) · E-Stop ต้องเป็นปุ่มแดงบนพื้นเหลือง หลายตู้ในงานสอนยังใช้ START เขียว STOP แดงตามแบบเก่า']],
+    terminals:
+      'เลขขั้วมี 2 หลัก หลักหน่วยบอกชนิด: 1–2 = NC, 3–4 = NO หลักสิบเป็นลำดับชุด เช่น NO ชุดแรก 13–14 และ NC ชุดที่สอง 21–22',
+    extra: [
+      [
+        'สีปุ่ม (IEC 60204-1:2021)',
+        'START/ON ควรเป็นสีขาว (ใช้เทา ดำ หรือเขียวได้ ห้ามใช้แดง) · STOP/OFF ควรเป็นสีดำ (ใช้เทาหรือขาวได้ ห้ามใช้เขียว ใช้แดงได้แต่ไม่ควรติดใกล้ปุ่มหยุดฉุกเฉิน) · E-Stop ต้องเป็นปุ่มแดงบนพื้นเหลือง หลายตู้ในงานสอนยังใช้ START เขียว STOP แดงตามแบบเก่า',
+      ],
+    ],
     mistakes: ['ใช้ปุ่ม NO เป็นปุ่ม STOP ทำให้กดหยุดแล้วไม่มีผล', 'ต่อปุ่ม STOP ขนานแทนต่ออนุกรม'],
     tryIt: 'เปิดวงจร Start/Stop กด S1 ค้างไว้แล้วปล่อย สังเกตว่าหลอดยังติดอยู่เพราะอะไร',
     sources: [S.seButtons, S.abbPilot, S.siemensAux],
@@ -157,8 +460,12 @@ const guides = {
       'TP (Pulse / one-shot): สั่งแล้วหน้าสัมผัสเปลี่ยนทันทีและค้างไว้เท่ากับเวลาที่ตั้ง จากนั้นกลับเอง',
       'ถ้าตัดไฟก่อนครบเวลา TON จะเริ่มนับใหม่จากศูนย์ในครั้งถัดไป',
     ],
-    terminals: 'ไฟเลี้ยง A1–A2 · รีเลย์ตั้งเวลาแบบติดรางมักมีหน้าสัมผัสเปลี่ยนทาง 15 (COM) – 16 (NC) – 18 (NO) ส่วนสัญลักษณ์หน้าสัมผัสตั้งเวลาในโปรแกรมใช้ 55–56 (NC) และ 67–68 (NO) · เวลาหน่วงตั้งที่คอยล์ตัวเดียว หน้าสัมผัสที่ชื่อเดียวกันทุกชุดเปลี่ยนตามคอยล์',
-    mistakes: ['สับสนระหว่าง TON กับ TOFF จึงเลือกผิดชนิดในวงจรสตาร์-เดลต้า', 'ลืมว่าตัวตั้งเวลาต้องมีไฟเลี้ยงคอยล์ตลอดช่วงนับเวลา (TON)'],
+    terminals:
+      'ไฟเลี้ยง A1–A2 · รีเลย์ตั้งเวลาแบบติดรางมักมีหน้าสัมผัสเปลี่ยนทาง 15 (COM) – 16 (NC) – 18 (NO) ส่วนสัญลักษณ์หน้าสัมผัสตั้งเวลาในโปรแกรมใช้ 55–56 (NC) และ 67–68 (NO) · เวลาหน่วงตั้งที่คอยล์ตัวเดียว หน้าสัมผัสที่ชื่อเดียวกันทุกชุดเปลี่ยนตามคอยล์',
+    mistakes: [
+      'สับสนระหว่าง TON กับ TOFF จึงเลือกผิดชนิดในวงจรสตาร์-เดลต้า',
+      'ลืมว่าตัวตั้งเวลาต้องมีไฟเลี้ยงคอยล์ตลอดช่วงนับเวลา (TON)',
+    ],
     tryIt: 'เปิดวงจรสตาร์-เดลต้า ดูเวลาในแถบล่าง แล้วจับเวลาตั้งแต่ KM1 ดึงจนถึงตอนสลับจาก KM2 เป็น KM3',
     sources: [S.omronTimer, S.omronTimerCls, S.rsTimer],
   },
@@ -172,10 +479,20 @@ const guides = {
       'รอให้เย็นแล้วกดรีเซ็ต (แบบมือหรือแบบอัตโนมัติตามที่ตั้งไว้)',
     ],
     ordered: true,
-    terminals: '1/L1, 3/L2, 5/L3 เข้า และ 2/T1, 4/T2, 6/T3 ออกไปมอเตอร์ · 95–96 หน้าสัมผัส NC ต่ออนุกรมในวงจรควบคุม · 97–98 หน้าสัมผัส NO ใช้ต่อหลอดเตือน',
-    extra: [['การตั้งค่า', 'ตั้งกระแส (Ir) เท่ากับกระแสพิกัดบนป้ายมอเตอร์ (FLC) · คลาสการทริปตาม IEC 60947-4-1 เช่น Class 10A ตัดภายใน 2–10 วินาทีเมื่อกระแสเป็น 7.2 เท่าของค่าที่ตั้ง']],
-    mistakes: ['ต่อ 97–98 (NO) แทน 95–96 (NC) ในวงจรควบคุม ทำให้มอเตอร์สตาร์ทไม่ได้', 'ตั้งกระแสสูงกว่าพิกัดมอเตอร์ จนป้องกันไม่ได้'],
-    tryIt: 'เปิดวงจร Start / Stop เริ่มจำลองแล้วกด S1 จากนั้นแตะ F2 ในวงจรกำลังเพื่อจำลองการทริป สังเกตว่า 95–96 เปิด คอนแทคเตอร์ปลด และมอเตอร์หยุด',
+    terminals:
+      '1/L1, 3/L2, 5/L3 เข้า และ 2/T1, 4/T2, 6/T3 ออกไปมอเตอร์ · 95–96 หน้าสัมผัส NC ต่ออนุกรมในวงจรควบคุม · 97–98 หน้าสัมผัส NO ใช้ต่อหลอดเตือน',
+    extra: [
+      [
+        'การตั้งค่า',
+        'ตั้งกระแส (Ir) เท่ากับกระแสพิกัดบนป้ายมอเตอร์ (FLC) · คลาสการทริปตาม IEC 60947-4-1 เช่น Class 10A ตัดภายใน 2–10 วินาทีเมื่อกระแสเป็น 7.2 เท่าของค่าที่ตั้ง',
+      ],
+    ],
+    mistakes: [
+      'ต่อ 97–98 (NO) แทน 95–96 (NC) ในวงจรควบคุม ทำให้มอเตอร์สตาร์ทไม่ได้',
+      'ตั้งกระแสสูงกว่าพิกัดมอเตอร์ จนป้องกันไม่ได้',
+    ],
+    tryIt:
+      'เปิดวงจร Start / Stop เริ่มจำลองแล้วกด S1 จากนั้นแตะ F2 ในวงจรกำลังเพื่อจำลองการทริป สังเกตว่า 95–96 เปิด คอนแทคเตอร์ปลด และมอเตอร์หยุด',
     sources: [S.seLRD, S.seLRDset, S.otbStarter],
   },
   mcb: {
@@ -191,7 +508,10 @@ const guides = {
       ['C', '5–10 × In', 'โหลดทั่วไป มอเตอร์เล็ก แอร์'],
       ['D', '10–20 × In', 'โหลดกระแสกระชากสูง เช่น หม้อแปลง'],
     ],
-    mistakes: ['เลือกขนาดเบรกเกอร์ตามโหลด โดยไม่ดูขนาดสาย เบรกเกอร์ต้องไม่เกินกระแสที่สายทนได้', 'เข้าใจว่าเบรกเกอร์กันไฟดูด ต้องใช้ RCD/RCBO เพิ่ม'],
+    mistakes: [
+      'เลือกขนาดเบรกเกอร์ตามโหลด โดยไม่ดูขนาดสาย เบรกเกอร์ต้องไม่เกินกระแสที่สายทนได้',
+      'เข้าใจว่าเบรกเกอร์กันไฟดูด ต้องใช้ RCD/RCBO เพิ่ม',
+    ],
     tryIt: 'ในวงจรตู้ไฟบ้าน สับ Q1 ลงระหว่างจำลอง แล้วดูว่าไฟดับแค่วงจรไหน เต้ารับยังมีไฟไหม',
     sources: [S.abbMcb, S.seMcb],
   },
@@ -226,8 +546,12 @@ const guides = {
     ],
     ordered: true,
     formula: 'ns = 120 × f ÷ P · ns ความเร็วสนามหมุน (rpm), f ความถี่ (Hz), P จำนวนขั้ว',
-    terminals: 'ต้นขดลวด U1, V1, W1 ปลายขดลวด U2, V2, W2 ต่อแบบสตาร์ (รวมปลาย) หรือเดลต้า (ต่อเป็นวง) ตามแรงดันบนป้าย · PE ต่อโครงมอเตอร์',
-    mistakes: ['ในวงจรกลับทางหมุน สลับทั้ง 3 เฟส ทำให้ทิศการหมุนเหมือนเดิม', 'ไม่มีอินเตอร์ล็อก KM1 กับ KM2 ถ้าต่อพร้อมกันจะเกิดลัดวงจรระหว่างเฟส'],
+    terminals:
+      'ต้นขดลวด U1, V1, W1 ปลายขดลวด U2, V2, W2 ต่อแบบสตาร์ (รวมปลาย) หรือเดลต้า (ต่อเป็นวง) ตามแรงดันบนป้าย · PE ต่อโครงมอเตอร์',
+    mistakes: [
+      'ในวงจรกลับทางหมุน สลับทั้ง 3 เฟส ทำให้ทิศการหมุนเหมือนเดิม',
+      'ไม่มีอินเตอร์ล็อก KM1 กับ KM2 ถ้าต่อพร้อมกันจะเกิดลัดวงจรระหว่างเฟส',
+    ],
     tryIt: 'เปิดวงจร Forward / Reverse ดูว่าสายเฟสคู่ไหนสลับกันที่ KM2 และลองกด S1 กับ S2 พร้อมกัน',
     sources: [S.siuMotor, S.isuMotor, S.jcbMotor],
   },
@@ -238,11 +562,20 @@ const guides = {
       ['ชนิด', 'ขั้ว', 'ควบคุมจาก', 'กลไก'],
       ['ทางเดียว', '2 (L, L′)', '1 จุด', 'ต่อหรือตัดสาย L'],
       ['สองทาง', '3 (COM, 1, 2)', '2 จุด', 'ใบสวิตช์ต่อ COM กับขั้ว 1 หรือ 2 สลับกัน'],
-      ['สวิตช์กลาง', '4', '3 จุดขึ้นไป (คั่นกลางระหว่างสวิตช์สองทาง)', 'สลับสายเดินคู่ (traveler) ระหว่างต่อตรงกับต่อไขว้'],
+      [
+        'สวิตช์กลาง',
+        '4',
+        '3 จุดขึ้นไป (คั่นกลางระหว่างสวิตช์สองทาง)',
+        'สลับสายเดินคู่ (traveler) ระหว่างต่อตรงกับต่อไขว้',
+      ],
     ],
     note: 'วงจรสองทาง: สาย L เข้า COM ของสวิตช์ตัวแรก สายเดินคู่ 2 เส้นเชื่อมขั้ว 1 และ 2 ของทั้งสองตัว COM ของตัวที่สองไปหลอดไฟ หลอดติดเมื่อสวิตช์ทั้งสองตัว "ตรงกัน" สวิตช์สองทางและสวิตช์กลางใช้ตัดไฟเพื่อซ่อมบำรุงไม่ได้',
-    mistakes: ['ตัดสาย N แทนสาย L ไฟดับก็จริงแต่ขั้วหลอดยังมีไฟ อันตรายตอนเปลี่ยนหลอด', 'ต่อสายเดินคู่เข้า COM ทำให้ไฟติดได้จากสวิตช์ตัวเดียว'],
-    tryIt: 'เปิดวงจร Two-way lighting ในโหมด 3D สลับ S1 และ S2 ทีละตัว แล้วใช้ "ตามสาย" ไล่ดูว่าไฟเดินผ่านสายเดินคู่เส้นไหน',
+    mistakes: [
+      'ตัดสาย N แทนสาย L ไฟดับก็จริงแต่ขั้วหลอดยังมีไฟ อันตรายตอนเปลี่ยนหลอด',
+      'ต่อสายเดินคู่เข้า COM ทำให้ไฟติดได้จากสวิตช์ตัวเดียว',
+    ],
+    tryIt:
+      'เปิดวงจร Two-way lighting ในโหมด 3D สลับ S1 และ S2 ทีละตัว แล้วใช้ "ตามสาย" ไล่ดูว่าไฟเดินผ่านสายเดินคู่เส้นไหน',
     sources: [S.bcSwitching, S.bcSpdt],
   },
   socket: {
@@ -275,7 +608,10 @@ const guides = {
       'สวิตช์เปลี่ยนทาง (CON / changeover) มีขั้วร่วม 1 ขั้วต่อไปทางใดทางหนึ่งจาก 2 ทาง ส่วนครอสโอเวอร์สลับการต่อตรงกับต่อไขว้',
     ],
     note: 'ปุ่ม START–STOP เป็นการควบคุมแบบ 3 สายที่ต้องมีหน้าสัมผัสค้าง ส่วนสวิตช์เลือกเป็นการควบคุมแบบ 2 สาย เมื่อไฟดับแล้วกลับมา โหลดจะทำงานต่อเองถ้าสวิตช์ยังค้างที่ ON',
-    mistakes: ['ใช้สวิตช์ค้างสั่งมอเตอร์โดยไม่คิดเรื่องไฟกลับมาแล้วเครื่องเดินเอง', 'อ่านตารางหน้าสัมผัสผิด ว่าตำแหน่งไหนต่อชุดไหน'],
+    mistakes: [
+      'ใช้สวิตช์ค้างสั่งมอเตอร์โดยไม่คิดเรื่องไฟกลับมาแล้วเครื่องเดินเอง',
+      'อ่านตารางหน้าสัมผัสผิด ว่าตำแหน่งไหนต่อชุดไหน',
+    ],
     sources: [S.abbSelector, S.siemensHOA],
   },
   limit: {
@@ -288,9 +624,18 @@ const guides = {
     ],
     ordered: true,
     terminals: 'ตาม EN 50013 หน้าสัมผัส NC ใช้ 11–12 และ NO ใช้ 13–14',
-    extra: [['งานความปลอดภัย', 'ใช้หน้าสัมผัส NC แบบเปิดตัดโดยตรง (direct opening) ซึ่งกลไกบังคับให้หน้าสัมผัสแยกแม้หน้าสัมผัสจะเชื่อมติด']],
-    mistakes: ['ให้ก้านถูกกดค้างตลอดเวลาหรือกดเกินระยะ (overtravel) ทำให้สวิตช์เสียเร็ว', 'ใช้หน้าสัมผัส NO หยุดเครื่องที่ปลายทาง ถ้าสายขาดเครื่องจะไม่หยุด'],
-    tryIt: 'เปิดตัวอย่าง P3 Chain Hoist Control กดปุ่ม UP ค้างไว้จนรอกถึงบนสุด แล้วดูว่าหน้าสัมผัส TOP ในตัวรอกปิดและไฟทาวเวอร์สีเขียวติด',
+    extra: [
+      [
+        'งานความปลอดภัย',
+        'ใช้หน้าสัมผัส NC แบบเปิดตัดโดยตรง (direct opening) ซึ่งกลไกบังคับให้หน้าสัมผัสแยกแม้หน้าสัมผัสจะเชื่อมติด',
+      ],
+    ],
+    mistakes: [
+      'ให้ก้านถูกกดค้างตลอดเวลาหรือกดเกินระยะ (overtravel) ทำให้สวิตช์เสียเร็ว',
+      'ใช้หน้าสัมผัส NO หยุดเครื่องที่ปลายทาง ถ้าสายขาดเครื่องจะไม่หยุด',
+    ],
+    tryIt:
+      'เปิดตัวอย่าง P3 Chain Hoist Control กดปุ่ม UP ค้างไว้จนรอกถึงบนสุด แล้วดูว่าหน้าสัมผัส TOP ในตัวรอกปิดและไฟทาวเวอร์สีเขียวติด',
     sources: [S.omronLimit, S.omronD4B],
   },
   fuse: {
@@ -305,7 +650,10 @@ const guides = {
       ['gG', 'งานทั่วไป ป้องกันทั้งกระแสเกินและลัดวงจร'],
       ['aM', 'วงจรมอเตอร์ ป้องกันลัดวงจรเป็นหลัก ใช้คู่กับโอเวอร์โหลดรีเลย์'],
     ],
-    mistakes: ['เปลี่ยนฟิวส์เป็นพิกัดใหญ่ขึ้นเพราะขาดบ่อย โดยไม่หาสาเหตุ', 'ใช้ฟิวส์ aM ป้องกันวงจรทั่วไปที่ต้องการป้องกันกระแสเกินด้วย'],
+    mistakes: [
+      'เปลี่ยนฟิวส์เป็นพิกัดใหญ่ขึ้นเพราะขาดบ่อย โดยไม่หาสาเหตุ',
+      'ใช้ฟิวส์ aM ป้องกันวงจรทั่วไปที่ต้องการป้องกันกระแสเกินด้วย',
+    ],
     sources: [S.eigSwitching, S.seFuseType],
   },
   isolator: {
@@ -329,7 +677,10 @@ const guides = {
       'ใช้คู่กับคอนแทคเตอร์เมื่อต้องการสั่งเปิด–ปิดจากระยะไกลหรือแบบอัตโนมัติ',
     ],
     terminals: 'เข้า 1/L1, 3/L2, 5/L3 ออก 2/T1, 4/T2, 6/T3 แบบเดียวกับคอนแทคเตอร์',
-    mistakes: ['ตั้งค่าความร้อนตามพิกัดเบรกเกอร์แทนพิกัดมอเตอร์', 'ใช้รุ่นแม่เหล็กอย่างเดียวโดยไม่มีโอเวอร์โหลดรีเลย์ร่วม'],
+    mistakes: [
+      'ตั้งค่าความร้อนตามพิกัดเบรกเกอร์แทนพิกัดมอเตอร์',
+      'ใช้รุ่นแม่เหล็กอย่างเดียวโดยไม่มีโอเวอร์โหลดรีเลย์ร่วม',
+    ],
     sources: [S.seMpcb, S.seGV2],
   },
   rcd: {
@@ -342,8 +693,16 @@ const guides = {
       'ปุ่ม T จำลองกระแสรั่วเพื่อทดสอบการทำงาน',
     ],
     ordered: true,
-    extra: [['ความไว', 'IΔn ≤ 30 mA ใช้ป้องกันเพิ่มเติมสำหรับคน เช่น วงจรเต้ารับทั่วไป ส่วนรุ่น 100–300 mA ใช้ป้องกันไฟไหม้']],
-    mistakes: ['ต่อ N ของวงจรอื่นมาใช้ร่วม ทำให้ RCD ทริปเองตลอด', 'คิดว่า RCD ป้องกันได้เมื่อคนแตะ L กับ N พร้อมกัน ซึ่งกระแสไม่รั่วลงดินจึงไม่ตัด'],
+    extra: [
+      [
+        'ความไว',
+        'IΔn ≤ 30 mA ใช้ป้องกันเพิ่มเติมสำหรับคน เช่น วงจรเต้ารับทั่วไป ส่วนรุ่น 100–300 mA ใช้ป้องกันไฟไหม้',
+      ],
+    ],
+    mistakes: [
+      'ต่อ N ของวงจรอื่นมาใช้ร่วม ทำให้ RCD ทริปเองตลอด',
+      'คิดว่า RCD ป้องกันได้เมื่อคนแตะ L กับ N พร้อมกัน ซึ่งกระแสไม่รั่วลงดินจึงไม่ตัด',
+    ],
     sources: [S.eigRcd, S.abbRcd],
   },
   phaseRelay: {
@@ -370,7 +729,11 @@ const guides = {
     ],
     ordered: true,
     terminals: 'A1–A2 · ใช้ชื่อ (แท็ก) ให้ตรงกับหน้าสัมผัสของตัวเอง เช่น คอยล์ KM1 คุมหน้าสัมผัส KM1 ทุกชุด',
-    mistakes: ['ตั้งชื่อคอยล์กับหน้าสัมผัสไม่ตรงกัน หน้าสัมผัสจึงไม่ทำงาน', 'จ่ายไฟคอยล์ผิดแรงดันหรือผิดชนิด AC/DC', 'ต่อคอยล์สองตัวอนุกรมกันทำให้แต่ละตัวได้แรงดันไม่พอ'],
+    mistakes: [
+      'ตั้งชื่อคอยล์กับหน้าสัมผัสไม่ตรงกัน หน้าสัมผัสจึงไม่ทำงาน',
+      'จ่ายไฟคอยล์ผิดแรงดันหรือผิดชนิด AC/DC',
+      'ต่อคอยล์สองตัวอนุกรมกันทำให้แต่ละตัวได้แรงดันไม่พอ',
+    ],
     tryIt: 'เลือกคอยล์ KM1 ในวงจร Start/Stop แล้วดูว่าในวงจรมีหน้าสัมผัสชื่อ KM1 กี่ชุด',
     sources: [S.seContactor, S.otbStarter],
   },
@@ -382,7 +745,8 @@ const guides = {
       'NC (21–22) ปกติปิด เปิดเมื่อคอยล์ได้ไฟ ใช้ทำอินเตอร์ล็อกหรือแสดงสถานะหยุด',
       'แบบเปลี่ยนทาง (CON) มีขาร่วม 1 ขา สลับต่อระหว่าง NC กับ NO',
     ],
-    terminals: 'หลักหน่วยบอกชนิด 1–2 = NC, 3–4 = NO หลักสิบบอกลำดับชุด เช่น 13–14, 21–22, 33–34, 41–42 · แท็กต้องตรงกับคอยล์',
+    terminals:
+      'หลักหน่วยบอกชนิด 1–2 = NC, 3–4 = NO หลักสิบบอกลำดับชุด เช่น 13–14, 21–22, 33–34, 41–42 · แท็กต้องตรงกับคอยล์',
     mistakes: ['ใช้หน้าสัมผัสช่วยตัดกระแสมอเตอร์ ซึ่งเกินพิกัด', 'ใช้ NO แทน NC ในวงจรอินเตอร์ล็อก ทำให้กันไม่ได้'],
     tryIt: 'ในวงจร Forward / Reverse ดูว่าหน้าสัมผัส NC ของ KM1 อยู่ในสาขาของ KM2',
     sources: [S.siemensAux, S.otbStarter],
@@ -395,7 +759,8 @@ const guides = {
       'หน่วงปิด (Off-delay): คอยล์ได้ไฟ หน้าสัมผัสเปลี่ยนทันที ตัดไฟคอยล์แล้วรอครบเวลาจึงกลับ',
       'มีทั้ง NO, NC และแบบเปลี่ยนทาง ในวงจรสตาร์–เดลตาใช้ NC ตัดสตาร์และ NO สั่งเดลตา',
     ],
-    terminals: 'หน้าสัมผัสหน่วงเวลาใช้หลักหน่วย 5–6 (NC) และ 7–8 (NO): NC 55–56, NO 67–68, เปลี่ยนทาง 55–56–58 · รีเลย์ตั้งเวลาแบบติดราง (multifunction) มักใช้ 15–16–18 · แท็กต้องตรงกับคอยล์ตั้งเวลา',
+    terminals:
+      'หน้าสัมผัสหน่วงเวลาใช้หลักหน่วย 5–6 (NC) และ 7–8 (NO): NC 55–56, NO 67–68, เปลี่ยนทาง 55–56–58 · รีเลย์ตั้งเวลาแบบติดราง (multifunction) มักใช้ 15–16–18 · แท็กต้องตรงกับคอยล์ตั้งเวลา',
     mistakes: ['ใช้หน้าสัมผัสหน่วงเปิดในงานที่ต้องหน่วงตอนปิด', 'ตั้งแท็กไม่ตรงกับคอยล์ตั้งเวลา หน้าสัมผัสจึงไม่ทำงาน'],
     tryIt: 'เปิดวงจร Off-delay run-on fan ปิด S1 แล้วดูว่าหน้าสัมผัส KT1 ยังปิดอยู่อีก 5 วินาที',
     sources: [S.omronTimer, S.rsTimer],
@@ -408,7 +773,10 @@ const guides = {
       'ส่วน RCD: เปรียบเทียบกระแสใน L กับ N ถ้าต่างกันเกินค่าตั้ง เช่น 30 mA แสดงว่ามีกระแสรั่วลงดิน จึงตัดวงจร',
       'เมื่อวงจรหนึ่งรั่ว จะตัดเฉพาะวงจรนั้น วงจรอื่นยังใช้ได้',
     ],
-    mistakes: ['ต่อ N ของวงจรเข้าบัส N รวมแทนขั้ว N ของ RCBO ทำให้ทริปทันที', 'คิดว่า RCBO ป้องกันได้เมื่อคนแตะทั้ง L และ N พร้อมกัน ซึ่งไม่มีกระแสรั่วลงดิน'],
+    mistakes: [
+      'ต่อ N ของวงจรเข้าบัส N รวมแทนขั้ว N ของ RCBO ทำให้ทริปทันที',
+      'คิดว่า RCBO ป้องกันได้เมื่อคนแตะทั้ง L และ N พร้อมกัน ซึ่งไม่มีกระแสรั่วลงดิน',
+    ],
     sources: [S.eigRcd, S.abbRcd, S.abbMcb],
   },
   estop: {
@@ -420,7 +788,11 @@ const guides = {
       'ต้องหมุนหรือดึงปุ่มเพื่อปลดล็อก แล้วกด START ใหม่ เครื่องต้องไม่เดินเองหลังปลดปุ่ม',
     ],
     ordered: true,
-    mistakes: ['ใช้หน้าสัมผัส NO ของ E-Stop ตัดวงจร', 'ต่อ E-Stop ขนานกับปุ่ม STOP แทนต่ออนุกรม', 'ใช้ปุ่มกดสีแดงธรรมดาบนพื้นเหลืองแทน E-Stop'],
+    mistakes: [
+      'ใช้หน้าสัมผัส NO ของ E-Stop ตัดวงจร',
+      'ต่อ E-Stop ขนานกับปุ่ม STOP แทนต่ออนุกรม',
+      'ใช้ปุ่มกดสีแดงธรรมดาบนพื้นเหลืองแทน E-Stop',
+    ],
     sources: [S.abbEstop, S.omronEstop, S.seButtons],
   },
   starDeltaMotor: {
@@ -432,8 +804,12 @@ const guides = {
       'กระแสและแรงบิดตอนสตาร์เหลือประมาณ 1/3 ของการต่อเดลตาตรง จึงใช้กับโหลดที่เริ่มเดินเบา',
     ],
     ordered: true,
-    terminals: 'U1 V1 W1 = ต้นขดลวด · U2 V2 W2 = ปลายขดลวด · มอเตอร์ต้องเป็นพิกัดเดลตา 400 V (ป้าย 400 V Δ / 690 V Y)',
-    mistakes: ['ใช้มอเตอร์ป้าย 230 V Δ / 400 V Y ในระบบ 400 V แบบสตาร์–เดลตา ขดลวดจะได้แรงดันเกินตอนเดลตา', 'ให้คอนแทคเตอร์สตาร์และเดลตาต่อพร้อมกัน ทำให้ลัดวงจร'],
+    terminals:
+      'U1 V1 W1 = ต้นขดลวด · U2 V2 W2 = ปลายขดลวด · มอเตอร์ต้องเป็นพิกัดเดลตา 400 V (ป้าย 400 V Δ / 690 V Y)',
+    mistakes: [
+      'ใช้มอเตอร์ป้าย 230 V Δ / 400 V Y ในระบบ 400 V แบบสตาร์–เดลตา ขดลวดจะได้แรงดันเกินตอนเดลตา',
+      'ให้คอนแทคเตอร์สตาร์และเดลตาต่อพร้อมกัน ทำให้ลัดวงจร',
+    ],
     tryIt: 'เปิดวงจร Star / Delta control แล้วไล่สายจาก KM3 ไปที่ W2 U2 V2',
     sources: [S.eepStarDelta, S.iaeiStarters, S.isuMotor],
   },
@@ -446,7 +822,11 @@ const guides = {
       'แบบดาห์แลนเดอร์: ความเร็วต่ำต่อเดลตา ป้อนไฟที่ U1 V1 W1 และปล่อย U2 V2 W2 ลอย · ความเร็วสูงต่อดับเบิลสตาร์ (YY) ลัด U1 V1 W1 เข้าด้วยกันแล้วป้อนไฟที่ U2 V2 W2',
     ],
     formula: 'ns = 120 × f ÷ P · ดาห์แลนเดอร์ได้ความเร็วอัตรา 1 : 2 เช่น 1,500 / 3,000 rpm',
-    mistakes: ['ใช้ชุดควบคุมดาห์แลนเดอร์กับมอเตอร์ขดลวดแยก หรือกลับกัน', 'ลืมลัด U1 V1 W1 ตอนความเร็วสูงของดาห์แลนเดอร์', 'ไม่มีอินเตอร์ล็อกระหว่างคอนแทคเตอร์ความเร็วต่ำกับสูง'],
+    mistakes: [
+      'ใช้ชุดควบคุมดาห์แลนเดอร์กับมอเตอร์ขดลวดแยก หรือกลับกัน',
+      'ลืมลัด U1 V1 W1 ตอนความเร็วสูงของดาห์แลนเดอร์',
+      'ไม่มีอินเตอร์ล็อกระหว่างคอนแทคเตอร์ความเร็วต่ำกับสูง',
+    ],
     sources: [S.eepDahlander, S.sevaDahlander, S.sewTwoSpeed],
   },
   busbar: {
@@ -457,7 +837,10 @@ const guides = {
       'บัสบาร์ PE ยึดกับตัวตู้โลหะ รับสาย PE ของทุกวงจรแล้วต่อไปที่หลักดิน',
       'วงจรที่อยู่ใต้ RCD ต้องใช้บัส N ที่ผ่าน RCD ตัวนั้น',
     ],
-    mistakes: ['ต่อ N กับ PE เข้าบัสบาร์เดียวกันในตู้ย่อย', 'นำสาย N ของวงจรใต้ RCD ไปเข้าบัส N ที่ไม่ผ่าน RCD ทำให้ RCD ทริป'],
+    mistakes: [
+      'ต่อ N กับ PE เข้าบัสบาร์เดียวกันในตู้ย่อย',
+      'นำสาย N ของวงจรใต้ RCD ไปเข้าบัส N ที่ไม่ผ่าน RCD ทำให้ RCD ทริป',
+    ],
     tryIt: 'เปิดวงจร House distribution แล้วไล่สาย N ของแต่ละวงจรไปที่บัสบาร์',
     sources: [S.ietCU, S.eigResidential, S.seColours],
   },
@@ -562,7 +945,10 @@ const guides = {
       'ตัดไฟ สปริงดันแกนกลับ วาล์วปิด แบบ NO ทำงานกลับกัน',
     ],
     ordered: true,
-    mistakes: ['เลือกแบบ NC/NO ไม่ตรงกับสภาพที่ปลอดภัยเมื่อไฟดับ', 'ไม่ใส่ไดโอดคร่อมคอยล์ DC เมื่อสั่งด้วยทรานซิสเตอร์'],
+    mistakes: [
+      'เลือกแบบ NC/NO ไม่ตรงกับสภาพที่ปลอดภัยเมื่อไฟดับ',
+      'ไม่ใส่ไดโอดคร่อมคอยล์ DC เมื่อสั่งด้วยทรานซิสเตอร์',
+    ],
     tryIt: 'ในวงจรของตัวเอง ต่อ Solenoid Coil ผ่านสวิตช์ เปิดโหมด 3D แล้วดูไฟที่หัววาล์วติดเมื่อคอยล์ได้ไฟ',
     sources: [S.ascoSolenoid, S.parkerSolenoid],
   },
@@ -627,7 +1013,10 @@ const guides = {
       'บล็อกแต่ละช่องแยกจากกันด้วยฉนวน ต่อถึงกันได้ด้วยจัมเปอร์ (bridge) เท่านั้น',
       'มีชนิดพิเศษ เช่น ขั้ว PE สีเขียวเหลืองยึดกับราง ขั้วฟิวส์ และขั้วตัดแยกสำหรับทดสอบ',
     ],
-    mistakes: ['ใส่สายสองเส้นต่างขนาดในช่องเดียวโดยไม่ใช้หางปลาคู่ ทำให้สายเส้นเล็กหลวม', 'ไม่ติดเลขกำกับ ทำให้ไล่สายยาก'],
+    mistakes: [
+      'ใส่สายสองเส้นต่างขนาดในช่องเดียวโดยไม่ใช้หางปลาคู่ ทำให้สายเส้นเล็กหลวม',
+      'ไม่ติดเลขกำกับ ทำให้ไล่สายยาก',
+    ],
     sources: [S.phoenixTB, S.digikeyTB],
   },
   multimeter: {
@@ -667,7 +1056,10 @@ const guides = {
       'กลับทางหมุนด้วยการสลับปลายขดลวดช่วย (หรือขดลวดหลัก) ชุดใดชุดหนึ่ง',
     ],
     ordered: true,
-    mistakes: ['สลับสาย L กับ N ที่ขั้วเข้าแล้วคาดว่ามอเตอร์จะกลับทาง ซึ่งไม่กลับ', 'ถอดคาปาซิเตอร์ออก มอเตอร์ครางแต่ไม่หมุน'],
+    mistakes: [
+      'สลับสาย L กับ N ที่ขั้วเข้าแล้วคาดว่ามอเตอร์จะกลับทาง ซึ่งไม่กลับ',
+      'ถอดคาปาซิเตอร์ออก มอเตอร์ครางแต่ไม่หมุน',
+    ],
     sources: [S.msuSingle, S.mmaSingle],
   },
   motorDC: {
@@ -813,7 +1205,8 @@ const guides = {
       'สวิตช์แรงดันต่ำด้านดูดหยุดปั๊มเมื่อน้ำต้นทางขาด กันปั๊มเดินแห้ง',
     ],
     ordered: true,
-    formula: 'สวิตช์แรงดันสูง: แรงดันเริ่มใหม่ = cut-out − differential · สวิตช์แรงดันต่ำ: แรงดันเริ่มใหม่ = cut-out + differential',
+    formula:
+      'สวิตช์แรงดันสูง: แรงดันเริ่มใหม่ = cut-out − differential · สวิตช์แรงดันต่ำ: แรงดันเริ่มใหม่ = cut-out + differential',
     mistakes: ['ต่อหน้าสัมผัสผิดชุด (เพิ่มขึ้นแล้วตัด / เพิ่มขึ้นแล้วต่อ) ทำให้ปั๊มทำงานกลับด้าน'],
     tryIt: 'เปิดตัวอย่าง P5 Duplex Booster Pump Control แตะเกจเพื่อเพิ่มความต้องการน้ำ แล้วดูปั๊มตัวที่สองช่วย',
     sources: [S.danfossKP, S.danfossKP2],
@@ -831,7 +1224,10 @@ const guides = {
     ordered: true,
     formula: 'V₂ ÷ V₁ = N₂ ÷ N₁ · 400 V × (230 ÷ 400) = 230 V',
     note: 'ในแบบจำลอง H1–H2 ต้องได้ไฟระหว่างเฟส 400 V ขาออก X1 จะเป็น L และ X2 เป็น N ของวงจรควบคุม ถ้าป้อนเพียง L–N 230 V จะไม่จ่ายออก',
-    mistakes: ['ป้อนไฟ 230 V เข้าขั้ว 400 V แล้วคาดว่าได้ 230 V ออก (จะได้ราว 133 V เท่านั้น)', 'ไม่ใส่ฟิวส์หรือเบรกเกอร์ป้องกันด้านทุติยภูมิ'],
+    mistakes: [
+      'ป้อนไฟ 230 V เข้าขั้ว 400 V แล้วคาดว่าได้ 230 V ออก (จะได้ราว 133 V เท่านั้น)',
+      'ไม่ใส่ฟิวส์หรือเบรกเกอร์ป้องกันด้านทุติยภูมิ',
+    ],
     sources: [S.abbTrafo, S.murrTrafo, S.eatonSTI],
   },
   panelMeter: {
@@ -848,7 +1244,10 @@ const guides = {
       ['L1-L2, L2-L3, L3-L1', 'ราว 400 V (แรงดันไลน์)'],
       ['0', '0 V'],
     ],
-    mistakes: ['ต่อแอมมิเตอร์ขนานกับแหล่งจ่ายเหมือนโวลต์มิเตอร์ ทำให้ลัดวงจร', 'ใช้แอมมิเตอร์ 5 A ต่อสายเมนตรงในวงจรที่กระแสสูงกว่านั้น'],
+    mistakes: [
+      'ต่อแอมมิเตอร์ขนานกับแหล่งจ่ายเหมือนโวลต์มิเตอร์ ทำให้ลัดวงจร',
+      'ใช้แอมมิเตอร์ 5 A ต่อสายเมนตรงในวงจรที่กระแสสูงกว่านั้น',
+    ],
     sources: [S.seVS, S.rayleighVS, S.littelCT],
   },
   currentTransformer: {
@@ -860,8 +1259,16 @@ const guides = {
       'กระแสทุติยภูมิสร้างฟลักซ์หักล้างฟลักซ์ของสายเมน แกนเหล็กจึงไม่อิ่มตัว',
     ],
     ordered: true,
-    extra: [['ห้ามเปิดวงจร S1–S2', 'ถ้า S1–S2 เปิดขณะสายเมนมีกระแส จะไม่มีฟลักซ์หักล้าง แรงดันที่ขั้วทุติยภูมิพุ่งสูงจนเป็นอันตรายต่อคนและทำให้ฉนวนเสียหาย ต้องต่อแอมมิเตอร์ไว้หรือลัด S1–S2 ก่อนถอดมิเตอร์ทุกครั้ง']],
-    mistakes: ['ถอดแอมมิเตอร์ออกขณะเครื่องทำงานโดยไม่ลัด S1–S2', 'ใส่ CT กลับทิศ (P1/P2) ทำให้มิเตอร์วัดกำลังผิดเครื่องหมาย'],
+    extra: [
+      [
+        'ห้ามเปิดวงจร S1–S2',
+        'ถ้า S1–S2 เปิดขณะสายเมนมีกระแส จะไม่มีฟลักซ์หักล้าง แรงดันที่ขั้วทุติยภูมิพุ่งสูงจนเป็นอันตรายต่อคนและทำให้ฉนวนเสียหาย ต้องต่อแอมมิเตอร์ไว้หรือลัด S1–S2 ก่อนถอดมิเตอร์ทุกครั้ง',
+      ],
+    ],
+    mistakes: [
+      'ถอดแอมมิเตอร์ออกขณะเครื่องทำงานโดยไม่ลัด S1–S2',
+      'ใส่ CT กลับทิศ (P1/P2) ทำให้มิเตอร์วัดกำลังผิดเครื่องหมาย',
+    ],
     sources: [S.seCTopen, S.seCTinst, S.littelCT],
   },
 
@@ -891,7 +1298,10 @@ const guides = {
     ],
     ordered: true,
     note: 'PIR ตรวจจับ "การเปลี่ยนแปลง" ของความร้อน คนที่นั่งนิ่งนาน ๆ อาจทำให้ไฟดับได้ ขั้ว N จำเป็นสำหรับเลี้ยงวงจรตรวจจับ',
-    mistakes: ['ติดตั้งให้มองเห็นแอร์ ฮีตเตอร์ หรือแดดส่อง ทำให้ทำงานผิดพลาด', 'ตั้งเวลาหน่วงสั้นเกินไปในห้องที่คนนั่งทำงานนิ่ง ๆ'],
+    mistakes: [
+      'ติดตั้งให้มองเห็นแอร์ ฮีตเตอร์ หรือแดดส่อง ทำให้ทำงานผิดพลาด',
+      'ตั้งเวลาหน่วงสั้นเกินไปในห้องที่คนนั่งทำงานนิ่ง ๆ',
+    ],
     sources: [S.wattPIR, S.levitonPIR],
   },
   surgeProtector: {
@@ -910,7 +1320,10 @@ const guides = {
       ['Type 2', 'ตู้เมนและตู้ย่อยทั่วไป (คลื่น 8/20 µs)'],
       ['Type 3', 'ใกล้อุปกรณ์ที่ไวต่อแรงดัน ใช้เสริม Type 2'],
     ],
-    mistakes: ['ไม่ต่อ PE หรือใช้สาย PE ยาวและวกวน ทำให้ระบายแรงดันไม่ทัน', 'ไม่มีเบรกเกอร์หรือฟิวส์สำรองต้นทางตามที่ผู้ผลิตกำหนด'],
+    mistakes: [
+      'ไม่ต่อ PE หรือใช้สาย PE ยาวและวกวน ทำให้ระบายแรงดันไม่ทัน',
+      'ไม่มีเบรกเกอร์หรือฟิวส์สำรองต้นทางตามที่ผู้ผลิตกำหนด',
+    ],
     sources: [S.eigSPD, S.seSPD, S.abbSPD],
   },
   earthRod: {
@@ -938,7 +1351,10 @@ const guides = {
     ],
     ordered: true,
     note: 'เมนสวิตช์แบบตัดตอนอย่างเดียว (isolator) ไม่ได้ป้องกันกระแสเกิน การป้องกันอยู่ที่เบรกเกอร์ลูกย่อยและอุปกรณ์ต้นทาง',
-    mistakes: ['ต่อ N ของวงจรที่อยู่ใต้ RCD ไปที่บัสบาร์ N ที่ไม่ผ่าน RCD ทำให้ RCD ทริปเอง', 'ใช้ลูกย่อยพิกัดใหญ่กว่าสาย'],
+    mistakes: [
+      'ต่อ N ของวงจรที่อยู่ใต้ RCD ไปที่บัสบาร์ N ที่ไม่ผ่าน RCD ทำให้ RCD ทริปเอง',
+      'ใช้ลูกย่อยพิกัดใหญ่กว่าสาย',
+    ],
     tryIt: 'เปิดตัวอย่าง B6 House distribution ปิดลูกย่อยทีละตัวระหว่างจำลอง ดูว่าวงจรไหนดับ',
     sources: [S.ietCU, S.eigResidential],
   },
@@ -980,7 +1396,10 @@ const guides = {
     ],
     ordered: true,
     note: 'หลอดไส้หรี่ได้ดีทุกแบบ หลอด LED ต้องเป็นรุ่น dimmable และเลือกดิมเมอร์ให้เข้ากับไดรเวอร์ (บางรุ่นต้องใช้แบบ trailing edge)',
-    mistakes: ['ใช้ดิมเมอร์กับหลอด LED ที่หรี่ไม่ได้ ทำให้ไฟกระพริบหรือเสียหาย', 'ใช้ดิมเมอร์หลอดไฟไปคุมความเร็วมอเตอร์หรือเต้ารับ'],
+    mistakes: [
+      'ใช้ดิมเมอร์กับหลอด LED ที่หรี่ไม่ได้ ทำให้ไฟกระพริบหรือเสียหาย',
+      'ใช้ดิมเมอร์หลอดไฟไปคุมความเร็วมอเตอร์หรือเต้ารับ',
+    ],
     sources: [S.lutronDim, S.doeDim],
   },
   energyMeter: {
@@ -1007,7 +1426,10 @@ const guides = {
       'ปุ่มทดสอบจำลองไฟดับเพื่อตรวจแบตเตอรี่และหลอด',
     ],
     ordered: true,
-    mistakes: ['ต่อไฟเลี้ยงผ่านสวิตช์ไฟห้อง ปิดสวิตช์แล้วไฟฉุกเฉินคิดว่าไฟดับจึงติดและใช้แบตหมด', 'ไม่ทดสอบตามรอบ แบตเตอรี่เสื่อมโดยไม่รู้'],
+    mistakes: [
+      'ต่อไฟเลี้ยงผ่านสวิตช์ไฟห้อง ปิดสวิตช์แล้วไฟฉุกเฉินคิดว่าไฟดับจึงติดและใช้แบตหมด',
+      'ไม่ทดสอบตามรอบ แบตเตอรี่เสื่อมโดยไม่รู้',
+    ],
     sources: [S.warwickEm],
   },
 };
@@ -1026,13 +1448,27 @@ export function guideKey(type) {
   if (/^sim_junctionPE$/.test(t)) return 'earth';
   if (/^sim_junction|^sim_arrow/.test(t)) return 'connection';
   if (/^(sim_)?button|^estop|splitButton|^sim_emergency/i.test(t)) return 'button';
-  if (/Delay(On|Off)|^ton$|^toff$|^tontoff$|^pulse$|^(no|nc|changeover)(On|Off)$/.test(t)) return 'timer';
+  if (/Delay(On|Off)|^ton$|^toff$|^tontoff$|^pulse$|^(no|nc|changeover)(On|Off)$/.test(t))
+    return 'timer';
   if (/overload/i.test(t)) return 'overload';
   if (/^generator$|^sim_generator3ph$/.test(t)) return 'supply';
-  if (/^sim_contactor|^contactor$|^sim_coil$|^coil$|^(sim_)?contact(NO|NC|Mixed|CON|NONC)?\d*$|^(no|nc\d?|relayChangeover)$/i.test(t)) return 'contactor';
+  if (
+    /^sim_contactor|^contactor$|^sim_coil$|^coil$|^(sim_)?contact(NO|NC|Mixed|CON|NONC)?\d*$|^(no|nc\d?|relayChangeover)$/i.test(
+      t,
+    )
+  )
+    return 'contactor';
   if (/^sim_(tm)?[Bb]reaker|^sim_rcbo|^breaker\d?$/.test(t)) return 'mcb';
-  if (/^sim_lamp|^lamp$|^blinkLamp$|^incandescentLamp$|^stackLight$|^ledLampAC$|^workLight$|^warningBeacon$/.test(t)) return 'lamp';
-  if (/^motor3$|^sim_motor3ph$|StarDelta|Dhalander|TwoSpeeds|3ph$|^chainHoist$|^rollingDoor$/.test(t)) return 'motor';
+  if (
+    /^sim_lamp|^lamp$|^blinkLamp$|^incandescentLamp$|^stackLight$|^ledLampAC$|^workLight$|^warningBeacon$/.test(
+      t,
+    )
+  )
+    return 'lamp';
+  if (
+    /^motor3$|^sim_motor3ph$|StarDelta|Dhalander|TwoSpeeds|3ph$|^chainHoist$|^rollingDoor$/.test(t)
+  )
+    return 'motor';
   if (/^(oneWay|twoWay|intermediate|twoGang)Switch$/.test(t)) return 'houseSwitch';
   if (/^(socketOutlet|neutralBar|earthBar)$/.test(t)) return 'socket';
   // Sensors before the generic roller/switch rules: the roller variants _v2.._v5 are sensors.
@@ -1064,7 +1500,12 @@ export function guideKey(type) {
   if (/^terminalBlock/.test(t)) return 'terminalBlock';
   if (/^fluke101$/.test(t)) return 'multimeter';
   if (/^(sim_)?buzzer$|^sim_ring$|^sim_siren$/.test(t)) return 'buzzer';
-  if (/^sim_motor1ph$|^motorSCL4$|^motor$|^ceilingFan$|^(waterPump|ventFan|beltConveyor|tankMixer|compressorLoad)$/.test(t)) return 'motor1ph';
+  if (
+    /^sim_motor1ph$|^motorSCL4$|^motor$|^ceilingFan$|^(waterPump|ventFan|beltConveyor|tankMixer|compressorLoad)$/.test(
+      t,
+    )
+  )
+    return 'motor1ph';
   if (/^(sim_)?motorDC$|^coolantPump$/.test(t)) return 'motorDC';
   if (/^heatElement$|^ovenLoad$/.test(t)) return 'heater';
   if (/^liftMagnet$/.test(t)) return 'liftMagnet';
@@ -1085,7 +1526,11 @@ export function guideKey(type) {
   return null;
 }
 
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const esc = (s) =>
+  String(s).replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+  );
 const table = (rows) =>
   `<table><thead><tr>${rows[0].map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows
     .slice(1)
@@ -1096,7 +1541,8 @@ const table = (rows) =>
 export function guideBody(type) {
   const g = guides[guideKey(type)];
   if (!g) return '';
-  const list = (items, ordered) => `<${ordered ? 'ol' : 'ul'}>${items.map((i) => `<li>${esc(i)}</li>`).join('')}</${ordered ? 'ol' : 'ul'}>`;
+  const list = (items, ordered) =>
+    `<${ordered ? 'ol' : 'ul'}>${items.map((i) => `<li>${esc(i)}</li>`).join('')}</${ordered ? 'ol' : 'ul'}>`;
   return [
     `<p class="guide-what">${esc(g.what)}</p>`,
     g.how ? `<h4>ทำงานอย่างไร</h4>${list(g.how, g.ordered)}` : '',
@@ -1109,7 +1555,10 @@ export function guideBody(type) {
     g.tryIt ? `<p class="guide-try"><b>ลองใน RelayLab</b> ${esc(g.tryIt)}</p>` : '',
     g.sources?.length
       ? `<h4>แหล่งอ้างอิง</h4><ul class="guide-src">${g.sources
-          .map(([label, url]) => `<li><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a></li>`)
+          .map(
+            ([label, url]) =>
+              `<li><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a></li>`,
+          )
           .join('')}</ul>`
       : '',
   ].join('');
