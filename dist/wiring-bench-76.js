@@ -1,4 +1,4 @@
-import { buildElectricalPart } from "./electrical-parts.js";
+import { buildElectricalPart } from "./electrical-parts.js?v=pd-20261205";
 import { buildPlantPart, updatePlantPart } from "./plant-parts.js";
 import * as T from "./vendor/three.module.min.js";
 import { OrbitControls } from "./vendor/OrbitControls.js";
@@ -475,7 +475,7 @@ export function createBench(
       : buildPlantPart(fieldType, model, { box, cyl, shape, geometry, material }, p);
     const partHeight = contacts
       ? buildAssembly(c, p, g, model, contacts)
-      : fieldHeight || buildElectricalPart(c, d, model, { box, cyl }, p);
+      : fieldHeight || buildElectricalPart(c, d, model, { box, cyl, group: () => new T.Group() }, p);
     const tall = partHeight || (isMotor ? 1.95 : 1.3);
     if (!partHeight && !home) box(model, 0, 0.09, 0, width, 0.18, depth + 0.34, junction ? metal : dark);
     if (!partHeight) {
@@ -499,7 +499,7 @@ export function createBench(
         box(model, 0, 0.5, 0, 1.52, 0.8, 1.28, 0x334854);
         box(model, 0, 0.94, 0, 1.59, 0.12, 1.34, 0x202d34);
         box(model, 0, 1.04, 0, 0.72, 0.09, 0.2, metal);
-      } else if (d.group === "Protections" || /breaker|fuse/i.test(k)) {
+      } else if (/Protection$/.test(d.group) || /breaker|fuse/i.test(k)) {
         box(model, 0, 0.53, 0, width - 0.12, 0.87, 1.32, 0xd5d8d4);
         box(model, 0, 1.0, 0.06, 0.88, 0.07, 0.91, 0x57616a);
         p.handle = box(model, 0, 1.14, 0, 0.62, 0.23, 0.27, 0x293a40);
@@ -925,6 +925,9 @@ export function createBench(
         if (!running && !paused) p.rotor.rotation.x = 0;
         else if (on && !rt.faults.length) p.rotor.rotation.x += dt * 5 * ([2, 4].includes(frame) ? -1 : 1);
       }
+      if (p.spin && on && running && !rt.faults.length) p.spin.rotation.y += dt * 9;
+      if (p.needle) p.needle.rotation.y = p.needleAngle(frame);
+      if (p.dial) p.dial.rotation.y = p.dialZero - (Number(value) || 0) * p.dialStep;
       if (p.lens || p.lenses) {
         const lit = on && (kind(p.c) !== "blinkLamp" || Math.floor(rt.time * 2) % 2 === 0);
         for (const lens of p.lenses || [p.lens]) lens.material = material(lit ? 0xffde65 : 0x9a9580);

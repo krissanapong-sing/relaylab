@@ -19,15 +19,19 @@
 .panel-heading h2{color:#294b68}.eyebrow{color:#53708b}.panel-heading h2>span{background:#fff;color:#246e88}.panel-heading{border-bottom:1px solid #e1e9f3;margin-bottom:12px}
 .search-box{background:#fff;border-color:#d4e3f0}.categories select{background:#edf5ff;color:#284f76;border-color:#bed5ee}.library-subhead{color:#5f758c}.library-subhead span:last-child{color:#738396}
 .component-card{--card-accent:#608bc4;--card-tint:#f0f6ff;background:var(--card-tint);border-color:#d9e4ef;border-top:3px solid var(--card-accent);color:#2a4056}
-.component-card[data-group=Sources]{--card-accent:#e2ac28;--card-tint:#fff9e9}
-.component-card[data-group=Others]{--card-accent:#8394aa;--card-tint:#f3f6fa}
-.component-card[data-group=Coils]{--card-accent:#9b77d8;--card-tint:#f6f0ff}
-.component-card[data-group=Auxiliaries]{--card-accent:#6591d8;--card-tint:#eef5ff}
-.component-card[data-group=Switches]{--card-accent:#38a9b2;--card-tint:#eefdff}
-.component-card[data-group=Loads]{--card-accent:#df91b4;--card-tint:#fff1f7}
-.component-card[data-group=Contactors]{--card-accent:#6882d4;--card-tint:#f0f2ff}
-.component-card[data-group=Protections]{--card-accent:#de9766;--card-tint:#fff4eb}
-.component-card[data-group=Motors]{--card-accent:#47a88e;--card-tint:#edfaf5}
+.component-card[data-group="Sources"]{--card-accent:#e2ac28;--card-tint:#fff9e9}
+.component-card[data-group="Circuit Protection"]{--card-accent:#de9766;--card-tint:#fff4eb}
+.component-card[data-group="Motor Protection"]{--card-accent:#c9733f;--card-tint:#fff0e6}
+.component-card[data-group="Switches & Pushbuttons"]{--card-accent:#38a9b2;--card-tint:#eefdff}
+.component-card[data-group="Contactors"]{--card-accent:#6882d4;--card-tint:#f0f2ff}
+.component-card[data-group="Coils, Relays & Timers"]{--card-accent:#9b77d8;--card-tint:#f6f0ff}
+.component-card[data-group="Contacts"]{--card-accent:#6591d8;--card-tint:#eef5ff}
+.component-card[data-group="Sensors"]{--card-accent:#5aa35c;--card-tint:#f0faef}
+.component-card[data-group="Motors"]{--card-accent:#47a88e;--card-tint:#edfaf5}
+.component-card[data-group="Lamps & Signals"]{--card-accent:#d9b02e;--card-tint:#fffbea}
+.component-card[data-group="Machine Loads"]{--card-accent:#df91b4;--card-tint:#fff1f7}
+.component-card[data-group="Metering"]{--card-accent:#5b78a6;--card-tint:#eff4fb}
+.component-card[data-group="Wiring & Annotation"]{--card-accent:#8394aa;--card-tint:#f3f6fa}
 .component-card small{color:#60758b}.component-card:hover{background:var(--card-tint);border-color:var(--card-accent);box-shadow:0 2px 7px #2b4d6c14}.component-card.selected{border-color:#087f6c;background:#ddf7ee;box-shadow:inset 0 0 0 1px #087f6c}
 .canvas-top{background:#f2f7ff}.canvas-top b{color:#345d82}.panel-actions #libraryToggle{background:#e2f2ff;color:#235e8d;border-color:#bcdcf3}.panel-actions #inspectorToggle{background:#efe7ff;color:#70459a;border-color:#d7c6ed}.panel-actions #focusToggle{background:#e2f7f0;color:#246f5a;border-color:#b9e3d5}
 .canvas-controls{border-color:#cbdcf0;box-shadow:0 3px 12px #386a9820}.canvas-controls button{color:#355b83}.canvas-controls button.active{background:#e1eeff;color:#235a94}.statusbar{background:#f3f8ff;color:#5a7187}.statusbar #timeLabel{color:#286c63}.library-footer{background:#edf6ff}.library-footer a{color:#376a92}
@@ -37,7 +41,6 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline-color:#226
 @media(max-width:600px){.toolbar>.run-controls{background:transparent!important}}
 @media print{.canvas-wrap{background:white}}
 
-.component-card[data-group="Building Wiring"]{--card-accent:#deaa36;--card-tint:#fff9e9}
 
 .example-locked .port,.example-locked .port-hit{display:none}.example-locked .component{cursor:default}.example-locked .sim-interactive{cursor:pointer}button:disabled{opacity:.4;cursor:not-allowed}
 

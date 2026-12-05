@@ -1,9 +1,82 @@
 // Dimensions are in bench units. Terminal indices and positions belong to the catalog.
-export function buildElectricalPart(c,d,g,{box,cyl},p){
+export function buildElectricalPart(c,d,g,{box,cyl,group},p){
   const type=c.type.replace(/^sim_/,'');
   const ivory=0xd6d9d3, ink=0x303a40, steel=0xa9b5bc, red=0xb93731, brass=0xb89b60;
   const body=(w,h,depth,color=ivory)=>box(g,0,h/2,0,w,h,depth,color);
   const columns=[...new Set(d.terminals.map(([x])=>x/38))].sort((a,b)=>a-b);
+  // Panel meters, control transformer and building-automation parts.
+  const pivot=(x,y,z)=>{const q=group();q.position.set(x,y,z);g.add(q);return q;};
+  if(type==='controlTransformer'){
+    box(g,0,.05,0,2.1,.1,2.4,steel);
+    box(g,0,.62,0,1.55,1.05,.95,0x55606a);
+    for(const z of [-.42,.42])box(g,0,.62,z,1.05,.78,.42,0xc27a3a);
+    for(const z of [-1.5,1.5])box(g,0,.2,z,1.9,.32,.42,ivory);
+    return 1.25;
+  }
+  if(type==='panelVoltmeter'||type==='panelAmmeter'){
+    box(g,0,.13,.15,1.62,.26,1.62,0x1d2327);
+    box(g,0,.28,.15,1.36,.04,1.36,0xf6f5ef);
+    box(g,0,.12,-1.05,1.3,.24,.4,ivory);
+    const needle=pivot(0,.32,.65);
+    box(needle,0,0,-.42,.04,.02,.84,red);
+    cyl(g,0,.32,.65,.06,.04,ink);
+    p.needle=needle;
+    p.needleAngle=type==='panelVoltmeter'?(f)=>.75-1.5*Math.min(1,(f||0)/500):(f)=>f?.75-1.5*.6:.75;
+    return .5;
+  }
+  if(type==='currentTransformer'){
+    box(g,0,.32,0,.18,.18,3.2,0xc9803e);
+    cyl(g,0,.32,0,.62,.55,0x2f3a40).rotation.x=Math.PI/2;
+    cyl(g,0,.32,0,.3,.57,0x161b1e).rotation.x=Math.PI/2;
+    box(g,1.4,.2,0,.5,.4,1.55,ivory);
+    return .95;
+  }
+  if(type==='voltSelector'){
+    body(2.3,.42,2.7,0x8d969b);
+    box(g,0,.45,0,1.5,.05,1.5,0x1d2327);
+    const knob=pivot(0,.56,0);
+    cyl(knob,0,0,0,.36,.16,0x23292d);
+    box(knob,0,.1,-.2,.1,.06,.44,0xf2f2ee);
+    p.dial=knob;p.dialStep=Math.PI/4;p.dialZero=Math.PI*.75;
+    return .72;
+  }
+  if(type==='timeSwitch'){
+    body(1.45,.76,1.95);
+    cyl(g,0,.8,0,.5,.06,0xf4f4f0);
+    cyl(g,0,.8,0,.52,.04,0x2a6fb0);
+    const hand=pivot(0,.85,0);
+    box(hand,0,0,-.22,.06,.03,.44,ink);
+    p.dial=hand;p.dialStep=Math.PI;p.dialZero=0;
+    return 1.0;
+  }
+  if(type==='pirSwitch'){
+    box(g,0,.12,0,1.2,.24,1.2,0x3e474d);
+    box(g,0,.31,0,1.36,.12,1.36,0xf3f2ec);
+    cyl(g,0,.42,0,.34,.12,0xf6f6f2);
+    p.lens=cyl(g,0,.52,0,.24,.1,ivory);
+    return .78;
+  }
+  if(type==='surgeProtector'){
+    body(1.45,.86,1.75);
+    box(g,0,.9,0,1.1,.06,1.2,0x57616a);
+    p.lens=box(g,.32,.94,-.3,.26,.04,.2,ivory);
+    return 1.1;
+  }
+  if(type==='earthRod'){
+    cyl(g,0,.03,0,.6,.06,0x6b5a45);
+    cyl(g,0,.5,0,.08,1.0,0xc9803e);
+    box(g,0,.72,0,.3,.2,.3,brass);
+    return .85;
+  }
+  if(type==='ceilingFan'){
+    cyl(g,0,.1,0,.4,.2,ivory);
+    cyl(g,0,.55,0,.06,.8,steel);
+    const spin=pivot(0,1.02,0);
+    cyl(spin,0,0,0,.42,.3,0xf3f2ec);
+    for(let i=0;i<3;i++){const arm=group();arm.rotation.y=i*Math.PI*2/3;spin.add(arm);box(arm,1.0,0,0,1.35,.04,.34,0x8a6a48);}
+    p.spin=spin;
+    return 1.25;
+  }
   if(/^fuse/i.test(type)){
     for(const x of columns){
       box(g,x,.16,0,.56,.32,1.62,ivory);

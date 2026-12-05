@@ -1,4 +1,4 @@
-import {guideBody,guideTitle} from './device-guides.js?v=src-20261205';
+import {guideBody,guideTitle} from './device-guides.js?v=pd-20261205';
 export function setupEquipment(options){
   const {read,run,stop,exportSVG}=options;
   const id=name=>document.getElementById(name);
@@ -73,7 +73,7 @@ export function setupEquipment(options){
     id('benchProject').textContent=read().doc.name||'';
     host.textContent='กำลังเปิดวงจร 3D…';dialog.showModal();update();
     try{
-      const {createBench}=await import('./wiring-bench-76.js?v=guide-20261205');
+      const {createBench}=await import('./wiring-bench-76.js?v=pd-20261205');
       if(request!==generation||!dialog.open)return;
       // "How it works" panel: opens beside the bench when a part with a card is selected.
       const panel=document.createElement('aside');

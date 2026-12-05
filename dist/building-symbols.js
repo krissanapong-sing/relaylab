@@ -1,4 +1,4 @@
-import {buildingCatalog} from './building-catalog.js?v=en-20261205';
+import {buildingCatalog} from './building-catalog.js?v=pd-20261205';
 const line=d=>`<path d="${d}"/>`;
 export function buildingSymbol(c,{on=false,closed=false,frame=0,preview=false}={},escape){
  const d=buildingCatalog[c.type],t=c.type,state=frame||0;let body='';
@@ -39,6 +39,30 @@ export function buildingSymbol(c,{on=false,closed=false,frame=0,preview=false}={
   body+=xs.map((x,i)=>{const closed=!!(mask&(1<<i));return `<g data-cu-breaker="${i}" style="cursor:pointer"><title>Q${i+1} · ${closed?'ON':'OFF'}</title><rect x="${x-17}" y="-10" width="34" height="60" fill="transparent" stroke="none"/>${line(`M${x} -20V0 M${x} 30V80 M${x} 30L${x-(closed?0:10)} 0 M${x-3} -3L${x+3} 3 M${x+3} -3L${x-3} 3`)}<circle cx="${x}" cy="-20" r="2.6" fill="currentColor"/>${text(x-15,25,'Q'+(i+1))}</g>`;}).join('');
  }
  if(t==='energyMeter')body=box(-70,-40,140,75)+line('M-60 60V35 M-20 60V35 M20 60V35 M60 60V35')+`<text x="0" y="-14" text-anchor="middle" font-size="14" font-weight="700">kWh</text><rect x="-36" y="-4" width="72" height="20" rx="2"/><text x="0" y="11" text-anchor="middle" font-size="13" font-family="ui-monospace,monospace" letter-spacing="2">${on?'00128':'00127'}</text>`;
+ if(t==='controlTransformer'){
+  const humps=(y,dir)=>'M-24 '+y+Array.from({length:6},()=>` q4 ${dir*10} 8 0`).join('');
+  body=line('M-30 -60V-30H-24 M24 -30H30V-60 M-30 60V30H-24 M24 30H30V60')+line(humps(-30,1))+line(humps(30,-1))+line('M-28 -4H28 M-28 4H28')+text(0,-42,'400 V')+text(0,50,'230 V');
+ }
+ if(t==='panelVoltmeter'||t==='panelAmmeter'){
+  const volts=t==='panelVoltmeter',f=volts?Math.min(1,(frame||0)/500):(frame?0.6:0),a=Math.PI*(0.85-0.7*f),nx=(26*Math.cos(a)).toFixed(1),ny=(26-26*Math.sin(a)).toFixed(1);
+  body=box(-40,-26,80,62)+line('M-20 -40V-26 M20 -40V-26 M-24 14A30 30 0 0 1 24 14')+`<path d="M0 26L${nx} ${ny}" stroke="${on?'#c2382f':'currentColor'}"/><circle cx="0" cy="26" r="2.5" fill="currentColor"/>`+`<text x="0" y="0" text-anchor="middle" font-size="14" font-weight="700">${volts?'V':'A'}</text>`+text(0,50,volts?(frame?frame+' V':'0 V'):(frame?'I > 0':'0 A'));
+ }
+ if(t==='currentTransformer'){
+  body=line('M0 -60V-16 M0 16V60 M0 -16V16')+'<circle r="14"/>'+line('M12 -7L40 -20H60 M12 7L40 20H60')+text(-26,4,'CT');
+  if(state===2)body+='<text x="34" y="4" font-size="16" font-weight="700" fill="#c2382f">!</text>';
+ }
+ if(t==='voltSelector'){
+  const pos=state%7,ang=(-135+pos*45)*Math.PI/180,px=(17*Math.sin(ang)).toFixed(1),py=(-17*Math.cos(ang)).toFixed(1);
+  body=box(-75,-45,150,90)+line('M-60 -60V-45 M-20 -60V-45 M20 -60V-45 M60 -60V-45 M-20 60V45 M20 60V45')+'<circle cy="-4" r="22"/>'+`<path d="M0 -4L${px} ${(-4+Number(py)).toFixed(1)}" stroke-width="3"/>`+Array.from({length:7},(_,i)=>{const q=(-135+i*45)*Math.PI/180;return `<circle cx="${(28*Math.sin(q)).toFixed(1)}" cy="${(-4-28*Math.cos(q)).toFixed(1)}" r="${i===pos?2.6:1.4}" fill="currentColor"/>`;}).join('')+text(0,36,'VS · '+['0','L1-N','L2-N','L3-N','L1-L2','L2-L3','L3-L1'][pos]);
+ }
+ if(t==='timeSwitch'||t==='pirSwitch'){
+  body=box(-32,-22,64,44)+line('M-40 -40V-30H-16V-22 M40 -40V-30H16V-22 M0 22V40');
+  body+=t==='timeSwitch'?'<circle r="12"/>'+line('M0 0V-8 M0 0H6'):line('M-12 8A12 12 0 0 1 12 8Z M17 -6A16 16 0 0 1 17 10 M22 -10A22 22 0 0 1 22 14');
+  body+=text(0,-27,state?'ON':'OFF');
+ }
+ if(t==='surgeProtector')body=box(-30,-25,60,50)+line('M-20 -40V-25 M20 -40V-25 M0 25V40 M-8 -12H4V12H-8Z M-14 14H-10L10 -14')+`<circle cx="18" cy="-12" r="4" fill="${on?'#2fae63':'none'}"/>`;
+ if(t==='earthRod')body=line('M0 -40V6 M-18 6H18 M-11 13H11 M-4 20H4');
+ if(t==='ceilingFan')body=line('M-20 -40V-10 M20 -40V-10')+`<circle r="22" fill="${on?'#dff3ea':'none'}"/>`+`<text x="0" y="-1" text-anchor="middle" font-size="14" font-weight="700">M</text>`+text(0,13,'1~');
  const labels=d.terminals.map(([x,y],i)=>{
   if(t==='twoGangSwitch')return text(x,y+(y>0?15:-7),i<2?'C':'L1');
   if(t==='consumerUnit6' && /^L[1-6]$/.test(d.nodeLabels[i]))return '';
