@@ -29,7 +29,7 @@
 .device-glyph{display:inline-flex;vertical-align:middle;margin-right:4px;width:24px;height:21px;border-radius:2px;background:#e3f2eb;color:#224a3d}.device-glyph svg{width:100%;height:100%}.device-glyph .symbol{fill:none;stroke:currentColor;stroke-width:2.3}.device-glyph text{fill:currentColor;stroke:none}
 
 #benchHost.names-off .bench-labels span:not(.bench-port){display:none}
-#benchNames[aria-pressed=true]{color:white;background:#26585a}
+#benchNames[aria-pressed=true],#benchPorts[aria-pressed=true]{color:white;background:#26585a}
 /* Holding a push button is a long press on phones: never let it start a text selection,
    the iOS callout menu or the tap highlight. */
 #equipmentDialog,#benchArea,#benchHost,#benchHost canvas,.bench-labels,.bench-tools,.eq-bar,.eq-head{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
@@ -37,7 +37,7 @@
 
 /* Hidden terminal numbers */
 #benchHost.ports-off .bench-labels .bench-port{display:none!important}
-#benchPorts[aria-pressed=false],#benchMax[aria-pressed=true]{color:white;background:#26585a}
+#benchMax[aria-pressed=true]{color:white;background:#26585a}
 
 /* Full view: the bench fills the screen and the controls float over it */
 #equipmentDialog.bench-max>.eq-head,#equipmentDialog.bench-max>#benchCompare{display:none}
