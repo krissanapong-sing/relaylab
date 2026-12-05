@@ -44,8 +44,9 @@ export function physicalDevices(components, catalog, kind, coilTypes) {
 }
 export function createBench(
   host,
-  { read, catalog, kind, interactive, coilTypes, manual, portMap, wireRoute, refVariant, icon, terminalTag },
+  options,
 ) {
+  const { read, catalog, kind, interactive, coilTypes, manual, portMap, wireRoute, refVariant, icon, terminalTag } = options;
   let renderer;
   try {
     renderer = new T.WebGLRenderer({ antialias: true });
@@ -799,6 +800,7 @@ export function createBench(
   function select(p) {
     selected = p;
     draw();
+    options.onSelect?.(p ? p.c : null);
   }
   function canAct() {
     const s = read();

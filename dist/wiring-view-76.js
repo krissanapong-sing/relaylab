@@ -1,3 +1,4 @@
+import {guideBody,guideTitle} from './device-guides.js?v=guide-20261205';
 export function setupEquipment(options){
   const {read,run,stop,exportSVG}=options;
   const id=name=>document.getElementById(name);
@@ -72,9 +73,22 @@ export function setupEquipment(options){
     id('benchProject').textContent=read().doc.name||'';
     host.textContent='กำลังเปิดวงจร 3D…';dialog.showModal();update();
     try{
-      const {createBench}=await import('./wiring-bench-76.js?v=home-20261205');
+      const {createBench}=await import('./wiring-bench-76.js?v=guide-20261205');
       if(request!==generation||!dialog.open)return;
+      // "How it works" panel: opens beside the bench when a part with a card is selected.
+      const panel=document.createElement('aside');
+      panel.className='bench-guide';panel.hidden=true;
+      panel.innerHTML='<div class="bench-guide-head"><b></b><button type="button" aria-label="ปิดคำอธิบาย">×</button></div><div class="guide-body"></div>';
+      panel.querySelector('button').onclick=()=>{panel.hidden=true;panel.dataset.closed=panel.dataset.type||'';};
+      options.onSelect=c=>{
+        const body=c?guideBody(c.type):'';
+        if(!body||panel.dataset.closed===c.type){panel.hidden=true;return;}
+        panel.dataset.type=c.type;delete panel.dataset.closed;
+        panel.querySelector('b').textContent='หลักการทำงาน · '+guideTitle(c.type);
+        panel.querySelector('.guide-body').innerHTML=body;panel.querySelector('.guide-body').scrollTop=0;panel.hidden=false;
+      };
       bench=createBench(host,options);
+      host.append(panel);
       const select=id('benchWire');select.replaceChildren(new Option('แสดงทุกสาย',''));
       for(const {w,description} of bench.connections)select.add(new Option(description,w.id));
       select.disabled=!bench.connections.length;
