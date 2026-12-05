@@ -150,3 +150,5 @@ html[data-theme=dark] .guide-try b{color:#f2cc85}
 .inspector-bottom.compact{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px!important;background:transparent!important}
 .inspector-bottom.compact button{width:auto;min-height:24px;font-size:11px;font-weight:600}
 .inspector-bottom.compact .version{font-size:10px;color:#8d9d91}
+
+.canvas-controls .sound-btn{display:inline-flex;align-items:center;justify-content:center}.canvas-controls .sound-btn .tool-icon{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
