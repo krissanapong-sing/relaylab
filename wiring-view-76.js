@@ -45,7 +45,7 @@ export function setupEquipment(options){
     const state=JSON.stringify([rt.frames,rt.powered,rt.manual,rt.motorStates,rt.faults,running,paused]);
     if(state===lastDiagramState)return;
     lastDiagramState=state;
-    diagram.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(exportSVG());
+    diagram.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(exportSVG({tight:true}));
   }
   function update(){
     if(!dialog.open)return;
@@ -72,7 +72,7 @@ export function setupEquipment(options){
     id('benchProject').textContent=read().doc.name||'';
     host.textContent='กำลังเปิดวงจร 3D…';dialog.showModal();update();
     try{
-      const {createBench}=await import('./wiring-bench-76.js?v=hold-20261205');
+      const {createBench}=await import('./wiring-bench-76.js?v=home-20261205');
       if(request!==generation||!dialog.open)return;
       bench=createBench(host,options);
       const select=id('benchWire');select.replaceChildren(new Option('แสดงทุกสาย',''));

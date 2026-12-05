@@ -9,7 +9,7 @@
 #benchArea{display:flex;flex:1 0 auto;flex-direction:column;min-height:0}
 #benchHost{flex:1 0 7rem}
 .eq-head>div{min-width:0}.eq-head small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#benchCompare[open] img{max-height:26dvh}
+#benchCompare[open] img{max-height:40dvh;padding:6px 10px;box-sizing:border-box}
 #equipmentDialog::backdrop{background:#11252faa}
 .eq-head,.eq-bar,.bench-tools{display:flex;align-items:center;gap:12px;padding:12px 18px;background:white}
 .eq-head h2{margin:0;font-size:20px}.eq-head small{color:#486965}.eq-head #equipmentState{margin-left:auto;font-size:13px}.eq-head button{flex:none}

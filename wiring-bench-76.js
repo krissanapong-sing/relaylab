@@ -295,6 +295,107 @@ export function createBench(
     });
     return 1.2;
   }
+  const homeTypes = new Set([
+    "oneWaySwitch",
+    "twoWaySwitch",
+    "intermediateSwitch",
+    "twoGangSwitch",
+    "dimmerSwitch",
+    "incandescentLamp",
+    "consumerUnit",
+    "consumerUnit6",
+    "photoSwitch",
+  ]);
+  const wallWhite = 0xf3f2ec,
+    wallShade = 0xe2e1da,
+    backBox = 0x3e474d;
+  function wallPlate(model, w = 1.36, d = 1.36) {
+    box(model, 0, 0.12, 0, w - 0.16, 0.24, d - 0.16, backBox); // flush box in the wall
+    box(model, 0, 0.31, 0, w, 0.12, d, wallWhite); // cover plate
+  }
+  function rocker(model, x, w, d) {
+    const pivot = new T.Group();
+    pivot.position.set(x, 0.4, 0);
+    model.add(pivot);
+    box(pivot, 0, 0.04, 0, w, 0.11, d, wallShade);
+    box(pivot, 0, 0.1, -d * 0.28, w * 0.7, 0.012, 0.05, 0xc9c8c0); // "on" mark ridge
+    return pivot;
+  }
+  function buildHomePart(c, model, p) {
+    const t = c.type;
+    if (/Switch$/.test(t) && t !== "photoSwitch") {
+      wallPlate(model, t === "twoGangSwitch" ? 1.7 : 1.36);
+      if (t === "twoGangSwitch") {
+        for (let i = 0; i < 2; i++) {
+          const r = rocker(model, (i - 0.5) * 0.62, 0.54, 0.86);
+          r.userData.bit = i;
+          r.children.forEach((m) => (m.userData.bit = i));
+          p.levers.push(r);
+        }
+        p.leverTilt = 0.16;
+      } else if (t === "dimmerSwitch") {
+        cyl(model, 0, 0.42, 0, 0.36, 0.1, wallShade);
+        p.handle = cyl(model, 0, 0.53, 0, 0.27, 0.16, 0xfafaf6);
+        box(p.handle, 0, 0.6, -0.55, 0.12, 0.3, 0.35, 0x7d8a90);
+      } else {
+        p.rocker = rocker(model, 0, 0.74, 0.9);
+        if (t === "intermediateSwitch") box(model, 0, 0.375, 0.58, 0.32, 0.01, 0.06, 0x7d8a90);
+        if (t === "twoWaySwitch") box(model, 0, 0.375, 0.58, 0.2, 0.01, 0.06, 0x7d8a90);
+      }
+      return;
+    }
+    if (t === "photoSwitch") {
+      box(model, 0, 0.32, 0, 1.2, 0.64, 1.0, wallWhite);
+      const dome = shape(model, geometry("photo-dome", () => new T.SphereGeometry(0.3, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2)), 0x2c3a44, 0, 0.64, 0);
+      dome.scale.y = 0.8;
+      return;
+    }
+    if (t === "incandescentLamp") {
+      // Ceiling rose with a lamp holder and a clear bulb that glows when powered.
+      cyl(model, 0, 0.08, 0, 0.62, 0.16, wallWhite);
+      cyl(model, 0, 0.32, 0, 0.24, 0.36, wallWhite);
+      cyl(model, 0, 0.55, 0, 0.17, 0.14, 0xb89b60);
+      p.lens = shape(model, geometry("bulb-glass", () => new T.SphereGeometry(0.42, 32, 20)), 0x9a9580, 0, 0.98, 0);
+      p.lens.scale.set(1, 1.08, 1);
+      if (renderer.isWebGLRenderer) {
+        p.glow = new T.PointLight(0xffc75a, 0, 5, 2);
+        p.glow.position.set(0, 1.1, 0);
+        model.add(p.glow);
+      }
+      return;
+    }
+    if (t === "consumerUnit" || t === "consumerUnit6") {
+      // Consumer unit: white enclosure spanning its terminals, DIN row of breakers with toggles.
+      const six = t === "consumerUnit6",
+        pts = catalog[t].terminals.map(([x, z]) => [x / 38, z / 38]),
+        x0 = Math.min(...pts.map((q) => q[0])) - 0.35,
+        x1 = Math.max(...pts.map((q) => q[0])) + 0.35,
+        z0 = Math.min(...pts.map((q) => q[1])) - 0.35,
+        z1 = Math.max(...pts.map((q) => q[1])) + 0.35,
+        cx = (x0 + x1) / 2,
+        cz = (z0 + z1) / 2;
+      box(model, cx, 0.22, cz, x1 - x0, 0.44, z1 - z0, wallWhite);
+      const count = six ? 7 : 1,
+        rowW = Math.min(x1 - x0 - 0.6, count * 0.5 + 0.3);
+      box(model, cx, 0.47, cz, rowW + 0.2, 0.05, 1.0, 0x5b646a);
+      for (let i = 0; i < count; i++) {
+        const main = i === 0,
+          x = count === 1 ? cx : cx - rowW / 2 + 0.3 + i * 0.5 + (main ? 0 : 0.08),
+          mw = main ? 0.56 : 0.42;
+        box(model, x, 0.66, cz, mw, 0.34, 0.8, 0xfbfbf7);
+        const lever = box(model, x, 0.88, cz, main ? 0.36 : 0.18, 0.15, 0.24, main ? 0x2a6fb0 : 0x2c3338);
+        if (six) {
+          lever.userData.bit = (i + 6) % 7;
+          p.levers.push(lever);
+        } else {
+          p.handle = lever;
+          p.breaker = true;
+        }
+      }
+      p.leverTilt = 0.45;
+      return;
+    }
+  }
   for (const c of physical) {
     if (devices.owner.has(c.id)) continue;
     const contacts = devices.members.get(c.id);
@@ -311,6 +412,8 @@ export function createBench(
     const source = d.group === "Sources" || ["source", "earth", "battery", "generator"].includes(d.shape);
     const junction = d.shape === "junction" || c.type === "wireJunction";
     const multi = c.type === "consumerUnit6" ? 7 : c.type === "twoGangSwitch" ? 2 : 0;
+    // House wiring parts look like what is fitted in a home, not like panel control devices.
+    const home = homeTypes.has(c.type);
     const p = { c, g, isMotor, lamp, coil, input, momentary, multi, levers: [], tag: c.tag || d.name };
     parts.set(c.id, p);
     scene.add(g);
@@ -373,7 +476,7 @@ export function createBench(
       ? buildAssembly(c, p, g, model, contacts)
       : fieldHeight || buildElectricalPart(c, d, model, { box, cyl }, p);
     const tall = partHeight || (isMotor ? 1.95 : 1.3);
-    if (!partHeight) box(model, 0, 0.09, 0, width, 0.18, depth + 0.34, junction ? metal : dark);
+    if (!partHeight && !home) box(model, 0, 0.09, 0, width, 0.18, depth + 0.34, junction ? metal : dark);
     if (!partHeight) {
       if (isMotor) {
         box(model, -0.15, 0.27, 0, 1.85, 0.32, 1.2, enamel);
@@ -400,6 +503,8 @@ export function createBench(
         box(model, 0, 1.0, 0.06, 0.88, 0.07, 0.91, 0x57616a);
         p.handle = box(model, 0, 1.14, 0, 0.62, 0.23, 0.27, 0x293a40);
         p.breaker = true;
+      } else if (home) {
+        buildHomePart(c, model, p);
       } else if (input && !multi) {
         // Single-hole control station (like an XAL box): grey case, darker lid, chrome bezel.
         const stop = momentary && /NC|stop/i.test(c.type + " " + p.tag);
@@ -828,7 +933,8 @@ export function createBench(
       if (p.actuator && p.momentary)
         p.actuator.position.y = value ? (p.actuatorDown ?? 0.69) : (p.actuatorUp ?? 0.8);
       if (p.armature) p.armature.position.y = on ? (p.armatureOn ?? 0.86) : (p.armatureOff ?? 0.95);
-      p.levers.forEach((m) => (m.rotation.x = Number(value) & (1 << m.userData.bit) ? -0.55 : 0.55));
+      p.levers.forEach((m) => (m.rotation.x = (Number(value) & (1 << m.userData.bit) ? -1 : 1) * (p.leverTilt ?? 0.55)));
+      if (p.rocker) p.rocker.rotation.x = value ? -0.2 : 0.2;
     }
     for (const line of wires) {
       const { w, mesh } = line;
