@@ -80,7 +80,7 @@ export function setupEquipment(options){
     id('benchProject').textContent=read().doc.name||'';
     host.textContent='กำลังเปิดวงจร 3D…';dialog.showModal();update();
     try{
-      const {createBench}=await import('./wiring-bench-76.js?v=v3d-20261205');
+      const {createBench}=await import('./wiring-bench-76.js?v=hoist-20261205');
       if(request!==generation||!dialog.open)return;
       // "How it works" panel: opens beside the bench when a part with a card is selected.
       const panel=document.createElement('aside');
