@@ -3,15 +3,15 @@
 // (these examples are not passed through the tidy-layout step).
 
 export const moreBuildingExamples=[
-  ['homeIntermediate','B8','Three-point lighting','บท 3 · สวิตช์สองทาง + สวิตช์กลาง คุมหลอดเดียวจาก 3 จุด'],
+  ['homeIntermediate','B8','Three-point lighting','คุมหลอดจาก 3 จุดด้วยสวิตช์สองทางและสวิตช์กลาง'],
   ['homeTimer','B9','Time switch + PIR','ไทม์สวิตช์คุมไฟป้าย · PIR คุมไฟทางเดิน'],
-  ['homeSPD','B10','RCD, SPD and earth rod','ตู้ไฟ: เมน → RCCB → MCB → เต้ารับ · SPD และหลักดิน'],
+  ['homeSPD','B10','RCD, SPD and earth rod','เมน → RCCB → MCB → เต้ารับ · SPD และหลักดิน'],
 ];
 export const moreNumberedExamples=[
-  ['twoStation','09','Start / Stop · 2 stations','STOP ต่ออนุกรม · START ต่อขนาน'],
+  ['twoStation','09','Start / Stop · 2 stations','ควบคุมมอเตอร์จาก 2 จุด · STOP อนุกรม START ขนาน'],
   ['sequence','10','Sequence start','M2 เริ่มได้หลัง M1 ทำงานเท่านั้น'],
-  ['offDelay','11','Off-delay run-on fan','พัดลมเดินต่อหลังปิดเครื่อง'],
-  ['panelMeter','12','Metered 3-phase board','VS + โวลต์มิเตอร์ · CT + แอมมิเตอร์ · หม้อแปลงควบคุม'],
+  ['offDelay','11','Off-delay run-on fan','ไทเมอร์หน่วงปิด · พัดลมเดินต่อหลังปิดเครื่อง'],
+  ['panelMeter','12','Metered 3-phase board','วัดโวลต์ด้วยสวิตช์เลือก · CT กับแอมมิเตอร์ · หม้อแปลงควบคุม'],
 ];
 export const moreExampleKinds=new Set([...moreBuildingExamples,...moreNumberedExamples].map(([k])=>k));
 

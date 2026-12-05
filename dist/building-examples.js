@@ -1,11 +1,11 @@
 export const buildingExamples=[
- ['homeOneWay','B1','One-way lighting','บท 2, 3 · ใบงาน 3–4 · สวิตช์ทางเดียว'],
- ['homeTwoWay','B2','Two-way lighting','บท 3, 6 · ใบงาน 5–6, 12 · สวิตช์สองทาง'],
- ['homeSocket','B3','Socket outlet + PE','บท 6 · ใบงาน 8, 12 · เต้ารับและสายดิน'],
- ['homePhoto','B4','Photo switch','บท 3, 6 · ใบงาน 7, 13 · กลางวัน/กลางคืน'],
- ['homeFluorescent','B5','Fluorescent lamp','บท 6 · ใบงาน 11 · หลอด 4 ขั้ว + บัลลาสต์ + สตาร์ตเตอร์'],
- ['homeBoard','B6','House distribution','บท 6, 8 · ใบงาน 14 · แยกวงจรแสงสว่างและเต้ารับ'],
- ['homeDimmer','B7','Dimmer + incandescent','บท 3 · สาธิต OFF / DIM / FULL']
+ ['homeOneWay','B1','One-way lighting','สวิตช์ทางเดียวคุมหลอด 1 ดวง'],
+ ['homeTwoWay','B2','Two-way lighting','คุมหลอดจาก 2 จุดด้วยสวิตช์สองทาง'],
+ ['homeSocket','B3','Socket outlet + PE','เต้ารับ 2P+E ต่อ L, N และสายดิน PE'],
+ ['homePhoto','B4','Photo switch','สวิตช์แสงแดดเปิดไฟตอนกลางคืน'],
+ ['homeFluorescent','B5','Fluorescent lamp','หลอด 4 ขั้วกับบัลลาสต์และสตาร์ตเตอร์'],
+ ['homeBoard','B6','House distribution','ตู้ไฟบ้านแยกวงจรแสงสว่างและเต้ารับ'],
+ ['homeDimmer','B7','Dimmer + incandescent','ดิมเมอร์หรี่หลอดไส้ OFF / DIM / FULL']
 ];
 export function buildingExample(kind,builder){
  const entry=buildingExamples.find(e=>e[0]===kind);if(!entry)return null;

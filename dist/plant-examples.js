@@ -1,11 +1,11 @@
 export const plantExamples=[
- ['labBoxes','P1','Five-Box Conveyor Counter','เริ่มจำลอง · ลำแสงนับทุกชิ้น พร็อกซิมิตีสั่งแม่เหล็กเฉพาะชิ้นเหล็ก'],
- ['labDamper','P2','AHU Damper and Fan','แตะสวิตช์เปิดแดมเปอร์ · หน้าสัมผัสเปิดสุดสั่งพัดลม'],
- ['labHoist','P3','Chain Hoist Control','กดปุ่มค้างเพื่อเคลื่อนที่ · ปล่อยเพื่อหยุด · มีอินเตอร์ล็อกและลิมิต'],
- ['labDoor','P4','Rolling Door with Safety Beam','กดปุ่มขึ้น/ลงค้าง · แตะเซนเซอร์จำลองสิ่งกีดขวางเพื่อตัดคำสั่งลง'],
- ['labBooster','P5','Duplex Booster Pump Control','แตะเกจเพื่อสลับความต้องการน้ำ · ดูแรงดันและปั๊มตัวช่วย'],
- ['labTank','P6','Tank Level and Flow Control','ปั๊มเติมถึง 80% แล้วหยุด · น้ำลดถึง 25% เริ่มใหม่ · ไฟบอกการไหล'],
- ['labHeat','P7','Thermostatic Oven Control','ฮีตเตอร์หยุดที่ 65 °C และเริ่มใหม่เมื่ออุณหภูมิลดถึง 48 °C']
+ ['labBoxes','P1','Five-Box Conveyor Counter','นับกล่องด้วยลำแสง · พร็อกซิมิตีแยกชิ้นเหล็ก · ครบ 5 ชิ้นสายพานหยุด'],
+ ['labDamper','P2','AHU Damper and Fan','เปิดแดมเปอร์ก่อน แล้วจึงสั่งพัดลม · แตะสวิตช์เพื่อเริ่ม'],
+ ['labHoist','P3','Chain Hoist Control','กดปุ่มค้างเพื่อยก/ลง · อินเตอร์ล็อกและลิมิตปลายทาง'],
+ ['labDoor','P4','Rolling Door with Safety Beam','กดปุ่มค้างเพื่อเปิด/ปิด · เซนเซอร์นิรภัยตัดคำสั่งลง'],
+ ['labBooster','P5','Duplex Booster Pump Control','ปั๊มหลักและปั๊มช่วย · แตะเกจเพื่อเปลี่ยนความต้องการน้ำ'],
+ ['labTank','P6','Tank Level and Flow Control','ลูกลอยสั่งปั๊มผ่านคอนแทคเตอร์ · เติมถึง 80% หยุด ลดถึง 25% เริ่มใหม่'],
+ ['labHeat','P7','Thermostatic Oven Control','เทอร์โมสตัทสั่งฮีตเตอร์ผ่านคอนแทคเตอร์ · ตัดที่ 65 °C ต่อที่ 48 °C']
 ];
 
 export function plantExample(kind,builder){
