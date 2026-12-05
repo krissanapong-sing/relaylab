@@ -48,7 +48,7 @@ export function buildingSymbol(c,{on=false,closed=false,frame=0,preview=false}={
   body=box(-40,-26,80,62)+line('M-20 -40V-26 M20 -40V-26 M-24 14A30 30 0 0 1 24 14')+`<path d="M0 26L${nx} ${ny}" stroke="${on?'#c2382f':'currentColor'}"/><circle cx="0" cy="26" r="2.5" fill="currentColor"/>`+`<text x="0" y="0" text-anchor="middle" font-size="14" font-weight="700">${volts?'V':'A'}</text>`+text(0,50,volts?(frame?frame+' V':'0 V'):(frame?'I > 0':'0 A'));
  }
  if(t==='currentTransformer'){
-  body=line('M0 -60V-16 M0 16V60 M0 -16V16')+'<circle r="14"/>'+line('M12 -7L40 -20H60 M12 7L40 20H60')+text(-26,4,'CT');
+  body=line('M0 -60V-16 M0 16V60 M0 -16V16')+'<circle r="14"/>'+line('M12 -7L40 -20H60 M12 7L40 20H60');
   if(state===2)body+='<text x="34" y="4" font-size="16" font-weight="700" fill="#c2382f">!</text>';
  }
  if(t==='voltSelector'){

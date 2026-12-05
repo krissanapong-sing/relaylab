@@ -19,7 +19,7 @@ export function applyExampleLayout(kind,doc) {
  // Bend lists follow the connection order in each built-in circuit.
  const routes=tidy?.bends||bends[kind];
  doc.wires.forEach((wire,index)=>{
-  wire.points=routes[index].map(([x,y])=>({x,y}));
+  if(routes?.[index])wire.points=routes[index].map(([x,y])=>({x,y}));
  });
 }
 const bends={

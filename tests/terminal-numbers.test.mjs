@@ -54,6 +54,7 @@ test('a contactor coil and its contacts become one physical device', () => {
   const doc = upgradeDocument(example('hold'));
   const { members, owner } = physicalDevices(doc.components, catalog, kind, coilTypes);
   const coil = doc.components.find((c) => c.tag === 'KM1' && c.type === 'sim_coil');
-  assert.equal(members.get(coil.id).length, 2);
-  assert.equal(owner.size, 2);
+  // coil + hold contact 13-14 + main poles in the DOL power circuit
+  assert.equal(members.get(coil.id).length, 3);
+  assert.equal(owner.size, 3);
 });
