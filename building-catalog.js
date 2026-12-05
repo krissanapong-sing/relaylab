@@ -14,16 +14,16 @@ const notes={
  ledLampAC:'โคม LED 1 เฟส · ขั้ว L และ N · จำลองการติดและดับ',
  emergencyLamp:'ไฟฉุกเฉินแบบดับเมื่อไฟปกติ · จ่ายไฟ L/N ก่อน แล้วตัดไฟเพื่อทดสอบแบตเตอรี่ · จำลองโดยไม่จำกัดเวลาสำรอง',
  consumerUnit6:'ตู้ Consumer Unit มีเมนเบรกเกอร์ 2P ตัด L และ N ทั้งตู้ พร้อมเบรกเกอร์ย่อย 1P จำนวน 6 ตัว แยกบัส N และ PE พร้อมขั้วออกอย่างละ 6 จุด · ขณะจำลองแตะ MAIN เพื่อตัดทั้งตู้ หรือ Q1–Q6 เพื่อเปิด/ปิดทีละวงจร · ไม่จำลองกระแสทริป',
- fluorescentTube:'บทที่ 6 / ใบงาน 11 · A1–A2 เป็นไส้หลอดด้านเดียวกัน, B1–B2 อีกด้าน · ใช้บัลลาสต์แม่เหล็กและสตาร์ตเตอร์ · จำลองลำดับอุ่นไส้–ติดสว่าง ไม่คำนวณแรงดันจุดหลอดหรือกระแสจริง',
- magneticBallast:'บทที่ 6 / ใบงาน 11 · ต่ออนุกรมกับหลอดฟลูออเรสเซนต์ · แบบจำลองตรวจการต่อสาย ไม่คำนวณค่าเหนี่ยวนำ',
- glowStarter:'บทที่ 6 / ใบงาน 11 · ต่อระหว่างขั้วไส้หลอดที่เหลือทั้งสองด้าน · อุ่นไส้แล้วเปิดเพื่อจุดหลอดในแบบจำลอง',
- socketOutlet:'บทที่ 3, 6 / ใบงาน 3, 4, 8, 12 · ขั้ว L, N, PE แยกกัน · แสดงเตือนเมื่อสลับ L/N หรือขาด PE',
- photoSwitch:'บทที่ 3, 6 / ใบงาน 7, 13 · L เข้า, N เลี้ยงวงจร, L′ ออกไปหลอด · แตะจำลองกลางวัน/กลางคืน ต้องมี L และ N จึงทำงาน',
- dimmerSwitch:'บทที่ 3 · แตะสลับ OFF / DIM / FULL · จำลอง 3 ระดับสำหรับ Incandescent Lamp ไม่คำนวณรูปคลื่นหรือกำลังจริง',
- consumerUnit:'บทที่ 6, 8 / ใบงาน 14 · เมน 2 ขั้ว L/N แยกจาก PE · ต่อ MCB ย่อยภายนอกเพื่อแบ่งวงจรแสงสว่างและเต้ารับ · ไม่จำลองค่ากระแสทริป',
- energyMeter:'บทที่ 7 · มิเตอร์ 1 เฟส 4 ขั้ว L-IN/L-OUT/N-IN/N-OUT · ฝึกการต่อสายเท่านั้น ยังไม่คำนวณ kWh',
- neutralBar:'บทที่ 4, 6 · ทุกขั้วในบัสบาร์เดียวกันต่อถึงกัน · ไม่เชื่อม N กับ PE โดยอัตโนมัติ',
- earthBar:'บทที่ 4, 6 · ทุกขั้วในบัสบาร์เดียวกันต่อถึงกัน · ต้องต่อกลับไปแหล่ง PE ในแบบจำลอง'
+ fluorescentTube:'A1–A2 เป็นไส้หลอดด้านเดียวกัน, B1–B2 อีกด้าน · ใช้บัลลาสต์แม่เหล็กและสตาร์ตเตอร์ · จำลองลำดับอุ่นไส้–ติดสว่าง ไม่คำนวณแรงดันจุดหลอดหรือกระแสจริง',
+ magneticBallast:'ต่ออนุกรมกับหลอดฟลูออเรสเซนต์ · แบบจำลองตรวจการต่อสาย ไม่คำนวณค่าเหนี่ยวนำ',
+ glowStarter:'ต่อระหว่างขั้วไส้หลอดที่เหลือทั้งสองด้าน · อุ่นไส้แล้วเปิดเพื่อจุดหลอดในแบบจำลอง',
+ socketOutlet:'ขั้ว L, N, PE แยกกัน · แสดงเตือนเมื่อสลับ L/N หรือขาด PE',
+ photoSwitch:'L เข้า, N เลี้ยงวงจร, L′ ออกไปหลอด · แตะจำลองกลางวัน/กลางคืน ต้องมี L และ N จึงทำงาน',
+ dimmerSwitch:'แตะสลับ OFF / DIM / FULL · จำลอง 3 ระดับสำหรับ Incandescent Lamp ไม่คำนวณรูปคลื่นหรือกำลังจริง',
+ consumerUnit:'เมน 2 ขั้ว L/N แยกจาก PE · ต่อ MCB ย่อยภายนอกเพื่อแบ่งวงจรแสงสว่างและเต้ารับ · ไม่จำลองค่ากระแสทริป',
+ energyMeter:'มิเตอร์ 1 เฟส 4 ขั้ว L-IN/L-OUT/N-IN/N-OUT · ฝึกการต่อสายเท่านั้น ยังไม่คำนวณ kWh',
+ neutralBar:'ทุกขั้วในบัสบาร์เดียวกันต่อถึงกัน · ไม่เชื่อม N กับ PE โดยอัตโนมัติ',
+ earthBar:'ทุกขั้วในบัสบาร์เดียวกันต่อถึงกัน · ต้องต่อกลับไปแหล่ง PE ในแบบจำลอง'
 };
 const thaiNames={"controlTransformer": "หม้อแปลงควบคุม", "panelVoltmeter": "โวลต์มิเตอร์", "panelAmmeter": "แอมมิเตอร์", "currentTransformer": "หม้อแปลงกระแส ซีที", "voltSelector": "สวิตช์เลือกโวลต์ VS", "timeSwitch": "ไทม์สวิตช์ นาฬิกาตั้งเวลา", "pirSwitch": "สวิตช์ตรวจจับความเคลื่อนไหว พีไออาร์", "surgeProtector": "กันฟ้าผ่า เสิร์จ", "earthRod": "หลักดิน สายดิน", "ceilingFan": "พัดลมเพดาน"};
 const rows=[
@@ -56,4 +56,4 @@ const rows=[
  ['earthRod','Earth Electrode (Ground Rod)','earthRod','E',[[0,-40]],['PE'],80,100],
  ['ceilingFan','Ceiling Fan 1-Phase','ceilingFan','M',[[-20,-40],[20,-40]],['L','N'],120,110]
 ];
-export const buildingCatalog=Object.fromEntries(rows.map(([type,name,behavior,prefix,terminals,nodeLabels,width,height])=>[type,{type,name,refName:type,englishName:name,group:'Building Wiring',shape:'building',behavior,prefix,poles:1,terminals,nodeLabels,width,height,listed:true,building:true,note:notes[type]||'บทที่ 3, 6 · ฝึกต่อวงจรแสงสว่างในอาคาร',positions:type==='dimmerSwitch'?3:type==='voltSelector'?7:undefined,thaiName:thaiNames[type]}]));
+export const buildingCatalog=Object.fromEntries(rows.map(([type,name,behavior,prefix,terminals,nodeLabels,width,height])=>[type,{type,name,refName:type,englishName:name,group:'Building Wiring',shape:'building',behavior,prefix,poles:1,terminals,nodeLabels,width,height,listed:true,building:true,note:notes[type]||'ฝึกต่อวงจรแสงสว่างในอาคาร',positions:type==='dimmerSwitch'?3:type==='voltSelector'?7:undefined,thaiName:thaiNames[type]}]));
