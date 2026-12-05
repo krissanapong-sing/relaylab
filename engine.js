@@ -1,8 +1,8 @@
 import {commercialState,commercialEdges} from './commercial-devices.js';
-import {buildingEdges,solveBuilding} from './building-engine.js?v=switch68';
-import {catalog,coilTypes,kind} from './catalog.js?v=en2-20261205';
+import {buildingEdges,solveBuilding} from './building-engine.js?v=pd-20261205';
+import {catalog,coilTypes,kind} from './catalog.js?v=pd-20261205';
 import {advancePlant,plantContacts,solvePlant,equipment} from './plant-model.js';
-const sourceNames={positive:'DC+',negative:'DC-',l1:'L1',l2:'L2',l3:'L3',neutral:'N'};
+const sourceNames={positive:'DC+',negative:'DC-',l1:'L1',l2:'L2',l3:'L3',neutral:'N',earthRod:'PE'};
 export function initialRuntime(){return {time:0,tags:Object.create(null),manual:{},devices:{},powered:{},potentials:{},frames:{},motorStates:{},faults:[],events:[],status:'stopped'};}
 const key=(c,i)=>c.id+':'+i;
 function closed(c,rt,tags){const v=rt.manual[c.id]??c.initial??false;switch(kind(c)){case 'no':case 'contact2':case 'contact3':case 'contact4':return !!tags[c.tag];case 'nc':return !tags[c.tag];case 'buttonNC':case 'limitNC':return !v;default:return !!v;}}
@@ -30,10 +30,12 @@ function graph(doc,rt,tags,instrumentOutputs){const adj=new Map(),frames={},time
  const sources=c.type==='battery'?['DC+','DC-']:c.type==='generator'?['L1','L2','L3','N']:sourceNames[c.type]?[sourceNames[c.type]]:[];sources.forEach((name,i)=>sourceSeeds.push([key(c,i),name]));}
  const propagate=(node,name)=>{const network=['DC-','N'].includes(name)?reverse:adj;const seen=new Set(),queue=[node];while(queue.length){const node=queue.pop();if(seen.has(node))continue;seen.add(node);(potentials[node]??=new Set()).add(name);for(const next of network.get(node)||[])queue.push(next);}};
  sourceSeeds.forEach(([node,name])=>propagate(node,name));
- for(let pass=0;pass<doc.components.filter(c=>c.type==='photoSwitch').length;pass++)for(const c of doc.components.filter(c=>c.type==='photoSwitch'))if((rt.manual[c.id]??c.initial)&&potentials[key(c,0)]?.size===1&&[...potentials[key(c,0)]].some(p=>/^L[123]$/.test(p))&&potentials[key(c,1)]?.size===1&&potentials[key(c,1)].has('N')){edge(key(c,0),key(c,2));reverse.get(key(c,0)).add(key(c,2));reverse.get(key(c,2)).add(key(c,0));sourceSeeds.forEach(([node,name])=>propagate(node,name));}
+ const timedSwitches=doc.components.filter(c=>['photoSwitch','timeSwitch','pirSwitch'].includes(c.type));for(let pass=0;pass<timedSwitches.length;pass++)for(const c of timedSwitches)if((rt.manual[c.id]??c.initial)&&potentials[key(c,0)]?.size===1&&[...potentials[key(c,0)]].some(p=>/^L[123]$/.test(p))&&potentials[key(c,1)]?.size===1&&potentials[key(c,1)].has('N')){edge(key(c,0),key(c,2));reverse.get(key(c,0)).add(key(c,2));reverse.get(key(c,2)).add(key(c,0));sourceSeeds.forEach(([node,name])=>propagate(node,name));}
 
  const across=(a,b)=>{for(const x of potentials[a]||[])for(const y of potentials[b]||[])if(x!==y&&((x==='DC+'&&y==='DC-')||(x==='DC-'&&y==='DC+')||(['L1','L2','L3','N','PE'].includes(x)&&['L1','L2','L3','N','PE'].includes(y))))return true;return false;};
  const supplies=doc.components.filter(c=>['powerSupply','powerSupply2'].includes(catalog[c.type].reference?.info.type)),enabledSupplies=new Set();for(let i=0;i<=supplies.length;i++){let changed=false;for(const c of supplies)if(!enabledSupplies.has(c.id)){const t=catalog[c.type].reference.info.type,enabled=t==='powerSupply2'?across(key(c,0),key(c,2)):across(key(c,0),key(c,2))||across(key(c,4),key(c,2));if(enabled){enabledSupplies.add(c.id);changed=true;const outputs=t==='powerSupply2'?[[1,'DC+'],[3,'DC-']]:[[1,'DC+'],[3,'DC+'],[5,'DC-'],[7,'DC-']];outputs.forEach(([i,p])=>propagate(key(c,i),p));}}if(!changed)break;}
+ // Control transformer: a 400 V phase-to-phase primary feeds an isolated 230 V secondary, modelled as X1 = L1 and X2 = N.
+ const transformers=doc.components.filter(c=>c.type==='controlTransformer'),fed=new Set(),single=k=>potentials[k]?.size===1?[...potentials[k]][0]:null;for(let i=0;i<=transformers.length;i++){let changed=false;for(const c of transformers)if(!fed.has(c.id)){const a=single(key(c,0)),b=single(key(c,1));if(/^L[123]$/.test(a||'')&&/^L[123]$/.test(b||'')&&a!==b){fed.add(c.id);changed=true;propagate(key(c,2),'L1');propagate(key(c,3),'N');}}if(!changed)break;}
  const faults=[];for(const [node,p] of Object.entries(potentials))if(p.size>1)faults.push({node,message:'ลัดวงจร: '+[...p].join(' ↔ ')});
  const powered={},motorStates={};for(const c of doc.components){const d=catalog[c.type],k=kind(c),a=potentials[key(c,0)]||new Set(),b=potentials[key(c,1)]||new Set();let on=across(key(c,0),key(c,1));
  if(c.type==='motor3'){const ps=[0,1,2].map(i=>potentials[key(c,i)]||new Set());on=['L1','L2','L3'].every(p=>ps.some(s=>s.has(p)))&&ps.every(p=>p.size===1);}

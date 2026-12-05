@@ -1,4 +1,14 @@
 const notes={
+ controlTransformer:'หม้อแปลงควบคุม 400/230 V · H1–H2 รับไฟระหว่างเฟส 400 V · X1–X2 จ่าย 230 V ให้วงจรควบคุม (X1 = L, X2 = N ในแบบจำลอง) · ถ้าป้อน L–N 230 V จะไม่จ่ายออก เพราะต่ำกว่าพิกัด',
+ panelVoltmeter:'โวลต์มิเตอร์หน้าตู้ 0–500 V AC · ต่อขนานกับจุดที่วัด · แสดงค่าอุดมคติ 230 V (เฟส–N) หรือ 400 V (เฟส–เฟส)',
+ panelAmmeter:'แอมมิเตอร์หน้าตู้ 5 A ใช้คู่กับ CT · ต่ออนุกรมกับ S1–S2 ของ CT · แบบจำลองบอกเพียงว่ามีกระแสไหลผ่านวงจร CT หรือไม่ ไม่คำนวณค่ากระแส',
+ currentTransformer:'CT 100/5 A · P1–P2 อยู่ในสายเมน (ต่อถึงกันในตัว) · S1–S2 ต้องต่อแอมมิเตอร์หรือลัดวงจรไว้เสมอ ห้ามเปิดวงจรขณะสายเมนมีไฟ',
+ voltSelector:'สวิตช์เลือกโวลต์มิเตอร์ 7 ตำแหน่ง · ขณะจำลองแตะเพื่อหมุน 0 → L1-N → L2-N → L3-N → L1-L2 → L2-L3 → L3-L1 · V1–V2 ไปโวลต์มิเตอร์',
+ timeSwitch:'ไทม์สวิตช์ 24 ชั่วโมง · L เข้า, N เลี้ยงมอเตอร์นาฬิกา, L′ ออกไปโหลด · แตะเพื่อจำลองช่วงเวลาเปิด/ปิด ต้องมี L และ N จึงทำงาน',
+ pirSwitch:'สวิตช์ตรวจจับความเคลื่อนไหว PIR · L เข้า, N เลี้ยงวงจร, L′ ออกไปหลอด · แตะเพื่อจำลองมีคน/ไม่มีคน (ของจริงจะหน่วงปิดตามเวลาที่ตั้ง)',
+ surgeProtector:'อุปกรณ์ป้องกันแรงดันเกินชั่วขณะ (SPD) Type 2 · ต่อขนาน L, N และ PE · ในภาวะปกติไม่มีกระแสไหล ไฟแสดงเขียวเมื่อต่อ L, N, PE ครบ · ไม่จำลองฟ้าผ่า',
+ earthRod:'หลักดิน · เป็นจุดอ้างอิงดิน PE ในแบบจำลอง · ต่อเข้าบัสบาร์ PE ของตู้',
+ ceilingFan:'พัดลมเพดาน 1 เฟส (มอเตอร์คาปาซิเตอร์) · ขั้ว L และ N · หมุนเมื่อมี L–N ครบ',
  intermediateSwitch:'สวิตช์กลาง 4 ขั้ว · แตะเพื่อสลับระหว่างต่อตรงกับต่อไขว้',
  twoGangSwitch:'สวิตช์ทางเดียว 2 ปุ่ม · แตะปุ่ม 1 หรือ 2 เพื่อควบคุมหน้าสัมผัสแต่ละชุดแยกกัน',
  ledLampAC:'โคม LED 1 เฟส · ขั้ว L และ N · จำลองการติดและดับ',
@@ -15,6 +25,7 @@ const notes={
  neutralBar:'บทที่ 4, 6 · ทุกขั้วในบัสบาร์เดียวกันต่อถึงกัน · ไม่เชื่อม N กับ PE โดยอัตโนมัติ',
  earthBar:'บทที่ 4, 6 · ทุกขั้วในบัสบาร์เดียวกันต่อถึงกัน · ต้องต่อกลับไปแหล่ง PE ในแบบจำลอง'
 };
+const thaiNames={"controlTransformer": "หม้อแปลงควบคุม", "panelVoltmeter": "โวลต์มิเตอร์", "panelAmmeter": "แอมมิเตอร์", "currentTransformer": "หม้อแปลงกระแส ซีที", "voltSelector": "สวิตช์เลือกโวลต์ VS", "timeSwitch": "ไทม์สวิตช์ นาฬิกาตั้งเวลา", "pirSwitch": "สวิตช์ตรวจจับความเคลื่อนไหว พีไออาร์", "surgeProtector": "กันฟ้าผ่า เสิร์จ", "earthRod": "หลักดิน สายดิน", "ceilingFan": "พัดลมเพดาน"};
 const rows=[
  ['intermediateSwitch','Intermediate Switch (4-Terminal)','intermediateSwitch','S',[[-20,-40],[20,-40],[-20,40],[20,40]],['A1','A2','B1','B2'],110,145],
  ['twoGangSwitch','2-Gang One-Way Switch','twoGangSwitch','S',[[-40,-40],[40,-40],[-40,40],[40,40]],['Gang 1 · C','Gang 2 · C','Gang 1 · L1','Gang 2 · L1'],150,155],
@@ -33,6 +44,16 @@ const rows=[
  ['neutralBar','Neutral Busbar 4-Way','buildingBar','NB',[[-60,20],[-20,20],[20,20],[60,20]],['N1','N2','N3','N4'],150,65],
  ['earthBar','PE Busbar 4-Way','buildingBar','EB',[[-60,20],[-20,20],[20,20],[60,20]],['PE1','PE2','PE3','PE4'],150,65],
  ['consumerUnit','Consumer Unit Main 2P','buildingMain','CU',[[-40,-60],[40,-60],[-40,60],[40,60],[80,0],[80,40]],['L-IN','N-IN','L-OUT','N-OUT','PE-IN','PE-OUT'],200,150],
- ['energyMeter','Energy Meter 1-Phase','energyMeter','EM',[[-60,60],[-20,60],[20,60],[60,60]],['L-IN','L-OUT','N-IN','N-OUT'],160,140]
+ ['energyMeter','Energy Meter 1-Phase','energyMeter','EM',[[-60,60],[-20,60],[20,60],[60,60]],['L-IN','L-OUT','N-IN','N-OUT'],160,140],
+ ['controlTransformer','Control Transformer 400/230 V','controlTransformer','T',[[-30,-60],[30,-60],[-30,60],[30,60]],['H1','H2','X1','X2'],130,150],
+ ['panelVoltmeter','Panel Voltmeter 0–500 V AC','panelVoltmeter','P',[[-20,-40],[20,-40]],['V1','V2'],110,110],
+ ['panelAmmeter','Panel Ammeter 5 A AC (via CT)','panelAmmeter','P',[[-20,-40],[20,-40]],['S1','S2'],110,110],
+ ['currentTransformer','Current Transformer (CT) 100/5 A','currentTransformer','T',[[0,-60],[0,60],[60,-20],[60,20]],['P1','P2','S1','S2'],140,150],
+ ['voltSelector','Voltmeter Selector Switch 7-Position','voltSelector','S',[[-60,-60],[-20,-60],[20,-60],[60,-60],[-20,60],[20,60]],['L1','L2','L3','N','V1','V2'],170,160],
+ ['timeSwitch','Time Switch 24 h','timeSwitch','KT',[[-40,-40],[40,-40],[0,40]],['L','N','L′'],120,100],
+ ['pirSwitch','PIR Motion Sensor Switch','pirSwitch','B',[[-40,-40],[40,-40],[0,40]],['L','N','L′'],120,100],
+ ['surgeProtector','Surge Protective Device (SPD) 1P+N','surgeProtector','F',[[-20,-40],[20,-40],[0,40]],['L','N','PE'],110,100],
+ ['earthRod','Earth Electrode (Ground Rod)','earthRod','E',[[0,-40]],['PE'],80,100],
+ ['ceilingFan','Ceiling Fan 1-Phase','ceilingFan','M',[[-20,-40],[20,-40]],['L','N'],120,110]
 ];
-export const buildingCatalog=Object.fromEntries(rows.map(([type,name,behavior,prefix,terminals,nodeLabels,width,height])=>[type,{type,name,refName:type,englishName:name,group:'Building Wiring',shape:'building',behavior,prefix,poles:1,terminals,nodeLabels,width,height,listed:true,building:true,note:notes[type]||'บทที่ 3, 6 · ฝึกต่อวงจรแสงสว่างในอาคาร',positions:type==='dimmerSwitch'?3:undefined}]));
+export const buildingCatalog=Object.fromEntries(rows.map(([type,name,behavior,prefix,terminals,nodeLabels,width,height])=>[type,{type,name,refName:type,englishName:name,group:'Building Wiring',shape:'building',behavior,prefix,poles:1,terminals,nodeLabels,width,height,listed:true,building:true,note:notes[type]||'บทที่ 3, 6 · ฝึกต่อวงจรแสงสว่างในอาคาร',positions:type==='dimmerSwitch'?3:type==='voltSelector'?7:undefined,thaiName:thaiNames[type]}]));

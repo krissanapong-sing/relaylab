@@ -78,6 +78,23 @@ const S = {
   doeDim: ['U.S. DOE GATEWAY · Dimming LEDs with phase-cut dimmers', 'https://www1.eere.energy.gov/buildings/publications/pdfs/ssl/2013_gateway_dimming.pdf'],
   accuKwh: ['Accuenergy · What is kWh metering?', 'https://www.accuenergy.com/page/blog/kilowatt-hour-kwh-metering'],
   warwickEm: ['Warwickshire Fire & Rescue · Emergency lighting (maintained / non-maintained)', 'https://www.warwickshire.gov.uk/fire-safety-home/emergency-lighting'],
+  abbTrafo: ['ABB · Single-phase control, safety and isolation transformers (IEC 61558-2-2)', 'https://library.e.abb.com/public/1bf3409aade003c5c1257a9f003800e3/2CSC446005B0202.pdf'],
+  murrTrafo: ['Murrelektronik · Control transformer (separate windings, EN 61558-2-2)', 'https://shop.murrelektronik.com/en/Control-Transformer/'],
+  eatonSTI: ['Eaton · STI control transformer 400/230 V', 'https://www.eaton.com/ca/en-gb/skuPage.046640.html'],
+  seVS: ['Schneider Electric · Harmony K cam voltmeter switch, 7 positions', 'https://eshop.se.com/sa/cam-voltmeter-switch-harmony-k-phases-phases-and-phases-neutral-fae-a-16-or-22mm-plastic-7-positions-45-fa-s-a-10a-30x30mm-marked-l3-l1-l2-l3-l1-l2-0-l1-n-l2-n-l3-n-k10f027mch.html'],
+  rayleighVS: ['Rayleigh Instruments · Voltmeter selector switch 7 positions', 'https://www.rayleigh.com/yh-5-3-voltmeter-selector-switch-with-7-positions.html'],
+  seCTopen: ['Schneider Electric FAQ · CT shorting blocks and open-circuit hazard', 'https://www.se.com/us/en/faqs/FA125574'],
+  seCTinst: ['Schneider Electric FAQ · CT installation and safe handling', 'https://www.se.com/in/en/faqs/FA219147/'],
+  littelCT: ['Littelfuse · Current transformers (CT) selection guide', 'https://littelfuse.com/products/protection-relays-and-controls/protection-relays/protection-relay-pages/ct-selection-guide.aspx'],
+  seIH: ['Schneider Electric · IH 24h time switch operating instructions', 'https://res.cloudinary.com/sonepar-fr/raw/upload/s--LuwxDLT5--/v1/documents/1887/D15365_561_01_en.pdf'],
+  hagerTimer: ['Hager · Analogue timers (24 h dial, 96 segments)', 'https://assets.hager.com/step-content/P/HA_70595506/Document/std.lang.all/Hager_Analogue%20Timers%20Flyer.pdf'],
+  wattPIR: ['Legrand Wattstopper · Passive infrared sensor technology', 'https://www.legrand.us/wattstopper/tech-bulletins/passive-infrared-sensor-technology'],
+  levitonPIR: ['Leviton · PRR11 PIR occupancy sensor (time delay)', 'https://leviton.com/products/PRR11-W'],
+  eigSPD: ['Electrical Installation Guide · The Surge Protection Device (SPD)', 'https://www.electrical-installation.org/enwiki/The_Surge_Protection_Device_(SPD)'],
+  seSPD: ['Schneider Electric FAQ · What is an SPD and how does it work?', 'https://www.se.com/be/en/faqs/FAQ000268561'],
+  abbSPD: ['ABB · Surge protective devices SPD T2', 'https://new.abb.com/low-voltage/products/surge-protective-devices/spd-t2'],
+  ietTT: ['IET Wiring Matters · TT earthing considerations', 'https://electrical.theiet.org/wiring-matters/years/2021/87-september-2021/tt-earthing-considerations/'],
+  ietRod: ['IET · Inspection and testing of earth electrodes', 'https://electrical.theiet.org/media/1160/inspection-and-testing-of-earth-electrodes.pdf'],
 };
 
 const guides = {
@@ -627,6 +644,114 @@ const guides = {
     sources: [S.danfossKP, S.danfossKP2],
   },
 
+  // ---- Panel meters and supplies ----
+  controlTransformer: {
+    title: 'หม้อแปลงควบคุม (Control Transformer)',
+    what: 'หม้อแปลงขนาดเล็กที่ลดแรงดันจากไฟกำลัง เช่น 400 V ระหว่างเฟส ให้เหลือ 230 V หรือ 24 V สำหรับวงจรควบคุม คอยล์คอนแทคเตอร์ และหลอดสัญญาณ',
+    how: [
+      'ขดลวดปฐมภูมิ (H1–H2) รับไฟ AC ทำให้เกิดฟลักซ์สลับในแกนเหล็ก',
+      'ฟลักซ์เหนี่ยวนำแรงดันในขดลวดทุติยภูมิ (X1–X2) ตามอัตราส่วนจำนวนรอบ',
+      'ขดลวดทั้งสองแยกกันทางไฟฟ้า วงจรควบคุมจึงแยกจากระบบกำลัง ต่างจากหม้อแปลงออโต้ที่ใช้แทนไม่ได้',
+    ],
+    ordered: true,
+    formula: 'V₂ ÷ V₁ = N₂ ÷ N₁ · 400 V × (230 ÷ 400) = 230 V',
+    note: 'ในแบบจำลอง H1–H2 ต้องได้ไฟระหว่างเฟส 400 V ขาออก X1 จะเป็น L และ X2 เป็น N ของวงจรควบคุม ถ้าป้อนเพียง L–N 230 V จะไม่จ่ายออก',
+    mistakes: ['ป้อนไฟ 230 V เข้าขั้ว 400 V แล้วคาดว่าได้ 230 V ออก (จะได้ราว 133 V เท่านั้น)', 'ไม่ใส่ฟิวส์หรือเบรกเกอร์ป้องกันด้านทุติยภูมิ'],
+    sources: [S.abbTrafo, S.murrTrafo, S.eatonSTI],
+  },
+  panelMeter: {
+    title: 'มิเตอร์หน้าตู้และสวิตช์เลือกโวลต์ (V, A, VS)',
+    what: 'โวลต์มิเตอร์และแอมมิเตอร์บนประตูตู้ใช้ดูแรงดันและกระแสของระบบ สวิตช์เลือกโวลต์ (VS) ทำให้โวลต์มิเตอร์ตัวเดียววัดได้ทุกคู่เฟส',
+    how: [
+      'โวลต์มิเตอร์ต่อขนานกับจุดที่วัด ความต้านทานภายในสูง จึงแทบไม่มีกระแสไหล',
+      'แอมมิเตอร์ต่ออนุกรม ความต้านทานภายในต่ำ ในตู้ใหญ่จะต่อผ่าน CT แบบ 5 A แทนการต่อกับสายเมนตรง ๆ',
+      'สวิตช์เลือกโวลต์ 7 ตำแหน่ง: 0, L1-N, L2-N, L3-N, L1-L2, L2-L3, L3-L1 ลูกเบี้ยวภายในเลือกสายคู่ที่ส่งไปโวลต์มิเตอร์',
+    ],
+    table: [
+      ['ตำแหน่ง', 'ค่าที่อ่านได้ (ระบบ 230/400 V)'],
+      ['L1-N, L2-N, L3-N', 'ราว 230 V (แรงดันเฟส)'],
+      ['L1-L2, L2-L3, L3-L1', 'ราว 400 V (แรงดันไลน์)'],
+      ['0', '0 V'],
+    ],
+    mistakes: ['ต่อแอมมิเตอร์ขนานกับแหล่งจ่ายเหมือนโวลต์มิเตอร์ ทำให้ลัดวงจร', 'ใช้แอมมิเตอร์ 5 A ต่อสายเมนตรงในวงจรที่กระแสสูงกว่านั้น'],
+    sources: [S.seVS, S.rayleighVS, S.littelCT],
+  },
+  currentTransformer: {
+    title: 'หม้อแปลงกระแส (CT)',
+    what: 'หม้อแปลงที่ลดกระแสในสายเมนให้เป็นกระแสเล็กตามสัดส่วน เช่น 100/5 A เพื่อป้อนแอมมิเตอร์ มิเตอร์ หรือรีเลย์ป้องกัน',
+    how: [
+      'สายเมนลอดผ่านช่องกลาง (P1 → P2) ทำหน้าที่เป็นขดลวดปฐมภูมิ',
+      'ขดลวดทุติยภูมิ S1–S2 จ่ายกระแสตามอัตราส่วน เช่น สายเมน 100 A → 5 A',
+      'กระแสทุติยภูมิสร้างฟลักซ์หักล้างฟลักซ์ของสายเมน แกนเหล็กจึงไม่อิ่มตัว',
+    ],
+    ordered: true,
+    extra: [['ห้ามเปิดวงจร S1–S2', 'ถ้า S1–S2 เปิดขณะสายเมนมีกระแส จะไม่มีฟลักซ์หักล้าง แรงดันที่ขั้วทุติยภูมิพุ่งสูงจนเป็นอันตรายต่อคนและทำให้ฉนวนเสียหาย ต้องต่อแอมมิเตอร์ไว้หรือลัด S1–S2 ก่อนถอดมิเตอร์ทุกครั้ง']],
+    mistakes: ['ถอดแอมมิเตอร์ออกขณะเครื่องทำงานโดยไม่ลัด S1–S2', 'ใส่ CT กลับทิศ (P1/P2) ทำให้มิเตอร์วัดกำลังผิดเครื่องหมาย'],
+    sources: [S.seCTopen, S.seCTinst, S.littelCT],
+  },
+
+  // ---- Building automation ----
+  timeSwitch: {
+    title: 'ไทม์สวิตช์ 24 ชั่วโมง (Time Switch)',
+    what: 'สวิตช์ตั้งเวลาเปิด–ปิดโหลดอัตโนมัติตามเวลาของวัน ใช้กับไฟป้าย ไฟทางเดิน ปั๊มน้ำ หรือเครื่องทำความร้อน',
+    how: [
+      'มอเตอร์นาฬิกาที่เลี้ยงด้วย L–N หมุนหน้าปัด 1 รอบต่อ 24 ชั่วโมง',
+      'กดหรือดึงเซกเมนต์บนหน้าปัดเพื่อกำหนดช่วงเวลาเปิด (รุ่นทั่วไปแบ่งเป็นช่วงละ 15 นาที)',
+      'เมื่อเซกเมนต์ที่ถูกกดหมุนมาถึง หน้าสัมผัสปิด โหลดทำงาน',
+      'สวิตช์เลือกโหมดด้านหน้าตั้งเป็นอัตโนมัติ เปิดค้าง หรือปิดค้างได้',
+    ],
+    ordered: true,
+    note: 'กับโหลดกระแสสูงควรให้ไทม์สวิตช์สั่งคอนแทคเตอร์อีกทอดหนึ่ง แทนการตัดโหลดโดยตรง',
+    mistakes: ['ลืมต่อ N ทำให้นาฬิกาไม่เดิน', 'ตั้งเวลาแล้วลืมโยกโหมดกลับเป็น AUTO'],
+    sources: [S.seIH, S.hagerTimer],
+  },
+  pirSwitch: {
+    title: 'สวิตช์ตรวจจับความเคลื่อนไหว (PIR)',
+    what: 'สวิตช์เปิดไฟอัตโนมัติเมื่อมีคนเคลื่อนไหวในพื้นที่ และปิดเองเมื่อไม่มีคนครบเวลาที่ตั้ง ช่วยประหยัดไฟในทางเดิน ห้องน้ำ และห้องเก็บของ',
+    how: [
+      'เลนส์เฟรสเนลแบ่งพื้นที่มองเห็นออกเป็นหลายโซน',
+      'เซนเซอร์ไพโรอิเล็กทริกแบบ 2 ส่วนรับรังสีอินฟราเรดจากความร้อนร่างกาย เมื่อคนเดินข้ามโซน สองส่วนได้รับไม่พร้อมกันจึงเกิดสัญญาณ',
+      'วงจรสั่งรีเลย์ปิดหน้าสัมผัส ไฟติด และนับเวลาหน่วงปิดใหม่ทุกครั้งที่ตรวจพบความเคลื่อนไหว',
+      'ไม่มีความเคลื่อนไหวครบเวลาที่ตั้ง ไฟดับเอง',
+    ],
+    ordered: true,
+    note: 'PIR ตรวจจับ "การเปลี่ยนแปลง" ของความร้อน คนที่นั่งนิ่งนาน ๆ อาจทำให้ไฟดับได้ ขั้ว N จำเป็นสำหรับเลี้ยงวงจรตรวจจับ',
+    mistakes: ['ติดตั้งให้มองเห็นแอร์ ฮีตเตอร์ หรือแดดส่อง ทำให้ทำงานผิดพลาด', 'ตั้งเวลาหน่วงสั้นเกินไปในห้องที่คนนั่งทำงานนิ่ง ๆ'],
+    sources: [S.wattPIR, S.levitonPIR],
+  },
+  surgeProtector: {
+    title: 'อุปกรณ์ป้องกันแรงดันเกินชั่วขณะ (SPD)',
+    what: 'อุปกรณ์ที่ต่อขนานกับระบบไฟ จำกัดแรงดันกระชากจากฟ้าผ่าหรือการสวิตช์ แล้วระบายพลังงานลงดิน เพื่อปกป้องอุปกรณ์ไฟฟ้าในอาคาร',
+    how: [
+      'ภาวะปกติ วาริสเตอร์ (MOV) มีอิมพีแดนซ์สูงมาก แทบไม่มีกระแสไหล',
+      'เกิดแรงดันกระชาก อิมพีแดนซ์ลดลงทันที กระแสกระชากไหลผ่าน SPD ลงสาย PE แทนที่จะเข้าอุปกรณ์',
+      'แรงดันกระชากหมด SPD กลับเป็นอิมพีแดนซ์สูงเหมือนเดิม',
+      'เมื่อวาริสเตอร์เสื่อม ไฟแสดงสถานะเปลี่ยนสี ต้องเปลี่ยนตลับ',
+    ],
+    ordered: true,
+    table: [
+      ['ชนิด (IEC 61643-11)', 'ใช้ที่'],
+      ['Type 1', 'ตู้เมนของอาคารที่มีระบบล่อฟ้า (คลื่น 10/350 µs)'],
+      ['Type 2', 'ตู้เมนและตู้ย่อยทั่วไป (คลื่น 8/20 µs)'],
+      ['Type 3', 'ใกล้อุปกรณ์ที่ไวต่อแรงดัน ใช้เสริม Type 2'],
+    ],
+    mistakes: ['ไม่ต่อ PE หรือใช้สาย PE ยาวและวกวน ทำให้ระบายแรงดันไม่ทัน', 'ไม่มีเบรกเกอร์หรือฟิวส์สำรองต้นทางตามที่ผู้ผลิตกำหนด'],
+    sources: [S.eigSPD, S.seSPD, S.abbSPD],
+  },
+  earthRod: {
+    title: 'หลักดิน (Earth Electrode)',
+    what: 'แท่งโลหะที่ตอกลงดิน เป็นจุดต่อระหว่างระบบสายดินของอาคารกับดิน ทำให้โครงโลหะของอุปกรณ์มีศักย์ใกล้ดินและให้กระแสลัดลงดินไหลกลับได้',
+    how: [
+      'สายต่อหลักดินเชื่อมหลักดินกับขั้วต่อสายดินหลักหรือบัสบาร์ PE ในตู้',
+      'สาย PE จากตู้แยกไปยังโครงโลหะและขั้วดินของเต้ารับทุกจุด',
+      'เมื่อไฟรั่วลงโครง กระแสไหลผ่าน PE และหลักดิน ทำให้ RCD หรืออุปกรณ์ป้องกันตัดวงจร',
+    ],
+    ordered: true,
+    note: 'ค่าความต้านทานดินขึ้นกับชนิดดินและความลึกที่ตอก ต้องวัดตรวจสอบหลังติดตั้ง ในระบบ TT ต้องใช้ RCD ร่วมด้วย',
+    mistakes: ['ต่อสายดินกับท่อน้ำหรือท่อแก๊สแทนหลักดิน', 'ข้อต่อหลักดินหลวมหรือเป็นสนิมจนความต้านทานสูง'],
+    sources: [S.ietTT, S.ietRod, S.eigRcd],
+  },
+
   // ---- Home wiring ----
   consumerUnit: {
     title: 'ตู้ควบคุมไฟฟ้าในบ้าน (Consumer Unit)',
@@ -749,12 +874,19 @@ export function guideKey(type) {
   if (/^terminalBlock/.test(t)) return 'terminalBlock';
   if (/^fluke101$/.test(t)) return 'multimeter';
   if (/^(sim_)?buzzer$|^sim_ring$|^sim_siren$/.test(t)) return 'buzzer';
-  if (/^sim_motor1ph$|^motorSCL4$|^motor$|^(waterPump|ventFan|beltConveyor|tankMixer|compressorLoad)$/.test(t)) return 'motor1ph';
+  if (/^sim_motor1ph$|^motorSCL4$|^motor$|^ceilingFan$|^(waterPump|ventFan|beltConveyor|tankMixer|compressorLoad)$/.test(t)) return 'motor1ph';
   if (/^(sim_)?motorDC$|^coolantPump$/.test(t)) return 'motorDC';
   if (/^heatElement$|^ovenLoad$/.test(t)) return 'heater';
   if (/^liftMagnet$/.test(t)) return 'liftMagnet';
   if (/^airDamper$/.test(t)) return 'damper';
   if (/^consumerUnit6?$/.test(t)) return 'consumerUnit';
+  if (/^controlTransformer$/.test(t)) return 'controlTransformer';
+  if (/^(panelVoltmeter|panelAmmeter|voltSelector)$/.test(t)) return 'panelMeter';
+  if (/^currentTransformer$/.test(t)) return 'currentTransformer';
+  if (/^timeSwitch$/.test(t)) return 'timeSwitch';
+  if (/^pirSwitch$/.test(t)) return 'pirSwitch';
+  if (/^surgeProtector$/.test(t)) return 'surgeProtector';
+  if (/^earthRod$/.test(t)) return 'earthRod';
   if (/^(fluorescentTube|magneticBallast|glowStarter)$/.test(t)) return 'fluorescent';
   if (/^photoSwitch$/.test(t)) return 'photoSwitch';
   if (/^dimmerSwitch$/.test(t)) return 'dimmer';

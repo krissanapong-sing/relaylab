@@ -1,4 +1,8 @@
 const key=(c,i)=>c.id+':'+i;
+export const voltPositions=['0','L1-N','L2-N','L3-N','L1-L2','L2-L3','L3-L1'];
+const voltPairs=[null,[0,3],[1,3],[2,3],[0,1],[1,2],[2,0]];
+// Ideal panel-meter reading for the two potentials at its terminals.
+export const acReading=(a,b)=>{const mains=p=>/^L[123]$/.test(p||'')||p==='N';if(!mains(a)||!mains(b)||a===b)return 0;return a==='N'||b==='N'?230:400;};
 export function buildingEdges(c,rt,edge){
  const v=Number(rt.manual[c.id]??c.initial??0);
  if(c.type==='intermediateSwitch'){
@@ -12,6 +16,9 @@ export function buildingEdges(c,rt,edge){
  if(c.type==='consumerUnit6'){edge(key(c,2),key(c,10));for(let i=11;i<=15;i++)edge(key(c,9),key(c,i));for(let i=16;i<=20;i++)edge(key(c,10),key(c,i));if(v&64){edge(key(c,1),key(c,9));for(let i=0;i<6;i++)if(v&(1<<i))edge(key(c,0),key(c,i+3));}}
  if(c.type==='consumerUnit'){edge(key(c,4),key(c,5));if(v){edge(key(c,0),key(c,2));edge(key(c,1),key(c,3));}}
  if(c.type==='dimmerSwitch'&&v>0)edge(key(c,0),key(c,1));
+ if(c.type==='panelAmmeter'||c.type==='currentTransformer')edge(key(c,0),key(c,1));
+ // Voltmeter selector: position → [input, input] joined to V1 / V2 (0 = OFF).
+ if(c.type==='voltSelector'){const pair=voltPairs[v%7];if(pair){edge(key(c,pair[0]),key(c,4));edge(key(c,pair[1]),key(c,5));}}
 }
 export function solveBuilding(doc,rt,{adj,potentials,reach,powered,frames,timedDevices,sourceSeeds}){
  const states={},at=(c,i)=>{const s=potentials[key(c,i)];return s?.size===1?[...s][0]:null;},phase=s=>/^L[123]$/.test(s||''),ln=(a,b)=>(phase(a)&&b==='N')||(a==='N'&&phase(b));
@@ -21,7 +28,7 @@ export function solveBuilding(doc,rt,{adj,potentials,reach,powered,frames,timedD
  const pair=(a,b)=>JSON.stringify([a,b].sort());
  const directWires=new Set(doc.wires.map(w=>pair(w.from,w.to)));
  const dimEdges=new Set(doc.components.filter(c=>c.type==='dimmerSwitch'&&Number(rt.manual[c.id]??c.initial??0)===1).map(c=>pair(key(c,0),key(c,1))));
- const fullFeed=new Set(),queue=sourceSeeds.filter(([,name])=>phase(name)).map(([node])=>node);
+ const fullFeed=new Set(),queue=sourceSeeds.filter(([,name])=>phase(name)).map(([node])=>node).concat(doc.components.filter(c=>c.type==='controlTransformer'&&phase(at(c,0))&&phase(at(c,1))&&at(c,0)!==at(c,1)).map(c=>key(c,2)));
  while(queue.length){const node=queue.pop();if(fullFeed.has(node))continue;fullFeed.add(node);for(const next of adj.get(node)||[]){const edge=pair(node,next);if(!dimEdges.has(edge)||directWires.has(edge))queue.push(next);}}
  const starters=doc.components.filter(c=>c.type==='glowStarter'),ballasts=doc.components.filter(c=>c.type==='magneticBallast');
  for(const c of [...starters,...ballasts]){powered[c.id]=false;frames[c.id]=0;}
@@ -56,6 +63,13 @@ export function solveBuilding(doc,rt,{adj,potentials,reach,powered,frames,timedD
  powered[c.id]=ln(at(c,0),at(c,1));frames[c.id]=powered[c.id]?2:0;
  if(powered[c.id]&&[0,1].some(i=>phase(at(c,i))&&!fullFeed.has(key(c,i))))frames[c.id]=1;
  }
+ if(c.type==='controlTransformer'){const a=at(c,0),b=at(c,1),ok=phase(a)&&phase(b)&&a!==b;powered[c.id]=ok;frames[c.id]=ok?1:0;states[c.id]=ok?`ไฟเข้า ${a}–${b} 400 V · X1–X2 จ่าย 230 V`:ln(a,b)?'ไฟเข้า L–N 230 V ต่ำกว่าพิกัด 400 V · ไม่จ่ายออก':'ยังไม่มีไฟเข้า H1–H2 ระหว่างเฟส';}
+ if(c.type==='panelVoltmeter'){const r=acReading(at(c,0),at(c,1));powered[c.id]=r>0;frames[c.id]=r;states[c.id]=r?`${r} V AC`:'0 V · ไม่มีแรงดันระหว่าง V1–V2';}
+ if(c.type==='voltSelector'){frames[c.id]=v%7;powered[c.id]=v%7>0;states[c.id]='ตำแหน่ง '+voltPositions[v%7]+(v%7?' · V1–V2 ต่อไปวัด '+voltPositions[v%7]:' · ปิด');}
+ if(c.type==='timeSwitch'||c.type==='pirSwitch'){const fed=phase(at(c,0))&&at(c,1)==='N';powered[c.id]=!!v&&fed;frames[c.id]=v?1:0;states[c.id]=(c.type==='timeSwitch'?(v?'ช่วงเวลาเปิด':'ช่วงเวลาปิด'):(v?'ตรวจพบความเคลื่อนไหว':'ไม่มีความเคลื่อนไหว'))+(fed?' · มีไฟเลี้ยง':' · ต้องต่อ L และ N');}
+ if(c.type==='surgeProtector'){const fed=phase(at(c,0))&&at(c,1)==='N',pe=at(c,2)==='PE';powered[c.id]=fed&&pe;frames[c.id]=powered[c.id]?1:0;states[c.id]=fed?(pe?'พร้อมป้องกัน · ไฟแสดงสถานะสีเขียว':'ยังไม่ได้ต่อ PE · ระบายแรงดันเกินลงดินไม่ได้'):'ยังไม่มี L–N';}
+ if(c.type==='earthRod')states[c.id]='หลักดิน · อ้างอิง PE';
+ if(c.type==='ceilingFan'){powered[c.id]=ln(at(c,0),at(c,1));frames[c.id]=powered[c.id]?1:0;states[c.id]=powered[c.id]?'กำลังหมุน':'หยุด · ต้องมี L และ N';}
  if(c.type==='energyMeter')states[c.id]='ฝึกการต่อ L-IN/L-OUT และ N-IN/N-OUT · ยังไม่คำนวณ kWh';
  if(c.type!=='fluorescentTube')continue;
  let match=null;
@@ -79,5 +93,13 @@ export function solveBuilding(doc,rt,{adj,potentials,reach,powered,frames,timedD
  states[c.id]=lit?'ติดสว่าง · สตาร์ตเตอร์เปิด':'กำลังอุ่นไส้หลอด · ระยะสาธิต 1.2 วินาที';
  states[match.st.id]=lit?'เปิดหน้าสัมผัสหลังจุดหลอด':'อุ่นไส้หลอด';
  }
+ const meters=doc.components.filter(c=>c.type==='panelAmmeter');
+ for(const ct of doc.components.filter(c=>c.type==='currentTransformer')){
+  const live=phase(at(ct,0))||phase(at(ct,1)),closed=reach(key(ct,2),key(ct,3));
+  frames[ct.id]=live?(closed?1:2):0;powered[ct.id]=live&&closed;
+  states[ct.id]=!live?'สายเมน P1–P2 ยังไม่มีไฟ':closed?'สายเมนมีไฟ · วงจร S1–S2 ปิดครบ':'อันตราย: S1–S2 เปิดวงจรขณะสายเมนมีไฟ · ต่อแอมมิเตอร์หรือลัด S1–S2';
+  if(live&&closed)for(const m of meters)if(reach(key(ct,2),key(m,0)))powered[m.id]=true;
+ }
+ for(const m of meters){powered[m.id]=!!powered[m.id];frames[m.id]=powered[m.id]?1:0;states[m.id]=powered[m.id]?'มีกระแสจาก CT · ไม่คำนวณค่ากระแส':'ไม่มีกระแส · ต้องต่อกับ S1–S2 ของ CT ที่สายเมนมีไฟ';}
  return states;
 }

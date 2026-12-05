@@ -1,6 +1,6 @@
 import {commercialCatalog} from './commercial-devices.js';
 import {equipment} from './plant-model.js';
-import {buildingCatalog} from './building-catalog.js?v=en-20261205';
+import {buildingCatalog} from './building-catalog.js?v=pd-20261205';
 import {referenceSymbols} from './reference-symbols.js?v=own-iec-1';
 export {referenceSymbols};
 // Original component definitions. Coordinates are local to each symbol.
@@ -92,11 +92,13 @@ for(const poles of [6,12]){
 }
 Object.assign(catalog,buildingCatalog,equipment,commercialCatalog);
 for(const type of ['ledLampAC','emergencyLamp'])catalog[type].group='Loads';
+catalog.controlTransformer.group='Sources';for(const type of ['panelVoltmeter','panelAmmeter','currentTransformer','voltSelector'])catalog[type].group='Others';
 Object.assign(catalog.counter,{listed:true,refName:'counter',group:'Coils',nodeLabels:['IN','COM'],width:80,height:100});
 for(const d of Object.values(catalog))if(d.group==='Protections'||['sim_sourceL1','sim_sourceN','sim_sourcePE','sim_sourceGnd','sim_junctionPE','ventFan','sim_buttonNO','sim_ring','sim_buzzer'].includes(d.type))d.building=true;
-export const categoryOrder=['Building Wiring','Sources','Others','Coils','Auxiliaries','Switches','Loads','Sensors','Contactors','Protections','Motors'];
+// Library categories follow the path of power: supply, protection, control, sensing, loads, then building work and tools.
+export const categoryOrder=['Sources','Circuit Protection','Motor Protection','Switches & Pushbuttons','Contactors','Coils, Relays & Timers','Contacts','Sensors','Motors','Lamps & Signals','Machine Loads','Metering','Building Wiring','Wiring & Annotation'];
 const resourceOrder={Auxiliaries:['contactNODelayOn','contactNCDelayOn','contactNONCDelayOn','contactCONDelayOn','contactNODelayOff','contactNCDelayOff','contactNONCDelayOff','contactCONDelayOff','contactNO','contactNC','contactNONC','contactCON'],Switches:['buttonNO','buttonNC','buttonNONC','buttonCON','buttonCrossover','switchNO','switchNC','switchNONC','switchCON','switchCrossover','switch3p0','switch3p','emergencyNO','emergencyNC','emergencyNONC','emergencyCON','rollerNO','rollerNC','rollerNONC','rollerCON'],Sources:['sourceNegative','sourcePlus','sourceGnd','sourceN','sourceL1','sourceL2','sourceL3','sourcePE','sourceL1L2L3','sourceL1L2L3N','powerSupply','powerSupply2','battery','generator3ph'],Others:['diode','junction2p','junction2p90','junction3p','junction4p','junctionPE','arrowDestination','arrowSource','text'],Coils:['coilSolenoid','coil','coilLatch','coilDelayOn','coilDelayOff','coilDelayOnOff','coilFlasher'],Motors:['motor1ph','motor3ph','motorStarDelta','motorTwoSpeeds','motorDhalander','motorDC','meathSCL4']};
-export const listedCatalog=()=>Object.values(catalog).filter(d=>d.listed).sort((a,b)=>categoryOrder.indexOf(a.group)-categoryOrder.indexOf(b.group)||(resourceOrder[a.group]?resourceOrder[a.group].indexOf(a.refName)-resourceOrder[b.group].indexOf(b.refName):0)||(a.variant||0)-(b.variant||0));
+export const listedCatalog=()=>Object.values(catalog).filter(d=>d.listed).sort((a,b)=>categoryOrder.indexOf(a.group)-categoryOrder.indexOf(b.group)||(a.sourceGroup===b.sourceGroup&&resourceOrder[a.sourceGroup]?resourceOrder[a.sourceGroup].indexOf(a.refName)-resourceOrder[b.sourceGroup].indexOf(b.refName):0)||(a.variant||0)-(b.variant||0));
 export const groups=['All',...categoryOrder];
 
 export const interactive=new Set(['switch','buttonNO','buttonNC','estop','changeover','switch2','switch3','switch4','limit','limitNC','level','pressure','temperature','flow','breaker','breaker2','breaker3','fuse','overload']);
@@ -104,7 +106,7 @@ export const coilTypes=new Set(['coil','contactor','ton','toff','pulse','flasher
 coilTypes.add('tontoff');coilTypes.add('toggleRelay');
 for(const d of Object.values(catalog))if(d.behavior&&(interactive.has(d.behavior)||['mixed','crossover'].includes(d.behavior)))interactive.add(d.type);
 for(const d of Object.values(catalog))if(d.reference){if(['switch','button','generator'].includes(d.reference.info.type))interactive.add(d.type);if(['coil','ton','toff','tontoff','flasher','toggleRelay','phase'].includes(d.behavior))coilTypes.add(d.type);}
-for(const t of ['e3z','boosterStation','beamSensor','inductiveSensor','oneWaySwitch','twoWaySwitch','photoSwitch','dimmerSwitch','consumerUnit','consumerUnit6','twoGangSwitch','intermediateSwitch'])interactive.add(t);
+for(const t of ['voltSelector','timeSwitch','pirSwitch','e3z','boosterStation','beamSensor','inductiveSensor','oneWaySwitch','twoWaySwitch','photoSwitch','dimmerSwitch','consumerUnit','consumerUnit6','twoGangSwitch','intermediateSwitch'])interactive.add(t);
 export function terminals(c){const r=(c.rotation||0)*Math.PI/180;return catalog[c.type].terminals.map(([x,y],i)=>({key:c.id+':'+i,x:c.x+x*Math.cos(r)-y*Math.sin(r),y:c.y+x*Math.sin(r)+y*Math.cos(r),i}));}
 export function component(type,x,y,existing=[]){const d=catalog[type];let n=1;const used=new Set(existing.map(c=>c.tag));while(used.has(d.prefix+n))n++;return {id:crypto.randomUUID(),type,x,y,rotation:0,tag:d.shape==='source'?d.prefix:d.prefix+n,label:kind({type})==='text'?'ข้อความ':d.name,delay:3,preset:3,color:'#e7a72f',initial:type==='consumerUnit6'?127:d.reference?false:['breaker','breaker2','breaker3','overload','fuse','estop'].includes(d.behavior||type),fontSize:18,variant:d.reference?.info.type==='relayContact'?-1:d.variant||0};}
 const legacyMap={positive:'sourcePlus',negative:'sourceNegative',l1:'sourceL1',l2:'sourceL2',l3:'sourceL3',neutral:'sourceN',earth:'sourcePE',switch:'switchNO',switchNC:'switchNC',buttonNO:'buttonNO',buttonNC:'buttonNC',estop:'emergencyNC',changeover:'switchCON',switch2:'isolator2p',switch3:'isolator3p',switch4:'isolator4p',coil:'coil',contactor:'coil',no:'contactNO',nc:'contactNC',contact2:'contactor2p',contact3:'contactor3p',contact4:'contactor4p',nc2:'contactorNC2p',nc3:'contactorNC3p',nc4:'contactorNC4p',relayChangeover:'contactCON',contactMixed:'contactNONC',switchMixed:'switchNONC',buttonMixed:'buttonNONC',buttonChangeover:'buttonCON',crossover:'switchCrossover',buttonCrossover:'buttonCrossover',ton:'coilDelayOn',toff:'coilDelayOff',tontoff:'coilDelayOnOff',toggleRelay:'coilLatch',flasher:'coilFlasher',lamp:'lamp',blinkLamp:'lampBlink',motor:'motor1ph',motorDC:'motorDC',motor3:'motor3ph',buzzer:'buzzer',solenoid:'coilSolenoid',breaker:'breaker1p',breaker2:'breaker2p',breaker3:'breaker3p',breaker4:'breaker4p',fuse:'fuse1p',fuse2:'fuse2p',fuse3:'fuse3p',fuse4:'fuse4p',overload:'overload1p',overload2:'overload2p',overload3:'overload3p',diode:'diode',junction:'junction4p',text:'text',battery:'battery',generator:'sourceL1L2L3N',limit:'rollerNO',limitNC:'rollerNC',noOn:'contactNODelayOn',noOff:'contactNODelayOff',ncOn:'contactNCDelayOn',ncOff:'contactNCDelayOff',changeoverOn:'contactCONDelayOn',changeoverOff:'contactCONDelayOff',fuseSwitch:'fuseSwitch1p',fuseSwitch2:'fuseSwitch2p',fuseSwitch3:'fuseSwitch3p',fuseSwitch4:'fuseSwitch4p',motorBreaker:'motorBreaker1p',motorBreaker2:'motorBreaker2p',motorBreaker3:'motorBreaker3p',motorBreaker4:'motorBreaker4p'};
@@ -114,3 +116,21 @@ export function upgradeDocument(doc){const remaps=new Map();for(const c of doc.c
 // Library names are English for every listed part; the Thai name stays searchable as thaiName.
 const englishNames={"terminalBlock6":"Terminal Block 6-Way","terminalBlock12":"Terminal Block 12-Way","fluke101":"Digital Multimeter Fluke 101 · Voltage","counter":"Pulse Counter","splitButtonPair":"Push Button NO + NC · Split Positions","waterPump":"Water Pump · AC","beltConveyor":"Belt Conveyor · AC","tankMixer":"Tank Agitator · AC","compressorLoad":"Air Compressor · AC","heatElement":"Tank Immersion Heater · AC","ovenLoad":"Electric Oven · AC","coolantPump":"Coolant Pump · DC","inletValve":"Inlet Solenoid Valve · DC","liftMagnet":"Lifting Electromagnet · DC","workLight":"LED Work Light · DC","warningBeacon":"Amber Warning Beacon · DC","waterPump3ph":"Water Pump · 3-Phase","coolantPump3ph":"Coolant Pump · 3-Phase","ventFan3ph":"Ventilation Fan · 3-Phase","beltConveyor3ph":"Belt Conveyor · 3-Phase","tankMixer3ph":"Tank Agitator · 3-Phase","compressorLoad3ph":"Air Compressor · 3-Phase","chainHoist":"Electric Chain Hoist · 3-Phase","airDamper":"Air Damper Actuator · DC","rollingDoor":"Rolling Door Motor · 3-Phase","stackLight":"3-Color Stack Light · DC","beamSensor":"Through-Beam Sensor · Contacts","inductiveSensor":"Inductive Proximity Sensor · Contacts","levelSensor":"Float Level Switch · Contacts","flowSensor":"Flow Switch","thermalSensor":"Thermostat · Contacts","pressureSensor":"Low-Pressure Switch","boosterStation":"Twin-Pump Pressure Booster Set","e3z":"Photoelectric Sensor OMRON E3Z-T81 2M","rm17":"Phase Monitoring Relay Schneider RM17TG20"};
 for(const [type,name] of Object.entries(englishNames))if(catalog[type]&&catalog[type].name!==name){catalog[type].thaiName=catalog[type].name;catalog[type].name=name;}
+
+// Same-named variants get a distinguishing suffix.
+const distinct={sim_sourceGnd:'Protection Earth · Ground Symbol',sim_sourcePE:'Protection Earth · PE Label',sim_powerSupply:'Power Supply · LV/HV Input',sim_powerSupply2:'Power Supply · L/N Input'};
+for(const kind of ['NO','NC','NONC','CON']){const label=kind==='NONC'?'NCNO':kind;distinct['sim_switch'+kind]='Selector Switch '+label;distinct['sim_emergency'+kind]='Emergency Stop '+label;distinct['sim_roller'+kind]='Limit Switch · Roller '+label;}
+distinct.sim_switchCrossover='Selector Switch Crossover';
+for(const d of Object.values(catalog))if(d.listed&&/^Switch 3 Positions/.test(d.name))distinct[d.type]='Selector '+d.name;
+for(const [type,name] of Object.entries(distinct))if(catalog[type])catalog[type].name=name;
+// Regroup the library (the original category is kept in sourceGroup for ordering inside a category).
+const meters=new Set(['panelVoltmeter','panelAmmeter','currentTransformer','voltSelector','fluke101']);
+for(const d of Object.values(catalog)){
+ const g=d.group;d.sourceGroup=g;
+ if(g==='Protections')d.group=/overload|motorBreaker|phaseFailure|rm17/i.test(d.type)?'Motor Protection':'Circuit Protection';
+ else if(g==='Loads')d.group=/lamp|light|buzzer|ring|siren|beacon/i.test(d.type)?'Lamps & Signals':'Machine Loads';
+ else if(g==='Others')d.group=meters.has(d.type)?'Metering':'Wiring & Annotation';
+ else if(g==='Switches')d.group='Switches & Pushbuttons';
+ else if(g==='Coils')d.group='Coils, Relays & Timers';
+ else if(g==='Auxiliaries')d.group='Contacts';
+}
