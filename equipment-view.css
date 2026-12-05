@@ -30,3 +30,7 @@
 
 #benchHost.names-off .bench-labels span:not(.bench-port){display:none}
 #benchNames[aria-pressed=true]{color:white;background:#26585a}
+/* Holding a push button is a long press on phones: never let it start a text selection,
+   the iOS callout menu or the tap highlight. */
+#equipmentDialog,#benchArea,#benchHost,#benchHost canvas,.bench-labels,.bench-tools,.eq-bar,.eq-head{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#benchHost canvas{touch-action:none}

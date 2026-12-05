@@ -729,6 +729,9 @@ export function createBench(
     down = null;
   });
   surface.addEventListener("pointercancel", release);
+  // A long press on a phone would otherwise open the system menu instead of holding the button.
+  surface.addEventListener("contextmenu", (e) => e.preventDefault());
+  host.addEventListener("selectstart", (e) => e.preventDefault());
   window.addEventListener("blur", release);
   function draw() {
     if (!host.clientWidth || !host.clientHeight) return;

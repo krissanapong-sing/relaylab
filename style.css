@@ -114,3 +114,5 @@ body{height:100dvh;display:flex;flex-direction:column}
 #exampleMark{display:none}@media print{#exampleMark{display:inline}}
 /* Show which devices can be pressed while simulating. */
 .component.sim-interactive:hover .reference-geometry{filter:drop-shadow(0 0 2px #087caa) drop-shadow(0 0 4px rgba(8,124,170,.55))}.component.sim-interactive:hover{color:#087caa}
+/* Same for the 2D canvas: holding a push button while simulating must not select text. */
+#canvasWrap,#canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
