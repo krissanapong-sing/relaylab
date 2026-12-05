@@ -107,3 +107,8 @@ html[data-theme=dark] .fault-row button{background:#2b1f35;border-color:#5b3d78;
 html[data-theme=dark] .theme-toggle .sun{display:none}
 html[data-theme=dark] .theme-toggle .moon{display:block}
 html[data-theme=dark] :is(.component-card,.inspector-hero) :is(.symbol,.native-symbol){color:#1a2420!important}
+/* Load, sensor and building symbols draw light boxes; on the night canvas they become dark panels
+   so their light labels (COM / NO / NC, names) stay readable. */
+html[data-theme=dark] #componentLayer :is(rect[fill="#f6faf9"],rect[fill="#fff"],rect[fill="white"],rect[style*="fill:#fff"],circle[fill="white"],circle[fill="#fff"]){fill:#1d272d!important}
+html[data-theme=dark] #componentLayer :is(rect[fill="#e0e7e7"],rect[fill="#dfe8ec"]){fill:#2c3a42!important}
+html[data-theme=dark] #componentLayer text[style*="fill:#536579"]{fill:#b4c3cb!important}
