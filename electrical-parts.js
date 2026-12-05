@@ -1,5 +1,5 @@
 // Dimensions are in bench units. Terminal indices and positions belong to the catalog.
-export function buildElectricalPart(c,d,g,{box,cyl,group},p){
+export function buildElectricalPart(c,d,g,{box,cyl,group,ring},p){
   const type=c.type.replace(/^sim_/,'');
   const ivory=0xd6d9d3, ink=0x303a40, steel=0xa9b5bc, red=0xb93731, brass=0xb89b60;
   const body=(w,h,depth,color=ivory)=>box(g,0,h/2,0,w,h,depth,color);
@@ -78,9 +78,10 @@ export function buildElectricalPart(c,d,g,{box,cyl,group},p){
     return 1.25;
   }
   if(/^fuse/i.test(type)){
+    p.leds=[];p.ledMode='manual';p.ledOn=0xd8402f;p.ledOff=ivory;
     for(const x of columns){
       box(g,x,.16,0,.56,.32,1.62,ivory);
-      cyl(g,x,.43,0,.16,1.03,ivory).rotation.x=Math.PI/2;
+      const cartridge=cyl(g,x,.43,0,.16,1.03,ivory);cartridge.rotation.x=Math.PI/2;p.leds.push(cartridge);
       for(const z of [-.49,.49])cyl(g,x,.43,z,.18,.22,brass).rotation.x=Math.PI/2;
     }
     if(/switch/i.test(type))p.handle=box(g,0,.69,0,columns.at(-1)-columns[0]+.42,.13,.22,ink);
@@ -91,8 +92,11 @@ export function buildElectricalPart(c,d,g,{box,cyl,group},p){
     if(/overload/i.test(type)){
       cyl(g,-.28,1,0,.24,.16,ink);cyl(g,.34,1,-.22,.13,.17,red);
       cyl(g,.34,1,.21,.13,.17,0x3b799b);
+      // Trip flag: turns orange and pops up when the relay has tripped.
+      p.leds=[box(g,-.28,1.1,.36,.34,.05,.16,0x3a4348)];p.ledMode='manual';p.ledOn=0xff7a1a;p.ledOff=0x3a4348;
+      p.press=p.leds[0];p.pressUp=0;p.pressDown=.07;p.pressBase=1.1;
     }else{
-      for(const x of [-.39,-.17])cyl(g,x,.95,-.35,.067,.07,0x55963b);
+      p.leds=[-.39,-.17].map(x=>cyl(g,x,.95,-.35,.067,.07,0x2c4a25));p.ledMode='powered';p.ledOn=0x6dff5a;p.ledOff=0x2c4a25;
       for(const z of [-.05,.15,.35])box(g,.06,.938,z,.76,.018,.035,ink);
     }
     return 1.22;
@@ -103,14 +107,16 @@ export function buildElectricalPart(c,d,g,{box,cyl,group},p){
     box(g,0,.40,0,1.14,.08,1.71,handheld?ink:steel);
     box(g,0,.454,-.48,.92,.05,.47,0xa6b8a2);
     if(handheld){cyl(g,0,.52,.16,.32,.16,ink);box(g,0,.61,.16,.09,.04,.44,steel);}
+    else{p.leds=[cyl(g,.38,.46,.2,.06,.05,0x5a2a26)];p.ledMode='blink';p.ledOn=0xff4a3a;p.ledOff=0x5a2a26;}
     return .83;
   }
   if(type==='e3z'){
     for(const x of [-.58,.58]){
       box(g,x,.47,0,.40,.88,.55,ink);
       cyl(g,x-Math.sign(x)*.214,.63,0,.13,.05,red,true);
-      cyl(g,x,.96,0,.055,.045,0xc7a744);
+      (p.leds||=[]).push(cyl(g,x,.96,0,.055,.045,0x6b5a2a));
     }
+    p.ledMode='active';p.ledOn=0xffb21e;p.ledOff=0x6b5a2a;
     return 1.2;
   }
   if(type==='fluorescentTube'||type==='ledLampAC'||type==='emergencyLamp'){
@@ -141,7 +147,7 @@ export function buildElectricalPart(c,d,g,{box,cyl,group},p){
   if(type==='boosterStation'){
     body(1.84,.61,1.38,ink);box(g,0,.64,0,1.72,.08,1.24,ivory);
     box(g,0,.70,-.23,1.09,.06,.42,0x839d9a);
-    for(const x of [-.38,.38])cyl(g,x,.73,.28,.12,.09,0x417b59);
+    p.pumpLeds=[-.38,.38].map(x=>cyl(g,x,.73,.28,.12,.09,0x234a33));
     return 1;
   }
   if(/breaker|isolator/i.test(type)){
@@ -156,18 +162,24 @@ export function buildElectricalPart(c,d,g,{box,cyl,group},p){
     body(.52,.22,.52,brass);return .58;
   }
   if(/^emergency|^estop$/i.test(type)){
-    body(1.28,.39,1.27,0xe4b332);cyl(g,0,.52,0,.22,.24,ink);
-    cyl(g,0,.72,0,.48,.23,red);return 1.03;
+    body(1.28,.39,1.27,0xe4b332);
+    const cap=group();g.add(cap);cyl(cap,0,.52,0,.22,.24,ink);
+    // Latched (pressed) mushroom turns darker so the locked-in state is visible from above.
+    p.leds=[cyl(cap,0,.72,0,.48,.23,red)];p.ledMode='manual';p.ledOn=0x7d1712;p.ledOff=red;
+    p.press=cap;p.pressUp=0;p.pressDown=-.2;return 1.03;
   }
   if(/^roller|^limit/i.test(type)){
     body(.82,.46,.97,0x51778a);
-    box(g,.38,.57,0,.86,.12,.12,steel);
-    cyl(g,.78,.65,0,.18,.15,ink);return .96;
+    const lever=group();g.add(lever);lever.position.set(0,.57,0);
+    box(lever,.38,0,0,.86,.12,.12,steel);cyl(lever,.78,.08,0,.18,.15,ink);
+    p.lever=lever;return .96;
   }
   if(/buzzer|siren|^ring$/i.test(type)){
     cyl(g,0,.30,0,.53,.57,ink);
     cyl(g,0,.61,0,.58,.09,type==='ring'?steel:red);
     for(let i=-2;i<=2;i++)box(g,0,.668,i*.13,.59,.022,.05,ink);
+    // Sound rings above the device while it is energised.
+    p.waves=[0,1,2].map(i=>{const w=ring(g,.8+i*.12,.42+i*.2,0xffc24a);w.visible=false;return w;});
     return .89;
   }
   if(/diode/i.test(type)){
@@ -176,7 +188,7 @@ export function buildElectricalPart(c,d,g,{box,cyl,group},p){
     cyl(g,0,.24,.29,.175,.09,steel).rotation.x=Math.PI/2;return .63;
   }
   if(type==='magneticBallast'||type==='glowStarter'){
-    if(type==='glowStarter'){cyl(g,0,.38,0,.31,.74,ivory);}
+    if(type==='glowStarter'){cyl(g,0,.38,0,.31,.74,ivory);p.lens=cyl(g,0,.78,0,.12,.06,0x9a9580);}
     else{body(1.47,.48,.61,steel);box(g,0,.51,0,.79,.11,.62,ivory);}
     return .96;
   }

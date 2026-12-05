@@ -43,7 +43,7 @@ export function moreExample(kind,builder){
   }
   if(kind==='offDelay'){
     const l=top('sim_sourceL1',160,'L1'),n=add('sim_sourceN',160,720,'N'),pe=add('sim_sourcePE',600,440,'PE',{rotation:270});
-    const s=add('sim_switchNO',160,220,'S1'),kt=add('sim_coilDelayOff',160,400,'KT1',{delay:5}),h=add('sim_lamp',300,400,'H1'),c=add('sim_contactNO',440,220,'KT1'),m=add('sim_motor1ph',460,440,'M1',{color:'#fff541'});
+    const s=add('sim_switchNO',160,220,'S1'),kt=add('sim_coilDelayOff',160,400,'KT1',{delay:5}),h=add('sim_lamp',300,400,'H1'),c=add('sim_contactNODelayOff',440,220,'KT1'),m=add('sim_motor1ph',460,440,'M1',{color:'#fff541'});
     wire(l,0,s,0);wire(s,1,kt,0);wire(kt,1,n,0);
     wire(s,1,h,0,[[160,300],[300,300]]);wire(h,1,n,0,[[300,620],[160,620]]);
     wire(l,0,c,0,[[160,160],[440,160]]);wire(c,1,m,0);wire(m,1,n,0,[[480,340],[640,340],[640,660],[160,660]]);wire(pe,0,m,2);

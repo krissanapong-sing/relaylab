@@ -133,6 +133,6 @@ export function solvePlant(c,state,phase,drive,frames,powered,messages,faults){
   messages[c.id]=s.bar.toFixed(1)+' bar · ใช้น้ำ'+(s.high?'มาก':'น้อย')+' · ตัวหลัก P'+(s.lead+1);
   frames[c.id]=Math.round(s.bar*10);
  }else{
-  frames[c.id]=Number(s.active);messages[c.id]=(s.active?'ON':'OFF')+' · '+s.value;
+  frames[c.id]=Number(s.active);messages[c.id]=(s.active?'COM–NO ต่อ':'COM–NC ต่อ')+' · '+s.value;
  }
 }

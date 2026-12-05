@@ -1,5 +1,5 @@
 import {commercialCatalog} from './commercial-devices.js';
-import {equipment} from './plant-model.js';
+import {equipment} from './plant-model.js?v=ready-20261205';
 import {buildingCatalog} from './building-catalog.js?v=desc-20261205';
 import {referenceSymbols} from './reference-symbols.js?v=own-iec-1';
 export {referenceSymbols};

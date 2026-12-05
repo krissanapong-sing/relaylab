@@ -1,5 +1,5 @@
-import { buildElectricalPart } from "./electrical-parts.js?v=pd-20261205";
-import { buildPlantPart, updatePlantPart } from "./plant-parts.js?v=hoist-20261205";
+import { buildElectricalPart } from "./electrical-parts.js?v=ready-20261205";
+import { buildPlantPart, updatePlantPart } from "./plant-parts.js?v=ready-20261205";
 import * as T from "./vendor/three.module.min.js";
 import { OrbitControls } from "./vendor/OrbitControls.js";
 import { SVGRenderer } from "./vendor/SVGRenderer.js";
@@ -389,6 +389,11 @@ export function createBench(
       box(model, 0, 0.32, 0, 1.2, 0.64, 1.0, wallWhite);
       const dome = shape(model, geometry("photo-dome", () => new T.SphereGeometry(0.3, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2)), 0x2c3a44, 0, 0.64, 0);
       dome.scale.y = 0.8;
+      // Output LED: on while it is night and the lamp output is switched on.
+      p.leds = [cyl(model, 0.42, 0.66, 0.36, 0.06, 0.04, 0x5a4a1e)];
+      p.ledMode = "powered";
+      p.ledOn = 0xffd23a;
+      p.ledOff = 0x5a4a1e;
       return;
     }
     if (t === "incandescentLamp") {
@@ -511,7 +516,7 @@ export function createBench(
       : buildPlantPart(fieldType, model, { box, cyl, shape, geometry, material }, p);
     const partHeight = contacts
       ? buildAssembly(c, p, g, model, contacts)
-      : fieldHeight || buildElectricalPart(c, d, model, { box, cyl, group: () => new T.Group() }, p);
+      : fieldHeight || buildElectricalPart(c, d, model, { box, cyl, group: () => new T.Group(), ring: (parent, y, r, color) => shape(parent, new T.TorusGeometry(r, 0.03, 6, 40).rotateX(Math.PI / 2), color, 0, y, 0) }, p);
     const tall = partHeight || (isMotor ? 1.95 : 1.3);
     if (!partHeight && !home) box(model, 0, 0.09, 0, width, 0.18, depth + 0.34, junction ? metal : dark);
     if (!partHeight) {
@@ -608,6 +613,13 @@ export function createBench(
         cyl(model, 0, 0.22, 0, 0.22, 0.23, metal);
       } else {
         box(model, 0, 0.46, 0, width - 0.14, 0.76, 1.2, source ? 0x405569 : 0xbfc8c9);
+        if (/powerSupply/i.test(c.type)) {
+          // "DC OK" LED on the front of the supply
+          p.leds = [cyl(model, width / 2 - 0.35, 0.86, 0.42, 0.07, 0.05, 0x234a33)];
+          p.ledMode = "powered";
+          p.ledOn = 0x6dff5a;
+          p.ledOff = 0x234a33;
+        }
         if (coil) {
           box(model, 0, 0.86, 0, 0.83, 0.07, 0.74, dark);
           p.armature = box(model, 0, 0.95, 0, 0.54, 0.18, 0.44, 0x537d91);
@@ -641,6 +653,11 @@ export function createBench(
         addTerminal(g, model, p, c, i, dx / 38, dz / 38, label, battery && label === "+");
       });
     p.label = caption(g, V(0, tall, 0), p.tag + " · " + name);
+    // Live reading or state (motor direction, meter value, sensor value) on a second line.
+    p.stateEl = document.createElement("b");
+    p.stateEl.className = "bench-state";
+    p.stateEl.hidden = true;
+    p.label.append(p.stateEl);
     if (!partHeight && !isMotor && !battery && !lamp && !momentary && !junction) {
       const mark = document.createElement("i");
       mark.className = "device-glyph";
@@ -886,6 +903,7 @@ export function createBench(
     const width = host.clientWidth,
       height = host.clientHeight;
     const close = camera.position.distanceTo(controls.target) < fitDistance * 0.62;
+    const placed = [];
     for (const { parent, point, label, terminal } of captions) {
       if (terminal && !close && parent !== selected?.g && !traced?.ends.some((e) => e.part.g === parent)) {
         label.hidden = true;
@@ -896,7 +914,23 @@ export function createBench(
       if (!label.hidden) {
         label.style.left = ((pos.x + 1) * width) / 2 + "px";
         label.style.top = ((1 - pos.y) * height) / 2 + "px";
+        if (!terminal) placed.push({ label, x: ((pos.x + 1) * width) / 2, y: ((1 - pos.y) * height) / 2 });
       }
+    }
+    // Part names must not sit on top of each other: lift a label above any it would cover.
+    placed.sort((a, b) => b.y - a.y);
+    const boxes = [];
+    for (const item of placed) {
+      const w = item.label.offsetWidth + 4,
+        h = item.label.offsetHeight + 2;
+      let y = item.y;
+      for (let guard = 0; guard < 12; guard++) {
+        const hit = boxes.find((b) => Math.abs(b.x - item.x) < (b.w + w) / 2 && y > b.y - b.h && y - h < b.y);
+        if (!hit) break;
+        y = hit.y - hit.h;
+      }
+      if (y !== item.y) item.label.style.top = y + "px";
+      boxes.push({ x: item.x, y, w, h });
     }
     const { rt } = read();
     status.textContent = traced
@@ -951,6 +985,7 @@ export function createBench(
   controls.addEventListener("change", draw);
   resize();
   fit();
+  const stateTypes = new Set(["photoSwitch", "timeSwitch", "pirSwitch", "energyMeter", "panelVoltmeter", "panelAmmeter", "voltSelector", "currentTransformer", "surgeProtector", "emergencyLamp", "dimmerSwitch", "consumerUnit6"]);
   function update() {
     const { rt, running, paused } = read(),
       dt = Math.max(0, rt.time - lastTime);
@@ -961,10 +996,17 @@ export function createBench(
         frame = rt.frames[id] || 0,
         value = rt.manual[id] ?? p.c.initial ?? 0;
       updatePlantPart(p, rt, material);
+      {
+        const state =
+          rt.motorStates[id] ||
+          (stateTypes.has(p.c.type) ? rt.buildingStates?.[id] : "") ||
+          (p.rotor ? (on ? "กำลังหมุน" : "หยุด") : "");
+        const show = !!state && (running || paused);
+        p.stateEl.hidden = !show;
+        if (show && p.stateEl.textContent !== state) p.stateEl.textContent = state;
+        p.label.title = show ? state : "";
+      }
       if (p.rotor) {
-        const state = rt.motorStates[id] || (on ? "กำลังหมุน" : "หยุด");
-        p.label.textContent = p.tag + " · " + p.name + " · " + state;
-        p.label.title = state;
         if (!running && !paused) p.rotor.rotation.x = 0;
         else if (on && !rt.faults.length) p.rotor.rotation.x += dt * 5 * ([2, 4].includes(frame) ? -1 : 1);
       }
@@ -983,6 +1025,30 @@ export function createBench(
       if (p.armature) p.armature.position.y = on ? (p.armatureOn ?? 0.86) : (p.armatureOff ?? 0.95);
       p.levers.forEach((m) => (m.rotation.x = (Number(value) & (1 << m.userData.bit) ? -1 : 1) * (p.leverTilt ?? 0.55)));
       if (p.rocker) p.rocker.rotation.x = value ? -0.2 : 0.2;
+      // Status shown on the model itself: pressed / tripped / swung parts and indicator LEDs.
+      if (p.press) p.press.position.y = (p.pressBase ?? 0) + (value ? p.pressDown : p.pressUp);
+      if (p.lever) p.lever.rotation.z = value ? -0.42 : 0;
+      if (p.leds) {
+        const plantState = rt.plant?.[id];
+        const lit =
+          p.ledMode === "active"
+            ? !!(plantState?.active ?? value)
+            : p.ledMode === "manual"
+              ? !!value
+              : p.ledMode === "blink"
+                ? on && Math.floor(rt.time * 2) % 2 === 0
+                : on;
+        for (const m of p.leds) m.material = material(lit ? p.ledOn : p.ledOff);
+      }
+      if (p.waves)
+        p.waves.forEach((w, i) => {
+          w.visible = on && running && !rt.faults.length && Math.floor(rt.time * 6 - i) % 3 !== 0;
+        });
+      if (p.pumpLeds) {
+        const s = rt.plant?.[id];
+        p.pumpLeds.forEach((m, i) => (m.material = material(s?.run && (s.lead === i || s.assist) ? 0x6dff5a : 0x234a33)));
+      }
+      if (p.gauge) p.gauge.rotation.z = -0.64 + (Math.min(120, Math.max(25, rt.plant?.[id]?.temp ?? 25)) - 25) / 95 * 1.28;
     }
     for (const line of wires) {
       const { w, mesh } = line;
@@ -1021,6 +1087,11 @@ export function createBench(
     dispose,
     release,
     connections: wires,
+    // Which moving or lit features each part has (used by the audit tests).
+    features() {
+      const keys = ["rotor", "spin", "needle", "dial", "lens", "lenses", "glow", "breaker", "handle", "actuator", "armature", "rocker", "slats", "paddle", "fan", "parcel", "light", "tower", "floatArm", "hoistHook", "press", "lever", "leds", "waves", "pumpLeds", "gauge"];
+      return [...parts.values()].map((p) => ({ type: p.c.type, tag: p.tag, features: keys.filter((k) => p[k]).concat(p.levers.length ? ["levers"] : []) }));
+    },
     trace(id) {
       traced = wires.find((line) => line.w.id === id);
       update();
