@@ -116,3 +116,30 @@ body{height:100dvh;display:flex;flex-direction:column}
 .component.sim-interactive:hover .reference-geometry{filter:drop-shadow(0 0 2px #087caa) drop-shadow(0 0 4px rgba(8,124,170,.55))}.component.sim-interactive:hover{color:#087caa}
 /* Same for the 2D canvas: holding a push button while simulating must not select text. */
 #canvasWrap,#canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+
+/* "How it works" cards */
+.guide-card{margin:10px 0;border:1px solid #cfe0da;border-radius:10px;background:#f6fbf9}
+.guide-card summary{cursor:pointer;padding:9px 12px;font-weight:700;font-size:13px;color:#0d6b58;list-style:none}
+.guide-card summary::-webkit-details-marker{display:none}
+.guide-card summary::before{content:'▸ ';display:inline-block;transition:transform .15s}
+.guide-card[open] summary::before{transform:rotate(90deg)}
+.guide-body{padding:0 12px 12px;font-size:13px;line-height:1.55;color:#23332e}
+.guide-body h4{margin:10px 0 4px;font-size:12.5px;color:#0d6b58}
+.guide-body p{margin:4px 0}
+.guide-body ol,.guide-body ul{margin:4px 0;padding-left:20px}
+.guide-body li{margin:2px 0}
+.guide-body table{width:100%;border-collapse:collapse;margin:8px 0;font-size:12px}
+.guide-body th,.guide-body td{border:1px solid #d4e2dd;padding:4px 6px;text-align:left;vertical-align:top}
+.guide-body th{background:#e7f3ee}
+.guide-what{font-weight:500}
+.guide-formula{font-family:ui-monospace,monospace;background:#eef4f2;border-radius:6px;padding:4px 8px}
+.guide-try{margin-top:10px!important;padding:8px 10px;border-radius:8px;background:#fff7e3;border:1px solid #f0dca7}
+.guide-try b{display:block;color:#8a5a00}
+html[data-theme=dark] .guide-card{background:#17262a;border-color:#2c4640}
+html[data-theme=dark] .guide-card summary,html[data-theme=dark] .guide-body h4{color:#5fe0bd}
+html[data-theme=dark] .guide-body{color:#d6e2e5}
+html[data-theme=dark] .guide-body th{background:#1f3436}
+html[data-theme=dark] .guide-body th,html[data-theme=dark] .guide-body td{border-color:#2c4640}
+html[data-theme=dark] .guide-formula{background:#1f2f33}
+html[data-theme=dark] .guide-try{background:#2c2614;border-color:#5a4a22}
+html[data-theme=dark] .guide-try b{color:#f2cc85}
