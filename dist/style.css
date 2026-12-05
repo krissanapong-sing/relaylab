@@ -135,6 +135,8 @@ body{height:100dvh;display:flex;flex-direction:column}
 .guide-formula{font-family:ui-monospace,monospace;background:#eef4f2;border-radius:6px;padding:4px 8px}
 .guide-try{margin-top:10px!important;padding:8px 10px;border-radius:8px;background:#fff7e3;border:1px solid #f0dca7}
 .guide-try b{display:block;color:#8a5a00}
+.guide-src{font-size:11.5px;padding-left:16px!important}.guide-src li{margin:3px 0;overflow-wrap:anywhere}.guide-src a{color:#0b6aa0;text-decoration:underline;text-underline-offset:2px}
+html[data-theme=dark] .guide-src a{color:#7cc7ff}
 html[data-theme=dark] .guide-card{background:#17262a;border-color:#2c4640}
 html[data-theme=dark] .guide-card summary,html[data-theme=dark] .guide-body h4{color:#5fe0bd}
 html[data-theme=dark] .guide-body{color:#d6e2e5}
