@@ -1,5 +1,5 @@
 import { buildElectricalPart } from "./electrical-parts.js?v=pd-20261205";
-import { buildPlantPart, updatePlantPart } from "./plant-parts.js";
+import { buildPlantPart, updatePlantPart } from "./plant-parts.js?v=hoist-20261205";
 import * as T from "./vendor/three.module.min.js";
 import { OrbitControls } from "./vendor/OrbitControls.js";
 import { SVGRenderer } from "./vendor/SVGRenderer.js";

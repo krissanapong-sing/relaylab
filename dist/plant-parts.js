@@ -159,11 +159,18 @@ export function buildPlantPart(type,group,{box,cyl,shape,geometry,material},stat
   }
   if(type==='chainHoist'){
     cyl(group,0,1.51,0,.35,.99,0xc48228,true);
-    for(const x of [-.31,.31])for(let i=0;i<6;i++){
-      const link=shape(group,geometry('hoist-link',()=>new T.TorusGeometry(.08,.019,6,12)),steel,x,1.21-i*.145,0);
-      link.scale.y=1.22;link.rotation.y=i%2?.9:0;
+    // Chain falls from the drum to the hook block; the hook and its load move with the hoist position
+    // and only the links above the hook are shown.
+    const links=[];
+    for(const x of [-.31,.31])for(let i=0;i<8;i++){
+      const y=1.21-i*.145,link=shape(group,geometry('hoist-link',()=>new T.TorusGeometry(.08,.019,6,12)),steel,x,y,0);
+      link.scale.y=1.22;link.rotation.y=i%2?.9:0;links.push({link,y});
     }
-    tube(group,[[-.31,.48,0],[-.39,.28,0],[-.27,.18,0],[-.14,.29,0]],.058,ink);return 2.0;
+    const hook=new T.Group();group.add(hook);
+    box(hook,0,.5,0,.78,.07,.16,ink);
+    tube(hook,[[-.31,.48,0],[-.39,.28,0],[-.27,.18,0],[-.14,.29,0]],.058,ink);
+    box(hook,-.27,.09,0,.42,.16,.34,0x9b7a4c);
+    state.hoistLinks=links;state.hoistHook=hook;return 2.0;
   }
   if(type==='liftMagnet'){
     cyl(group,0,.45,0,.54,.38,0xd99027);cyl(group,0,.23,0,.56,.09,steel);
@@ -192,6 +199,12 @@ export function updatePlantPart(p,rt,material){
     if(p.door)slat.position.y=.23+i*.21+(1.48-i*.21)*pos;
     else slat.rotation.x=pos*1.45;
   });
+  if(p.hoistHook){
+    // position 0 = hook down at the floor, 1 = hook up under the drum
+    const pos=Math.max(0,Math.min(1,plant?.position??.5)),lift=pos*.62;
+    p.hoistHook.position.y=lift;
+    for(const {link,y} of p.hoistLinks)link.visible=y>=.5+lift-.02;
+  }
   if(p.paddle)p.paddle.rotation.z=plant?.active ? .47 : 0;
   if(p.fan&&rt.powered[p.c.id])p.fan.rotation.y=rt.time*5;
   if(p.parcel)p.parcel.position.x=((plant?.phase??0)-.5)*1.9;
