@@ -1,0 +1,22 @@
+name: Check
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Formatting (fix with `npm run format`)
+        run: npx prettier --check .
+      - name: Cache-busting versions (fix with `npm run stamp`)
+        run: node tools/stamp-versions.mjs --check
+      - name: Tests
+        run: npm test

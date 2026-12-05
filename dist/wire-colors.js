@@ -1,12 +1,14 @@
 // Source identity comes from the solved net, never the editable device label.
-export function conductorClass(potentials,active){
- if(!active)return '';
- const names=[...new Set([...potentials].map(p=>p==='G'?'PE':p))];
- if(names.length===1&&names[0]==='DC+')return 'conductor-dc-positive';
- if(names.length===1&&names[0]==='DC-')return 'conductor-dc-negative';
- return names.length===1&&['L1','L2','L3','N','PE'].includes(names[0])?'conductor-'+names[0]:'';
+export function conductorClass(potentials, active) {
+  if (!active) return '';
+  const names = [...new Set([...potentials].map((p) => (p === 'G' ? 'PE' : p)))];
+  if (names.length === 1 && names[0] === 'DC+') return 'conductor-dc-positive';
+  if (names.length === 1 && names[0] === 'DC-') return 'conductor-dc-negative';
+  return names.length === 1 && ['L1', 'L2', 'L3', 'N', 'PE'].includes(names[0])
+    ? 'conductor-' + names[0]
+    : '';
 }
-export const conductorCSS=`
+export const conductorCSS = `
 .wire.conductor-L1 .wire-path{stroke:#955332}
 .wire.conductor-L2 .wire-path{stroke:#202124}
 .wire.conductor-L3 .wire-path{stroke:#80858b}
@@ -21,4 +23,6 @@ export const conductorCSS=`
 .wire.fault .pe-stripe,.wire.fault-focused .pe-stripe{display:none}
 .wire.fault-focused .wire-path{stroke:#923cc3!important}
 `;
-export function conductorPath(d){return `<path class="wire-path" d="${d}"/><path class="pe-stripe" d="${d}"/>`;}
+export function conductorPath(d) {
+  return `<path class="wire-path" d="${d}"/><path class="pe-stripe" d="${d}"/>`;
+}

@@ -1,68 +1,54 @@
 # RelayLab
 
-เว็บออกแบบและจำลองตรรกะวงจรไฟฟ้า ใช้ทุกเครื่องมือได้ฟรี ไม่ต้องสมัครบัญชี รองรับจอคอมพิวเตอร์ โทรศัพท์ และแท็บเล็ตด้วย responsive layout และ Pointer Events
+เว็บออกแบบและจำลองตรรกะวงจรไฟฟ้าสำหรับการเรียนการสอน ใช้ได้ฟรีโดยไม่ต้องสมัครบัญชี รองรับคอมพิวเตอร์ แท็บเล็ต และโทรศัพท์
 
 ## เปิดในเครื่อง
 
-ใช้ Node.js แล้วเรียก `npm start` จากโฟลเดอร์นี้ เปิด `http://127.0.0.1:4173` (ที่อยู่นี้ใช้ได้เฉพาะเครื่องที่เปิดเซิร์ฟเวอร์ ส่วนการใช้ข้ามเครื่องต้องใช้ URL ที่เผยแพร่)
+ต้องมี Node.js แล้วสั่ง `npm start` ในโฟลเดอร์นี้ จากนั้นเปิด `http://127.0.0.1:4173` (ใช้ได้เฉพาะเครื่องที่เปิดเซิร์ฟเวอร์ ถ้าจะใช้จากเครื่องอื่นต้องใช้ URL ที่เผยแพร่)
 
-## สิ่งที่ทำงานแล้ว
+ไฟล์เว็บทั้งหมดอยู่ใน `dist/` ไม่มีขั้นตอน build
 
-- คลังหลัก 115 สัญลักษณ์ วาดขึ้นเองตามรูปแบบมาตรฐาน IEC 60617 ด้วย `tools/draw-symbols.py` (ขั้ว หมายเลขขั้ว และเฟรมสถานะคงเดิม) แบบย่อยเซนเซอร์เลือกจากรายละเอียดอุปกรณ์ ตรวจได้ที่ `symbols.html`
-- วาง ย้าย หมุน ทำสำเนา ลำดับหน้า/หลัง เลือกหลายชิ้นด้วย Shift และ Ctrl/Cmd+A ย้อนกลับ/ทำซ้ำ
-- ต่อสายมุมฉาก กำหนดเส้นทาง ลากช่วงสาย ลากมุม เพิ่มช่วงหักมุม และจัดสายอัตโนมัติ โดยคงจุดเชื่อมต่อทางไฟฟ้า
-- จอสัมผัส: แตะเลือกอุปกรณ์แล้วแตะวาง ลากชิ้นส่วน/สาย เลื่อนพื้นที่ และซูมด้วยสองนิ้ว แผงคลังย่อเก็บได้บนมือถือ
-- จำลอง NO/NC, CON, NCNO, crossover, สวิตช์หลายตำแหน่ง, คอยล์, หน่วงเปิด/ปิด/เปิดและปิด, กระพริบ, impulse relay, หน้าสัมผัสหน่วงเวลา และหน้าสัมผัสโอเวอร์โหลดที่อ้างอิงแท็กเดียวกัน
-- โมเดลตรรกะแหล่งจ่าย AC/DC, power supply, generator AUTO/ON/OFF, มอเตอร์ DC/1 เฟส/3 เฟส/สตาร์–เดลตา/ดาห์แลนเดอร์/สองความเร็ว และ phase failure relay
-- แสดงสายมีศักย์ไฟ บันทึกเหตุการณ์ ตรวจการลัดวงจรและวงจรสั่น
-- บันทึกอัตโนมัติในเบราว์เซอร์ ดาวน์โหลด/เปิด `.relaylab` และส่งออก SVG, PNG, พิมพ์/PDF
-- วงจรตัวอย่าง 7 แบบ รวมมอเตอร์ DC กลับทิศหมุน
-- ลูกศรมอเตอร์เป็นแถบโค้งสีแดงและหัวลูกศรทึบ พร้อมคำบอก CW/CCW
+## หน้าในเว็บ
 
-## ขอบเขตที่ยังไม่ยืนยัน
+- `index.html` ตัวแก้ไขและจำลองวงจรไฟฟ้า
+- `pneumatics.html` โหมดสอนนิวแมติกส์ (ดู `PNEUMATICS.md`)
+- `symbols.html` หน้าตรวจคลังสัญลักษณ์
 
-ระบบจำลองเป็นโมเดลตรรกะแบบอุดมคติที่เขียนขึ้นใหม่ ยังไม่ใช่การคำนวณกระแส แรงดัน กำลัง ความร้อน หรือกราฟการทริปของอุปกรณ์ป้องกัน เซนเซอร์และการทริปควบคุมด้วยมือ
+## ความสามารถหลัก
 
-ไฟล์ `.relaylab` เป็นรูปแบบของเว็บนี้ งานที่บันทึกในเบราว์เซอร์ไม่ซิงก์ข้ามอุปกรณ์ ต้องดาวน์โหลดแล้วย้ายไฟล์ ไม่มีผลทดสอบจากฮาร์ดแวร์ iPhone/iPad/Android จริงในเซสชันนี้ การตรวจ responsive ใช้ browser viewport และการทดสอบการสัมผัสในเบราว์เซอร์
+- **คลังอุปกรณ์กว่า 180 รายการ** ทั้งงานควบคุม งานตู้ไฟ และงานไฟฟ้าอาคาร สัญลักษณ์วาดขึ้นใหม่ตามรูปแบบ IEC 60617 มีชื่อไทยและอังกฤษ ค้นหาได้ทั้งสองภาษา พร้อมการ์ดอธิบายหลักการทำงานของอุปกรณ์
+- **แก้ไขวงจร** วาง ย้าย หมุน ทำสำเนา เลือกหลายชิ้น ย้อนกลับ/ทำซ้ำ ต่อสายมุมฉาก จัดสายอัตโนมัติ สร้างจุดจั๊ม และใช้สีสายตามมาตรฐานตัวนำ
+- **จอสัมผัสและปากกา** แตะเลือกแล้วแตะวาง ลากชิ้นส่วนหรือสาย ซูมด้วยสองนิ้ว บริเวณรับขั้วขนาด 44 px
+- **จำลองตรรกะ** หน้าสัมผัส NO/NC สวิตช์หลายตำแหน่ง คอยล์ รีเลย์ตั้งเวลาแบบต่าง ๆ ตัวนับ impulse relay โอเวอร์โหลด แหล่งจ่าย AC/DC และมอเตอร์ DC/1 เฟส/3 เฟส/สตาร์–เดลตา/สองความเร็ว แสดงสายที่มีศักย์ไฟ บันทึกเหตุการณ์ ตรวจการลัดวงจรและวงจรสั่น
+- **มุมมอง 3 มิติ** ของชุดฝึกและโหลด (เช่น รอกโซ่ มอเตอร์ หลอดไฟ)
+- **วงจรตัวอย่าง 29 แบบ** ได้แก่ งานควบคุมมอเตอร์ 12 แบบ งานไฟฟ้าอาคาร 10 แบบ และแล็บโหลดจำลอง 7 แบบ ตัวอย่างล็อกการแก้ไขไว้และมีคำอธิบายประกอบ
+- **บันทึกและส่งออก** บันทึกอัตโนมัติในเบราว์เซอร์ ดาวน์โหลด/เปิดไฟล์ `.relaylab` และส่งออก SVG, PNG, พิมพ์/PDF
+- โหมดกลางคืน เปิด/ปิดตาราง และเสียงจำลอง (ปิดไว้เป็นค่าเริ่มต้น)
+
+## ข้อจำกัด
+
+- เป็นโมเดลตรรกะแบบอุดมคติ ไม่คำนวณกระแส แรงดัน กำลัง ความร้อน หรือกราฟการทริปของอุปกรณ์ป้องกัน เซนเซอร์และการทริปควบคุมด้วยมือ
+- งานที่บันทึกในเบราว์เซอร์ไม่ซิงก์ข้ามอุปกรณ์ ต้องดาวน์โหลดไฟล์แล้วย้ายเอง
+- การตรวจบนมือถือและแท็บเล็ตทำผ่านการจำลองหน้าจอในเบราว์เซอร์ ยังไม่ได้ทดสอบบน iPhone/iPad/Android จริง
+
+## การพัฒนา
+
+ติดตั้งเครื่องมือครั้งแรกด้วย `npm install` (ใช้สำหรับจัดรูปแบบโค้ดเท่านั้น เว็บไม่ต้องใช้)
+
+หลังแก้ไฟล์ใน `dist/` ให้รัน
+
+1. `npm run format` จัดรูปแบบโค้ดด้วย Prettier
+2. `npm run stamp` อัปเดตเลขเวอร์ชัน `?v=` ของไฟล์ JS/CSS ให้ตรงกับเนื้อหา เพื่อให้เบราว์เซอร์ของนักเรียนโหลดไฟล์ใหม่แทนไฟล์เก่าในแคช เลขนี้คำนวณจากเนื้อหาไฟล์รวมไฟล์ที่มันเรียกใช้ จึงไม่ต้องแก้เอง
+3. `npm run check` ตรวจรูปแบบโค้ด เลขเวอร์ชัน และรันเทสต์ทั้งหมด
+
+GitHub Actions รันการตรวจชุดเดียวกันทุกครั้งที่ push
 
 ## การตรวจสอบ
 
-`npm test` ตรวจระบบจำลอง คลังสัญลักษณ์ และการจัดสาย ข้อมูลรายละเอียดอยู่ใน `tests/`
+`npm test` รันชุดทดสอบใน `tests/` ครอบคลุมระบบจำลอง วงจรตัวอย่าง คลังสัญลักษณ์ การจัดสาย การใช้งานบนจอสัมผัส และเลขเวอร์ชันของไฟล์
 
-ผลตรวจรอบก่อนใช้ในชั้นเรียน วันที่ 24 ตุลาคม 2569 อยู่ใน `CLASSROOM-CHECK.md` รวม 47 รายการทดสอบและขอบเขตที่เทียบกับหน้าต่าง Simurelay จริงแล้ว
+ผลตรวจก่อนใช้ในชั้นเรียนอยู่ใน `CLASSROOM-CHECK.md` และ `CLASSROOM-READINESS-2026-11-11.md` แหล่งอ้างอิงของงานไฟฟ้าอาคารอยู่ใน `BUILDING-WIRING.md` ประวัติการพัฒนาอยู่ใน `CHANGELOG.md`
 
-## แหล่งอ้างอิง
+## สัญลักษณ์
 
-สัญลักษณ์ทั้งหมดวาดขึ้นใหม่ด้วยโค้ดใน `tools/draw-symbols.py` ตามรูปแบบมาตรฐาน IEC 60617 ตัวอักษรในสัญลักษณ์สร้างจากฟอนต์ Inter (SIL Open Font License) แก้รูปทั้งชุดได้ที่ไฟล์นั้น แล้วรัน `python3 tools/draw-symbols.py --bake`
-
-## การปรับพื้นที่ทำงานและการต่อสายบนจอสัมผัส
-
-- เปิด/ปิดคลังและรายละเอียดได้ทุกขนาดจอ มีปักหมุด แผงลอย และโหมดเต็มพื้นที่ พร้อมจำค่าบนเบราว์เซอร์
-- มือถือจัดเครื่องมือสองแถวเพื่อให้ปุ่มต่อสายเข้าถึงได้ จอสัมผัส/ปากกามีบริเวณรับขั้วขนาด 44 px จุดต่อคงขนาดบนจอเมื่อซูม และแสดงขั้วต้นทางพร้อมปุ่มยกเลิก
-- ในโหมดต่อสาย แตะสายเดิมเพื่อสร้างจุดจั๊ม แล้วแตะปลายทาง จุดจั๊มที่สร้างโดยตั้งใจจะเชื่อมสายที่ผ่านตำแหน่งนั้น สายซ้อน/ตัดกันเฉย ๆ ไม่เชื่อมไฟฟ้า
-- ลากสายให้ซ้อนแนวกันได้ และใช้ปุ่มเลือกสายที่ซ้อนถัดไปในรายละเอียดเพื่อจัดแต่ละเส้น
-- ตรวจหน้าจอ 390×844, 820×1180 และ 1280×800 และตรวจการต่อสาย/แตกสายด้วย pen pointer ในเบราว์เซอร์ ผ่านชุดทดสอบรวม 53 รายการ ยังไม่ได้ตรวจบนฮาร์ดแวร์ iPad/มือถือจริง และเครื่องมือเบราว์เซอร์ไม่รองรับการส่ง touch event โดยตรงในรอบนี้
-
-### Compact workspace controls
-
-The header and toolbars adapt to desktop, tablet, portrait phone and short landscape screens. On small screens, the project menu contains file actions, examples and help. The event log is collapsed behind the status-bar info button by default; circuit faults automatically open it. Focus mode hides the header and status bar and restores previous panel visibility when exited (also with Escape). Layout verified at 320×568, 390×844, 820×1180, 844×390 and 1280×800 in the browser; physical-device testing remains outstanding. All 53 existing tests passed.
-
-Built-in examples now include an example prefix, persisted sourceExample metadata and a visible SVG label retained in image/print exports. Renaming or editing retains the origin marker. These are instructional labels, not tamper-proof authorship verification; old saved examples are not retroactively classified.
-
-### Single-phase 4-terminal motor (MEATH SCL(F))
-
-Motors now includes `motorSCL4`, a separate additional device with terminal order U1, U2, Z1, Z2. Source: user-supplied MEATH-M-0620-M manual, printed pages 4 and 6, sections 4.1 and 4.2. U1-Z1 / U2-Z2 yields CCW and U1-Z2 / U2-Z1 yields CW viewed from the drive end. This graph model requires the same single AC phase and N across both winding pairs; it does not model capacitor values, starting torque, centrifugal switches, speed or heating. Missing or incompatible winding supply stops the logical motor. It does not bridge winding terminals electrically. The existing 115 native assets are retained plus this one additional item. Includes a labelled teaching example. Validation: 59 tests, including direction changes, missing supply, DC/earth rejection, short detection, rotation and file round-trip.
-
-### Selection bounds and wire connection cues
-
-All component selection rectangles measure the rendered SVG symbol and visible terminals, including labels, with equal 8-screen-pixel padding; zoom and quarter-turn rotations update the bounds. Browser checks covered all 116 listed items at 0/90/180/270 degrees. Square edit handles show terminals; permanent dots show branching connections; explicit wire-junction dots remain visible. Non-connected orthogonal crossings draw a horizontal arch with a clearance halo. Shared endpoints and explicit junctions do not get arches. Wire paths and their hit regions use constant screen stroke widths across zoom. Routing, graph connectivity and saved coordinates remain unchanged. Explicit junction creation removes its bridge, and undo restores it. Geometry and engine verification: 64 tests.
-
-Terminal markers now use small squares only in edit mode. Running and paused simulation hide edit handles and selection rectangles. Black junction dots remain for explicit junction components and terminals shared by multiple wires; ordinary one-wire device terminals do not receive dots. Junction dots are retained in SVG/PNG/print exports. Browser verification used a parallel two-lamp circuit, confirmed two branch dots and no visible terminal handles during run/pause, and restored handles after Stop. Existing 64 tests passed.
-
-### Classroom usability improvements
-
-Contact and switch details show actual closed contact pairs and modelled terminal potentials instead of a load power flag. Thai search aliases cover common component names and an option searches all categories when a filtered category has no matches. The connection bar keeps a fixed height throughout wiring. Narrow screens show at most one side panel; major display-size changes refit the circuit when not editing an input. A mobile save shortcut and replacement warning explain browser-local storage, and pending autosaves flush on page hide. Verified with manual desktop and emulated mobile/tablet browser checks; physical devices remain untested.
-
-### Wire grid alignment
-
-Dragged wire segments and bends snap their absolute coordinates to the 20-unit grid, rather than snapping only the movement delta. Automatic routes and new doglegs use the same grid. Wire endpoints remain anchored; imported or manually positioned off-grid device terminals may require a short off-grid connection immediately at the terminal. The editor keeps click-without-drag from changing a route and preserves undo/redo. Confirmed in browser by moving an off-grid segment, moving a corner, saving and reopening, undo/redo, a live lamp circuit, and a small-screen viewport. 70 automated checks pass. Physical touch devices were not tested.
+สัญลักษณ์ทั้งหมดวาดด้วยโค้ดใน `tools/draw-symbols.py` ตามรูปแบบ IEC 60617 ตัวอักษรใช้ฟอนต์ Inter (SIL Open Font License) แก้ทั้งชุดได้ในไฟล์นั้นแล้วรัน `python3 tools/draw-symbols.py --bake`
