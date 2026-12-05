@@ -13,6 +13,31 @@ export function setupEquipment(options){
     names.textContent=showNames?'ซ่อนชื่ออุปกรณ์':'แสดงชื่ออุปกรณ์';
   }
   setNames();
+  // Terminal numbers can crowd small parts: let the class hide them.
+  const portsBtn=id('benchPorts');
+  let showPorts=true;
+  try{showPorts=localStorage.getItem('relaylab.show3dPorts')!=='false';}catch{}
+  function setPorts(){
+    host.classList.toggle('ports-off',!showPorts);
+    portsBtn.setAttribute('aria-pressed',String(showPorts));
+    portsBtn.textContent=showPorts?'ซ่อนเลขขั้ว':'แสดงเลขขั้ว';
+  }
+  setPorts();
+  portsBtn.onclick=()=>{showPorts=!showPorts;setPorts();try{localStorage.setItem('relaylab.show3dPorts',String(showPorts));}catch{}};
+  // Full view: the 3D bench takes the whole screen, controls float over it.
+  const maxBtn=id('benchMax');
+  function setMax(on){
+    dialog.classList.toggle('bench-max',on);
+    maxBtn.setAttribute('aria-pressed',String(on));
+    maxBtn.textContent=on?'⤡ ย่อ':'⛶ เต็มจอ';
+    maxBtn.setAttribute('aria-label',on?'ออกจากเต็มจอ':'ขยาย 3D เต็มจอ');
+    // Re-frame once the new size has been laid out.
+    setTimeout(()=>bench?.fit(),120);
+    if(on&&!document.fullscreenElement&&document.fullscreenEnabled){
+      document.documentElement.requestFullscreen().then(()=>{ownsFullscreen=true;}).catch(()=>{});
+    }
+  }
+  maxBtn.onclick=()=>setMax(!dialog.classList.contains('bench-max'));
   names.onclick=()=>{showNames=!showNames;setNames();try{localStorage.setItem('relaylab.show3dNames',String(showNames));}catch{}};
   function updateDiagram(){
     if(!compare.open)return;
@@ -60,6 +85,7 @@ export function setupEquipment(options){
   id('equipmentRun').onclick=()=>{bench?.release();run();};
   id('equipmentStop').onclick=()=>{bench?.release();stop();};
   dialog.onclose=()=>{
+    setMax(false);
     generation++;bench?.dispose();bench=null;diagram.removeAttribute('src');
     if(ownsFullscreen&&document.fullscreenElement===document.documentElement){
       document.exitFullscreen().catch(()=>{});
