@@ -59,7 +59,7 @@ html[data-theme=dark] .component-card .native-symbol{color:#161d19}
 
 /* Canvas */
 html[data-theme=dark] .canvas-wrap,html[data-theme=dark] .bridge-clearance{background:#141c21!important}
-html[data-theme=dark] #gridBg{fill:url(#grid)}
+html[data-theme=dark] #gridBg{fill:url(#grid)} html[data-theme=dark] #gridBg.grid-off{fill:#141c21}
 html[data-theme=dark] #grid circle{fill:#35464f}
 html[data-theme=dark] .bridge-clearance{stroke:#141c21!important}
 html[data-theme=dark] :is(.symbol,.native-symbol,.component){color:#dfe8e3!important}
@@ -70,9 +70,9 @@ html[data-theme=dark] .component.sim-interactive:hover{color:#6cc8ff!important}
 html[data-theme=dark] .wire-path{stroke:#9db2aa}
 html[data-theme=dark] .wire.selected .wire-path{stroke:#4fe3b6}
 html[data-theme=dark] .wire.live .wire-path{stroke:#38d69f}
-/* Conductor colours keep their meaning; the black L2 gets a light edge so it shows on a dark canvas */
+/* Conductor colours keep their meaning; black L2 is drawn white in dark mode so it shows on the dark canvas */
 html[data-theme=dark] .wire.conductor-L1 .wire-path{stroke:#c57a4c}
-html[data-theme=dark] .wire.conductor-L2 .wire-path{stroke:#111;filter:drop-shadow(0 0 1.2px #e8eef0)}
+html[data-theme=dark] .wire.conductor-L2 .wire-path{stroke:#f4f7f8}
 html[data-theme=dark] .wire.conductor-L3 .wire-path{stroke:#a0a6ad}
 html[data-theme=dark] .wire.conductor-dc-negative .wire-path{stroke:#3cc7a2}
 html[data-theme=dark] :is(.terminal-junction,.wire-junction .symbol>circle){fill:#e9f0ec!important;stroke:#141c21!important}
