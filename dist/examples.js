@@ -1,5 +1,5 @@
-import {applyExampleLayout} from './example-layouts.js';
-import {plantExample,plantExamples} from './plant-examples.js?v=layout57';
+import {applyExampleLayout} from './example-layouts.js?v=tidy-20261205';
+import {plantExample,plantExamples} from './plant-examples.js?v=tidy-20261205';
 import {buildingExample,buildingExamples} from './building-examples.js';
 import {component} from './catalog.js?v=cu-frame-20261111';
 const create=(name)=>({format:'relaylab',version:1,name:'วงจรตัวอย่าง · '+name,sourceExample:{title:name},components:[],wires:[]});
