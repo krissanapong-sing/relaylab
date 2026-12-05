@@ -1,5 +1,5 @@
 import {guideCard} from './device-guides.js?v=ready-20261205';import {exampleGuideCard} from './example-guides.js?v=ready-20261205';
-import {conductorClass,conductorCSS,conductorPath} from './wire-colors.js?v=mint58'; import {createSound} from './sound.js?v=snd1';const sound=createSound();
+import {conductorClass,conductorCSS,conductorPath} from './wire-colors.js?v=mint58'; import {createSound} from './sound.js?v=snd2';const sound=createSound();
 const conductorStyle=document.createElement('style');conductorStyle.textContent=conductorCSS;document.head.append(conductorStyle);
 import {enclosedComponents,groupWirePositions,translateGroupWires} from './group-selection.js';
 import {groupFaults} from './fault-display.js';

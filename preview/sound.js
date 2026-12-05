@@ -22,46 +22,47 @@ export function createSound(){
  }
  const now=()=>ctx.currentTime;
 
- // Short mechanical clack: filtered noise burst plus a low thump.
+ // Mechanical "tok": short low-passed knock plus a soft thump. No bright noise,
+ // so it reads as metal armature hitting the core, not an electrical spark.
  function click(strength=1,on=true){
   if(!audio())return;const t=now();
   const n=ctx.createBufferSource();n.buffer=noiseBuf;
-  const f=ctx.createBiquadFilter();f.type='bandpass';f.frequency.value=on?2600:3400;f.Q.value=1.2;
-  const g=ctx.createGain();g.gain.setValueAtTime(.55*strength,t);g.gain.exponentialRampToValueAtTime(.001,t+.045);
-  n.connect(f).connect(g).connect(master);n.start(t);n.stop(t+.06);
-  const o=ctx.createOscillator();o.type='sine';o.frequency.setValueAtTime(on?180:240,t);o.frequency.exponentialRampToValueAtTime(70,t+.05);
-  const og=ctx.createGain();og.gain.setValueAtTime(.35*strength,t);og.gain.exponentialRampToValueAtTime(.001,t+.06);
-  o.connect(og).connect(master);o.start(t);o.stop(t+.07);
+  const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=on?1400:1800;f.Q.value=.7;
+  const g=ctx.createGain();g.gain.setValueAtTime(.32*strength,t);g.gain.exponentialRampToValueAtTime(.001,t+.018);
+  n.connect(f).connect(g).connect(master);n.start(t);n.stop(t+.03);
+  const o=ctx.createOscillator();o.type='sine';o.frequency.setValueAtTime(on?140:190,t);o.frequency.exponentialRampToValueAtTime(60,t+.04);
+  const og=ctx.createGain();og.gain.setValueAtTime(.5*strength,t);og.gain.exponentialRampToValueAtTime(.001,t+.05);
+  o.connect(og).connect(master);o.start(t);o.stop(t+.06);
  }
 
- // Breaker trip / fuse blow on a short circuit: loud snap followed by a crackle.
+ // Breaker trip / fuse on a short circuit: one hard mechanical snap and a rattle, no crackle.
  function trip(){
-  if(!audio())return;const t=now();click(1.6,true);
-  const n=ctx.createBufferSource();n.buffer=noiseBuf;
-  const f=ctx.createBiquadFilter();f.type='highpass';f.frequency.value=900;
-  const g=ctx.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.45,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+.25);
-  n.connect(f).connect(g).connect(master);n.start(t);n.stop(t+.3);
+  if(!audio())return;click(1.8,true);
+  setTimeout(()=>click(.7,false),70);
  }
 
  // Continuous voices fade in/out instead of starting and stopping abruptly.
  function voice(build){const g=ctx.createGain();g.gain.value=0;g.connect(master);return {g,parts:build(g),level:0};}
  function setLevel(v,level,fade=.08){if(!v||v.level===level)return;v.level=level;v.g.gain.cancelScheduledValues(now());v.g.gain.setTargetAtTime(level,now(),fade);}
 
+ // Soft pulsing beep, like a panel buzzer, rather than a harsh square wave.
  function buzzVoice(){
   return voice(g=>{
-   const o=ctx.createOscillator();o.type='square';o.frequency.value=400;
-   const lfo=ctx.createOscillator();lfo.frequency.value=50;const depth=ctx.createGain();depth.gain.value=30;lfo.connect(depth).connect(o.frequency);
-   const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=2200;
-   o.connect(f).connect(g);o.start();lfo.start();return {};
+   const o=ctx.createOscillator();o.type='triangle';o.frequency.value=880;
+   const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=1600;
+   const am=ctx.createGain();am.gain.value=.6;const lfo=ctx.createOscillator();lfo.frequency.value=4;const depth=ctx.createGain();depth.gain.value=.4;
+   lfo.connect(depth).connect(am.gain);o.connect(f).connect(am).connect(g);o.start();lfo.start();return {};
   });
  }
+ // Smooth motor run: low sine rumble plus airy fan noise, no buzzy sawtooth.
  function humVoice(){
   return voice(g=>{
-   const o=ctx.createOscillator();o.type='sawtooth';o.frequency.value=100;
-   const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=420;
-   const w=ctx.createOscillator();w.type='sine';w.frequency.value=40;const wg=ctx.createGain();wg.gain.value=.06;
-   o.connect(f).connect(g);w.connect(wg).connect(g);o.start();w.start();
-   return {wobble:w};
+   const o=ctx.createOscillator();o.type='sine';o.frequency.value=25;
+   const o2=ctx.createOscillator();o2.type='sine';o2.frequency.value=100;const o2g=ctx.createGain();o2g.gain.value=.25;
+   const n=ctx.createBufferSource();n.buffer=noiseBuf;n.loop=true;
+   const nf=ctx.createBiquadFilter();nf.type='bandpass';nf.frequency.value=500;nf.Q.value=.8;const ng=ctx.createGain();ng.gain.value=.35;
+   o.connect(g);o2.connect(o2g).connect(g);n.connect(nf).connect(ng).connect(g);o.start();o2.start();n.start();
+   return {rumble:o,air:nf};
   });
  }
 
@@ -83,9 +84,9 @@ export function createSound(){
    const motors=sounding?doc.components.filter(c=>isMotor(c)&&rt.powered[c.id]).length:0;
    if(buzzers&&!buzz)buzz=buzzVoice();
    if(motors&&!hum)hum=humVoice();
-   setLevel(buzz,buzzers?.12:0,.02);
-   setLevel(hum,motors?Math.min(.3,.18+motors*.04):0,.25);
-   if(hum)hum.parts.wobble.frequency.setTargetAtTime(motors?50:25,now(),.4);
+   setLevel(buzz,buzzers?.09:0,.02);
+   setLevel(hum,motors?Math.min(.35,.22+motors*.04):0,.3);
+   if(hum){hum.parts.rumble.frequency.setTargetAtTime(motors?48:20,now(),.5);hum.parts.air.frequency.setTargetAtTime(motors?650:250,now(),.6);}
   }
   prevCoils=coils;prevFault=fault;
  }
