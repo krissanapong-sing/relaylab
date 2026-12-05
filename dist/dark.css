@@ -59,7 +59,7 @@ html[data-theme=dark] .component-card .native-symbol{color:#161d19}
 
 /* Canvas */
 html[data-theme=dark] .canvas-wrap,html[data-theme=dark] .bridge-clearance{background:#141c21!important}
-html[data-theme=dark] #gridBg{fill:url(#grid)}
+html[data-theme=dark] #gridBg{fill:url(#grid)} html[data-theme=dark] #gridBg.grid-off{fill:#141c21}
 html[data-theme=dark] #grid circle{fill:#35464f}
 html[data-theme=dark] .bridge-clearance{stroke:#141c21!important}
 html[data-theme=dark] :is(.symbol,.native-symbol,.component){color:#dfe8e3!important}
