@@ -143,3 +143,8 @@ html[data-theme=dark] .guide-body th,html[data-theme=dark] .guide-body td{border
 html[data-theme=dark] .guide-formula{background:#1f2f33}
 html[data-theme=dark] .guide-try{background:#2c2614;border-color:#5a4a22}
 html[data-theme=dark] .guide-try b{color:#f2cc85}
+
+/* Slim footer under the inspector: help link and version on one line */
+.inspector-bottom.compact{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px!important;background:transparent!important}
+.inspector-bottom.compact button{width:auto;min-height:24px;font-size:11px;font-weight:600}
+.inspector-bottom.compact .version{font-size:10px;color:#8d9d91}
