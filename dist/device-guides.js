@@ -95,17 +95,25 @@ const S = {
   abbSPD: ['ABB · Surge protective devices SPD T2', 'https://new.abb.com/low-voltage/products/surge-protective-devices/spd-t2'],
   ietTT: ['IET Wiring Matters · TT earthing considerations', 'https://electrical.theiet.org/wiring-matters/years/2021/87-september-2021/tt-earthing-considerations/'],
   ietRod: ['IET · Inspection and testing of earth electrodes', 'https://electrical.theiet.org/media/1160/inspection-and-testing-of-earth-electrodes.pdf'],
+  abbEstop: ['ABB Training Guide No. 2 · Emergency stops (ISO 13850, IEC 60947-5-5)', 'https://library.e.abb.com/public/e32f367d17642f29852575d20068205e/1SXU150186X0201.pdf'],
+  omronEstop: ['OMRON FAQ · Emergency stop vs general-purpose push button', 'https://www.ia.omron.com/support/faq/answer/60/faq02455/index.html'],
+  iaeiStarters: ['IAEI Magazine · Standard motor control circuits (wye-delta, open transition)', 'https://iaeimagazine.org/magazine/features/standard-motor-control-circuits/'],
+  eepStarDelta: ['Electrical Engineering Portal · Star-delta starting', 'https://electrical-engineering-portal.com/star-delta-starting-large-horsepower-motors'],
+  eepDahlander: ['Electrical Engineering Portal · Pole-changing (Dahlander) motor circuits', 'https://electrical-engineering-portal.com/?p=86099'],
+  sevaDahlander: ['SEVA-tec · How the Dahlander connection works (Δ / YY)', 'https://www.seva-tec.de/en/blogs/1-1-0-electric-motors-technology/1-1-11-how-does-the-dahlander-connection-work-in-a-pole-changing-motor'],
+  sewTwoSpeed: ['SEW-Eurodrive · Motor connection diagrams (two-speed, two-winding)', 'https://download.sew-eurodrive.com/download/pdf/9PD0048.pdf'],
+  ltWires: ['LibreTexts (Kuphaldt) · Wires and connections in schematics', 'https://workforce.libretexts.org/Bookshelves/Electronics_Technology/Electric_Circuits_V_-_References_(Kuphaldt)/09%3A_Circuit_Schematic_Symbols/9.01%3A_Wires_and_Connections'],
+  otbNumbering: ['Basic Motor Control (BCcampus) · Schematic to wiring diagram, wire numbering', 'https://opentextbc.ca/basicmotorcontrol/chapter/schematic-to-wiring/'],
 };
 
 const guides = {
   button: {
-    title: 'ปุ่มกด NO / NC และปุ่มหยุดฉุกเฉิน',
+    title: 'ปุ่มกด (Push Button) NO / NC',
     what: 'สวิตช์ที่ทำงานเฉพาะตอนกด ปล่อยมือแล้วสปริงดันกลับตำแหน่งเดิม (momentary) ใช้สั่งเริ่มและหยุดในวงจรควบคุม',
     how: [
       'ปุ่ม NO (Normally Open) ปกติหน้าสัมผัสเปิด กดแล้วต่อวงจร ใช้เป็นปุ่ม START',
       'ปุ่ม NC (Normally Closed) ปกติหน้าสัมผัสปิด กดแล้วตัดวงจร ใช้เป็นปุ่ม STOP',
       'ปล่อยมือ สปริงดันหน้าสัมผัสกลับสถานะปกติทันที',
-      'ปุ่มหยุดฉุกเฉิน (E-Stop) เป็นหน้าสัมผัส NC แบบกดค้าง ต้องหมุนหรือดึงเพื่อปลด',
     ],
     ordered: true,
     terminals: 'เลขขั้วมี 2 หลัก หลักหน่วยบอกชนิด: 1–2 = NC, 3–4 = NO หลักสิบเป็นลำดับชุด เช่น NO ชุดแรก 13–14 และ NC ชุดที่สอง 21–22',
@@ -115,7 +123,7 @@ const guides = {
     sources: [S.seButtons, S.abbPilot, S.siemensAux],
   },
   contactor: {
-    title: 'คอนแทคเตอร์ (Contactor) และรีเลย์',
+    title: 'คอนแทคเตอร์ (Contactor) · หน้าสัมผัสหลัก',
     what: 'สวิตช์ที่สั่งด้วยไฟฟ้า ใช้กระแสเล็กในวงจรควบคุมไปเปิด–ปิดกระแสใหญ่ในวงจรกำลัง เช่น มอเตอร์ รีเลย์ควบคุมทำงานแบบเดียวกันแต่มีแค่หน้าสัมผัสขนาดเล็ก',
     how: [
       'จ่ายไฟเข้าคอยล์ที่ขั้ว A1–A2 เกิดสนามแม่เหล็กในแกนเหล็ก',
@@ -124,6 +132,7 @@ const guides = {
       'ตัดไฟคอยล์ สปริงดันแกนเหล็กกลับ หน้าสัมผัสกลับสถานะปกติ',
     ],
     ordered: true,
+    note: 'แบบ Contactor NC มีหน้าสัมผัสหลักปกติปิด คอยล์ได้ไฟแล้วตัดวงจร ส่วนคอยล์และหน้าสัมผัสช่วยมีการ์ดของตัวเอง ให้เลือกที่อุปกรณ์นั้นเพื่ออ่าน',
     table: [
       ['ขั้ว', 'หน้าที่'],
       ['A1–A2', 'คอยล์'],
@@ -237,12 +246,11 @@ const guides = {
     sources: [S.bcSwitching, S.bcSpdt],
   },
   socket: {
-    title: 'เต้ารับ 2P+E และบัสบาร์ N / PE',
-    what: 'เต้ารับ 2P+E มีขั้วไฟ L ขั้วนิวทรัล N และขั้วดิน PE ส่วนบัสบาร์ในตู้เป็นแท่งทองแดงรวมสาย N และสาย PE ของทุกวงจรย่อย',
+    title: 'เต้ารับ 2P+E (Socket Outlet)',
+    what: 'เต้ารับ 2P+E มีขั้วไฟ L ขั้วนิวทรัล N และขั้วดิน PE เต้ารับทุกจุดต้องมีสาย PE ต่อกลับไปถึงบัส PE ในตู้',
     how: [
       'L และ N เป็นทางเดินของกระแสใช้งานปกติ',
       'PE ไม่มีกระแสไหลตอนปกติ ถ้าสาย L รั่วไปโดนโครงโลหะ กระแสจะไหลผ่าน PE แทนตัวคน และทำให้เบรกเกอร์หรือ RCD ตัด',
-      'บัสบาร์ N ติดตั้งบนฉนวน แยกจากตัวตู้ ส่วนบัสบาร์ PE ยึดกับตัวตู้โลหะ',
     ],
     table: [
       ['สาย (มอก. 11-2553)', 'สี'],
@@ -352,18 +360,185 @@ const guides = {
     sources: [S.seRM17, S.rm17Sheet],
   },
 
+  coil: {
+    title: 'คอยล์คอนแทคเตอร์ / รีเลย์ (Coil A1–A2)',
+    what: 'ขดลวดแม่เหล็กไฟฟ้าที่สั่งให้คอนแทคเตอร์หรือรีเลย์ทำงาน อยู่ในวงจรควบคุม หน้าสัมผัสทุกชุดที่ใช้ชื่อเดียวกับคอยล์ (เช่น KM1) จะเปลี่ยนสถานะตามคอยล์นี้',
+    how: [
+      'จ่ายไฟที่ขั้ว A1–A2 กระแสไหลผ่านขดลวด เกิดสนามแม่เหล็กดึงแกนเหล็ก',
+      'แกนเหล็กลากหน้าสัมผัสทุกชุดที่ผูกกับคอยล์ให้เปลี่ยนสถานะพร้อมกัน',
+      'ตัดไฟคอยล์ สปริงดันกลับ หน้าสัมผัสกลับสภาพปกติ',
+    ],
+    ordered: true,
+    terminals: 'A1–A2 · ใช้ชื่อ (แท็ก) ให้ตรงกับหน้าสัมผัสของตัวเอง เช่น คอยล์ KM1 คุมหน้าสัมผัส KM1 ทุกชุด',
+    mistakes: ['ตั้งชื่อคอยล์กับหน้าสัมผัสไม่ตรงกัน หน้าสัมผัสจึงไม่ทำงาน', 'จ่ายไฟคอยล์ผิดแรงดันหรือผิดชนิด AC/DC', 'ต่อคอยล์สองตัวอนุกรมกันทำให้แต่ละตัวได้แรงดันไม่พอ'],
+    tryIt: 'เลือกคอยล์ KM1 ในวงจร Start/Stop แล้วดูว่าในวงจรมีหน้าสัมผัสชื่อ KM1 กี่ชุด',
+    sources: [S.seContactor, S.otbStarter],
+  },
+  auxContact: {
+    title: 'หน้าสัมผัสช่วยของคอนแทคเตอร์ / รีเลย์ (NO, NC)',
+    what: 'หน้าสัมผัสขนาดเล็กที่ทำงานตามคอยล์ชื่อเดียวกัน ใช้ในวงจรควบคุมสำหรับวงจรค้าง อินเตอร์ล็อก และไฟแสดงสถานะ ไม่ได้ออกแบบให้ตัดกระแสมอเตอร์',
+    how: [
+      'NO (13–14) ปกติเปิด ปิดเมื่อคอยล์ได้ไฟ ใช้ทำวงจรค้างหรือสั่งงานต่อ',
+      'NC (21–22) ปกติปิด เปิดเมื่อคอยล์ได้ไฟ ใช้ทำอินเตอร์ล็อกหรือแสดงสถานะหยุด',
+      'แบบเปลี่ยนทาง (CON) มีขาร่วม 1 ขา สลับต่อระหว่าง NC กับ NO',
+    ],
+    terminals: 'หลักหน่วยบอกชนิด 1–2 = NC, 3–4 = NO หลักสิบบอกลำดับชุด เช่น 13–14, 21–22, 33–34, 41–42 · แท็กต้องตรงกับคอยล์',
+    mistakes: ['ใช้หน้าสัมผัสช่วยตัดกระแสมอเตอร์ ซึ่งเกินพิกัด', 'ใช้ NO แทน NC ในวงจรอินเตอร์ล็อก ทำให้กันไม่ได้'],
+    tryIt: 'ในวงจร Forward / Reverse ดูว่าหน้าสัมผัส NC ของ KM1 อยู่ในสาขาของ KM2',
+    sources: [S.siemensAux, S.otbStarter],
+  },
+  timerContact: {
+    title: 'หน้าสัมผัสตั้งเวลา (Timed Contact)',
+    what: 'หน้าสัมผัสที่ทำงานตามคอยล์ตั้งเวลาชื่อเดียวกัน (เช่น KT1) สัญลักษณ์มีเครื่องหมายร่มหรือลูกศรบอกว่าหน่วงตอนเปลี่ยนไปหรือตอนกลับ',
+    how: [
+      'หน่วงเปิด (On-delay): คอยล์ได้ไฟ หน้าสัมผัสรอครบเวลาจึงเปลี่ยน ตัดไฟคอยล์แล้วกลับทันที',
+      'หน่วงปิด (Off-delay): คอยล์ได้ไฟ หน้าสัมผัสเปลี่ยนทันที ตัดไฟคอยล์แล้วรอครบเวลาจึงกลับ',
+      'มีทั้ง NO, NC และแบบเปลี่ยนทาง ในวงจรสตาร์–เดลตาใช้ NC ตัดสตาร์และ NO สั่งเดลตา',
+    ],
+    terminals: 'หน้าสัมผัสหน่วงเวลาใช้หลักหน่วย 5–6 (NC) และ 7–8 (NO): NC 55–56, NO 67–68, เปลี่ยนทาง 55–56–58 · รีเลย์ตั้งเวลาแบบติดราง (multifunction) มักใช้ 15–16–18 · แท็กต้องตรงกับคอยล์ตั้งเวลา',
+    mistakes: ['ใช้หน้าสัมผัสหน่วงเปิดในงานที่ต้องหน่วงตอนปิด', 'ตั้งแท็กไม่ตรงกับคอยล์ตั้งเวลา หน้าสัมผัสจึงไม่ทำงาน'],
+    tryIt: 'เปิดวงจร Off-delay run-on fan ปิด S1 แล้วดูว่าหน้าสัมผัส KT1 ยังปิดอยู่อีก 5 วินาที',
+    sources: [S.omronTimer, S.rsTimer],
+  },
+  rcbo: {
+    title: 'เบรกเกอร์กันดูดในตัว (RCBO)',
+    what: 'อุปกรณ์ตัวเดียวที่รวม MCB กับ RCD ป้องกันได้ทั้งกระแสเกิน ลัดวงจร และไฟรั่วลงดิน มักใช้แยกป้องกันทีละวงจร',
+    how: [
+      'ส่วน MCB: ตัดด้วยความร้อนเมื่อกระแสเกินนาน และตัดด้วยแม่เหล็กทันทีเมื่อลัดวงจร',
+      'ส่วน RCD: เปรียบเทียบกระแสใน L กับ N ถ้าต่างกันเกินค่าตั้ง เช่น 30 mA แสดงว่ามีกระแสรั่วลงดิน จึงตัดวงจร',
+      'เมื่อวงจรหนึ่งรั่ว จะตัดเฉพาะวงจรนั้น วงจรอื่นยังใช้ได้',
+    ],
+    mistakes: ['ต่อ N ของวงจรเข้าบัส N รวมแทนขั้ว N ของ RCBO ทำให้ทริปทันที', 'คิดว่า RCBO ป้องกันได้เมื่อคนแตะทั้ง L และ N พร้อมกัน ซึ่งไม่มีกระแสรั่วลงดิน'],
+    sources: [S.eigRcd, S.abbRcd, S.abbMcb],
+  },
+  estop: {
+    title: 'ปุ่มหยุดฉุกเฉิน (Emergency Stop)',
+    what: 'ปุ่มหัวเห็ดสีแดงบนพื้นเหลือง ใช้หยุดเครื่องจักรเมื่อเกิดอันตราย ต่างจากปุ่ม STOP ทั่วไปเพราะกดแล้วค้าง และหน้าสัมผัส NC ถูกบังคับเปิดด้วยกลไก',
+    how: [
+      'กดหนึ่งครั้ง ปุ่มล็อกค้าง หน้าสัมผัส NC เปิดและค้างไว้',
+      'หน้าสัมผัส NC เป็นแบบเปิดบังคับ (positive opening) แม้หน้าสัมผัสติดหรือสปริงเสีย กลไกยังดันให้แยกได้',
+      'ต้องหมุนหรือดึงปุ่มเพื่อปลดล็อก แล้วกด START ใหม่ เครื่องต้องไม่เดินเองหลังปลดปุ่ม',
+    ],
+    ordered: true,
+    mistakes: ['ใช้หน้าสัมผัส NO ของ E-Stop ตัดวงจร', 'ต่อ E-Stop ขนานกับปุ่ม STOP แทนต่ออนุกรม', 'ใช้ปุ่มกดสีแดงธรรมดาบนพื้นเหลืองแทน E-Stop'],
+    sources: [S.abbEstop, S.omronEstop, S.seButtons],
+  },
+  starDeltaMotor: {
+    title: 'มอเตอร์ 3 เฟส 6 ขั้ว สำหรับสตาร์ทสตาร์–เดลตา',
+    what: 'มอเตอร์ที่นำต้นและปลายขดลวดออกมาครบ 6 ขั้ว (U1 V1 W1 / U2 V2 W2) เพื่อให้ตู้ควบคุมต่อเป็นสตาร์ตอนเริ่ม แล้วสลับเป็นเดลตาตอนเดิน',
+    how: [
+      'ช่วงสตาร์: ต้นขดลวดรับไฟ L1 L2 L3 ปลาย U2 V2 W2 ถูกรวมเป็นจุดเดียว แต่ละขดลวดได้แรงดันลดลง √3 เท่า',
+      'ช่วงเดลตา: ปลายขดลวดแต่ละชุดต่อกับเฟสถัดไป ขดลวดได้แรงดันเต็ม 400 V',
+      'กระแสและแรงบิดตอนสตาร์เหลือประมาณ 1/3 ของการต่อเดลตาตรง จึงใช้กับโหลดที่เริ่มเดินเบา',
+    ],
+    ordered: true,
+    terminals: 'U1 V1 W1 = ต้นขดลวด · U2 V2 W2 = ปลายขดลวด · มอเตอร์ต้องเป็นพิกัดเดลตา 400 V (ป้าย 400 V Δ / 690 V Y)',
+    mistakes: ['ใช้มอเตอร์ป้าย 230 V Δ / 400 V Y ในระบบ 400 V แบบสตาร์–เดลตา ขดลวดจะได้แรงดันเกินตอนเดลตา', 'ให้คอนแทคเตอร์สตาร์และเดลตาต่อพร้อมกัน ทำให้ลัดวงจร'],
+    tryIt: 'เปิดวงจร Star / Delta control แล้วไล่สายจาก KM3 ไปที่ W2 U2 V2',
+    sources: [S.eepStarDelta, S.iaeiStarters, S.isuMotor],
+  },
+  multiSpeedMotor: {
+    title: 'มอเตอร์ 2 ความเร็ว (ขดลวดแยก / ดาห์แลนเดอร์)',
+    what: 'มอเตอร์ 3 เฟสที่เปลี่ยนความเร็วโดยเปลี่ยนจำนวนขั้วแม่เหล็ก มีสองแบบ คือแบบขดลวดแยก 2 ชุด และแบบดาห์แลนเดอร์ที่ใช้ขดลวดชุดเดียวแต่ต่อสลับ',
+    how: [
+      'ความเร็วสนามหมุนขึ้นกับจำนวนขั้ว ขั้วน้อยลงครึ่งหนึ่ง ความเร็วเพิ่มเป็นสองเท่า',
+      'แบบขดลวดแยก: ป้อนไฟที่ U1 V1 W1 ได้ความเร็วหนึ่ง ป้อนที่ U2 V2 W2 ได้อีกความเร็ว ห้ามป้อนสองชุดพร้อมกัน',
+      'แบบดาห์แลนเดอร์: ความเร็วต่ำต่อเดลตา ป้อนไฟที่ U1 V1 W1 และปล่อย U2 V2 W2 ลอย · ความเร็วสูงต่อดับเบิลสตาร์ (YY) ลัด U1 V1 W1 เข้าด้วยกันแล้วป้อนไฟที่ U2 V2 W2',
+    ],
+    formula: 'ns = 120 × f ÷ P · ดาห์แลนเดอร์ได้ความเร็วอัตรา 1 : 2 เช่น 1,500 / 3,000 rpm',
+    mistakes: ['ใช้ชุดควบคุมดาห์แลนเดอร์กับมอเตอร์ขดลวดแยก หรือกลับกัน', 'ลืมลัด U1 V1 W1 ตอนความเร็วสูงของดาห์แลนเดอร์', 'ไม่มีอินเตอร์ล็อกระหว่างคอนแทคเตอร์ความเร็วต่ำกับสูง'],
+    sources: [S.eepDahlander, S.sevaDahlander, S.sewTwoSpeed],
+  },
+  busbar: {
+    title: 'บัสบาร์ N และบัสบาร์ PE ในตู้',
+    what: 'แท่งทองแดงที่มีหลายขั้ว ใช้รวมสาย N หรือสาย PE ของหลายวงจรไว้จุดเดียว ทุกขั้วในบัสบาร์เดียวกันต่อถึงกัน',
+    how: [
+      'บัสบาร์ N ติดบนฉนวน แยกจากตัวตู้ รับสาย N ของทุกวงจรย่อยกลับไปที่สาย N เมน',
+      'บัสบาร์ PE ยึดกับตัวตู้โลหะ รับสาย PE ของทุกวงจรแล้วต่อไปที่หลักดิน',
+      'วงจรที่อยู่ใต้ RCD ต้องใช้บัส N ที่ผ่าน RCD ตัวนั้น',
+    ],
+    mistakes: ['ต่อ N กับ PE เข้าบัสบาร์เดียวกันในตู้ย่อย', 'นำสาย N ของวงจรใต้ RCD ไปเข้าบัส N ที่ไม่ผ่าน RCD ทำให้ RCD ทริป'],
+    tryIt: 'เปิดวงจร House distribution แล้วไล่สาย N ของแต่ละวงจรไปที่บัสบาร์',
+    sources: [S.ietCU, S.eigResidential, S.seColours],
+  },
+  connection: {
+    title: 'จุดต่อสาย และลูกศรต่อข้าม (Connection, Arrow)',
+    what: 'สัญลักษณ์ช่วยวาดแผนภาพ ไม่ใช่อุปกรณ์จริง จุดต่อบอกว่าสายหลายเส้นต่อถึงกัน ลูกศรต้นทางและปลายทางที่ใช้ชื่อเดียวกันต่อสายถึงกันโดยไม่ต้องลากเส้นยาว',
+    how: [
+      'จุดต่อ 2P, 3P, 4P: ทุกขั้วของจุดต่อเชื่อมกันเป็นจุดเดียว เหมือนจุดดำบนแผนภาพ',
+      'สายที่ไขว้กันโดยไม่มีจุดต่อ ถือว่าไม่ได้ต่อกัน',
+      'ลูกศร Source และ Destination ที่ตั้งชื่อ (แท็ก) เดียวกัน โปรแกรมถือว่าต่อสายถึงกัน ใช้ส่งสายข้ามไปอีกส่วนของแผนภาพ',
+    ],
+    mistakes: ['ตั้งชื่อลูกศรสองฝั่งไม่ตรงกัน สายจึงไม่ต่อถึงกัน', 'ลากสายทับกันแล้วคิดว่าต่อกันแล้ว ทั้งที่ไม่มีจุดต่อ'],
+    sources: [S.ltWires, S.otbNumbering],
+  },
   // ---- Sources and supplies ----
   supply: {
-    title: 'แหล่งจ่ายไฟ AC 1 เฟส / 3 เฟส และขั้ว DC',
-    what: 'จุดเริ่มต้นของวงจร ระบบ 3 เฟสมีสายเฟส L1, L2, L3 ที่แรงดันเหลื่อมกัน 120° พร้อมสาย N และสายดิน PE ส่วนวงจรควบคุม DC ใช้ขั้ว + และ −',
+    title: 'แหล่งจ่ายไฟ 3 เฟส (L1 L2 L3 / L1 L2 L3 N)',
+    what: 'สัญลักษณ์ที่รวมสายเฟส 3 เส้นไว้ในตัวเดียว ใช้ป้อนวงจรกำลังของมอเตอร์ 3 เฟส แบบที่มี N ใช้เมื่อมีโหลด 1 เฟสหรือวงจรควบคุม 230 V ร่วมด้วย',
     how: [
       'เครื่องกำเนิด 3 เฟสมีขดลวด 3 ชุดวางห่างกัน 120° ได้แรงดันไซน์ 3 ชุดที่ถึงยอดไม่พร้อมกัน',
-      'แรงดันระหว่างเฟสกับ N (เฟส) และระหว่างเฟสกับเฟส (ไลน์) ต่างกัน √3 เท่า เช่น 230 V / 400 V',
-      'PE ไม่ใช่สายส่งกำลัง ใช้ต่อโครงโลหะลงดินเพื่อความปลอดภัย',
+      'แรงดันระหว่างเฟสกับ N (แรงดันเฟส) และระหว่างเฟสกับเฟส (แรงดันไลน์) ต่างกัน √3 เท่า เช่น 230 V / 400 V',
+      'ลำดับเฟส L1 → L2 → L3 กำหนดทิศสนามหมุนของมอเตอร์ สลับเฟสคู่ใดคู่หนึ่งมอเตอร์จะหมุนกลับทาง',
     ],
     formula: 'V_line = √3 × V_phase · 230 V × 1.732 ≈ 400 V',
-    mistakes: ['ใช้สาย N แทน PE หรือกลับกัน', 'วัดแรงดันระหว่างเฟสแล้วคิดว่าเป็นแรงดันเฟส'],
+    mistakes: ['วัดแรงดันระหว่างเฟสแล้วคิดว่าเป็นแรงดันเฟส', 'ต่อโหลด 230 V คร่อมสองเฟส ได้แรงดัน 400 V'],
     sources: [S.aacThreePhase, S.seColours],
+  },
+  phase: {
+    title: 'สายเฟส L1 / L2 / L3 (Line)',
+    what: 'สายที่มีแรงดันเทียบกับดิน เป็นสายจ่ายไฟเข้าวงจร ในวงจรควบคุม 1 เฟสมักวาด L1 ไว้ด้านบนของแผนภาพ',
+    how: [
+      'สายเฟสแต่ละเส้นมีแรงดัน 230 V เทียบกับ N และ 400 V เทียบกับสายเฟสอื่น',
+      'สวิตช์ ปุ่มกด และหน้าสัมผัสต้องตัดฝั่งสายเฟส เพื่อให้โหลดไม่มีไฟค้างเมื่อปิด',
+      'ตาม มอก. 11-2553 สายเฟสใช้สีน้ำตาล ดำ และเทา',
+    ],
+    mistakes: ['ต่อสวิตช์ไว้ฝั่ง N ทำให้หลอดหรือโหลดยังมีไฟค้างตอนปิด', 'แตะสายเฟสเพราะเห็นว่าโหลดดับอยู่'],
+    sources: [S.seColours, S.aacThreePhase],
+  },
+  neutral: {
+    title: 'สายนิวทรัล N (Neutral)',
+    what: 'สายกลับของกระแสในวงจร 1 เฟส ต่อกับจุดสตาร์ของหม้อแปลงจำหน่าย แรงดันเทียบกับดินจึงใกล้ศูนย์ ในแผนภาพควบคุมมักวาดไว้ด้านล่าง',
+    how: [
+      'กระแสไหลจาก L ผ่านโหลดแล้วกลับทาง N ครบวงจร N จึงมีกระแสไหลเท่ากับสาย L ในวงจร 1 เฟส',
+      'แม้แรงดันเทียบดินต่ำ แต่ N เป็นสายที่มีกระแส ห้ามใช้แทนสายดิน',
+      'ตาม มอก. 11-2553 สาย N ใช้สีฟ้า',
+    ],
+    mistakes: ['ใช้ N ต่อโครงโลหะแทน PE', 'ต่อ N ของวงจรใต้ RCD ข้ามไปบัส N ที่ไม่ผ่าน RCD ทำให้ RCD ทริป'],
+    sources: [S.seColours, S.eigRcd],
+  },
+  earth: {
+    title: 'สายดินป้องกัน PE (Protective Earth)',
+    what: 'สายที่ต่อโครงโลหะของอุปกรณ์ลงดิน ปกติไม่มีกระแสไหล จะมีกระแสเฉพาะตอนไฟรั่วลงโครง เพื่อให้อุปกรณ์ป้องกันตัดวงจร',
+    how: [
+      'ต่อขั้ว PE ของมอเตอร์ เต้ารับ และตู้ไปที่บัส PE แล้วต่อลงหลักดิน',
+      'เมื่อฉนวนชำรุดจนสายเฟสแตะโครง กระแสไหลผ่าน PE ทำให้ RCD หรือเบรกเกอร์ตัด และโครงไม่ค้างแรงดันอันตราย',
+      'ตาม มอก. 11-2553 สาย PE ใช้สีเขียวแถบเหลือง',
+    ],
+    mistakes: ['ใช้สาย N แทนสาย PE', 'ไม่ต่อ PE ให้โครงมอเตอร์เพราะมอเตอร์ทำงานได้แม้ไม่มีสายดิน'],
+    sources: [S.seColours, S.eigRcd, S.ietTT],
+  },
+  dcPlus: {
+    title: 'ขั้วบวก DC (+)',
+    what: 'ขั้วบวกของแหล่งจ่าย DC เช่น พาวเวอร์ซัพพลาย 24 V DC ใช้เลี้ยงวงจรควบคุม เซนเซอร์ และคอยล์ DC มักวาดไว้ด้านบนของแผนภาพ',
+    how: [
+      'ทิศกระแสตามแบบไหลออกจากขั้ว + ผ่านสวิตช์และโหลด แล้วกลับเข้าขั้ว −',
+      'สวิตช์และหน้าสัมผัสมักต่อฝั่ง + เพื่อตัดไฟก่อนเข้าโหลด',
+      'อุปกรณ์ที่มีขั้ว เช่น เซนเซอร์ PNP ไดโอด หรือมอเตอร์ DC ต้องต่อขั้ว + ให้ถูก',
+    ],
+    mistakes: ['ต่อ + ของแหล่งจ่าย DC เข้ากับสาย L หรือ N ของระบบ AC', 'ใช้คอยล์ AC กับแหล่งจ่าย DC'],
+    sources: [S.omronPsu, S.openstaxPower],
+  },
+  dcMinus: {
+    title: 'ขั้วลบ DC (−) · 0 V',
+    what: 'ขั้วลบของแหล่งจ่าย DC เป็นจุดอ้างอิง 0 V ของวงจรควบคุม DC กระแสจากโหลดทุกตัวไหลกลับมาที่ขั้วนี้ มักวาดไว้ด้านล่างของแผนภาพ',
+    how: [
+      'โหลด DC ทุกตัวต้องต่อกลับมาที่ขั้ว − วงจรจึงครบและมีกระแสไหล',
+      'แรงดันที่วัดในวงจร DC มักวัดเทียบกับขั้ว − (0 V)',
+      'ขั้ว − ไม่ใช่สายดิน PE แม้บางระบบจะต่อ 0 V ลงดินไว้ที่จุดเดียว',
+    ],
+    mistakes: ['ต่อกลับขั้ว + กับ − ทำให้มอเตอร์ DC หมุนกลับหรืออุปกรณ์ที่มีขั้วเสียหาย', 'คิดว่าขั้ว − ใช้แทนสาย PE ได้'],
+    sources: [S.omronPsu, S.openstaxPower],
   },
   dcSupply: {
     title: 'แหล่งจ่ายไฟ DC (Power Supply) และแบตเตอรี่',
@@ -840,6 +1015,16 @@ const guides = {
 // Which card a catalog type uses.
 export function guideKey(type) {
   const t = String(type || '');
+  if (/^sim_emergency|^estop$/i.test(t)) return 'estop';
+  if (/^sim_coil$|^coil$/.test(t)) return 'coil';
+  if (/^sim_contact(NO|NC|NONC|CON)$|^(no|nc|relayChangeover)$/.test(t)) return 'auxContact';
+  if (/^sim_contact\w*Delay(On|Off)$|^(no|nc|changeover)(On|Off)$/.test(t)) return 'timerContact';
+  if (/^sim_rcbo/.test(t)) return 'rcbo';
+  if (/StarDelta/.test(t)) return 'starDeltaMotor';
+  if (/^sim_motor(TwoSpeeds|Dhalander)$/.test(t)) return 'multiSpeedMotor';
+  if (/^(neutralBar|earthBar)$/.test(t)) return 'busbar';
+  if (/^sim_junctionPE$/.test(t)) return 'earth';
+  if (/^sim_junction|^sim_arrow/.test(t)) return 'connection';
   if (/^(sim_)?button|^estop|splitButton|^sim_emergency/i.test(t)) return 'button';
   if (/Delay(On|Off)|^ton$|^toff$|^tontoff$|^pulse$|^(no|nc|changeover)(On|Off)$/.test(t)) return 'timer';
   if (/overload/i.test(t)) return 'overload';
@@ -864,6 +1049,11 @@ export function guideKey(type) {
   if (/^sim_motorBreaker|^motorBreaker/.test(t)) return 'mpcb';
   if (/^sim_rccb/.test(t)) return 'rcd';
   if (/^sim_phaseFailure$|^rm17$/.test(t)) return 'phaseRelay';
+  if (/^sim_sourceL[123]$|^l[123]$/.test(t)) return 'phase';
+  if (/^sim_sourceN$|^neutral$/.test(t)) return 'neutral';
+  if (/^sim_source(PE|Gnd)$|^earth$/.test(t)) return 'earth';
+  if (/^sim_sourcePlus$|^positive$/.test(t)) return 'dcPlus';
+  if (/^sim_sourceNegative$|^negative$/.test(t)) return 'dcMinus';
   if (/^sim_source|^(l1|l2|l3|neutral|earth|positive|negative)$/.test(t)) return 'supply';
   if (/^sim_powerSupply|^(sim_)?battery$/.test(t)) return 'dcSupply';
   if (/^sim_coilSolenoid$|^solenoid$|^inletValve$/.test(t)) return 'solenoid';
