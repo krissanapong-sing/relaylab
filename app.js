@@ -4,14 +4,14 @@ import {enclosedComponents,groupWirePositions,translateGroupWires} from './group
 import {groupFaults} from './fault-display.js';
 import {matchesCatalogSearch} from './catalog-search.js?v=switch68';
 import {runtimeSummary} from './runtime-display.js?v=dimmer-fix-20261109';
-import {crossingPlan,bridgeArc} from './wire-crossings.js?v=wire-grid-20261028';
+import {crossingPlan,bridgeArc,branchDots,splitsAtTerminal} from './wire-crossings.js?v=tidy-20261205';
 import {placeDevice,splitButton,isLinkedButton,buttonMembers,copySelection} from './split-button.js';
 import {targetOptions,equipment,sensorType} from './plant-model.js';
 import {catalog,groups,component,terminals,interactive,coilTypes,kind,listedCatalog,upgradeDocument,referenceSymbols} from './catalog.js?v=switch68';
 import {nearestPort,nearestWire,overlappingWires,insertWireJunction} from './editor-geometry.js?v=cu-frame-20261111';
 import {initialRuntime,step,validateDocument} from './engine.js?v=switch68';
 import {symbol,icon,escapeHTML as esc} from './symbols.js?v=labels-20261205';import {contactTerminalTags} from './terminal-numbers.js?v=tn79';
-import {example,examples} from './examples.js?v=layout57';
+import {example,examples} from './examples.js?v=tidy-20261205';
 import {wireRoute,routePath,dragSegment,dragBend,nearestSegment,addDogleg,snapToGrid} from './wire-routing.js?v=wire-grid-20261028';
 import {setupEquipment} from './wiring-view-76.js?v=tn79';
 const $=id=>document.getElementById(id),svg=$('canvas'),wrap=$('canvasWrap');
@@ -44,12 +44,16 @@ function keepNamesClearOfSymbols(){
  const byId=new Map(doc.components.map(c=>[c.id,c])),tagSize=Math.max(14,Math.min(22,12/view.scale)),pinSize=Math.max(9,Math.min(13,8/view.scale));
  $('componentLayer').style.setProperty('--tag-size',tagSize+'px');$('componentLayer').style.setProperty('--pin-size',pinSize+'px');
  const updates=[];
- for(const group of $('componentLayer').querySelectorAll('.component')){const text=group.querySelector('.component-tag'),shape=group.querySelector('.reference-geometry'),component=byId.get(group.dataset.component);if(!text||!shape||!component)continue;
+ for(const group of $('componentLayer').querySelectorAll('.component')){const text=group.querySelector('.component-tag'),symbol=group.querySelector('.symbol'),component=byId.get(group.dataset.component);if(!text||!symbol||!component||component.type==='consumerUnit6')continue;
+  const parts=group.querySelector('.reference-geometry')?[group.querySelector('.reference-geometry')]:[...symbol.children].filter(e=>e!==text&&e.tagName!=='text');if(!parts.length)continue;
   const m=group.getScreenCTM();if(!m)continue;
-  const a=shape.getBoundingClientRect(),rotation=((Math.round(Number(component.rotation||0)/90)%4)+4)%4,gap=6,k=view.scale||1,
+  const boxes=parts.map(e=>e.getBoundingClientRect()).filter(b=>b.width||b.height),a=boxes.length?{left:Math.min(...boxes.map(b=>b.left)),right:Math.max(...boxes.map(b=>b.right)),top:Math.min(...boxes.map(b=>b.top)),bottom:Math.max(...boxes.map(b=>b.bottom))}:null;if(!a)continue;const rotation=((Math.round(Number(component.rotation||0)/90)%4)+4)%4,gap=6,k=view.scale||1,
    left=(a.left-m.e)/k,right=(a.right-m.e)/k,top=(a.top-m.f)/k,bottom=(a.bottom-m.f)/k;
-  if(rotation%2===0)updates.push({text,x:left-gap,y:(top+bottom)/2,anchor:'end',baseline:'central'});
-  else updates.push({text,x:(left+right)/2,y:top-gap,anchor:'middle',baseline:'auto'});
+  // A wire arriving from the left would run through the name, so such parts carry it above (or below when wires arrive there too).
+  const pins=[...group.querySelectorAll('.port-hit')].map(p=>new DOMPoint(Number(p.getAttribute('cx')),Number(p.getAttribute('cy'))).matrixTransform(m)),
+   h=a.bottom-a.top,w=a.right-a.left,pinLeft=pins.some(p=>p.y>a.top-2&&p.y<a.bottom+2&&(p.x<a.left-1||(p.x<=a.left+2&&p.y>a.top+h*.2&&p.y<a.bottom-h*.2))),pinTop=pins.some(p=>p.x>a.left-2&&p.x<a.right+2&&(p.y<a.top-1||(p.y<=a.top+2&&p.x>a.left+w*.2&&p.x<a.right-w*.2)));
+  if(pinLeft)updates.push(pinTop?{text,x:(left+right)/2,y:bottom+gap,anchor:'middle',baseline:'hanging'}:{text,x:(left+right)/2,y:top-gap,anchor:'middle',baseline:'auto'});
+  else updates.push({text,x:left-gap,y:(top+bottom)/2,anchor:'end',baseline:'central'});
   updates[updates.length-1].rot=-Number(component.rotation||0);
  }
  for(const u of updates){u.text.setAttribute('x',String(u.x));u.text.setAttribute('y',String(u.y));u.text.setAttribute('text-anchor',u.anchor);u.text.setAttribute('dominant-baseline',u.baseline);u.text.setAttribute('transform',`rotate(${u.rot} 0 0)`);}
@@ -88,7 +92,7 @@ function updateSelectionBounds(){
   const padding=8/view.scale;box.setAttribute('x',left-padding);box.setAttribute('y',top-padding);box.setAttribute('width',right-left+2*padding);box.setAttribute('height',bottom-top+2*padding);box.setAttribute('rx',5/view.scale);
  }
 }
-function updateHitTargets(){const counts=new Map();for(const w of doc.wires)for(const key of [w.from,w.to])counts.set(key,(counts.get(key)||0)+1);const ports=portMap();$('terminalJunctionLayer').innerHTML=[...counts].filter(([key,n])=>n>1&&doc.components.find(c=>c.id===key.split(':')[0])?.type!=='wireJunction').map(([key])=>{const p=ports.get(key);return p?`<circle class="terminal-junction" cx="${p.x}" cy="${p.y}" r="${4.5/view.scale}"/>`:'';}).join('');const touch=touchInput;for(const p of svg.querySelectorAll('.port-hit')){p.setAttribute('r',String((touch?22:9)/view.scale));}for(const p of svg.querySelectorAll('.port')){const r=(p.classList.contains('pending')?7:touch||mode==='wire'||pending?4.5:3.5)/view.scale;p.style.r=r+'px';p.setAttribute('x',Number(p.getAttribute('cx'))-r);p.setAttribute('y',Number(p.getAttribute('cy'))-r);p.setAttribute('width',2*r);p.setAttribute('height',2*r);p.setAttribute('rx',.8/view.scale);}for(const p of svg.querySelectorAll('.wire-junction .symbol>circle'))p.style.r=(4.5/view.scale)+'px';for(const handle of svg.querySelectorAll('.route-handle-hit')){if(handle.tagName==='circle')handle.setAttribute('r',String((touch?18:11)/view.scale));else{const r=(touch?18:11)/view.scale;handle.setAttribute('x',-r);handle.setAttribute('y',-r);handle.setAttribute('width',2*r);handle.setAttribute('height',2*r);}}updateSelectionBounds();}
+function updateHitTargets(){const counts=new Map();for(const w of doc.wires)for(const key of [w.from,w.to])counts.set(key,(counts.get(key)||0)+1);const ports=portMap();$('terminalJunctionLayer').innerHTML=[...counts].filter(([key,n])=>n>1&&doc.components.find(c=>c.id===key.split(':')[0])?.type!=='wireJunction'&&splitsAtTerminal(doc.wires,ports,key)).map(([key])=>{const p=ports.get(key);return p?`<circle class="terminal-junction" cx="${p.x}" cy="${p.y}" r="${4.5/view.scale}"/>`:'';}).join('')+branchDots(doc.wires,ports).map(p=>`<circle class="terminal-junction" cx="${p.x}" cy="${p.y}" r="${4.5/view.scale}"/>`).join('');const touch=touchInput;for(const p of svg.querySelectorAll('.port-hit')){p.setAttribute('r',String((touch?22:9)/view.scale));}for(const p of svg.querySelectorAll('.port')){const r=(p.classList.contains('pending')?7:touch||mode==='wire'||pending?4.5:3.5)/view.scale;p.style.r=r+'px';p.setAttribute('x',Number(p.getAttribute('cx'))-r);p.setAttribute('y',Number(p.getAttribute('cy'))-r);p.setAttribute('width',2*r);p.setAttribute('height',2*r);p.setAttribute('rx',.8/view.scale);}for(const p of svg.querySelectorAll('.wire-junction .symbol>circle'))p.style.r=(4.5/view.scale)+'px';for(const handle of svg.querySelectorAll('.route-handle-hit')){if(handle.tagName==='circle')handle.setAttribute('r',String((touch?18:11)/view.scale));else{const r=(touch?18:11)/view.scale;handle.setAttribute('x',-r);handle.setAttribute('y',-r);handle.setAttribute('width',2*r);handle.setAttribute('height',2*r);}}updateSelectionBounds();}
 function updateView(){const r=svg.getBoundingClientRect();svg.setAttribute('viewBox',`${view.x} ${view.y} ${r.width/view.scale} ${r.height/view.scale}`);$('zoomLabel').textContent=Math.round(view.scale*100)+'%';renderWireGeometry();updateHitTargets();keepNamesClearOfSymbols();const group=$('overlayLayer').querySelector('.group-selection');if(group){group.remove();$('overlayLayer').insertAdjacentHTML('beforeend',groupOverlay());}}
 function zoom(factor,cx,cy){const r=svg.getBoundingClientRect();cx??=r.width/2;cy??=r.height/2;const px=view.x+cx/view.scale,py=view.y+cy/view.scale;view.scale=Math.max(.15,Math.min(3,view.scale*factor));view.x=px-cx/view.scale;view.y=py-cy/view.scale;updateView();}
 function portMap(){return new Map(doc.components.flatMap(c=>terminals(c).map(t=>[t.key,t])));}
