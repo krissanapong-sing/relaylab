@@ -88,3 +88,24 @@ test('P6/P7 loads are switched by a contactor; P3-P5 have motor circuit breakers
  for(const kind of ['labHeat','labTank']){const d=load(kind);assert.ok(find(d,'KM1','sim_coil')&&find(d,'KM1','sim_contactor1p'),kind);}
  for(const [kind,n] of [['labHoist',1],['labDoor',1],['labBooster',2]])assert.equal(load(kind).components.filter(c=>c.type==='sim_motorBreaker3p').length,n,kind);
 });
+
+test('a timer relay delays once: a delayed contact under a timer coil follows the coil timing', async()=>{
+ const {component}=await import('../dist/catalog.js');
+ for(const [coilT,contT,expectOn,expectOff] of [['sim_coilDelayOn','sim_contactNODelayOn',5,0],['sim_coilDelayOff','sim_contactNODelayOff',0,5],['sim_coil','sim_contactNODelayOn',5,0]]){
+  const cs=[];const add=(t,o={})=>{const c=component(t,0,0,cs);Object.assign(c,o);cs.push(c);return c;};
+  const l=add('sim_sourceL1'),n=add('sim_sourceN'),s=add('sim_switchNO'),k=add(coilT,{tag:'KT1',delay:5}),c=add(contT,{tag:'KT1',delay:5}),h=add('sim_lamp');
+  const w=(a,i,b,j)=>({id:crypto.randomUUID(),from:a.id+':'+i,to:b.id+':'+j,points:[]});
+  const d={format:'relaylab',version:1,name:'t',components:cs,wires:[w(l,0,s,0),w(s,1,k,0),w(k,1,n,0),w(l,0,c,0),w(c,1,h,0),w(h,1,n,0)]};
+  let rt=initialRuntime();rt.manual[s.id]=true;let on=null,off=null;
+  for(let i=1;i<=200;i++){if(i===101)rt.manual[s.id]=false;rt=step(d,rt,.1);const t=i/10;if(on===null&&rt.powered[h.id])on=t;if(i>100&&off===null&&!rt.powered[h.id])off=t-10;}
+  assert.ok(Math.abs(on-Math.max(expectOn,.1))<.21,coilT+'+'+contT+' on at '+on);
+  assert.ok(Math.abs(off-Math.max(expectOff,.1))<.21,coilT+'+'+contT+' off after '+off);
+ }
+});
+
+test('02 timer example lights H1 three seconds after S1 closes',()=>{
+ const d=load('timer'),s=find(d,'S1'),h=find(d,'H1');
+ let rt=press(d,initialRuntime(),s);rt=run(d,rt,2.5);assert.equal(rt.powered[h.id],false);
+ rt=run(d,rt,1);assert.equal(rt.powered[h.id],true);
+ assert.ok(d.components.some(c=>c.type==='sim_contactNODelayOn'),'timer contact symbol');
+});

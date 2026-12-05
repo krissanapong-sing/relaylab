@@ -110,20 +110,29 @@ export function buildPlantPart(type,group,{box,cyl,shape,geometry,material},stat
     for(const x of [-.7,.7])box(group,x,.14,0,.23,.25,.77,ink);
     cyl(group,-.4,1.13,0,.26,.65,ink,true);cyl(group,.34,1.12,0,.22,.35,steel);
     for(let n=0;n<4;n++)cyl(group,.34,1.12+n*.067,0,.26,.026,ink);
-    tube(group,[[.34,1.39,0],[.7,1.43,0],[.89,.88,0]],.047,brass);return 1.65;
+    tube(group,[[.34,1.39,0],[.7,1.43,0],[.89,.88,0]],.047,brass);
+    // Fan pulley on the motor end turns while the compressor runs.
+    const pulley=new T.Group();group.add(pulley);pulley.position.set(-.76,1.13,0);
+    cyl(pulley,0,0,0,.3,.06,steel,true);box(pulley,0,.2,0,.05,.18,.06,ink);state.rotor=pulley;
+    return 1.65;
   }
   if(type==='heatElement'){
     box(group,-.73,.3,0,.41,.48,.75,ink);
-    tube(group,[[-.53,.39,-.23],[.66,.39,-.23],[.79,.39,0],[.65,.39,.24],[-.54,.39,.24]],.067,steel);return .78;
+    // The element glows red-orange while energised.
+    state.leds=[tube(group,[[-.53,.39,-.23],[.66,.39,-.23],[.79,.39,0],[.65,.39,.24],[-.54,.39,.24]],.067,steel)];
+    state.ledMode='powered';state.ledOn=0xff5a1f;state.ledOff=steel;return .78;
   }
   if(type==='ovenLoad'){
-    box(group,0,.65,0,1.44,1.25,1.1,steel);box(group,0,.63,.57,1.2,.84,.055,ink);
+    box(group,0,.65,0,1.44,1.25,1.1,steel);
+    state.leds=[box(group,0,.63,.57,1.2,.84,.055,ink)];state.ledMode='powered';state.ledOn=0xff7a2e;state.ledOff=ink;
     box(group,0,1.07,.64,1.05,.08,.10,steel);return 1.51;
   }
   if(type==='inletValve'){
     cyl(group,0,.38,0,.19,1.43,brass,true);flange(.75,.38,0,.26,'x');
     nut(group,0,.60,0,.32,.32,brass);box(group,0,.96,0,.49,.51,.44,ink);
-    cyl(group,0,1.27,0,.12,.13,steel);return 1.53;
+    cyl(group,0,1.27,0,.12,.13,steel);
+    state.leds=[cyl(group,.18,1.0,.23,.06,.04,0x5a4a1e)];state.leds[0].rotation.x=Math.PI/2;
+    state.ledMode='powered';state.ledOn=0xffd23a;state.ledOff=0x5a4a1e;return 1.53;
   }
   if(type==='warningBeacon'||type==='workLight'){
     cyl(group,0,.18,0,.43,.19,ink);
@@ -134,11 +143,15 @@ export function buildPlantPart(type,group,{box,cyl,shape,geometry,material},stat
   if(type==='beamSensor'||type==='inductiveSensor'){
     if(type==='inductiveSensor'){
       cyl(group,0,.53,0,.22,1.25,steel,true);cyl(group,.64,.53,0,.216,.055,0x288fbc,true);
+      state.leds=[cyl(group,-.62,.53,0,.2,.06,0x6b5a2a,true)];
       for(const x of [-.26,.18])nut(group,x,.53,0,.3,.12,steel).rotation.z=Math.PI/2;
     }else{
       box(group,0,.57,0,.55,.98,.5,0xbc8a35);
       for(const y of [.49,.78])cyl(group,0,y,.27,.116,.07,0x56231f).rotation.x=Math.PI/2;
+      state.leds=[cyl(group,0,1.08,.12,.07,.05,0x6b5a2a)];
     }
+    // Output indicator: amber while the sensor's output is switched.
+    state.ledMode='active';state.ledOn=0xffb21e;state.ledOff=0x6b5a2a;
     tube(group,[[-.36,.4,0],[-.72,.22,.05],[-.88,.13,.38]],.045,ink);return 1.24;
   }
   if(type==='pressureSensor'||type==='thermalSensor'){
@@ -146,7 +159,8 @@ export function buildPlantPart(type,group,{box,cyl,shape,geometry,material},stat
     box(group,0,1.0,0,.64,.55,.43,0x496b81);
     cyl(group,0,1.02,.24,.21,.05,0xe5e2cf).rotation.x=Math.PI/2;
     const needle=box(group,.04,1.06,.28,.035,.19,.02,ink);needle.rotation.z=-.64;
-    if(type==='thermalSensor')tube(group,[[.22,.8,0],[.54,.36,.13],[.78,.21,.33],[1,.22,.36]],.035,brass);
+    if(type==='thermalSensor'){tube(group,[[.22,.8,0],[.54,.36,.13],[.78,.21,.33],[1,.22,.36]],.035,brass);state.gauge=needle;}
+    state.leds=[cyl(group,.24,1.3,.1,.06,.05,0x6b5a2a)];state.ledMode='active';state.ledOn=0xffb21e;state.ledOff=0x6b5a2a;
     return 1.53;
   }
   if(type==='airDamper'||type==='rollingDoor'){
@@ -174,6 +188,7 @@ export function buildPlantPart(type,group,{box,cyl,shape,geometry,material},stat
   }
   if(type==='liftMagnet'){
     cyl(group,0,.45,0,.54,.38,0xd99027);cyl(group,0,.23,0,.56,.09,steel);
+    state.leds=[cyl(group,.3,.66,0,.07,.04,0x5a4a1e)];state.ledMode='powered';state.ledOn=0xffd23a;state.ledOff=0x5a4a1e;
     const ring=shape(group,geometry('lift-eye',()=>new T.TorusGeometry(.17,.046,8,18)),ink,0,.76,0);
     tube(group,[[.29,.67,0],[.55,.77,.11],[.76,.28,.28]],.043,ink);return 1.18;
   }

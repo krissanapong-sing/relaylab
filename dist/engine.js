@@ -1,19 +1,20 @@
 import {commercialState,commercialEdges} from './commercial-devices.js';
 import {buildingEdges,solveBuilding} from './building-engine.js?v=pd-20261205';
-import {catalog,coilTypes,kind} from './catalog.js?v=desc-20261205';
-import {advancePlant,plantContacts,solvePlant,equipment} from './plant-model.js';
+import {catalog,coilTypes,kind} from './catalog.js?v=ready-20261205';
+import {advancePlant,plantContacts,solvePlant,equipment} from './plant-model.js?v=ready-20261205';
 const sourceNames={positive:'DC+',negative:'DC-',l1:'L1',l2:'L2',l3:'L3',neutral:'N',earthRod:'PE'};
 export function initialRuntime(){return {time:0,tags:Object.create(null),manual:{},devices:{},powered:{},potentials:{},frames:{},motorStates:{},faults:[],events:[],status:'stopped'};}
 const key=(c,i)=>c.id+':'+i;
 function closed(c,rt,tags){const v=rt.manual[c.id]??c.initial??false;switch(kind(c)){case 'no':case 'contact2':case 'contact3':case 'contact4':return !!tags[c.tag];case 'nc':return !tags[c.tag];case 'buttonNC':case 'limitNC':return !v;default:return !!v;}}
-function graph(doc,rt,tags,instrumentOutputs){const adj=new Map(),frames={},timedDevices={},plantDrive={};const edge=(a,b,directed=false)=>{if(!adj.has(a))adj.set(a,new Set());adj.get(a).add(b);if(!directed)edge(b,a,true);};
+function graph(doc,rt,tags,instrumentOutputs){const adj=new Map(),frames={},timedDevices={},plantDrive={};// A timer relay's contacts are timed by its coil: a delayed contact under a timer coil must not add a second delay.
+const timerCoilTags=new Set(doc.components.filter(x=>['ton','toff','tontoff'].includes(kind(x))).map(x=>x.tag));const edge=(a,b,directed=false)=>{if(!adj.has(a))adj.set(a,new Set());adj.get(a).add(b);if(!directed)edge(b,a,true);};
  for(const c of doc.components)for(let i=0;i<catalog[c.type].terminals.length;i++)adj.set(key(c,i),new Set());
  for(const w of doc.wires)if(adj.has(w.from)&&adj.has(w.to))edge(w.from,w.to);
  const arrowGroups=new Map();
  for(const c of doc.components){const d=catalog[c.type],k=kind(c);if(d.shape==='terminalBlock'){
   for(let i=0;i<d.poles;i++)edge(key(c,i),key(c,i+d.poles));
  }
- if(d.shape==='commercial')commercialEdges(c,instrumentOutputs[c.id],(a,b,directed)=>edge(key(c,a),key(c,b),directed));buildingEdges(c,rt,edge);plantContacts(c,rt.plant,edge);if(d.reference){const r=d.reference,t=r.info.type;let frame=Number(rt.plant?.[c.id]?.active??rt.manual[c.id]??c.initial??0);if(t==='relayContact'){frame=tags[c.tag]?1:0;if(r.info.timerType){timedDevices[c.id]=output({...c,type:r.info.timerType==='delayOn'?'ton':'toff'},!!tags[c.tag],rt.devices[c.id]||{},rt.time);frame=timedDevices[c.id].output?1:0;}}frames[c.id]=frame;
+ if(d.shape==='commercial')commercialEdges(c,instrumentOutputs[c.id],(a,b,directed)=>edge(key(c,a),key(c,b),directed));buildingEdges(c,rt,edge);plantContacts(c,rt.plant,edge);if(d.reference){const r=d.reference,t=r.info.type;let frame=Number(rt.plant?.[c.id]?.active??rt.manual[c.id]??c.initial??0);if(t==='relayContact'){frame=tags[c.tag]?1:0;if(r.info.timerType&&!timerCoilTags.has(c.tag)){timedDevices[c.id]=output({...c,type:r.info.timerType==='delayOn'?'ton':'toff'},!!tags[c.tag],rt.devices[c.id]||{},rt.time);frame=timedDevices[c.id].output?1:0;}}frames[c.id]=frame;
  for(const contact of r.contacts){const enabled=contact.enableFrames?.split(',').map(Number)||[1];if(enabled[frame]){const a=d.nodeIds.indexOf(contact.nodeId1),b=d.nodeIds.indexOf(contact.nodeId2);if(a>=0&&b>=0)edge(key(c,a),key(c,b));}}
  if(t==='junction')for(let i=1;i<d.terminals.length;i++)edge(key(c,0),key(c,i));
  if(t==='diode')edge(key(c,0),key(c,1),true);

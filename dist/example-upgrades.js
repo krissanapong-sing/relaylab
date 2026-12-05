@@ -2,7 +2,7 @@
 // examples, an overload contact in their control circuits, motor circuit breakers for
 // the 3-phase plant examples, and contactors where a sensor used to switch a load directly.
 // Runs on the finished (laid-out, upgraded) document, so all coordinates are final.
-import {component,upgradeDocument} from './catalog.js?v=desc-20261205';
+import {component,upgradeDocument} from './catalog.js?v=ready-20261205';
 
 const P=(x,y)=>({x,y});
 
@@ -106,6 +106,15 @@ function contactorForLoad(doc,t,sensorTag,loadTag){
   t.wire(coil,1,n,0,[[480,460],[320,460]]);
 }
 
+// Contacts of a timer relay are drawn with the delay mark and timer terminal numbers
+// (55-56 NC, 67-68 NO), as on a real timer, instead of plain auxiliary contacts.
+function timedContactSymbols(doc){
+  for(const coil of doc.components){
+    const timing=coil.type==='sim_coilDelayOn'?'DelayOn':coil.type==='sim_coilDelayOff'?'DelayOff':'';
+    if(!timing)continue;
+    for(const c of doc.components)if(c.tag===coil.tag&&(c.type==='sim_contactNO'||c.type==='sim_contactNC'))c.type=c.type+timing;
+  }
+}
 export function upgradeExample(kind,doc){
   upgradeDocument(doc);
   const t=tools(doc);
@@ -113,5 +122,6 @@ export function upgradeExample(kind,doc){
   if(['labHoist','labDoor','labBooster'].includes(kind))breakerUnderSupplies(doc,t);
   if(kind==='labHeat')contactorForLoad(doc,t,'B1','E1');
   if(kind==='labTank')contactorForLoad(doc,t,'B1','P1');
+  timedContactSymbols(doc);
   return doc;
 }
