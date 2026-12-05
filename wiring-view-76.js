@@ -11,7 +11,7 @@ export function setupEquipment(options){
   function setNames(){
     host.classList.toggle('names-off',!showNames);
     names.setAttribute('aria-pressed',String(showNames));
-    names.textContent=showNames?'ซ่อนชื่ออุปกรณ์':'แสดงชื่ออุปกรณ์';
+    
   }
   setNames();
   // Terminal numbers can crowd small parts: let the class hide them.
@@ -21,7 +21,7 @@ export function setupEquipment(options){
   function setPorts(){
     host.classList.toggle('ports-off',!showPorts);
     portsBtn.setAttribute('aria-pressed',String(showPorts));
-    portsBtn.textContent=showPorts?'ซ่อนเลขขั้ว':'แสดงเลขขั้ว';
+    
   }
   setPorts();
   portsBtn.onclick=()=>{showPorts=!showPorts;setPorts();try{localStorage.setItem('relaylab.show3dPorts',String(showPorts));}catch{}};
@@ -30,7 +30,7 @@ export function setupEquipment(options){
   function setMax(on){
     dialog.classList.toggle('bench-max',on);
     maxBtn.setAttribute('aria-pressed',String(on));
-    maxBtn.textContent=on?'⤡ ย่อ':'⛶ เต็มจอ';
+    maxBtn.textContent=on?'⤡ Exit full screen':'⛶ Full screen';
     maxBtn.setAttribute('aria-label',on?'ออกจากเต็มจอ':'ขยาย 3D เต็มจอ');
     // Re-frame once the new size has been laid out.
     setTimeout(()=>bench?.fit(),120);
@@ -40,8 +40,15 @@ export function setupEquipment(options){
   }
   maxBtn.onclick=()=>setMax(!dialog.classList.contains('bench-max'));
   names.onclick=()=>{showNames=!showNames;setNames();try{localStorage.setItem('relaylab.show3dNames',String(showNames));}catch{}};
+  const diagramBtn=id('benchDiagramBtn');
+  function setCompare(on){
+    compare.hidden=!on;diagramBtn.setAttribute('aria-pressed',String(on));
+    if(on){lastDiagramState='';updateDiagram();}
+  }
+  diagramBtn.onclick=()=>setCompare(compare.hidden);
+  id('benchCompareClose').onclick=()=>setCompare(false);
   function updateDiagram(){
-    if(!compare.open)return;
+    if(compare.hidden)return;
     const {rt,running,paused}=read();
     const state=JSON.stringify([rt.frames,rt.powered,rt.manual,rt.motorStates,rt.faults,running,paused]);
     if(state===lastDiagramState)return;
@@ -51,13 +58,13 @@ export function setupEquipment(options){
   function update(){
     if(!dialog.open)return;
     const {doc,rt,running,paused}=read();
-    id('equipmentRun').textContent=running?'พักจำลอง':paused?'จำลองต่อ':'เริ่มจำลอง';
+    id('equipmentRun').textContent=running?'Pause':paused?'Resume':'Start';
     id('equipmentRun').disabled=!!rt.faults.length||!doc.components.length;
     id('equipmentStop').disabled=!running&&!paused;
-    id('equipmentState').textContent=rt.faults[0]?.message||(running?'กำลังจำลอง':paused?'พักการจำลอง':'พร้อมจำลอง');
+    const state=id('equipmentState');state.dataset.state=rt.faults.length?'fault':running?'running':paused?'paused':'ready';
+    state.textContent=rt.faults[0]?.message||(running?'Simulating':paused?'Paused':'Ready');
     bench?.update();updateDiagram();
   }
-  compare.ontoggle=()=>{if(dialog.open)updateDiagram();};
   id('benchFit').onclick=()=>bench?.fit();
   id('benchWire').onchange=e=>bench?.trace(e.target.value);
   id('equipmentBtn').onclick=async()=>{
@@ -69,11 +76,11 @@ export function setupEquipment(options){
       }catch{} // Embedded and mobile browsers can still fill the viewport.
     }
     if(request!==generation)return;
-    compare.open=false;lastDiagramState='';
+    setCompare(false);lastDiagramState='';
     id('benchProject').textContent=read().doc.name||'';
     host.textContent='กำลังเปิดวงจร 3D…';dialog.showModal();update();
     try{
-      const {createBench}=await import('./wiring-bench-76.js?v=pd-20261205');
+      const {createBench}=await import('./wiring-bench-76.js?v=v3d-20261205');
       if(request!==generation||!dialog.open)return;
       // "How it works" panel: opens beside the bench when a part with a card is selected.
       const panel=document.createElement('aside');
@@ -89,7 +96,7 @@ export function setupEquipment(options){
       };
       bench=createBench(host,options);
       host.append(panel);
-      const select=id('benchWire');select.replaceChildren(new Option('แสดงทุกสาย',''));
+      const select=id('benchWire');select.replaceChildren(new Option('All wires',''));
       for(const {w,description} of bench.connections)select.add(new Option(description,w.id));
       select.disabled=!bench.connections.length;
       bench.update();

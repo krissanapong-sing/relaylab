@@ -233,6 +233,46 @@ export function createBench(
     terminalNames = new Map();
   const physical = doc.components.filter((c) => !["text", "sim_text"].includes(c.type));
   const devices = physicalDevices(physical, catalog, kind, coilTypes);
+  // Long empty stretches of wire in the drawing become short on the bench: gaps between parts
+  // are capped, while the order of parts and the run of every wire stay as drawn.
+  const anchorOf = (c) => {
+    const contacts = devices.members.get(c.id);
+    return contacts
+      ? [c, ...contacts].reduce((best, m) =>
+          (catalog[m.type].terminals?.length || 0) > (catalog[best.type].terminals?.length || 0) ? m : best,
+        )
+      : c;
+  };
+  const compact = (() => {
+    const anchors = physical.filter((c) => !devices.owner.has(c.id)).map(anchorOf);
+    const axis = (key) => {
+      const spans = anchors
+        .map((c) => [c[key] - 50, c[key] + 50])
+        .sort((a, b) => a[0] - b[0])
+        .reduce((all, s) => {
+          const last = all[all.length - 1];
+          if (last && s[0] <= last[1]) last[1] = Math.max(last[1], s[1]);
+          else all.push([...s]);
+          return all;
+        }, []);
+      const maxGap = 70;
+      return (v) => {
+        let out = v,
+          removed = 0;
+        for (let i = 1; i < spans.length; i++) {
+          const from = spans[i - 1][1],
+            to = spans[i][0],
+            gap = to - from;
+          if (gap <= maxGap) continue;
+          if (v >= to) removed += gap - maxGap;
+          else if (v > from) removed += ((v - from) / gap) * (gap - maxGap);
+        }
+        out = v - removed;
+        return out / 38;
+      };
+    };
+    return { x: axis("x"), z: axis("y") };
+  })();
   const tagOf = (comp, i) => {
     if (terminalTag) return terminalTag(comp, i);
     const d = catalog[comp.type];
@@ -420,12 +460,8 @@ export function createBench(
     scene.add(g);
     // An assembled contactor sits where its main (most-terminal) part is drawn, so the heavy
     // power wiring stays short and only the thin control wires travel to it.
-    const anchor = contacts
-      ? [c, ...contacts].reduce((best, m) =>
-          (catalog[m.type].terminals?.length || 0) > (catalog[best.type].terminals?.length || 0) ? m : best,
-        )
-      : c;
-    g.position.set(anchor.x / 38, 0, anchor.y / 38);
+    const anchor = anchorOf(c);
+    g.position.set(compact.x(anchor.x), 0, compact.z(anchor.y));
     g.rotation.y = contacts ? 0 : (-(c.rotation || 0) * Math.PI) / 180;
     const terminals = d.terminals || [],
       width = Math.max(
@@ -667,7 +703,7 @@ export function createBench(
         { x: a.x, z: b.z },
         { x: b.x, z: b.z },
       ];
-    return wireRoute(w, diagramPorts).map((p) => ({ x: p.x / 38, z: p.y / 38 }));
+    return wireRoute(w, diagramPorts).map((p) => ({ x: compact.x(p.x), z: compact.z(p.y) }));
   });
   // Lanes: stretches of different wires on the same line are spread side by side,
   // the way separate conductors lie next to each other in a duct.
@@ -770,7 +806,8 @@ export function createBench(
       o.receiveShadow = true;
     }
   });
-  const plate = box(scene, center.x, -0.11, center.z, extent.x + 2, 0.2, extent.z + 2, 0xc9cec9);
+  // Mounting plate: plain matte steel like a panel back plate; the grid is only a faint hint of scale.
+  const plate = box(scene, center.x, -0.11, center.z, extent.x + 2, 0.2, extent.z + 2, 0xd5dad7);
   plate.receiveShadow = true;
   const shadowSpan = Math.max(extent.x, extent.z) / 2 + 3;
   Object.assign(sun.shadow.camera, { left: -shadowSpan, right: shadowSpan, top: shadowSpan, bottom: -shadowSpan, near: 1, far: 80 });
@@ -780,6 +817,9 @@ export function createBench(
   const grid = new T.GridHelper(Math.ceil(size + 4), Math.min(100, Math.ceil(size + 4)), 0xb3bab5, 0xb3bab5);
   grid.position.set(center.x, 0.001, center.z);
   grid.scale.set((extent.x + 2) / Math.ceil(size + 4), 1, (extent.z + 2) / Math.ceil(size + 4));
+  grid.material.transparent = true;
+  grid.material.opacity = 0.22;
+  grid.material.depthWrite = false;
   scene.add(grid);
   const ray = new T.Raycaster();
   function hit(e) {
@@ -865,13 +905,16 @@ export function createBench(
         ? "เพิ่มอุปกรณ์ในแผนผังเพื่อเริ่มจำลอง"
         : selected
           ? selected.tag + " · " + (rt.motorStates[selected.c.id] || selected.name)
-          : parts.size + " อุปกรณ์ · " + wires.length + " สาย";
+          : parts.size + " parts · " + wires.length + " wires";
   }
   let fitDistance = 20;
   function fit() {
     const aspect = host.clientWidth / Math.max(host.clientHeight, 1);
     controls.target.copy(center);
-    const direction = V(0.08, 2.3, 1).normalize(),
+    // Look at the plate from the front at about 45°, square to its edges. A tall layout on a wide
+    // screen is viewed from the side so its long edge runs across the screen.
+    const sideways = extent.z > extent.x * 1.8 && aspect > 1.15;
+    const direction = (sideways ? V(-1, 1.05, 0) : V(0, 1.05, 1)).normalize(),
       right = V()
         .crossVectors(V(0, 1, 0), direction)
         .normalize();
@@ -885,7 +928,7 @@ export function createBench(
           distance = Math.max(
             distance,
             v.dot(direction) +
-              Math.max(Math.abs(v.dot(right)) / (aspect * tan), Math.abs(v.dot(up)) / tan) * 1.1,
+              Math.max(Math.abs(v.dot(right)) / (aspect * tan), Math.abs(v.dot(up)) / tan) * 1.15,
           );
         }
     camera.position.copy(center).addScaledVector(direction, distance);
