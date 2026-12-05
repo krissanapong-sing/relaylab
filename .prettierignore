@@ -1,4 +1,3 @@
 dist/vendor/
-paused-features/
 package-lock.json
 *.md
