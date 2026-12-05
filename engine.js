@@ -1,6 +1,6 @@
 import {commercialState,commercialEdges} from './commercial-devices.js';
 import {buildingEdges,solveBuilding} from './building-engine.js?v=pd-20261205';
-import {catalog,coilTypes,kind} from './catalog.js?v=pd-20261205';
+import {catalog,coilTypes,kind} from './catalog.js?v=ex-20261205';
 import {advancePlant,plantContacts,solvePlant,equipment} from './plant-model.js';
 const sourceNames={positive:'DC+',negative:'DC-',l1:'L1',l2:'L2',l3:'L3',neutral:'N',earthRod:'PE'};
 export function initialRuntime(){return {time:0,tags:Object.create(null),manual:{},devices:{},powered:{},potentials:{},frames:{},motorStates:{},faults:[],events:[],status:'stopped'};}
