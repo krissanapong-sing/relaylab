@@ -258,3 +258,114 @@ test('pressure sequence valve switches only when the cylinder reaches the end an
   assert.ok(switchedAt !== null && switchedAt >= 0.99, 'switched only at the end: ' + switchedAt);
   assert.equal(s.position.c5, 0, 'returned');
 });
+
+// Sequence circuit used below: start 3/2 sets a memory 5/2, the cylinder extends, the sequence
+// valve watches line A (optionally through a throttle) and resets the 5/2 at its setting.
+function seqRig({ throttle = false, force = 0, setting = 3 } = {}) {
+  const d = emptyDoc();
+  d.components = [
+    part('c1', 'source'),
+    part('c2', 'junction'),
+    part('c3', 'valve32'),
+    part('c4', 'valve52', { leftAct: 'pilot', rightAct: 'pilot', rightSpring: false }),
+    part('c5', 'double', { stroke: 200, force }),
+    part('c6', 'junction'),
+    part('c7', 'pressureSeq', { setting }),
+    part('c9', 'source'),
+    part('c10', 'throttle', { opening: 50 }),
+  ];
+  const pilot = ['c7', T('pressureSeq', 'pilot', 'L')];
+  d.wires = [
+    { id: 'w1', a: ['c1', 0], b: ['c2', 2] },
+    { id: 'w2', a: ['c2', 0], b: ['c3', T('valve32', 'P')] },
+    { id: 'w3', a: ['c3', T('valve32', 'A')], b: ['c4', T('valve52', 'pilot', 'L')] },
+    { id: 'w4', a: ['c2', 1], b: ['c4', T('valve52', 'P')] },
+    { id: 'w5', a: ['c4', T('valve52', 'A')], b: ['c6', 0] },
+    { id: 'w6', a: ['c6', 1], b: ['c5', 0] },
+    { id: 'w8', a: ['c4', T('valve52', 'B')], b: ['c5', 1] },
+    { id: 'w9', a: ['c9', 0], b: ['c7', T('pressureSeq', 'P')] },
+    { id: 'w10', a: ['c7', T('pressureSeq', 'A')], b: ['c4', T('valve52', 'pilot', 'R')] },
+    ...(throttle
+      ? [
+          { id: 'w7', a: ['c6', 2], b: ['c10', 0] },
+          { id: 'w11', a: ['c10', 1], b: pilot },
+        ]
+      : [{ id: 'w7', a: ['c6', 2], b: pilot }]),
+  ];
+  if (!throttle) d.components.pop();
+  const doc = validateDoc(d),
+    s = initialState(doc);
+  s.active.c3 = true;
+  step(doc, s, 0.01);
+  s.active.c3 = false;
+  let at = null;
+  for (let i = 0; i < 300 && at === null; i++) {
+    const before = s.position.c5;
+    step(doc, s, 0.01);
+    if (s.valve.c4 === 1) at = before;
+  }
+  return at;
+}
+
+test('a throttle in the sequence valve pilot line does not make it switch early', () => {
+  assert.ok(seqRig({ throttle: true }) >= 0.99);
+});
+
+test('under a heavy load the line pressure reaches the setting mid-stroke', () => {
+  // 120 N on 3.14 cm² needs 3.8 bar: a 3 bar sequence valve switches as soon as it moves.
+  const at = seqRig({ force: 120 });
+  assert.ok(at !== null && at < 0.2, String(at));
+});
+
+test('port pressures: regulator output, gauge, exhausting line', () => {
+  const d = emptyDoc();
+  d.components = [
+    part('c1', 'source'),
+    part('c2', 'serviceUnit', { pressure: 4 }),
+    part('c3', 'junction'),
+    part('c4', 'gauge'),
+    part('c5', 'valve32'),
+    part('c6', 'single'),
+  ];
+  d.wires = [
+    { id: 'w1', a: ['c1', 0], b: ['c2', 0] },
+    { id: 'w2', a: ['c2', 1], b: ['c3', 0] },
+    { id: 'w3', a: ['c3', 1], b: ['c4', 0] },
+    { id: 'w4', a: ['c3', 2], b: ['c5', T('valve32', 'P')] },
+    { id: 'w5', a: ['c5', T('valve32', 'A')], b: ['c6', 0] },
+  ];
+  const doc = validateDoc(d),
+    s = initialState(doc);
+  step(doc, s, 0.01);
+  assert.equal(s.pressure['c1:0'], 6);
+  assert.equal(s.pressure['c4:0'], 4);
+  assert.equal(s.pressure['c6:0'], 0);
+  s.active.c5 = true;
+  for (let i = 0; i < 50; i++) step(doc, s, 0.01);
+  assert.equal(s.position.c6, 1);
+  assert.equal(s.pressure['c6:0'], 4);
+  assert.equal(Math.round(s.force.c6), Math.round(4 * 10 * 3.14));
+});
+
+test('single-acting: a pulling load larger than the spring holds it out', () => {
+  const d = emptyDoc();
+  d.components = [part('c1', 'single', { force: -20, startPos: 100 })];
+  const doc = validateDoc(d),
+    s = initialState(doc);
+  for (let i = 0; i < 20; i++) step(doc, s, 0.01);
+  assert.equal(s.position.c1, 1);
+});
+
+test('older files: a semi-rotary with a stroke time and a start position in % still opens', () => {
+  const d = emptyDoc();
+  d.components = [{ id: 'c1', type: 'semiRotary', x: 0, y: 0, travelTime: 2.22, startPos: 50 }];
+  const doc = validateDoc(d);
+  assert.equal(doc.components[0].startPos, 90);
+  assert.ok(!('travelTime' in doc.components[0]));
+  assert.throws(() =>
+    validateDoc({
+      ...emptyDoc(),
+      components: [part('c1', 'double', { pistonArea: 2, ringArea: 3 })],
+    }),
+  );
+});

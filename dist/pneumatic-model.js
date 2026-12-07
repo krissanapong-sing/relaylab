@@ -1,5 +1,6 @@
-// Qualitative teaching model: connectivity, supply/exhaust and trapped chambers.
-// Deliberately not a force, compressible-flow or real-time sizing calculation.
+// Teaching model: connectivity, supply/exhaust and trapped chambers, with a simple physical
+// layer (pressure in bar, load force, stroke, areas) calibrated against FluidSIM-P 3.6 speeds.
+// Not a compressible-flow or sizing calculation.
 // Library categories, in the order they are listed (as on the electrical page).
 export const GROUPS = [
   'Supply & Service',
@@ -724,7 +725,11 @@ export function initialState(doc) {
         .filter((c) => MOVERS.includes(c.type))
         .map((c) => [
           c.id,
-          Math.min(1, (c.startPos || 0) / (c.type === 'semiRotary' ? 180 : c.stroke)),
+          Math.min(
+            1,
+            (c.startPos || 0) /
+              (c.type === 'semiRotary' ? 180 : c.stroke || defaultsFor(c.type).stroke),
+          ),
         ]),
     ),
     chambers: {},
@@ -1005,7 +1010,7 @@ export const SPRING_N = 15; // return spring of a single-acting cylinder (typica
 function motionModel(c, direction, ps) {
   if (c.type === 'semiRotary') {
     // Semi-rotary: 180° in about 0.25 s at no load (no load setting).
-    const sp = direction > 0 ? (ps > 0 ? 4 : 0) : direction < 0 ? 4 : 0;
+    const sp = direction && ps > 0 ? 4 : 0; // driven by air both ways
     return { speed: sp, mps: 0, loadForce: 0, fullForce: 0, loadPressure: 0 };
   }
   // Parts built without validateDoc (tests, old drafts) fall back to the defaults.
@@ -1017,6 +1022,9 @@ function motionModel(c, direction, ps) {
   if (!direction) return { speed: 0, mps: 0, loadForce: 0, fullForce: 0, loadPressure: 0 };
   // Single-acting return: the spring pushes the piston back (exhaust-limited, like FluidSIM).
   if (single && !extend) {
+    // Spring return: a pulling load (negative force) at least as large as the spring holds it.
+    if (spring + c.force <= 0)
+      return { speed: 0, mps: 0, loadForce: 0, fullForce: 0, loadPressure: 0 };
     const mps = FLOW_CM3 / c.pistonArea / 100;
     return { speed: (mps * 1000) / c.stroke, mps, loadForce: 0, fullForce: 0, loadPressure: 0 };
   }
@@ -1117,19 +1125,64 @@ export function portPressures(doc, state, net) {
     join(key(c.id, 0), key(c.id, 1));
     join(key(c.id, 1), key(c.id, 2));
   }
+  // Two moving cylinders on one line: the line sits at the lower of the two load pressures.
   const groupP = new Map();
   for (const [k, p] of Object.entries(state.chamberP || {}))
-    if (net.ports[k] === 'supply') groupP.set(find(k), p);
-  state.pressure ??= {};
+    if (net.ports[k] === 'supply') {
+      const g = find(k);
+      groupP.set(g, Math.min(p, groupP.get(g) ?? Infinity));
+    }
+  const prev = state.pressure || {};
+  state.pressure = {};
   for (const [k, st] of Object.entries(net.ports)) {
     const g = find(k);
     let p;
-    if (st === 'vent') p = 0;
-    else if (st === 'trapped') p = state.pressure[k] ?? 0;
+    if (st === 'vent' || st === 'leak')
+      p = 0; // an open end is at atmosphere
+    else if (st === 'trapped') p = prev[k] ?? 0;
     else if (groupP.has(g)) p = Math.min(groupP.get(g), net.supplyPressure.get(k) ?? 0);
-    else p = net.supplyPressure.get(k) ?? 0; // supply, or a leak (shown at supply pressure)
-    state.pressure[k] = Math.round(p * 100) / 100;
+    else p = net.supplyPressure.get(k) ?? 0;
+    state.pressure[k] = p;
   }
+  // A dead-end line (only pilot ports, gauges and tees) fed through a throttle, check valve or
+  // logic element has no flow, so it sits at the pressure of the line feeding it: a sequence
+  // valve watching a moving cylinder through a throttle must not see full supply pressure.
+  const members = new Map();
+  for (const k of Object.keys(net.ports)) {
+    const g = find(k);
+    if (!members.has(g)) members.set(g, []);
+    members.get(g).push(k);
+  }
+  const PASSIVE = [
+      'throttle',
+      'flowControl',
+      'nonReturn',
+      'quickExhaust',
+      'shuttle',
+      'twoPressure',
+    ],
+    byId = new Map(doc.components.map((c) => [c.id, c])),
+    endPort = (k) => {
+      const [id, i] = k.split(':'),
+        c = byId.get(id),
+        q = c && TYPES[c.type].ports[+i];
+      return !q || q[2] === 'pilot' || ['gauge', 'junction'].includes(c.type);
+    };
+  const pairs = [];
+  for (const c of doc.components.filter((c) => PASSIVE.includes(c.type))) {
+    const ks = TYPES[c.type].ports.map((_, i) => key(c.id, i));
+    for (const a of ks) for (const b of ks) if (a !== b) pairs.push([a, b]);
+  }
+  for (let n = 0; n < 4; n++)
+    for (const [from, to] of pairs) {
+      if (!parent.has(from) || !parent.has(to) || net.ports[to] !== 'supply') continue;
+      const g = find(to);
+      if (g === find(from) || !members.get(g).every((k) => k === to || endPort(k))) continue;
+      const p = state.pressure[from];
+      if (p < state.pressure[to]) for (const k of members.get(g)) state.pressure[k] = p;
+    }
+  for (const k of Object.keys(state.pressure))
+    state.pressure[k] = Math.round(state.pressure[k] * 100) / 100;
   return state.pressure;
 }
 export function step(doc, state, dt) {
@@ -1247,6 +1300,12 @@ export function validateDoc(raw) {
       c = { ...c, leftAct: c.leftAct ?? 'pushbutton' };
       delete c.actuator;
     }
+    // Older files: a semi-rotary drive stored a stroke time and its start position in %.
+    if (c.type === 'semiRotary' && Object.hasOwn(c, 'travelTime')) {
+      c = { ...c };
+      delete c.travelTime;
+      if (Number.isFinite(c.startPos)) c.startPos = Math.min(180, c.startPos * 1.8);
+    }
     for (const name of ALL_FIELDS)
       if (Object.hasOwn(c, name) && !Object.hasOwn(FIELDS[c.type], name))
         throw Error(`ฟิลด์ ${name} ใช้กับอุปกรณ์ ${c.id} ไม่ได้`);
@@ -1259,6 +1318,8 @@ export function validateDoc(raw) {
       for (const k of Object.keys(out.plugs))
         if (!TYPES[c.type].ports[k] || TYPES[c.type].ports[k][2] === 'pilot')
           throw Error(`ค่า plugs ของอุปกรณ์ ${c.id} ไม่ถูกต้อง`);
+    if (out.ringArea !== undefined && out.ringArea >= out.pistonArea)
+      throw Error(`กระบอกสูบ ${c.id}: พื้นที่ด้านก้านสูบต้องน้อยกว่าพื้นที่ลูกสูบ`);
     const problems = valveProblems(out);
     if (problems.length) throw Error(`วาล์ว ${c.id}: ${problems.join(' · ')}`);
     return out;
