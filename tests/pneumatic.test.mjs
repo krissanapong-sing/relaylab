@@ -119,3 +119,77 @@ test('geometry changes do not affect pneumatic connectivity', () => {
   });
   assert.deepEqual(solve(d, s), before);
 });
+
+// Field schema: v1 files without fields open unchanged; settings survive save/load; bad values are refused.
+import { FIELDS, defaultsFor, emptyDoc } from '../dist/pneumatic-model.js';
+// A file saved by the first release: only id/type/x/y on each device.
+const v1File = () => {
+  const d = JSON.parse(JSON.stringify(example('double')));
+  d.components = d.components.map(({ id, type, x, y }) => ({ id, type, x, y }));
+  return d;
+};
+test('v1 file without fields opens with defaults and identical ports/tubes', () => {
+  const raw = v1File(),
+    d = validateDoc(raw);
+  assert.deepEqual(
+    d.components,
+    raw.components.map((c) => ({ ...c, ...defaultsFor(c.type) })),
+  );
+  assert.deepEqual(d.wires, raw.wires);
+  const s = initialState(d);
+  s.active.c2 = true;
+  assert.equal(solve(d, s).ports['c3:0'], 'supply');
+  advance(d, s);
+  assert.equal(s.position.c3, 1);
+});
+test('every field has a default that passes its own validation', () => {
+  for (const type of Object.keys(FIELDS)) {
+    const d = emptyDoc();
+    d.components = [{ id: 'c1', type, x: 0, y: 0, ...defaultsFor(type) }];
+    assert.deepEqual(validateDoc(d).components[0], d.components[0]);
+  }
+});
+test('non-default settings survive export → import and autosave → reopen', () => {
+  const d = validateDoc(v1File());
+  d.components.find((c) => c.id === 'c3').label = 'A';
+  d.components.find((c) => c.id === 'c3').travelTime = 4;
+  d.components.find((c) => c.id === 'c2').label = '1V1';
+  const exported = JSON.stringify(d, null, 2),
+    autosaved = JSON.stringify(d);
+  for (const text of [exported, autosaved]) {
+    const back = validateDoc(JSON.parse(text));
+    assert.deepEqual(back, d);
+    assert.deepEqual(validateDoc(JSON.parse(JSON.stringify(back))), back);
+  }
+});
+test('travel time setting controls stroke time', () => {
+  const d = validateDoc(v1File());
+  d.components.find((c) => c.id === 'c3').travelTime = 4;
+  const s = initialState(d);
+  s.active.c2 = true;
+  advance(d, s, 2);
+  assert.ok(s.position.c3 > 0.45 && s.position.c3 < 0.55);
+  advance(d, s, 2.1);
+  assert.equal(s.position.c3, 1);
+});
+test('invalid actuator, out-of-range setting or bad label is refused', () => {
+  const cases = [
+    ['c2', 'actuator', 'solenoid'],
+    ['c2', 'actuator', 'roller'],
+    ['c3', 'actuator', 'pushbutton'], // cylinders have no actuator: ignored, not an error
+    ['c3', 'travelTime', 0.1],
+    ['c3', 'travelTime', 99],
+    ['c3', 'travelTime', '3'],
+    ['c3', 'travelTime', NaN],
+    ['c3', 'label', '<b>A</b>'],
+    ['c3', 'label', 'ABCDEFGHIJKLM'],
+    ['c3', 'label', 7],
+  ];
+  for (const [id, field, value] of cases) {
+    const raw = v1File();
+    raw.components.find((c) => c.id === id)[field] = value;
+    if (id === 'c3' && field === 'actuator')
+      assert.equal(validateDoc(raw).components[2].actuator, undefined);
+    else assert.throws(() => validateDoc(raw), new RegExp(field), `${field}=${String(value)}`);
+  }
+});

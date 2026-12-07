@@ -6,10 +6,11 @@ import {
   solve,
   step,
   validateDoc,
+  defaultsFor,
   emptyDoc,
   example,
-} from './pneumatic-model.js?v=e846c7e6';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=5a9f74ad';
+} from './pneumatic-model.js?v=43ce29a7';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=c299e8e7';
 const $ = (id) => document.getElementById(id),
   svg = $('canvas'),
   STORE = 'relaylab-pneumatic-v1',
@@ -34,6 +35,10 @@ try {
   const saved = localStorage.getItem(STORE);
   if (saved) doc = validateDoc(JSON.parse(saved));
 } catch {
+  // Keep the unreadable draft before the next autosave overwrites the key.
+  try {
+    localStorage.setItem(STORE + '-unreadable', localStorage.getItem(STORE));
+  } catch {}
   $('autosave').textContent = 'อ่านงานที่บันทึกไว้ไม่ได้ สามารถเปิดไฟล์สำรองได้';
 }
 sim = initialState(doc);
@@ -289,6 +294,7 @@ svg.addEventListener('pointerdown', (e) => {
       type: placing,
       x: Math.round(p.x / 20) * 20,
       y: Math.round(p.y / 20) * 20,
+      ...defaultsFor(placing),
     });
     placing = null;
     changed();

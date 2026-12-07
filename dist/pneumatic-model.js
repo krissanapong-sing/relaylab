@@ -61,6 +61,54 @@ export const TYPES = {
     hint: 'ระบายออกสู่บรรยากาศ · ใช้ต่อปลายท่อระบาย',
   },
 };
+// Per-device fields stored in files. Every field has a type and a default, so v1 files
+// written before a field existed open with the default and behave exactly as before.
+const LABEL = {
+  kind: 'text',
+  default: '',
+  max: 12,
+  pattern: /^[A-Za-z0-9+\-./]*$/,
+  hint: 'ชื่ออุปกรณ์ เช่น A, B, 1V1',
+};
+const VALVE_FIELDS = {
+  label: LABEL,
+  // Only actuators the model simulates are allowed; later phases add solenoid, pilot, roller.
+  actuator: { kind: 'enum', default: 'pushbutton', values: ['pushbutton'], hint: 'ชนิดตัวขับวาล์ว' },
+};
+const CYLINDER_FIELDS = {
+  label: LABEL,
+  // Demonstration speed only: seconds for a full stroke with supply on one side and exhaust on the other.
+  travelTime: {
+    kind: 'number',
+    default: 2.2,
+    min: 0.5,
+    max: 10,
+    unit: 's',
+    hint: 'เวลาเคลื่อนที่เต็มช่วงชัก (สาธิต)',
+  },
+};
+export const FIELDS = {
+  source: { label: LABEL },
+  valve32: VALVE_FIELDS,
+  valve52: VALVE_FIELDS,
+  single: CYLINDER_FIELDS,
+  double: CYLINDER_FIELDS,
+  junction: {},
+  exhaust: {},
+};
+export function defaultsFor(type) {
+  return Object.fromEntries(Object.entries(FIELDS[type]).map(([n, f]) => [n, f.default]));
+}
+function readField(f, value) {
+  if (value === undefined) return f.default;
+  if (f.kind === 'text')
+    return typeof value === 'string' && value.length <= f.max && f.pattern.test(value)
+      ? value
+      : undefined;
+  if (f.kind === 'enum') return f.values.includes(value) ? value : undefined;
+  if (f.kind === 'number')
+    return Number.isFinite(value) && value >= f.min && value <= f.max ? value : undefined;
+}
 export const key = (id, p) => `${id}:${p}`;
 export function portPoint(c, p) {
   const a = TYPES[c.type].ports[p];
@@ -174,7 +222,11 @@ export function step(doc, state, dt) {
     }
     state.position[c.id] = Math.max(
       0,
-      Math.min(1, (state.position[c.id] || 0) + direction * dt * 0.45),
+      Math.min(
+        1,
+        (state.position[c.id] || 0) +
+          (direction * dt) / (c.travelTime ?? FIELDS[c.type].travelTime.default),
+      ),
     );
   }
   return net;
@@ -201,7 +253,13 @@ export function validateDoc(raw) {
     )
       throw Error('ข้อมูลอุปกรณ์ไม่ถูกต้อง');
     ids.add(c.id);
-    return { id: c.id, type: c.type, x: c.x, y: c.y };
+    const out = { id: c.id, type: c.type, x: c.x, y: c.y };
+    for (const [name, f] of Object.entries(FIELDS[c.type])) {
+      const v = readField(f, c[name]);
+      if (v === undefined) throw Error(`ค่า ${name} ของอุปกรณ์ ${c.id} ไม่ถูกต้อง`);
+      out[name] = v;
+    }
+    return out;
   });
   const map = new Map(components.map((c) => [c.id, c])),
     wids = new Set(),
@@ -248,6 +306,7 @@ export function example(type) {
     { id: 'c2', type: type === 'single' ? 'valve32' : 'valve52', x: 440, y: 350 },
     { id: 'c3', type, x: 420, y: 150 },
   ];
+  d.components = d.components.map((c) => ({ ...c, ...defaultsFor(c.type) }));
   d.wires = [
     { id: 'w1', a: ['c1', 0], b: ['c2', 0] },
     { id: 'w2', a: ['c2', type === 'single' ? 1 : 3], b: ['c3', 0] },
