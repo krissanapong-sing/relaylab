@@ -374,3 +374,26 @@ html[data-theme='dark'] .plug-grid select {
   color: #dbe8ec;
   border-color: #2c3d45;
 }
+.prop-buttons {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+.prop-buttons button {
+  min-height: 40px;
+  border: 1px solid #b9d3db;
+  border-radius: 8px;
+  background: #fff;
+  color: #1f4d5c;
+  font: inherit;
+  cursor: pointer;
+}
+.prop-buttons button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+html[data-theme='dark'] .prop-buttons button {
+  background: #1d2a30;
+  border-color: #3b5560;
+  color: #d5e6ec;
+}
