@@ -212,3 +212,49 @@ test('valve initial position and cylinder start position', () => {
   bad.components[0].initial = 'centre';
   assert.throws(() => validateDoc(bad), /ตำแหน่งกลาง/);
 });
+
+test('pressure sequence valve switches only when the cylinder reaches the end and pressure builds', () => {
+  // Start (3/2) sets a memory 5/2; the cylinder extends; the sequence valve watches line A and,
+  // at 3 bar, resets the 5/2 so the cylinder returns (pressure-dependent reversal).
+  const d = emptyDoc();
+  d.components = [
+    part('c1', 'source'),
+    part('c2', 'junction'),
+    part('c3', 'valve32', { label: '1S1' }),
+    part('c4', 'valve52', { leftAct: 'pilot', rightAct: 'pilot', rightSpring: false }),
+    part('c5', 'double', { label: '1A1', stroke: 200 }),
+    part('c6', 'junction'),
+    part('c7', 'pressureSeq', { setting: 3 }),
+    part('c8', 'junction'),
+    part('c9', 'source'),
+  ];
+  d.wires = [
+    { id: 'w1', a: ['c1', 0], b: ['c2', 2] },
+    { id: 'w2', a: ['c2', 0], b: ['c3', T('valve32', 'P')] },
+    { id: 'w3', a: ['c3', T('valve32', 'A')], b: ['c4', T('valve52', 'pilot', 'L')] },
+    { id: 'w4', a: ['c2', 1], b: ['c4', T('valve52', 'P')] },
+    { id: 'w5', a: ['c4', T('valve52', 'A')], b: ['c6', 0] },
+    { id: 'w6', a: ['c6', 1], b: ['c5', 0] },
+    { id: 'w7', a: ['c6', 2], b: ['c7', T('pressureSeq', 'pilot', 'L')] },
+    { id: 'w8', a: ['c4', T('valve52', 'B')], b: ['c5', 1] },
+    { id: 'w9', a: ['c9', 0], b: ['c7', T('pressureSeq', 'P')] },
+    { id: 'w10', a: ['c7', T('pressureSeq', 'A')], b: ['c4', T('valve52', 'pilot', 'R')] },
+  ];
+  const doc = validateDoc(d),
+    s = initialState(doc);
+  s.active.c3 = true;
+  step(doc, s, 0.01);
+  s.active.c3 = false;
+  let max = 0,
+    switchedAt = null;
+  for (let i = 0; i < 300; i++) {
+    const before = s.position.c5;
+    step(doc, s, 0.01);
+    max = Math.max(max, s.position.c5);
+    // The sequence valve resets the 5/2 (c4 -> 1); note where the cylinder was when it did.
+    if (switchedAt === null && s.valve.c4 === 1) switchedAt = before;
+  }
+  assert.ok(max >= 0.99, 'reached the end');
+  assert.ok(switchedAt !== null && switchedAt >= 0.99, 'switched only at the end: ' + switchedAt);
+  assert.equal(s.position.c5, 0, 'returned');
+});

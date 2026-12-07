@@ -354,7 +354,7 @@ test('one-way flow control: meter-out slows extension only; throttle slows both 
     d.components = [
       part('c1', 'source'),
       part('c2', 'valve52'),
-      part('c3', 'double', { travelTime: 1 }),
+      part('c3', 'double', { stroke: 1000 }),
       part('c4', type, { opening }),
     ];
     d.wires = [
@@ -379,15 +379,19 @@ test('one-way flow control: meter-out slows extension only; throttle slows both 
     return t;
   };
   // Meter-out on B: port 1 at the cylinder, so air leaving B is throttled (1→2).
+  // Speeds scale with the opening (calibration of the opening curve against FluidSIM: to do).
+  const free = build('throttle', '1', 100),
+    t0e = strokeTime(free, true),
+    t0r = strokeTime(free, false);
   const meterOut = build('flowControl', '1', 25);
-  assert.ok(Math.abs(strokeTime(meterOut, true) - 4) < 0.05, 'extend throttled to 25%');
+  assert.ok(Math.abs(strokeTime(meterOut, true) / t0e - 4) < 0.1, 'extend throttled to 25%');
   assert.ok(
-    Math.abs(strokeTime(meterOut, false) - 1) < 0.05,
+    Math.abs(strokeTime(meterOut, false) / t0r - 1) < 0.1,
     'retract free through the check valve',
   );
   const throttle = build('throttle', '1', 50);
-  assert.ok(Math.abs(strokeTime(throttle, true) - 2) < 0.05);
-  assert.ok(Math.abs(strokeTime(throttle, false) - 2) < 0.05);
+  assert.ok(Math.abs(strokeTime(throttle, true) / t0e - 2) < 0.1);
+  assert.ok(Math.abs(strokeTime(throttle, false) / t0r - 2) < 0.1);
 });
 
 test('service unit passes air, gauge never leaks, air motor and semi-rotary follow the valve', () => {
@@ -421,7 +425,7 @@ test('service unit passes air, gauge never leaks, air motor and semi-rotary foll
   step(doc, s, 0.1);
   assert.ok(s.speed.c6 > 0, 'actuated P→A: turns A→B');
   // Semi-rotary in place of the motor moves between its end positions like a cylinder.
-  d.components[5] = part('c6', 'semiRotary', { travelTime: 1 });
+  d.components[5] = part('c6', 'semiRotary');
   const doc2 = validateDoc(d),
     s2 = initialState(doc2);
   s2.active.c5 = true;
