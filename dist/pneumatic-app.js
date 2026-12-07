@@ -6,10 +6,12 @@ import {
   solve,
   step,
   validateDoc,
+  defaultsFor,
+  backupUnreadable,
   emptyDoc,
   example,
-} from './pneumatic-model.js?v=e846c7e6';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=5a9f74ad';
+} from './pneumatic-model.js?v=d60f839e';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=e9696e75';
 const $ = (id) => document.getElementById(id),
   svg = $('canvas'),
   STORE = 'relaylab-pneumatic-v1',
@@ -29,13 +31,30 @@ let doc = emptyDoc(),
   counter = 1,
   view = { x: 0, y: 0, scale: 1 },
   last = 0,
-  lastPaint = 0;
-try {
-  const saved = localStorage.getItem(STORE);
-  if (saved) doc = validateDoc(JSON.parse(saved));
-} catch {
-  $('autosave').textContent = 'อ่านงานที่บันทึกไว้ไม่ได้ สามารถเปิดไฟล์สำรองได้';
-}
+  lastPaint = 0,
+  autosaveBlocked = false;
+// Reading window.localStorage itself can throw (e.g. SecurityError when storage is blocked).
+const storage = (() => {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+})();
+if (!storage) {
+  autosaveBlocked = true;
+  $('autosave').textContent = 'เบราว์เซอร์นี้ไม่อนุญาตให้บันทึกอัตโนมัติ กรุณาส่งออกไฟล์เก็บไว้';
+} else
+  try {
+    const saved = storage.getItem(STORE);
+    if (saved) doc = validateDoc(JSON.parse(saved));
+  } catch {
+    // Keep the unreadable draft; if it can't be copied aside, never autosave over it.
+    autosaveBlocked = !backupUnreadable(storage, STORE);
+    $('autosave').textContent = autosaveBlocked
+      ? 'อ่านงานที่บันทึกไว้ไม่ได้ และสำรองไม่ได้ · ปิดบันทึกอัตโนมัติเพื่อไม่ให้งานเดิมหาย กรุณาส่งออกไฟล์เก็บไว้'
+      : 'อ่านงานที่บันทึกไว้ไม่ได้ สามารถเปิดไฟล์สำรองได้';
+  }
 sim = initialState(doc);
 net = solve(doc, sim);
 const uid = (p) => {
@@ -47,9 +66,9 @@ const uid = (p) => {
 };
 const status = (t) => ($('status').textContent = t);
 function save() {
-  if (locked) return;
+  if (locked || autosaveBlocked) return;
   try {
-    localStorage.setItem(STORE, JSON.stringify(doc));
+    storage.setItem(STORE, JSON.stringify(doc));
     $('autosave').textContent = 'บันทึกงานของฉันในเบราว์เซอร์แล้ว';
   } catch {
     $('autosave').textContent = 'บันทึกอัตโนมัติไม่ได้ กรุณาส่งออกไฟล์เก็บไว้';
@@ -289,6 +308,7 @@ svg.addEventListener('pointerdown', (e) => {
       type: placing,
       x: Math.round(p.x / 20) * 20,
       y: Math.round(p.y / 20) * 20,
+      ...defaultsFor(placing),
     });
     placing = null;
     changed();
@@ -423,7 +443,7 @@ $('new').onclick = () => {
 };
 $('draft').onclick = () => {
   try {
-    const data = localStorage.getItem(STORE);
+    const data = storage.getItem(STORE);
     load(data ? validateDoc(JSON.parse(data)) : emptyDoc());
   } catch {
     status('เปิดงานในเบราว์เซอร์ไม่ได้ กรุณาเปิดไฟล์สำรอง');
