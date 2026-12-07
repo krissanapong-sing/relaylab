@@ -21,12 +21,13 @@ import {
   LIBRARY,
   MECHANICAL,
   tagOf,
-} from './pneumatic-model.js?v=56e87e39';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=20358ee6';
+} from './pneumatic-model.js?v=9d6ef95e';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=0d33ac57';
 const $ = (id) => document.getElementById(id),
   svg = $('canvas'),
   STORE = 'relaylab-pneumatic-v1',
   colors = { supply: '#007fb6', vent: '#c27b20', trapped: '#8c6bb1', leak: '#d54444' };
+let showPressure = false;
 let doc = emptyDoc(),
   locked = false,
   sim,
@@ -212,10 +213,18 @@ const FIELD_LABELS = {
   leftSpring: 'Left spring return · สปริงซ้าย',
   rightAct: 'Right actuator · ตัวขับขวา',
   rightSpring: 'Right spring return · สปริงขวา',
-  travelTime: 'Stroke time (s) · เวลาช่วงชัก',
+  force: 'Load force (N) · แรงภาระ (+ ต้านการยืด, − ช่วยยืด)',
+  stroke: 'Max. stroke (mm) · ระยะชักสูงสุด',
+  pistonArea: 'Piston area (cm²) · พื้นที่ลูกสูบ',
+  ringArea: 'Piston ring area (cm²) · พื้นที่ด้านก้านสูบ',
+  pressure: 'Operating pressure (bar) · ความดันใช้งาน',
+  setting: 'Switching pressure (bar) · ความดันที่ทำให้สลับ',
   delay: 'Delay (s) · เวลาหน่วง',
   sensor: 'Tripped by cylinder · กระบอกสูบที่กดลูกกลิ้ง',
   sensorAt: 'At · ตำแหน่งที่กด',
+  initial: 'Initial position · ตำแหน่งเริ่มต้น',
+  startPos: 'Piston start position (mm) · ตำแหน่งลูกสูบเริ่มต้น',
+  plugs: 'Unconnected ports · ปลายพอร์ตที่ไม่ได้ต่อท่อ',
   opening: 'Opening (%) · ความเปิดรูหรี่',
 };
 let propsKey = '';
@@ -231,10 +240,28 @@ function properties() {
   const t = TYPES[c.type],
     roller = MECHANICAL.includes(c.leftAct) || MECHANICAL.includes(c.rightAct),
     rows = Object.entries(FIELDS[c.type])
-      .filter(([name, f]) => f.kind !== 'fixed' && (roller || !name.startsWith('sensor')))
+      .filter(
+        ([name, f]) => f.kind !== 'fixed' && !f.hidden && (roller || !name.startsWith('sensor')),
+      )
       .map(([name, f]) => {
-        const lab = esc(FIELD_LABELS[name] || name),
+        const lab = esc(
+            name === 'startPos' && c.type === 'semiRotary'
+              ? 'Start angle (°) · มุมเริ่มต้น'
+              : FIELD_LABELS[name] || name,
+          ),
           dis = locked ? 'disabled' : '';
+        if (f.kind === 'plugs') {
+          // One row per working port: open to atmosphere or plugged (only when no tube is on it).
+          const ports = TYPES[c.type].ports.map((q, i) => [q, i]).filter(([q]) => q[2] !== 'pilot');
+          return `<div class="prop"><span>${lab}</span><div class="plug-grid">${ports
+            .map(([q, i]) => {
+              const tubed = doc.wires.some(
+                (w) => key(...w.a) === key(c.id, i) || key(...w.b) === key(c.id, i),
+              );
+              return `<label><b>${esc(q[2])}</b><select data-plug="${i}" ${dis || (tubed ? 'disabled' : '')}><option value="">${tubed ? 'Tube connected · ต่อท่อแล้ว' : 'Open · เปิดสู่บรรยากาศ'}</option><option value="plug" ${c.plugs?.[i] === 'plug' && !tubed ? 'selected' : ''}>Plug · อุดปิด</option></select></label>`;
+            })
+            .join('')}</div></div>`;
+        }
         if (f.kind === 'enum')
           return `<label class="prop"><span>${lab}</span><select data-field="${name}" ${dis}>${f.values.map((v) => `<option value="${v}" ${c[name] === v ? 'selected' : ''}>${esc(f.labels?.[v] || v)}</option>`).join('')}</select></label>`;
         if (f.kind === 'bool')
@@ -247,14 +274,23 @@ function properties() {
     `<h3>Properties · ${esc(tag(c))}</h3><p class="pneu-sub"><b>${esc(t.name)}</b><br>${esc(t.hint)}</p>${rows.join('')}`;
 }
 $('properties').addEventListener('change', (e) => {
-  const el = e.target.closest('[data-field]'),
+  const plug = e.target.closest('[data-plug]');
+  const el = plug || e.target.closest('[data-field]'),
     c = doc.components.find((c) => c.id === selection);
   if (!el || !c || !editable()) return;
-  const f = FIELDS[c.type][el.dataset.field],
-    value =
-      f.kind === 'bool' ? el.checked : f.kind === 'number' ? Number(el.value) : el.value.trim();
-  const next = { ...c, [el.dataset.field]: value },
-    problems = valveProblems(next);
+  let next;
+  if (plug) {
+    const plugs = { ...c.plugs };
+    if (plug.value === 'plug') plugs[plug.dataset.plug] = 'plug';
+    else delete plugs[plug.dataset.plug];
+    next = { ...c, plugs };
+  } else {
+    const f = FIELDS[c.type][el.dataset.field],
+      value =
+        f.kind === 'bool' ? el.checked : f.kind === 'number' ? Number(el.value) : el.value.trim();
+    next = { ...c, [el.dataset.field]: value };
+  }
+  const problems = valveProblems(next);
   if (problems.length) {
     status(problems.join(' · '), true);
     propsKey = '';
@@ -336,7 +372,18 @@ function drawing(exporting = false) {
       selected = `<circle cx="${p.x}" cy="${p.y}" r="11" fill="none" stroke="#0a9a81" stroke-width="3"/>`;
     }
   }
-  return defs + wires + parts + marks + selected;
+  // Pressure display (FluidSIM "show pressures"): the bar value next to every working port.
+  let pressures = '';
+  if (showPressure && (running || sim.time) && !exporting)
+    for (const c of doc.components)
+      TYPES[c.type].ports.forEach((q, i) => {
+        if (c.type === 'junction' || !portEnabled(c, i)) return;
+        const p = sim.pressure?.[key(c.id, i)];
+        if (p === undefined) return;
+        const pt = portPoint(c, i);
+        pressures += `<text x="${pt.x + 6}" y="${pt.y - 5}" font-family="Tahoma,sans-serif" font-size="10" fill="${p > 0 ? '#0b6f8c' : '#7c97a1'}" pointer-events="none">${p.toFixed(1)}</text>`;
+      });
+  return defs + wires + parts + marks + pressures + selected;
 }
 const READING_NAME = {
   single: 'Single-acting',
@@ -344,8 +391,23 @@ const READING_NAME = {
   semiRotary: 'Semi-rotary',
   airMotor: 'Air motor',
   timeDelay: 'Time delay valve',
+  gauge: 'Pressure gauge',
+  pressureSeq: 'Pressure sequence valve',
 };
+const bar = (p) => (p ?? 0).toFixed(1) + ' bar';
 function reading(c) {
+  if (c.type === 'gauge') {
+    const p = sim.pressure?.[key(c.id, 0)] ?? 0;
+    return `<strong>${bar(p)}</strong> <small>Pressure · ความดัน</small><progress max="10" value="${Math.min(p, 10)}"></progress>`;
+  }
+  if (c.type === 'pressureSeq') {
+    const k = key(
+        c.id,
+        TYPES.pressureSeq.ports.findIndex((q) => q[2] === 'pilot' && q[3] === 'L'),
+      ),
+      p = sim.pressure?.[k] ?? 0;
+    return `<strong>${bar(p)} / ${bar(c.setting)}</strong> <small>Pilot · ความดันไพลอท / ค่าที่ตั้ง</small><progress max="${c.setting}" value="${Math.min(p, c.setting)}"></progress>`;
+  }
   if (c.type === 'timeDelay') {
     const t = Math.min(sim.timer?.[c.id] || 0, c.delay);
     return `<strong>${t.toFixed(1)} / ${c.delay.toFixed(1)} s</strong> <small>Delay · เวลาหน่วง</small><progress max="${c.delay}" value="${t}"></progress>`;
@@ -357,7 +419,18 @@ function reading(c) {
   const p = sim.position[c.id] || 0,
     value = c.type === 'semiRotary' ? Math.round(p * 180) + '°' : Math.round(p * 100) + '%',
     what = c.type === 'semiRotary' ? 'Angle · มุมหมุน' : 'Extended · ระยะยืด';
-  return `<strong>${value}</strong> <small>${what}</small><progress max="1" value="${p}"></progress>`;
+  let extra = '';
+  if (c.type !== 'semiRotary') {
+    const v = sim.velocity?.[c.id] || 0,
+      f = sim.force?.[c.id],
+      stall = sim.load?.[c.id] === 'stall';
+    extra =
+      `<br><small>v = ${Math.abs(v).toFixed(2)} m/s${v ? (v > 0 ? ' (ยืด)' : ' (หด)') : ''}` +
+      (f ? ` · F = ${Math.round(f)} N` : '') +
+      ` · ${Math.round(p * (c.stroke || 100))} mm</small>` +
+      (stall ? '<br><small class="warn">Stalled · แรงไม่พอ: ภาระมากกว่าแรงจากความดัน</small>' : '');
+  }
+  return `<strong>${value}</strong> <small>${what}</small><progress max="1" value="${p}"></progress>${extra}`;
 }
 // Displacement–time diagram (FluidSIM "state diagram"): one row per cylinder / semi-rotary,
 // 0 = retracted (start) and 1 = extended (end), recorded while the simulation runs.
@@ -424,7 +497,17 @@ function render() {
   $('timeLabel').textContent = `Time ${sim.time.toFixed(1)} s`;
   $('readings').innerHTML =
     (doc.components
-      .filter((c) => ['single', 'double', 'semiRotary', 'airMotor', 'timeDelay'].includes(c.type))
+      .filter((c) =>
+        [
+          'single',
+          'double',
+          'semiRotary',
+          'airMotor',
+          'timeDelay',
+          'gauge',
+          'pressureSeq',
+        ].includes(c.type),
+      )
       .map(
         (c) =>
           `<div class="reading"><b>${esc(tag(c))} · ${READING_NAME[c.type]}</b>${reading(c)}<span>${TYPES[
@@ -571,6 +654,11 @@ function connect(p) {
   }
   snapshot();
   doc.wires.push({ id: uid('w'), a: pending, b: p });
+  // A tube on a plugged port replaces the plug.
+  for (const [id, n] of [pending, p]) {
+    const part = doc.components.find((c) => c.id === id);
+    if (part?.plugs?.[n]) delete part.plugs[n];
+  }
   pending = null;
   changed();
   status('ต่อท่อแล้ว · แตะพอร์ตเพื่อเริ่มท่อถัดไป');
@@ -853,6 +941,12 @@ $('examplesBtn').onclick = () => $('examplesDialog').showModal();
 document
   .querySelectorAll('dialog [data-close]')
   .forEach((b) => (b.onclick = () => b.closest('dialog').close()));
+$('pressureBtn').onclick = () => {
+  showPressure = !showPressure;
+  $('pressureBtn').classList.toggle('active', showPressure);
+  $('pressureBtn').setAttribute('aria-pressed', showPressure);
+  render();
+};
 $('gridBtn').onclick = () => {
   grid = !grid;
   $('gridBtn').classList.toggle('active', grid);
