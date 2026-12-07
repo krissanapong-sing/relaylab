@@ -39,3 +39,18 @@ A single cylinder extends with supply and returns with exhaust. A double cylinde
 - Displacement–time diagram (canvas button), recorded while simulating.
 - Examples with Festo designations: sequence A+ B+ A− B− (single cycle; continuous with a detent start), cascade A+ B+ B− A− (two groups, group valve 0V1).
 - Not modelled yet: pressure sequence valve (needs pressure levels).
+
+## Stage A and B: physical model (December 2026)
+
+- Ports can be plugged; cylinders and semi-rotary drives have a start position (mm / °).
+- Supply and service unit have an operating pressure (bar, default 6).
+- Cylinders have load force (N), max. stroke (mm), piston and ring area (cm²), as in FluidSIM-P 3.6.
+  Stroke time is no longer set directly (`travelTime` stays readable in old files but is hidden).
+- Speed is calibrated against FluidSIM-P 3.6 (State Diagram, 1 ms): with no load a default
+  cylinder (100 mm, 3.14 / 2.72 cm²) extends in 98 ms and retracts in 81 ms at any pressure.
+  v = 320 cm³/s ÷ driven area × min(1, 1.37·(1−r)^0.8), r = load ÷ (10·p·A); stall when r ≥ 1.
+  Checked points: 50 N at 3 bar → 0.763 m/s, 75 N at 3 bar → 0.379 m/s, 50 N at 6 bar → no effect.
+- Every port has a pressure in bar. Gauges show it; the `bar` button shows it beside every port.
+  A moving cylinder's driving line sits at the pressure the load needs; it rises to supply at the end.
+- New Pressure Sequence Valve: a 3/2 valve that switches when its pilot pressure reaches the setting.
+- Not yet calibrated: throttle opening → speed (still linear); FluidSIM meter-out to be measured.

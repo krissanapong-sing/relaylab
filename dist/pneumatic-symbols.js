@@ -5,7 +5,7 @@ import {
   portEnabled,
   portLabel,
   restPosition,
-} from './pneumatic-model.js?v=09ff9153';
+} from './pneumatic-model.js?v=3cfc99e1';
 export const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -139,6 +139,18 @@ export function symbol(c, state = {}, mini = false) {
     }
   }
   if (isValve(c)) s = valve(c, state, mini);
+  if (c.type === 'pressureSeq')
+    // FluidSIM pressure sequence valve: on the pilot line an adjustable pressure valve (square,
+    // offset arrow, adjustable spring, dashed control line from its inlet) opens at the set
+    // pressure and switches the 3/2 valve. One housing (dashed) round both.
+    s =
+      '<rect x="-160" y="-40" width="292" height="76" fill="none" stroke-dasharray="5 4"/>' +
+      s +
+      '<rect x="-148" y="-13" width="26" height="26" fill="#fff"/>' +
+      arrow(-143, 6, -127, 6) +
+      '<path d="M-135 -13V-16l-5 -2 10 -3 -10 -3 10 -3 -5 -2V-31" fill="none"/>' +
+      arrow(-143, -16, -127, -30) +
+      '<path d="M-153 0V22H-135V13" fill="none" stroke-dasharray="3 2"/>';
   if (c.type === 'timeDelay')
     // FluidSIM time delay valve: pilot air fills a small reservoir through a throttle; a check
     // valve in parallel empties it at once when the signal goes (immediate reset). The housing
@@ -164,8 +176,12 @@ export function symbol(c, state = {}, mini = false) {
       '<circle cx="13" cy="0" r="9" fill="#fff"/>' +
       line(13, 0, 18, -6);
   if (c.type === 'gauge') {
-    const on = state.ports?.[c.id + ':0'] === 'supply' || state.ports?.[c.id + ':0'] === 'leak';
+    const p = state.pressure?.[c.id + ':0'],
+      on = p !== undefined ? p > 0 : state.ports?.[c.id + ':0'] === 'supply';
     s =
+      (p !== undefined
+        ? `<text x="22" y="5" font-family="Tahoma,sans-serif" font-size="12" fill="#0b6f8c" stroke="none">${p.toFixed(1)} bar</text>`
+        : '') +
       line(0, 35, 0, 16) +
       `<circle cx="0" cy="0" r="16" fill="${on ? '#d7f3fd' : '#fff'}"/>` +
       // needle: down-left at no pressure, up-right with pressure

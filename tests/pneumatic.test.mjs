@@ -162,15 +162,22 @@ test('non-default settings survive export → import and autosave → reopen', (
     assert.deepEqual(validateDoc(JSON.parse(JSON.stringify(back))), back);
   }
 });
-test('travel time setting controls stroke time', () => {
+test('stroke times match FluidSIM-P 3.6 defaults (100 mm, 3.14 / 2.72 cm², 6 bar)', () => {
+  // Measured in FluidSIM: extend 98 ms, retract 81 ms; the model is calibrated on 320 cm³/s.
   const d = validateDoc(v1File());
-  d.components.find((c) => c.id === 'c3').travelTime = 4;
-  const s = initialState(d);
-  s.active.c2 = true;
-  advance(d, s, 2);
-  assert.ok(s.position.c3 > 0.45 && s.position.c3 < 0.55);
-  advance(d, s, 2.1);
-  assert.equal(s.position.c3, 1);
+  const time = (extend) => {
+    const s = initialState(d);
+    if (!extend) s.position.c3 = 1;
+    else s.active.c2 = true;
+    let t = 0;
+    while ((extend ? s.position.c3 < 1 : s.position.c3 > 0) && t < 2) {
+      step(d, s, 0.001);
+      t += 0.001;
+    }
+    return t;
+  };
+  assert.ok(Math.abs(time(true) - 0.098) < 0.004, 'extend ' + time(true));
+  assert.ok(Math.abs(time(false) - 0.081) < 0.01, 'retract ' + time(false));
 });
 test('invalid actuator, out-of-range setting or bad label is refused', () => {
   const cases = [
@@ -228,10 +235,22 @@ test('failed backup reports false so autosave must not overwrite the original', 
   assert.equal(backupUnreadable(st, 'relaylab-pneumatic-v1'), false);
   assert.equal(st.m.get('relaylab-pneumatic-v1'), original);
 });
-test('default travel time matches the first release rate exactly', () => {
-  const a = validateDoc(v1File()),
-    s = initialState(a);
-  s.active.c2 = true;
-  step(a, s, 0.1);
-  assert.ok(Math.abs(s.position.c3 - 0.1 * 0.45) < 1e-12);
+test('load slows a cylinder as in FluidSIM and stalls it when the force is too high', () => {
+  const speed = (force, pressure) => {
+    const raw = v1File();
+    raw.components.find((c) => c.id === 'c1').pressure = pressure;
+    raw.components.find((c) => c.id === 'c3').force = force;
+    const d = validateDoc(raw),
+      s = initialState(d);
+    s.active.c2 = true;
+    step(d, s, 0.001);
+    return s.velocity.c3;
+  };
+  // FluidSIM: 0 N at 3 or 6 bar → 1.02 m/s; 50 N at 6 bar → 1.03; 50 N at 3 bar → 0.763; 75 N → 0.379.
+  assert.ok(Math.abs(speed(0, 6) - 1.02) < 0.02);
+  assert.ok(Math.abs(speed(0, 3) - 1.02) < 0.02);
+  assert.ok(Math.abs(speed(50, 6) - 1.02) < 0.03);
+  assert.ok(Math.abs(speed(50, 3) - 0.763) < 0.05, String(speed(50, 3)));
+  assert.ok(Math.abs(speed(75, 3) - 0.379) < 0.05, String(speed(75, 3)));
+  assert.equal(speed(120, 3), 0, 'stalls: 3 bar × 3.14 cm² = 94 N');
 });
