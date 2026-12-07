@@ -21,8 +21,8 @@ import {
   LIBRARY,
   MECHANICAL,
   tagOf,
-} from './pneumatic-model.js?v=9d6ef95e';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=0d33ac57';
+} from './pneumatic-model.js?v=3cfc99e1';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=afadcf15';
 const $ = (id) => document.getElementById(id),
   svg = $('canvas'),
   STORE = 'relaylab-pneumatic-v1',
@@ -381,7 +381,7 @@ function drawing(exporting = false) {
         const p = sim.pressure?.[key(c.id, i)];
         if (p === undefined) return;
         const pt = portPoint(c, i);
-        pressures += `<text x="${pt.x + 6}" y="${pt.y - 5}" font-family="Tahoma,sans-serif" font-size="10" fill="${p > 0 ? '#0b6f8c' : '#7c97a1'}" pointer-events="none">${p.toFixed(1)}</text>`;
+        pressures += `<text x="${pt.x + 6}" y="${pt.y - 5}" font-family="Tahoma,sans-serif" font-size="10" font-weight="bold" fill="${p > 0 ? '#0b6f8c' : '#7c97a1'}" stroke="#fff" stroke-width="3" paint-order="stroke" pointer-events="none">${p.toFixed(1)}</text>`;
       });
   return defs + wires + parts + marks + pressures + selected;
 }
@@ -426,9 +426,10 @@ function reading(c) {
       stall = sim.load?.[c.id] === 'stall';
     extra =
       `<br><small>v = ${Math.abs(v).toFixed(2)} m/s${v ? (v > 0 ? ' (ยืด)' : ' (หด)') : ''}` +
-      (f ? ` · F = ${Math.round(f)} N` : '') +
+      (f ? ` · F = ${Math.abs(Math.round(f))} N ${f > 0 ? '(ดัน)' : '(ดึง)'}` : '') +
       ` · ${Math.round(p * (c.stroke || 100))} mm</small>` +
-      (stall ? '<br><small class="warn">Stalled · แรงไม่พอ: ภาระมากกว่าแรงจากความดัน</small>' : '');
+      (stall ? '<br><small class="warn">Stalled · แรงไม่พอ: ภาระมากกว่าแรงจากความดัน</small>' : '') +
+      '<br>';
   }
   return `<strong>${value}</strong> <small>${what}</small><progress max="1" value="${p}"></progress>${extra}`;
 }
