@@ -5,7 +5,7 @@ import {
   portEnabled,
   portLabel,
   restPosition,
-} from './pneumatic-model.js?v=0876a5ba';
+} from './pneumatic-model.js?v=519d1d5c';
 export const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -30,26 +30,31 @@ function checkSymbol(x1, x2, y, reversed = false) {
   );
 }
 // ISO 1219-1 style actuators at a valve edge (stem pointing outward).
+// Every operator sits on a small actuator field "[" at the valve end (FluidSIM / ISO 1219-1);
+// the operator symbol is drawn outside it.
 function actuatorSymbol(act, x, y, d) {
-  const stem = (len) => line(x, y, x + d * len, y);
+  if (act === 'none') return '';
+  const f = x + d * 7,
+    field = `<path d="M${x} ${y - 7}H${f}V${y + 7}H${x}"/>`,
+    stem = (len) => line(f, y, f + d * len, y);
+  if (act === 'pilot') return field; // the pilot line from port 12/14 ends on the field
   if (act === 'pushbutton')
     return (
-      stem(9) +
-      line(x + d * 9, y - 7, x + d * 9, y + 7) +
-      `<path d="M${x + d * 9} ${y - 7}A7 7 0 0 ${d > 0 ? 1 : 0} ${x + d * 9} ${y + 7}"/>`
+      field +
+      stem(7) +
+      `<path d="M${f + d * 7} ${y - 6}A6 6 0 0 ${d > 0 ? 1 : 0} ${f + d * 7} ${y + 6}Z"/>`
     );
-  if (act === 'lever' || act === 'detent')
-    return (
-      stem(8) +
-      line(x + d * 8, y - 7, x + d * 8, y + 7) +
-      line(x + d * 8, y, x + d * 20, y - 12) +
-      `<circle cx="${x + d * 21}" cy="${y - 13}" r="2"/>` +
-      (act === 'detent'
-        ? `<path d="M${x + d * 1} ${y - 10}l${d * 2} 4 ${d * 2} -4 ${d * 2} 4"/>` +
-          line(x + d * 1, y - 10, x + d * 1, y - 3)
-        : '')
-    );
-  return '';
+  // Lever (and lever with detent): stem with a handle ending in a knob.
+  return (
+    field +
+    stem(6) +
+    line(f + d * 6, y, f + d * 6, y - 11) +
+    `<circle cx="${f + d * 6}" cy="${y - 13.5}" r="2.5"/>` +
+    (act === 'detent'
+      ? // detent: notches on the stem hold the lever in position
+        `<path d="M${f + d * 1} ${y + 1}l${d * 1.5} 4 ${d * 1.5} -4 ${d * 1.5} 4 ${d * 1.5} -4"/>`
+      : '')
+  );
 }
 // Way valve: position boxes shift so the box in use lines up with the ports (as in FluidSIM).
 function valve(c, state, mini) {
@@ -94,8 +99,8 @@ function valve(c, state, mini) {
   for (const [x, y] of ports) out += line(x, y < 0 ? -30 : 30, x, y);
   TYPES[c.type].ports.forEach(([x, , kind, side], p) => {
     if (kind !== 'pilot' || !portEnabled(c, p)) return;
-    const edge = side === 'L' ? left : right;
-    out += line(x, 0, edge, 0, 'stroke-dasharray="5 4"');
+    const edge = side === 'L' ? left - 7 : right + 7;
+    out += line(x, 0, edge, 0);
   });
   return out;
 }

@@ -340,7 +340,8 @@
         </li>
         <li>
           แตะอุปกรณ์เพื่อเลือก แล้วตั้งค่าในแผงด้านขวา เช่น วาล์วปกติปิด/ปกติเปิด ตัวขับแต่ละข้าง (ปุ่มกด คันโยก
-          คันโยกค้างตำแหน่ง ไพลอท) และสปริง ด้านที่เลือกไพลอทจะมีพอร์ตสัญญาณลม 12/14 ให้ต่อท่อ
+          คันโยกค้างตำแหน่ง ไพลอท) และสปริง ด้านที่เลือกไพลอทจะมีพอร์ตสัญญาณลม (12, 14 หรือ 10 ตามตำแหน่งที่สั่ง)
+          ให้ต่อท่อ
         </li>
         <li>พอร์ต P คือทางลมเข้าจากแหล่งจ่าย พอร์ต A และ B ไปกระบอกสูบ พอร์ต R และ S ระบายลม</li>
         <li>กดเริ่มจำลอง แล้วกดปุ่มวาล์วค้างในแผงจำลอง ปล่อยเพื่อคืนสปริง (คีย์บอร์ดใช้ Space บนปุ่มวาล์ว)</li>
@@ -362,7 +363,7 @@
       </p>
     </dialog>
     <input id="file" type="file" accept=".pneumatic.json,.json" hidden />
-    <script type="module" src="pneumatic-app.js?v=27721ee2"></script>
+    <script type="module" src="pneumatic-app.js?v=364fb45b"></script>
     <script>
       (()=>{const b=document.getElementById('themeBtn');if(!b)return;const sync=()=>{const d=document.documentElement.dataset.theme==='dark';b.setAttribute('aria-pressed',String(d));b.title=b.ariaLabel=d?'Day mode':'Night mode';};sync();b.onclick=()=>{const d=document.documentElement.dataset.theme!=='dark';if(d)document.documentElement.dataset.theme='dark';else delete document.documentElement.dataset.theme;try{localStorage.setItem('relaylab.theme',d?'dark':'light')}catch{}sync();};})();
     </script>

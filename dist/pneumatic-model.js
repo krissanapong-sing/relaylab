@@ -451,6 +451,11 @@ export function valveProblems(c) {
   const n = boxes(c).length,
     out = [];
   if (n === 2 && c.leftSpring && c.rightSpring) out.push('วาล์ว 2 ตำแหน่งมีสปริงได้ข้างเดียว');
+  // For 2/2 and 3/2 the NC/NO setting describes the right (spring / rest) box.
+  if (['22', '32'].includes(TYPES[c.type].body) && c.leftSpring)
+    out.push('วาล์ว 2/2 และ 3/2 ใช้สปริงด้านขวา (ตำแหน่งปกติตามที่ตั้ง NC/NO)');
+  if (n === 3 && c.leftSpring !== c.rightSpring)
+    out.push('วาล์ว 5/3 ต้องมีสปริงทั้งสองข้าง (สปริงจัดกลาง) หรือไม่มีเลย');
   for (const [side, th] of [
     ['left', 'ซ้าย'],
     ['right', 'ขวา'],
@@ -617,10 +622,17 @@ function logicState(doc, state, c) {
 function signal(c, side, state, ports) {
   const act = c[side + 'Act'];
   if (act === 'pilot') {
+    // A pilot chamber keeps its air while its line is closed off (trapped); it only loses the
+    // signal when the line exhausts. (A 2/2 valve cannot exhaust a pilot line: a classic lesson.)
     const p = TYPES[c.type].ports.findIndex(
-      (q) => q[2] === 'pilot' && q[3] === side[0].toUpperCase(),
-    );
-    return ports[key(c.id, p)] === 'supply';
+        (q) => q[2] === 'pilot' && q[3] === side[0].toUpperCase(),
+      ),
+      k = key(c.id, p),
+      st = ports[k];
+    state.pilot ??= {};
+    if (st === 'supply') state.pilot[k] = true;
+    else if (st !== 'trapped') state.pilot[k] = false;
+    return !!state.pilot[k];
   }
   if (act === 'none') return false;
   return !!(side === 'left' ? state.active[c.id] : state.activeRight?.[c.id]);
@@ -631,7 +643,11 @@ function nextPosition(c, cur, left, right) {
   if (left && !right) return 0;
   if (right && !left) return n - 1;
   if (left && right) return cur; // opposing signals: the valve stays where it is
-  if (n === 3) return c.leftSpring && c.rightSpring ? 1 : cur;
+  if (n === 3)
+    // Spring centred, or detent levers on both sides released: back to the centre box.
+    return (c.leftSpring && c.rightSpring) || (c.leftAct === 'detent' && c.rightAct === 'detent')
+      ? 1
+      : cur;
   if (c.rightSpring && !c.leftSpring) return n - 1;
   if (c.leftSpring && !c.rightSpring) return 0;
   return cur; // no spring: memory (bistable) valve

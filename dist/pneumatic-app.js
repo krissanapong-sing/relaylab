@@ -8,6 +8,7 @@ import {
   validateDoc,
   defaultsFor,
   isValve,
+  boxes,
   portEnabled,
   valveProblems,
   FIELDS,
@@ -15,8 +16,8 @@ import {
   emptyDoc,
   example,
   EXAMPLES,
-} from './pneumatic-model.js?v=0876a5ba';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=90563d44';
+} from './pneumatic-model.js?v=519d1d5c';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=26a8ec07';
 const $ = (id) => document.getElementById(id),
   svg = $('canvas'),
   STORE = 'relaylab-pneumatic-v1',
@@ -138,6 +139,13 @@ function manualLabel(c, side) {
   if (act === 'detent')
     return arrow + (sideSignals(side)[c.id] ? 'Release · ปลดค้าง' : 'Switch · โยกค้าง');
   return arrow + 'Hold · กดค้าง';
+}
+// Middle of a valve body at its current position (the boxes shift with the position).
+function valveMid(c) {
+  if (!isValve(c)) return 0;
+  const n = boxes(c).length,
+    a = sim.valve?.[c.id] ?? 0;
+  return (n - 1 - 2 * a) * 30;
 }
 const sourceLabel = (id) => (sim.off[id] ? 'Turn air on · เปิดลม' : 'Turn air off · ปิดลม');
 function runLabel() {
@@ -291,7 +299,7 @@ function drawing(exporting = false) {
   const parts = doc.components
     .map(
       (c) =>
-        `<g data-part="${c.id}" class="part" transform="translate(${c.x} ${c.y})">${selection === c.id && !exporting ? '<rect x="-130" y="-72" width="310" height="142" rx="7" fill="none" stroke="#10a488" stroke-dasharray="5 4" pointer-events="none"/>' : ''}<text x="0" y="-64" text-anchor="middle" font-family="Tahoma,sans-serif" font-size="12" fill="#4a6b76">${esc(tag(c))}</text>${symbol(c, view2)}</g>`,
+        `<g data-part="${c.id}" class="part" transform="translate(${c.x} ${c.y})">${selection === c.id && !exporting ? '<rect x="-130" y="-72" width="310" height="142" rx="7" fill="none" stroke="#10a488" stroke-dasharray="5 4" pointer-events="none"/>' : ''}<text x="0" y="-70" text-anchor="middle" font-family="Tahoma,sans-serif" font-size="12" fill="#4a6b76">${esc(tag(c))}</text>${symbol(c, view2)}</g>`,
     )
     .join('');
   let selected = '';
@@ -482,7 +490,7 @@ svg.addEventListener('pointerdown', (e) => {
   if (running) {
     if (part) {
       const c = doc.components.find((c) => c.id === part.dataset.part);
-      actuate(part.dataset.part, c && p.x < c.x ? 'L' : 'R');
+      actuate(part.dataset.part, c && p.x < c.x + valveMid(c) ? 'L' : 'R');
       svg.setPointerCapture(e.pointerId);
       gesture = { type: 'hold', id: e.pointerId };
     }
@@ -550,6 +558,17 @@ svg.addEventListener('pointermove', (e) => {
 });
 function endGesture() {
   if (gesture?.type === 'part' && gesture.moved) changed();
+  // iPad portrait: a tap (no drag) on a part with settings opens the panel to show them.
+  if (
+    gesture?.type === 'part' &&
+    !gesture.moved &&
+    narrow() &&
+    Object.keys(FIELDS[gesture.c.type]).length > 1 &&
+    ws.classList.contains('inspector-hidden')
+  ) {
+    panel('inspector', true);
+    status('ตั้งค่าอุปกรณ์ในแผงด้านขวา · กด × เพื่อปิดแผง');
+  }
   if (gesture?.type === 'hold') {
     release();
     render();

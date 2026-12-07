@@ -428,3 +428,54 @@ test('service unit passes air, gauge never leaks, air motor and semi-rotary foll
   run(doc2, s2, 1.2);
   assert.equal(s2.position.c6, 1);
 });
+
+test('a 2/2 valve cannot exhaust a pilot line: the main valve stays switched', () => {
+  const d = emptyDoc();
+  const part = (id, t, f = {}) => ({ id, type: t, x: 0, y: 0, ...defaultsFor(t), ...f });
+  d.components = [
+    part('c1', 'source'),
+    part('c2', 'junction'),
+    part('c3', 'valve22'),
+    part('c4', 'valve52', { leftAct: 'pilot' }),
+    part('c5', 'double'),
+  ];
+  d.wires = [
+    { id: 'w1', a: ['c1', 0], b: ['c2', 2] },
+    { id: 'w2', a: ['c2', 0], b: ['c3', T('valve22', 'P')] },
+    { id: 'w3', a: ['c3', T('valve22', 'A')], b: ['c4', pilot('valve52', 'L')] },
+    { id: 'w4', a: ['c2', 1], b: ['c4', T('valve52', 'P')] },
+    { id: 'w5', a: ['c4', T('valve52', 'A')], b: ['c5', 0] },
+    { id: 'w6', a: ['c4', T('valve52', 'B')], b: ['c5', 1] },
+  ];
+  const doc = validateDoc(d),
+    s = initialState(doc);
+  s.active.c3 = true;
+  run(doc, s, 3);
+  assert.equal(s.position.c5, 1);
+  s.active.c3 = false;
+  run(doc, s, 3);
+  assert.equal(solve(doc, s).ports[key('c4', pilot('valve52', 'L'))], 'trapped');
+  assert.equal(s.valve.c4, 0, 'pilot air is still in the line');
+  assert.equal(s.position.c5, 1);
+});
+
+test('5/3 rules: springs on both sides or none; double detent returns to centre', () => {
+  assert.throws(() => rig('valve53', { leftSpring: false }), /5\/3/);
+  assert.throws(
+    () => rig('valve32', { leftSpring: true, rightSpring: false, rightAct: 'pushbutton' }),
+    /3\/2/,
+  );
+  const d = rig('valve53', {
+      leftAct: 'detent',
+      rightAct: 'detent',
+      leftSpring: false,
+      rightSpring: false,
+    }),
+    s = initialState(d);
+  s.active.c2 = true;
+  solve(d, s);
+  assert.equal(s.valve.c2, 0);
+  delete s.active.c2;
+  solve(d, s);
+  assert.equal(s.valve.c2, 1);
+});
