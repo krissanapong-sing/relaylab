@@ -16,8 +16,9 @@ import {
   emptyDoc,
   example,
   EXAMPLES,
-} from './pneumatic-model.js?v=56b0b077';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=49e00687';
+  GROUPS,
+} from './pneumatic-model.js?v=252f0fea';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=6817a34f';
 const $ = (id) => document.getElementById(id),
   svg = $('canvas'),
   STORE = 'relaylab-pneumatic-v1',
@@ -624,6 +625,7 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 $('catalog').innerHTML = Object.entries(TYPES)
+  .sort(([, a], [, b]) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group))
   .map(([type, t]) =>
     // Library previews get their own arrow marker id: the library can be hidden, and a marker
     // inside a hidden panel would make the canvas arrows disappear.
@@ -824,17 +826,27 @@ $('moreMenu').addEventListener('click', (e) => {
   $('moreMenu').open = false;
   $(b.dataset.action).click();
 });
+// Category + search filter, like the electrical library.
+$('categorySelect').innerHTML = ['All', ...GROUPS]
+  .map((g) => `<option value="${esc(g)}">${g === 'All' ? 'All categories' : esc(g)}</option>`)
+  .join('');
 $('search').oninput = () => {
-  const q = $('search').value.trim().toLowerCase();
+  const q = $('search').value.trim().toLowerCase(),
+    cat = $('categorySelect').value;
   let n = 0;
   document.querySelectorAll('#catalog [data-add]').forEach((b) => {
     const t = TYPES[b.dataset.add],
-      hit = !q || (t.name + ' ' + t.th + ' ' + t.hint).toLowerCase().includes(q);
+      hit =
+        (cat === 'All' || t.group === cat) &&
+        (!q || (t.name + ' ' + t.th + ' ' + t.hint).toLowerCase().includes(q));
     b.hidden = !hit;
     n += hit;
   });
+  $('categoryLabel').textContent = cat === 'All' ? 'All components' : cat;
   $('catalogCount').textContent = `(${n})`;
+  requestAnimationFrame(cropPreviews);
 };
+$('categorySelect').onchange = $('search').oninput;
 $('search').oninput();
 function download(blob, name) {
   const u = URL.createObjectURL(blob),

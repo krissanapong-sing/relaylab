@@ -1,7 +1,16 @@
 // Qualitative teaching model: connectivity, supply/exhaust and trapped chambers.
 // Deliberately not a force, compressible-flow or real-time sizing calculation.
+// Library categories, in the order they are listed (as on the electrical page).
+export const GROUPS = [
+  'Supply & Service',
+  'Directional Valves',
+  'Non-Return & Logic Valves',
+  'Flow Control',
+  'Actuators',
+];
 export const TYPES = {
   source: {
+    group: 'Supply & Service',
     th: 'แหล่งจ่ายลม',
     name: 'Compressed Air Supply',
     short: 'P',
@@ -9,6 +18,7 @@ export const TYPES = {
     hint: 'จ่ายลมเข้าสู่วงจร · เปิด/ปิดได้ขณะจำลอง',
   },
   valve22: {
+    group: 'Directional Valves',
     th: 'วาล์ว 2/2',
     name: '2/2-Way Valve',
     short: 'V',
@@ -23,6 +33,7 @@ export const TYPES = {
     hint: 'วาล์ว 2/2 · เปิด/ปิดทางลม P→A · ตั้งค่าปกติปิด (NC) หรือปกติเปิด (NO) และตัวขับแต่ละข้างได้',
   },
   valve32: {
+    group: 'Directional Valves',
     th: 'วาล์ว 3/2',
     name: '3/2-Way Valve',
     short: 'V',
@@ -39,6 +50,7 @@ export const TYPES = {
     hint: 'วาล์ว 3/2 · ปกติปิด (NC): ปกติ A→R ทำงาน P→A · ปกติเปิด (NO): ปกติ P→A ทำงาน A→R',
   },
   valve42: {
+    group: 'Directional Valves',
     th: 'วาล์ว 4/2',
     name: '4/2-Way Valve',
     short: 'V',
@@ -55,6 +67,7 @@ export const TYPES = {
     hint: 'วาล์ว 4/2 · ตำแหน่งขวา P→B และ A→R · ตำแหน่งซ้าย P→A และ B→R',
   },
   valve52: {
+    group: 'Directional Valves',
     th: 'วาล์ว 5/2',
     name: '5/2-Way Valve',
     short: 'V',
@@ -72,6 +85,7 @@ export const TYPES = {
     hint: 'วาล์ว 5/2 · ตำแหน่งขวา P→B และ A→R · ตำแหน่งซ้าย P→A และ B→S',
   },
   valve53: {
+    group: 'Directional Valves',
     th: 'วาล์ว 5/3',
     name: '5/3-Way Valve',
     short: 'V',
@@ -88,6 +102,7 @@ export const TYPES = {
     hint: 'วาล์ว 5/3 · ซ้าย P→A, B→S · ขวา P→B, A→R · ตำแหน่งกลางเลือกได้: ปิดทุกพอร์ต / ระบาย / จ่ายลม',
   },
   nonReturn: {
+    group: 'Non-Return & Logic Valves',
     th: 'วาล์วกันกลับ เช็ควาล์ว',
     name: 'Non-Return (Check) Valve',
     short: 'V',
@@ -98,6 +113,7 @@ export const TYPES = {
     hint: 'ลมไหลได้ทางเดียว 1→2 · ทาง 2→1 ลูกบอลกดปิดบ่าวาล์ว',
   },
   shuttle: {
+    group: 'Non-Return & Logic Valves',
     th: 'วาล์วเลือกทาง วาล์ว OR',
     name: 'Shuttle Valve (OR)',
     short: 'V',
@@ -109,6 +125,7 @@ export const TYPES = {
     hint: 'ฟังก์ชัน OR · ลมเข้าทาง X หรือ Y ทางใดทางหนึ่ง ก็ออกที่ A · ลูกบอลปิดทางที่ไม่มีลม',
   },
   twoPressure: {
+    group: 'Non-Return & Logic Valves',
     th: 'วาล์วสองแรงดัน วาล์ว AND',
     name: 'Two-Pressure Valve (AND)',
     short: 'V',
@@ -120,6 +137,7 @@ export const TYPES = {
     hint: 'ฟังก์ชัน AND · ต้องมีลมทั้ง X และ Y จึงมีลมออกที่ A',
   },
   quickExhaust: {
+    group: 'Non-Return & Logic Valves',
     th: 'วาล์วระบายเร็ว',
     name: 'Quick Exhaust Valve',
     short: 'V',
@@ -130,6 +148,7 @@ export const TYPES = {
     hint: 'มีลมที่ P: ลมผ่าน P→A · ไม่มีลมที่ P: ลมจาก A ระบายออกที่ตัววาล์วทันที ไม่ต้องย้อนกลับผ่านวาล์วควบคุม',
   },
   throttle: {
+    group: 'Flow Control',
     th: 'วาล์วปรับอัตราการไหล วาล์วหรี่',
     name: 'Throttle Valve',
     short: 'V',
@@ -140,6 +159,7 @@ export const TYPES = {
     hint: 'หรี่ทางลมทั้งสองทิศ · ยิ่งเปิดน้อย กระบอกสูบยิ่งเคลื่อนที่ช้า',
   },
   flowControl: {
+    group: 'Flow Control',
     th: 'วาล์วควบคุมอัตราการไหลทางเดียว',
     name: 'One-Way Flow Control Valve',
     short: 'V',
@@ -150,6 +170,7 @@ export const TYPES = {
     hint: 'ทาง 1→2 ลมไหลผ่านรูหรี่ (ปรับได้) · ทาง 2→1 ไหลผ่านเช็ควาล์วได้เต็มที่ · ใช้ปรับความเร็วแบบ meter-in / meter-out',
   },
   serviceUnit: {
+    group: 'Supply & Service',
     th: 'ชุดปรับปรุงคุณภาพลม',
     name: 'Air Service Unit',
     short: 'Z',
@@ -160,6 +181,7 @@ export const TYPES = {
     hint: 'กรองลม ปรับความดัน และแสดงความดันด้วยเกจ · ต่อหลังแหล่งจ่ายลม ก่อนเข้าวงจร',
   },
   gauge: {
+    group: 'Supply & Service',
     th: 'เกจวัดความดัน มาโนมิเตอร์',
     name: 'Pressure Gauge',
     short: 'G',
@@ -167,6 +189,7 @@ export const TYPES = {
     hint: 'แสดงว่ามีแรงดันลมที่จุดที่ต่ออยู่หรือไม่ · ไม่ทำให้ลมรั่ว',
   },
   airMotor: {
+    group: 'Actuators',
     th: 'มอเตอร์ลม',
     name: 'Air Motor',
     short: 'M',
@@ -177,6 +200,7 @@ export const TYPES = {
     hint: 'หมุนได้สองทิศทาง · ลมเข้า A ออก B หมุนทางหนึ่ง · ลมเข้า B ออก A หมุนกลับ',
   },
   semiRotary: {
+    group: 'Actuators',
     th: 'ตัวขับหมุนครึ่งรอบ',
     name: 'Semi-Rotary Actuator',
     short: 'A',
@@ -187,6 +211,7 @@ export const TYPES = {
     hint: 'หมุนกลับไปมาในมุมจำกัด (0–180°) · ลมเข้า A หมุนไป ลมเข้า B หมุนกลับ',
   },
   single: {
+    group: 'Actuators',
     th: 'กระบอกสูบทางเดียว',
     name: 'Single-Acting Cylinder',
     short: 'A',
@@ -194,6 +219,7 @@ export const TYPES = {
     hint: 'ลมดันให้ยืด · ระบายลมแล้วสปริงดึงกลับ',
   },
   double: {
+    group: 'Actuators',
     th: 'กระบอกสูบสองทาง',
     name: 'Double-Acting Cylinder',
     short: 'A',
@@ -204,6 +230,7 @@ export const TYPES = {
     hint: 'จ่าย A / ระบาย B เพื่อยืด · จ่าย B / ระบาย A เพื่อหด',
   },
   junction: {
+    group: 'Supply & Service',
     th: 'ข้อต่อสามทาง',
     name: 'Tee Junction',
     short: 'T',
@@ -215,6 +242,7 @@ export const TYPES = {
     hint: 'ใช้แยกท่อลม · เส้นที่ตัดกันไม่ถือว่าต่อถึงกัน',
   },
   exhaust: {
+    group: 'Supply & Service',
     th: 'ทางระบายลม',
     name: 'Exhaust Port',
     short: 'R',
