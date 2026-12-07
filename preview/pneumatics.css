@@ -197,3 +197,70 @@ html[data-theme='dark'] .pneu-sub,
 html[data-theme='dark'] .legend {
   color: #a8bcc4;
 }
+.pneu-status {
+  left: 10px;
+  top: 10px;
+  max-width: min(520px, calc(100% - 20px));
+  padding: 8px 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  background: #eef8fbf5;
+  border-color: #9fcfe0;
+  color: #1d4d5e;
+}
+.pneu-status.warn {
+  background: #fdeeeef7;
+  border-color: #e2a0a0;
+  color: #9b2c2c;
+  font-weight: 600;
+}
+.pneu-status[hidden] {
+  display: none;
+}
+#autosave.save-problem {
+  color: #ffd0d0;
+}
+.pneu-speed {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.pneu-speed button {
+  min-height: 40px;
+  border: 1px solid #d9e6e1;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 12px;
+}
+.pneu-speed button.active {
+  background: #e9f5ef;
+  border-color: #51ac8d;
+  color: #187454;
+  font-weight: 650;
+}
+.pneu-menu-link {
+  display: block;
+  padding: 12px;
+  color: #087caa;
+  text-decoration: none;
+}
+html[data-theme='dark'] .pneu-menu-link {
+  color: #7fd0ee;
+}
+html[data-theme='dark'] .pneu-speed button {
+  background: #16232a;
+  color: #dbe8ec;
+  border-color: #2c3d45;
+}
+html[data-theme='dark'] .pneu-speed button.active {
+  background: #173a32;
+  color: #9fe3c4;
+}
+html[data-theme='dark'] .pneu-status {
+  background: #12323df2;
+  border-color: #2b6375;
+  color: #d4eef6;
+}
+.canvas-wrap:has(#exampleBadge:not([hidden])) .pneu-status {
+  top: 48px;
+}

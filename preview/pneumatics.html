@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="bright.css?v=b6abb336" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="dark.css?v=26b0b988" />
-    <link rel="stylesheet" href="pneumatics.css?v=f463069b" />
+    <link rel="stylesheet" href="pneumatics.css?v=901355bf" />
     <script>
       try{if(localStorage.getItem('relaylab.theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}
     </script>
@@ -92,9 +92,9 @@
         ></a
       >
       <div class="project-title">
-        <input id="projectName" aria-label="Circuit name" maxlength="80" /><span id="autosave"
-          >Auto-saved in this browser</span
-        >
+        <input id="projectName" aria-label="Circuit name" maxlength="80" /><span
+          id="autosave"
+        ></span>
       </div>
       <nav class="mode-switch" aria-label="ประเภทวงจร">
         <a href="./">Electrical</a><a href="pneumatics.html" aria-current="page">Pneumatics</a>
@@ -122,8 +122,7 @@
       <details class="more-menu" id="moreMenu">
         <summary aria-label="Menu">☰ <span>Menu</span></summary>
         <div class="more-menu-items">
-          <a href="./" style="display:block;padding:12px;color:#087caa;text-decoration:none"
-            >Electrical ↗</a
+          <a href="./" class="pneu-menu-link">Electrical ↗</a
           ><button data-action="libraryToggle">▦ Component Library</button
           ><button data-action="inspectorToggle">☰ Simulation panel</button
           ><button data-action="draftBtn">↺ My circuit</button
@@ -258,6 +257,13 @@
             </defs>
             <g id="scene"></g>
           </svg>
+          <div
+            id="status"
+            class="placing-bar pneu-status"
+            role="status"
+            aria-live="polite"
+            hidden
+          ></div>
           <div id="exampleBadge" class="example-badge" hidden>
             วงจรตัวอย่าง อ่านอย่างเดียว · ทดลองจำลองได้ · เลือก “My circuit” เพื่อกลับไปงานของฉัน
           </div>
@@ -275,10 +281,7 @@
               ><i class="status-dot" id="statusDot"></i><b id="modeLabel">Design mode</b>
               <span id="docLabel">My circuit</span></span
             ></span
-          ><span id="counts"></span
-          ><span class="canvas-hint" id="status" role="status" aria-live="polite"
-            >เลือกอุปกรณ์จากคลังเพื่อเริ่มต้น</span
-          ><span id="timeLabel">Time 0.0 s</span>
+          ><span id="counts"></span><span id="timeLabel">Time 0.0 s</span>
         </div>
       </section>
       <aside class="inspector" id="inspectorPanel" aria-label="แผงจำลอง">
@@ -290,6 +293,11 @@
         </div>
         <div class="pneu-panel">
           <p class="pneu-sub">เริ่มจำลอง แล้วกดปุ่มวาล์วค้างไว้เพื่อจ่ายลม ปล่อยเพื่อคืนสปริง</p>
+          <h3>Speed · ความเร็วสาธิต</h3>
+          <div class="pneu-speed" id="speedButtons" role="group" aria-label="ความเร็วสาธิต">
+            <button data-speed="0.5">0.5×</button><button data-speed="1" class="active">1×</button
+            ><button data-speed="2">2×</button>
+          </div>
           <h3>Controls</h3>
           <div id="controls" class="pneu-controls"></div>
           <h3>Cylinders</h3>
@@ -332,7 +340,7 @@
           แตะวงกลมพอร์ตต้นทางและปลายทางเพื่อต่อท่อ ใช้ข้อต่อสามทาง (Tee Junction) เมื่อต้องการแยกลม
           เส้นที่ตัดกันไม่เชื่อมถึงกัน
         </li>
-        <li>พอร์ต 1 คือแหล่งจ่าย พอร์ต 2 และ 4 ไปกระบอกสูบ พอร์ต 3 และ 5 ระบายลม</li>
+        <li>พอร์ต P คือทางลมเข้าจากแหล่งจ่าย พอร์ต A และ B ไปกระบอกสูบ พอร์ต R และ S ระบายลม</li>
         <li>กดเริ่มจำลอง แล้วกดปุ่มวาล์วค้างในแผงจำลอง ปล่อยเพื่อคืนสปริง (คีย์บอร์ดใช้ Space บนปุ่มวาล์ว)</li>
         <li>กดหยุดพักเพื่อแก้ไขวงจร หรือกดหยุดเพื่อคืนตำแหน่งเริ่มต้น</li>
       </ol>
@@ -352,7 +360,7 @@
       </p>
     </dialog>
     <input id="file" type="file" accept=".pneumatic.json,.json" hidden />
-    <script type="module" src="pneumatic-app.js?v=7281965b"></script>
+    <script type="module" src="pneumatic-app.js?v=6d8ec864"></script>
     <script>
       (()=>{const b=document.getElementById('themeBtn');if(!b)return;const sync=()=>{const d=document.documentElement.dataset.theme==='dark';b.setAttribute('aria-pressed',String(d));b.title=b.ariaLabel=d?'Day mode':'Night mode';};sync();b.onclick=()=>{const d=document.documentElement.dataset.theme!=='dark';if(d)document.documentElement.dataset.theme='dark';else delete document.documentElement.dataset.theme;try{localStorage.setItem('relaylab.theme',d?'dark':'light')}catch{}sync();};})();
     </script>
