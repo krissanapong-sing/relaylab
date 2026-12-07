@@ -6,6 +6,7 @@ export const GROUPS = [
   'Directional Valves',
   'Non-Return & Logic Valves',
   'Flow Control',
+  'Signal & Timing',
   'Actuators',
 ];
 export const TYPES = {
@@ -100,6 +101,21 @@ export const TYPES = {
       [194, 0, 'pilot', 'R'],
     ],
     hint: 'วาล์ว 5/3 · ซ้าย P→A, B→S · ขวา P→B, A→R · ตำแหน่งกลางเลือกได้: ปิดทุกพอร์ต / ระบาย / จ่ายลม',
+  },
+  timeDelay: {
+    group: 'Signal & Timing',
+    th: 'วาล์วหน่วงเวลา',
+    name: 'Time Delay Valve',
+    short: 'V',
+    body: '32',
+    ports: [
+      [-12, 45, 'P'],
+      [-12, -45, 'A'],
+      [12, 45, 'R'],
+      [-170, 0, 'pilot', 'L'],
+      [134, 0, 'pilot', 'R'],
+    ],
+    hint: 'วาล์ว 3/2 ไพลอทที่มีรูหรี่ เช็ควาล์ว และถังลมในตัว · สัญญาณลมที่พอร์ตไพลอท (12 แบบ NC, 10 แบบ NO) ต้องค้างครบเวลาที่ตั้ง วาล์วจึงสลับ · ตัดสัญญาณแล้วลมในถังระบายผ่านเช็ควาล์ว วาล์วคืนทันที',
   },
   nonReturn: {
     group: 'Non-Return & Logic Valves',
@@ -250,6 +266,30 @@ export const TYPES = {
     hint: 'ระบายออกสู่บรรยากาศ · ใช้ต่อปลายท่อระบาย',
   },
 };
+// Library entries: every part type, plus ready-set versions of a configurable valve that
+// students look for by name (as FluidSIM lists a roller valve under signal elements).
+export const PRESETS = {
+  rollerLimit: {
+    type: 'valve32',
+    preset: { leftAct: 'roller', sensorAt: 'end' },
+    group: 'Signal & Timing',
+    th: 'ลิมิตวาล์ว วาล์วลูกกลิ้ง',
+    name: '3/2 Roller Limit Valve',
+    hint: 'วาล์ว 3/2 ปกติปิด ขับด้วยลูกกลิ้ง คืนด้วยสปริง · ตั้งชื่อกระบอกสูบ (เช่น 1A1) และตำแหน่งต้น/ปลายช่วงชักที่กดลูกกลิ้ง',
+  },
+  idleRollerLimit: {
+    type: 'valve32',
+    preset: { leftAct: 'idleRoller', sensorAt: 'end' },
+    group: 'Signal & Timing',
+    th: 'ลิมิตวาล์ว ลูกกลิ้งทางเดียว',
+    name: '3/2 Idle-Return Roller Valve',
+    hint: 'ลูกกลิ้งทางเดียว: ให้สัญญาณสั้น ๆ เฉพาะตอนกระบอกสูบวิ่งเข้าหา ขากลับไม่กด · ใช้แก้สัญญาณซ้อน',
+  },
+};
+export const LIBRARY = () => [
+  ...Object.entries(TYPES).map(([key, t]) => ({ key, type: key, preset: {}, ...t })),
+  ...Object.entries(PRESETS).map(([key, p]) => ({ key, ...TYPES[p.type], ...p })),
+];
 // Per-device fields stored in files. Every field has a type and a default, so v1 files
 // written before a field existed open with the default and behave exactly as before.
 const LABEL = {
@@ -267,7 +307,10 @@ export const ACTUATORS = {
   lever: 'Lever',
   detent: 'Lever with detent',
   pilot: 'Pneumatic pilot',
+  roller: 'Roller (limit valve)',
+  idleRoller: 'Idle-return roller (one way)',
 };
+export const MECHANICAL = ['roller', 'idleRoller'];
 const actuator = (def, hint) => ({
   kind: 'enum',
   default: def,
@@ -276,12 +319,33 @@ const actuator = (def, hint) => ({
   hint,
 });
 const spring = (def, hint) => ({ kind: 'bool', default: def, hint });
+// A roller side is tripped by a cylinder (named by its label, e.g. 1A1) at its start or end
+// position, like the marks on FluidSIM's distance rule.
+const SENSOR = {
+  sensor: {
+    kind: 'text',
+    default: '',
+    max: 12,
+    pattern: /^[A-Za-z0-9+\-\u2212./]*$/,
+    hint: 'ชื่อกระบอกสูบที่กดลูกกลิ้ง เช่น 1A1',
+  },
+  sensorAt: {
+    kind: 'enum',
+    default: 'end',
+    values: ['start', 'end'],
+    labels: { start: 'Start position (retracted)', end: 'End position (extended)' },
+    hint: 'ตำแหน่งที่กระบอกสูบกดลูกกลิ้ง',
+  },
+};
 const SIDES = {
   leftAct: actuator('pushbutton', 'ตัวขับด้านซ้าย'),
   leftSpring: spring(false, 'สปริงด้านซ้าย'),
   rightAct: actuator('none', 'ตัวขับด้านขวา'),
   rightSpring: spring(true, 'สปริงด้านขวา'),
+  ...SENSOR,
 };
+// Settings a part type always has (shown nowhere, but kept in files for the solver).
+const fixed = (value) => ({ kind: 'fixed', default: value });
 const NORMAL = {
   kind: 'enum',
   default: 'NC',
@@ -336,6 +400,24 @@ export const FIELDS = {
     leftSpring: spring(true, 'สปริงด้านซ้าย'),
     rightAct: actuator('lever', 'ตัวขับด้านขวา'),
     rightSpring: spring(true, 'สปริงด้านขวา'),
+    ...SENSOR,
+  },
+  timeDelay: {
+    label: LABEL,
+    normal: NORMAL,
+    delay: {
+      kind: 'number',
+      default: 3,
+      min: 0.1,
+      max: 30,
+      step: 0.1,
+      unit: 's',
+      hint: 'เวลาหน่วงหลังสัญญาณลมเข้า',
+    },
+    leftAct: fixed('pilot'),
+    leftSpring: fixed(false),
+    rightAct: fixed('none'),
+    rightSpring: fixed(true),
   },
   single: CYLINDER_FIELDS,
   double: CYLINDER_FIELDS,
@@ -376,6 +458,7 @@ function readField(f, value) {
       : undefined;
   if (f.kind === 'enum') return f.values.includes(value) ? value : undefined;
   if (f.kind === 'bool') return typeof value === 'boolean' ? value : undefined;
+  if (f.kind === 'fixed') return value === f.default ? value : undefined;
   if (f.kind === 'number')
     return Number.isFinite(value) && value >= f.min && value <= f.max ? value : undefined;
 }
@@ -385,6 +468,8 @@ export function portPoint(c, p) {
   return { x: c.x + a[0], y: c.y + a[1] };
 }
 export const isValve = (c) => !!TYPES[c.type]?.body;
+// Name shown on the circuit: the label set by the user, otherwise a short tag like V2 or A3.
+export const tagOf = (c) => c.label || TYPES[c.type].short + c.id.slice(1);
 const portIndex = (type, letter) => TYPES[type].ports.findIndex((p) => p[2] === letter);
 // Passages in each position box of a way valve, left box first. Each entry is
 // [from, to] in flow direction (used for arrows); listed ports not in any pair are blocked.
@@ -490,12 +575,14 @@ export function valveProblems(c) {
   ])
     if (c[side + 'Act'] === 'none' && (n === 3 || !c[side + 'Spring']))
       out.push(`ด้าน${th}ต้องมีตัวขับ${n === 3 ? '' : 'หรือสปริง'}`);
+  if (MECHANICAL.includes(c.leftAct) && MECHANICAL.includes(c.rightAct))
+    out.push('ลูกกลิ้งมีได้ข้างเดียว');
   return out;
 }
 // Parts that move between two end positions (0 = retracted / start angle, 1 = end).
 const MOVERS = ['single', 'double', 'semiRotary'];
 export function initialState(doc) {
-  return {
+  const state = {
     time: 0,
     active: {}, // left-side manual signal (held button or latched detent)
     activeRight: {}, // right-side manual signal
@@ -507,6 +594,8 @@ export function initialState(doc) {
     chambers: {},
     rotation: {},
   };
+  updateMechanical(doc, state); // e.g. a roller at the start position is pressed at rest
+  return state;
 }
 // Logic elements whose internal path depends on which inputs have air.
 const LOGIC = ['shuttle', 'twoPressure', 'quickExhaust'];
@@ -668,9 +757,12 @@ function signal(c, side, state, ports) {
     state.pilot ??= {};
     if (st === 'supply') state.pilot[k] = true;
     else if (st !== 'trapped') state.pilot[k] = false;
+    // Time delay valve: the pilot air must have been there for the set time.
+    if (c.type === 'timeDelay') return !!state.pilot[k] && (state.timer?.[c.id] || 0) >= c.delay;
     return !!state.pilot[k];
   }
   if (act === 'none') return false;
+  if (MECHANICAL.includes(act)) return !!state.mech?.[c.id];
   return !!(side === 'left' ? state.active[c.id] : state.activeRight?.[c.id]);
 }
 // New box index from the two side signals; springs only act when neither side is signalled.
@@ -691,7 +783,27 @@ function nextPosition(c, cur, left, right) {
 // Valves switch from manual inputs and pilot air; the circuit is re-solved until every
 // valve position is stable (pilot signals can switch further valves).
 export function solve(doc, state) {
+  const net = solveInner(doc, state);
+  // Roller valves must name a cylinder that is on the circuit.
+  const names = doc.components
+      .filter((c) => MOVERS.includes(c.type))
+      .map((c) => tagOf(c).toUpperCase()),
+    tags = new Set(names);
+  for (const n of new Set(names.filter((n, i) => names.indexOf(n) !== i)))
+    net.warnings.push(`มีกระบอกสูบชื่อ ${n} ซ้ำกัน: ลิมิตวาล์วจะอ่านเฉพาะตัวแรก ตั้งชื่อให้ไม่ซ้ำ`);
+  for (const c of doc.components.filter(isValve))
+    if (
+      (MECHANICAL.includes(c.leftAct) || MECHANICAL.includes(c.rightAct)) &&
+      !tags.has((c.sensor || '').toUpperCase())
+    )
+      net.warnings.push(
+        `ลิมิตวาล์ว ${tagOf(c)}: ${c.sensor ? `ไม่พบกระบอกสูบชื่อ ${c.sensor}` : 'ยังไม่ได้ตั้งชื่อกระบอกสูบที่กดลูกกลิ้ง'}`,
+      );
+  return net;
+}
+function solveInner(doc, state) {
   state.valve ??= {};
+  if (!state.mech) updateMechanical(doc, state);
   state.logic ??= {};
   let net = connectivity(doc, state);
   for (let i = 0; i < 12; i++) {
@@ -721,8 +833,49 @@ export function solve(doc, state) {
 // The air network only changes when an input changes (buttons, air on/off), so the last
 // solution is reused while the inputs are the same: important on iPads.
 const solved = new WeakMap();
+// Roller valves follow the cylinder named in their sensor setting. A roller is pressed while
+// the cylinder is at that end; an idle-return roller only while the cylinder runs onto it
+// (towards that end), so it gives a short signal and none on the way back.
+export function updateMechanical(doc, state) {
+  state.mech ??= {};
+  const movers = doc.components.filter((c) => MOVERS.includes(c.type));
+  for (const c of doc.components) {
+    if (!isValve(c)) continue;
+    const act = MECHANICAL.includes(c.leftAct)
+      ? c.leftAct
+      : MECHANICAL.includes(c.rightAct)
+        ? c.rightAct
+        : null;
+    if (!act) continue;
+    // Names typed on an iPad may differ in case (1a1 / 1A1).
+    const cyl = c.sensor && movers.find((m) => tagOf(m).toUpperCase() === c.sensor.toUpperCase());
+    if (!cyl) {
+      state.mech[c.id] = false;
+      continue;
+    }
+    const p = state.position?.[cyl.id] || 0,
+      dir = state.motion?.[cyl.id] || 0,
+      end = c.sensorAt === 'end';
+    state.mech[c.id] =
+      act === 'roller'
+        ? end
+          ? p >= 0.99
+          : p <= 0.01
+        : end
+          ? p >= 0.98 && dir > 0 // only in the last part of the stroke, so the rod reaches the end
+          : p <= 0.02 && dir < 0;
+  }
+}
 function solveCached(doc, state) {
-  const sig = JSON.stringify([state.active, state.activeRight, state.off]),
+  const sig = JSON.stringify([
+      state.active,
+      state.activeRight,
+      state.off,
+      state.mech,
+      doc.components
+        .filter((c) => c.type === 'timeDelay')
+        .map((c) => (state.timer?.[c.id] || 0) >= c.delay),
+    ]),
     hit = solved.get(state);
   if (
     hit &&
@@ -737,8 +890,18 @@ function solveCached(doc, state) {
   return net;
 }
 export function step(doc, state, dt) {
-  const net = solveCached(doc, state);
   dt = Math.max(0, Math.min(0.1, Number(dt) || 0));
+  // Time delay valves count while their pilot holds air (from the last solution).
+  state.timer ??= {};
+  for (const c of doc.components.filter((c) => c.type === 'timeDelay')) {
+    const k = key(
+      c.id,
+      TYPES.timeDelay.ports.findIndex((q) => q[2] === 'pilot' && q[3] === 'L'),
+    );
+    state.timer[c.id] = state.pilot?.[k] ? (state.timer[c.id] || 0) + dt : 0;
+  }
+  updateMechanical(doc, state);
+  const net = solveCached(doc, state);
   state.time += dt;
   state.rotation ??= {};
   for (const c of doc.components) {
@@ -781,6 +944,7 @@ export function step(doc, state, dt) {
     }
     state.speed ??= {};
     state.speed[c.id] = direction ? factor : 0;
+    const before = state.position[c.id] || 0;
     state.position[c.id] = Math.max(
       0,
       Math.min(
@@ -789,6 +953,9 @@ export function step(doc, state, dt) {
           (direction * factor * dt) / (c.travelTime ?? FIELDS[c.type].travelTime.default),
       ),
     );
+    // Actual movement this step (0 once the piston sits at an end), used by idle-return rollers.
+    state.motion ??= {};
+    state.motion[c.id] = Math.sign(state.position[c.id] - before);
   }
   return net;
 }
@@ -889,7 +1056,100 @@ export const EXAMPLES = {
     title: 'Memory Circuit, Double-Pilot 5/2 Valve',
     th: 'ปุ่มกด 3/2 สองตัวสั่งวาล์ว 5/2 ไพลอทสองข้าง วาล์วจำตำแหน่งหลังปล่อยปุ่ม',
   },
+  sequence: {
+    title: 'Sequence A+ B+ A− B−',
+    th: 'สองกระบอกสูบ ลิมิตวาล์วลูกกลิ้ง 1S1/1S2/2S1/2S2 · ไม่มีสัญญาณซ้อน · เปลี่ยนปุ่ม 0S1 เป็นคันโยกค้างตำแหน่งเพื่อทำงานต่อเนื่อง',
+  },
+  cascade: {
+    title: 'Cascade A+ B+ B− A−',
+    th: 'ลำดับนี้มีสัญญาณซ้อน แก้ด้วยวงจรคาสเคด 2 กลุ่ม (วาล์ว 0V1 เลือกสายกลุ่ม G1/G2) · เปลี่ยนปุ่ม 0S1 เป็นคันโยกค้างตำแหน่งเพื่อทำงานต่อเนื่อง',
+  },
 };
+// Festo designations: cylinders 1A1/2A1, final control valves 1V1/2V1, signal elements
+// 1S1 (a0), 1S2 (a1), 2S1 (b0), 2S2 (b1), start 0S1, cascade group valve 0V1.
+function sequenceExample(d, type, part, w) {
+  const v52 = (P) => pi('valve52', P),
+    v32 = (P) => pi('valve32', P),
+    p14 = pi('valve52', 'pilot', 'L'),
+    p12 = pi('valve52', 'pilot', 'R'),
+    memory = { leftAct: 'pilot', rightAct: 'pilot', rightSpring: false },
+    limit = (label, sensor, sensorAt) => ({ leftAct: 'roller', sensor, sensorAt, label });
+  let n = 0,
+    extra = 20;
+  const wires = [],
+    tube = (a, b) => wires.push(w('w' + ++n, a, b)),
+    // One supply symbol under each valve that needs air, as FluidSIM drawings do, so the
+    // signal lines stay readable.
+    supply = (target, x, y) => {
+      const id = 'c' + ++extra;
+      d.components.push(part(id, 'source', x, y));
+      tube([id, 0], target);
+    },
+    tee = (x, y) => {
+      const id = 'c' + ++extra;
+      d.components.push(part(id, 'junction', x, y));
+      return id;
+    };
+  const cascade = type === 'cascade';
+  d.components = [
+    part('c2', 'double', 300, 80, { label: '1A1' }),
+    part('c3', 'double', 900, 80, { label: '2A1' }),
+    part('c4', 'valve52', 320, 280, { ...memory, label: '1V1' }),
+    part('c5', 'valve52', 920, 280, { ...memory, label: '2V1' }),
+    part('c6', 'valve32', 40, 520, { label: '0S1' }),
+    part('c7', 'valve32', 380, 520, limit('1S1', '1A1', 'start')),
+    part('c8', 'valve32', 620, 520, limit('1S2', '1A1', 'end')),
+    part('c9', 'valve32', 840, 520, limit('2S1', '2A1', 'start')),
+    part('c10', 'valve32', 1200, 520, limit('2S2', '2A1', 'end')),
+  ];
+  // Cylinders on their valves (A extends, B retracts) and air to the main valves.
+  tube(['c4', v52('A')], ['c2', 0]);
+  tube(['c4', v52('B')], ['c2', 1]);
+  tube(['c5', v52('A')], ['c3', 0]);
+  tube(['c5', v52('B')], ['c3', 1]);
+  supply(['c4', v52('P')], 320, 385);
+  supply(['c5', v52('P')], 920, 385);
+  if (!cascade) {
+    for (const [id, x] of [
+      ['c6', 28],
+      ['c7', 368],
+      ['c8', 608],
+      ['c10', 1188],
+    ])
+      supply([id, v32('P')], x, 625);
+    tube(['c6', v32('A')], ['c9', v32('P')]); // start AND b0 (2S1) in series → A+
+    tube(['c9', v32('A')], ['c4', p14]);
+    tube(['c8', v32('A')], ['c5', p14]); // a1 (1S2) → B+
+    tube(['c10', v32('A')], ['c4', p12]); // b1 (2S2) → A−
+    tube(['c7', v32('A')], ['c5', p12]); // a0 (1S1) → B−
+  } else {
+    d.components.push(part('c20', 'valve52', 660, 860, { ...memory, label: '0V1' }));
+    supply(['c20', v52('P')], 660, 965);
+    // Group line G1 (0V1 output A, row y 620): A+ directly, then signal valves 1S2 and 2S2.
+    const g1a = tee(186, 620),
+      g1b = tee(608, 620);
+    tube(['c20', v52('A')], [g1a, 0]);
+    tube([g1a, 2], ['c4', p14]);
+    tube([g1a, 1], [g1b, 0]);
+    tube([g1b, 2], ['c8', v32('P')]);
+    tube([g1b, 1], ['c10', v32('P')]);
+    // Group line G2 (0V1 output B, row y 700): 1S1, B− directly, then 2S1.
+    const g2a = tee(368, 700),
+      g2b = tee(1054, 700);
+    tube(['c20', v52('B')], [g2a, 0]);
+    tube([g2a, 2], ['c7', v32('P')]);
+    tube([g2a, 1], [g2b, 0]);
+    tube([g2b, 2], ['c5', p12]);
+    tube([g2b, 1], ['c9', v32('P')]);
+    tube(['c8', v32('A')], ['c5', p14]); // a1 → B+
+    tube(['c10', v32('A')], ['c20', p12]); // b1 → switch to group II
+    tube(['c9', v32('A')], ['c4', p12]); // b0 → A−
+    tube(['c7', v32('A')], ['c6', v32('P')]); // a0 AND start → switch to group I
+    tube(['c6', v32('A')], ['c20', p14]);
+  }
+  d.wires = wires;
+  return d;
+}
 export function example(type) {
   const d = emptyDoc();
   d.title = EXAMPLES[type].title;
@@ -906,6 +1166,7 @@ export function example(type) {
     if (type === 'double') d.wires.push(w('w3', ['c2', pi(v, 'B')], ['c3', 1]));
     return d;
   }
+  if (type === 'sequence' || type === 'cascade') return sequenceExample(d, type, part, w);
   // Indirect / memory: one supply through tees to the main valve P and the signal valves.
   const memory = type === 'memory';
   d.components = [

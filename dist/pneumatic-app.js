@@ -10,6 +10,7 @@ import {
   isValve,
   boxes,
   portEnabled,
+  portLabel,
   valveProblems,
   FIELDS,
   backupUnreadable,
@@ -17,8 +18,11 @@ import {
   example,
   EXAMPLES,
   GROUPS,
-} from './pneumatic-model.js?v=252f0fea';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=6817a34f';
+  LIBRARY,
+  MECHANICAL,
+  tagOf,
+} from './pneumatic-model.js?v=56e87e39';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=20358ee6';
 const $ = (id) => document.getElementById(id),
   svg = $('canvas'),
   STORE = 'relaylab-pneumatic-v1',
@@ -91,7 +95,8 @@ function saveState(text, problem = false) {
   if (problem) status(text, true);
 }
 // Label set by the user (e.g. A, 1V1) or the default short tag (A3, V2).
-const tag = (c) => c.label || TYPES[c.type].short + c.id.slice(1);
+const tag = tagOf;
+const LIB = Object.fromEntries(LIBRARY().map((e) => [e.key, e]));
 function save() {
   if (locked || autosaveBlocked) return;
   try {
@@ -107,6 +112,7 @@ function snapshot() {
   future = [];
 }
 function changed() {
+  trace = [];
   sim = initialState(doc);
   net = solve(doc, sim);
   save();
@@ -207,6 +213,9 @@ const FIELD_LABELS = {
   rightAct: 'Right actuator · ตัวขับขวา',
   rightSpring: 'Right spring return · สปริงขวา',
   travelTime: 'Stroke time (s) · เวลาช่วงชัก',
+  delay: 'Delay (s) · เวลาหน่วง',
+  sensor: 'Tripped by cylinder · กระบอกสูบที่กดลูกกลิ้ง',
+  sensorAt: 'At · ตำแหน่งที่กด',
   opening: 'Opening (%) · ความเปิดรูหรี่',
 };
 let propsKey = '';
@@ -220,17 +229,20 @@ function properties() {
     return;
   }
   const t = TYPES[c.type],
-    rows = Object.entries(FIELDS[c.type]).map(([name, f]) => {
-      const lab = esc(FIELD_LABELS[name] || name),
-        dis = locked ? 'disabled' : '';
-      if (f.kind === 'enum')
-        return `<label class="prop"><span>${lab}</span><select data-field="${name}" ${dis}>${f.values.map((v) => `<option value="${v}" ${c[name] === v ? 'selected' : ''}>${esc(f.labels?.[v] || v)}</option>`).join('')}</select></label>`;
-      if (f.kind === 'bool')
-        return `<label class="prop check"><input type="checkbox" data-field="${name}" ${c[name] ? 'checked' : ''} ${dis}><span>${lab}</span></label>`;
-      if (f.kind === 'number')
-        return `<label class="prop"><span>${lab}</span><input type="number" data-field="${name}" min="${f.min}" max="${f.max}" step="${f.step || 0.1}" value="${Math.round(c[name] * 10) / 10}" ${dis}></label>`;
-      return `<label class="prop"><span>${lab}</span><input data-field="${name}" maxlength="${f.max}" value="${esc(c[name])}" placeholder="${esc(tag(c))}" ${dis}></label>`;
-    });
+    roller = MECHANICAL.includes(c.leftAct) || MECHANICAL.includes(c.rightAct),
+    rows = Object.entries(FIELDS[c.type])
+      .filter(([name, f]) => f.kind !== 'fixed' && (roller || !name.startsWith('sensor')))
+      .map(([name, f]) => {
+        const lab = esc(FIELD_LABELS[name] || name),
+          dis = locked ? 'disabled' : '';
+        if (f.kind === 'enum')
+          return `<label class="prop"><span>${lab}</span><select data-field="${name}" ${dis}>${f.values.map((v) => `<option value="${v}" ${c[name] === v ? 'selected' : ''}>${esc(f.labels?.[v] || v)}</option>`).join('')}</select></label>`;
+        if (f.kind === 'bool')
+          return `<label class="prop check"><input type="checkbox" data-field="${name}" ${c[name] ? 'checked' : ''} ${dis}><span>${lab}</span></label>`;
+        if (f.kind === 'number')
+          return `<label class="prop"><span>${lab}</span><input type="number" data-field="${name}" min="${f.min}" max="${f.max}" step="${f.step || 0.1}" value="${Math.round(c[name] * 10) / 10}" ${dis}></label>`;
+        return `<label class="prop"><span>${lab}</span><input data-field="${name}" maxlength="${f.max}" value="${esc(c[name])}" placeholder="${esc(tag(c))}" ${dis}></label>`;
+      });
   $('properties').innerHTML =
     `<h3>Properties · ${esc(tag(c))}</h3><p class="pneu-sub"><b>${esc(t.name)}</b><br>${esc(t.hint)}</p>${rows.join('')}`;
 }
@@ -303,6 +315,19 @@ function drawing(exporting = false) {
         `<g data-part="${c.id}" class="part" transform="translate(${c.x} ${c.y})">${selection === c.id && !exporting ? '<rect x="-130" y="-72" width="310" height="142" rx="7" fill="none" stroke="#10a488" stroke-dasharray="5 4" pointer-events="none"/>' : ''}<text x="0" y="-70" text-anchor="middle" font-family="Tahoma,sans-serif" font-size="12" fill="#4a6b76">${esc(tag(c))}</text>${symbol(c, view2)}</g>`,
     )
     .join('');
+  // Distance-rule marks: label each roller valve at the rod-tip position that trips it.
+  let marks = '';
+  for (const v of doc.components.filter((c) => isValve(c) && c.sensor)) {
+    if (!MECHANICAL.includes(v.leftAct) && !MECHANICAL.includes(v.rightAct)) continue;
+    const cyl = doc.components.find(
+      (c) =>
+        ['single', 'double'].includes(c.type) && tag(c).toUpperCase() === v.sensor.toUpperCase(),
+    );
+    if (!cyl) continue;
+    const x = cyl.x + (v.sensorAt === 'end' ? 150 : 72),
+      on = sim.mech?.[v.id];
+    marks += `<g pointer-events="none"><line x1="${x}" y1="${cyl.y - 4}" x2="${x}" y2="${cyl.y - 30}" stroke="${on ? '#0a9a81' : '#7c97a1'}" stroke-width="${on ? 2.5 : 1.5}" stroke-dasharray="3 2"/><text x="${x}" y="${cyl.y - 34}" text-anchor="middle" font-family="Tahoma,sans-serif" font-size="11" fill="${on ? '#0a9a81' : '#4a6b76'}">${esc(tag(v))}</text></g>`;
+  }
   let selected = '';
   if (pending && !exporting) {
     const c = doc.components.find((c) => c.id === pending[0]);
@@ -311,15 +336,20 @@ function drawing(exporting = false) {
       selected = `<circle cx="${p.x}" cy="${p.y}" r="11" fill="none" stroke="#0a9a81" stroke-width="3"/>`;
     }
   }
-  return defs + wires + parts + selected;
+  return defs + wires + parts + marks + selected;
 }
 const READING_NAME = {
   single: 'Single-acting',
   double: 'Double-acting',
   semiRotary: 'Semi-rotary',
   airMotor: 'Air motor',
+  timeDelay: 'Time delay valve',
 };
 function reading(c) {
+  if (c.type === 'timeDelay') {
+    const t = Math.min(sim.timer?.[c.id] || 0, c.delay);
+    return `<strong>${t.toFixed(1)} / ${c.delay.toFixed(1)} s</strong> <small>Delay · เวลาหน่วง</small><progress max="${c.delay}" value="${t}"></progress>`;
+  }
   if (c.type === 'airMotor') {
     const v = sim.speed?.[c.id] || 0;
     return `<strong>${v > 0 ? '↻' : v < 0 ? '↺' : '■'}</strong> <small>${v > 0 ? 'Turning (A→B) · หมุนไป' : v < 0 ? 'Turning (B→A) · หมุนกลับ' : 'Stopped · หยุด'}</small><br>`;
@@ -329,8 +359,61 @@ function reading(c) {
     what = c.type === 'semiRotary' ? 'Angle · มุมหมุน' : 'Extended · ระยะยืด';
   return `<strong>${value}</strong> <small>${what}</small><progress max="1" value="${p}"></progress>`;
 }
+// Displacement–time diagram (FluidSIM "state diagram"): one row per cylinder / semi-rotary,
+// 0 = retracted (start) and 1 = extended (end), recorded while the simulation runs.
+let trace = [];
+function record() {
+  const movers = doc.components.filter((c) => ['single', 'double', 'semiRotary'].includes(c.type));
+  if (!movers.length) return;
+  const last = trace[trace.length - 1];
+  if (last && sim.time - last.t < 0.05) return;
+  trace.push({
+    t: sim.time,
+    p: Object.fromEntries(movers.map((c) => [c.id, sim.position[c.id] || 0])),
+  });
+  if (trace.length > 2400) trace.shift();
+}
+function plot() {
+  if ($('diagram').hidden) return;
+  const movers = doc.components.filter((c) => ['single', 'double', 'semiRotary'].includes(c.type));
+  if (!movers.length) {
+    $('diagramPlot').innerHTML = '<p class="pneu-sub">เพิ่มกระบอกสูบ แล้วเริ่มจำลองเพื่อดูแผนภาพ</p>';
+    return;
+  }
+  const W = 420,
+    L = 48,
+    row = 46,
+    H = movers.length * row + 22,
+    t1 = Math.max(10, sim.time),
+    t0 = Math.max(0, t1 - 30),
+    x = (t) => L + ((t - t0) / (t1 - t0)) * (W - L - 8);
+  let g = '';
+  movers.forEach((c, i) => {
+    const y0 = 8 + i * row + 34,
+      y1 = 8 + i * row + 6,
+      y = (p) => y0 - p * (y0 - y1);
+    g += `<text x="4" y="${(y0 + y1) / 2 + 4}" font-size="11" fill="currentColor">${esc(tag(c))}</text><text x="${L - 6}" y="${y1 + 4}" font-size="9" text-anchor="end" fill="#7c97a1">1</text><text x="${L - 6}" y="${y0 + 3}" font-size="9" text-anchor="end" fill="#7c97a1">0</text><line x1="${L}" y1="${y0}" x2="${W - 8}" y2="${y0}" stroke="#c9d8de"/><line x1="${L}" y1="${y1}" x2="${W - 8}" y2="${y1}" stroke="#e3ecef" stroke-dasharray="3 3"/>`;
+    const pts = trace.filter((s) => s.t >= t0 && s.p[c.id] !== undefined);
+    if (pts.length)
+      g += `<polyline fill="none" stroke="#087f8d" stroke-width="2" points="${pts.map((s) => x(s.t).toFixed(1) + ',' + y(s.p[c.id]).toFixed(1)).join(' ')}"/>`;
+  });
+  const tick = t1 - t0 > 15 ? 5 : 1;
+  for (let t = Math.ceil(t0 / tick) * tick; t <= t1; t += tick)
+    g += `<text x="${x(t)}" y="${H - 2}" font-size="9" text-anchor="middle" fill="#7c97a1">${t}s</text>`;
+  $('diagramPlot').innerHTML =
+    `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="แผนภาพการเคลื่อนที่ของกระบอกสูบตามเวลา">${g}</svg>`;
+}
+$('diagramBtn').onclick = () => {
+  const show = $('diagram').hidden;
+  $('diagram').hidden = !show;
+  $('diagramBtn').classList.toggle('active', show);
+  $('diagramBtn').setAttribute('aria-pressed', String(show));
+  plot();
+};
+$('diagramClose').onclick = () => $('diagramBtn').onclick();
 function render() {
   markPlacing();
+  plot();
   properties();
   const { w, h } = size();
   svg.setAttribute('viewBox', `${view.x} ${view.y} ${w / view.scale} ${h / view.scale}`);
@@ -341,10 +424,23 @@ function render() {
   $('timeLabel').textContent = `Time ${sim.time.toFixed(1)} s`;
   $('readings').innerHTML =
     (doc.components
-      .filter((c) => ['single', 'double', 'semiRotary', 'airMotor'].includes(c.type))
+      .filter((c) => ['single', 'double', 'semiRotary', 'airMotor', 'timeDelay'].includes(c.type))
       .map(
         (c) =>
-          `<div class="reading"><b>${esc(tag(c))} · ${READING_NAME[c.type]}</b>${reading(c)}<span>${TYPES[c.type].ports.map((p, i) => p[2] + ': ' + { supply: 'มีแรงดัน', vent: 'ระบาย', trapped: 'กักลม', leak: 'ลมรั่ว' }[net.ports[key(c.id, i)]]).join(' · ')}</span></div>`,
+          `<div class="reading"><b>${esc(tag(c))} · ${READING_NAME[c.type]}</b>${reading(c)}<span>${TYPES[
+            c.type
+          ].ports
+            .map((p, i) => i)
+            .filter((i) => portEnabled(c, i))
+            .map(
+              (i) =>
+                portLabel(c, i) +
+                ': ' +
+                { supply: 'มีแรงดัน', vent: 'ระบาย', trapped: 'กักลม', leak: 'ลมรั่ว' }[
+                  net.ports[key(c.id, i)]
+                ],
+            )
+            .join(' · ')}</span></div>`,
       )
       .join('') || '<p class="pneu-sub">ยังไม่มีกระบอกสูบหรือตัวขับในวงจร</p>') +
     (running && net.warnings.length
@@ -385,6 +481,7 @@ function load(d, isExample = false) {
   selection = null;
   pending = null;
   placing = null;
+  trace = [];
   sim = initialState(doc);
   net = solve(doc, sim);
   controls();
@@ -501,10 +598,11 @@ svg.addEventListener('pointerdown', (e) => {
     snapshot();
     doc.components.push({
       id: uid('c'),
-      type: placing,
+      type: LIB[placing].type,
       x: Math.round(p.x / 20) * 20,
       y: Math.round(p.y / 20) * 20,
-      ...defaultsFor(placing),
+      ...defaultsFor(LIB[placing].type),
+      ...LIB[placing].preset,
     });
     placing = null;
     changed();
@@ -624,12 +722,12 @@ document.addEventListener('visibilitychange', () => {
     last = 0;
   }
 });
-$('catalog').innerHTML = Object.entries(TYPES)
-  .sort(([, a], [, b]) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group))
-  .map(([type, t]) =>
+$('catalog').innerHTML = LIBRARY()
+  .sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group))
+  .map((e) =>
     // Library previews get their own arrow marker id: the library can be hidden, and a marker
     // inside a hidden panel would make the canvas arrows disappear.
-    `<button class="component-card" data-add="${type}" title="${esc(t.hint)}"><small>＋</small><svg viewBox="-145 -75 345 150" aria-hidden="true">${defs}<g class="preview">${symbol({ type, id: 'preview', ...defaultsFor(type) }, {}, true)}</g></svg><span>${esc(t.name)}</span></button>`.replace(
+    `<button class="component-card" data-add="${e.key}" title="${esc(e.hint)}"><small>＋</small><svg viewBox="-145 -75 345 150" aria-hidden="true">${defs}<g class="preview">${symbol({ type: e.type, id: 'preview', ...defaultsFor(e.type), ...e.preset }, {}, true)}</g></svg><span>${esc(e.name)}</span></button>`.replace(
       /airArrow/g,
       'airArrowLib',
     ),
@@ -657,7 +755,7 @@ $('catalog').addEventListener('click', (e) => {
   setMode('select');
   placing = b.dataset.add;
   markPlacing();
-  status('แตะพื้นที่เพื่อวาง ' + TYPES[placing].name + ' · Esc ยกเลิก');
+  status('แตะพื้นที่เพื่อวาง ' + LIB[placing].name + ' · Esc ยกเลิก');
 });
 $('exampleList').innerHTML = Object.entries(EXAMPLES)
   .map(([k, e]) => `<button data-example="${k}">${esc(e.title)}<span>${esc(e.th)}</span></button>`)
@@ -740,6 +838,7 @@ $('runBtn').onclick = () => {
 };
 $('resetBtn').onclick = () => {
   stop();
+  trace = [];
   sim = initialState(doc);
   net = solve(doc, sim);
   controls();
@@ -835,7 +934,7 @@ $('search').oninput = () => {
     cat = $('categorySelect').value;
   let n = 0;
   document.querySelectorAll('#catalog [data-add]').forEach((b) => {
-    const t = TYPES[b.dataset.add],
+    const t = LIB[b.dataset.add],
       hit =
         (cat === 'All' || t.group === cat) &&
         (!q || (t.name + ' ' + t.th + ' ' + t.hint).toLowerCase().includes(q));
@@ -942,6 +1041,7 @@ function frame(now) {
   if (running && !document.hidden) {
     const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
     net = step(doc, sim, dt * Number($('speed').value));
+    record();
     if (now - lastPaint > 65) {
       render();
       lastPaint = now;
