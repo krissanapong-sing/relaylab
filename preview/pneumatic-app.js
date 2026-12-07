@@ -21,8 +21,8 @@ import {
   LIBRARY,
   MECHANICAL,
   tagOf,
-} from './pneumatic-model.js?v=6d881f97';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=15ddf446';
+} from './pneumatic-model.js?v=cc3a8654';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=7524e63c';
 import {
   wireRoute,
   routePath,
@@ -112,6 +112,12 @@ const LIB = Object.fromEntries(LIBRARY().map((e) => [e.key, e]));
 function save() {
   if (locked || autosaveBlocked) return;
   try {
+    validateDoc(JSON.parse(JSON.stringify(doc))); // never store a draft that would not reopen
+  } catch (err) {
+    saveState('บันทึกอัตโนมัติไม่ได้: ' + err.message, true);
+    return;
+  }
+  try {
     storage.setItem(STORE, JSON.stringify(doc));
     saveState('Auto-saved · บันทึกในเบราว์เซอร์แล้ว');
   } catch {
@@ -196,7 +202,8 @@ function controls() {
   $('exampleBadge').hidden = !locked;
   $('modeLabel').textContent = running ? 'Simulating' : 'Design mode';
   $('statusDot').classList.toggle('running', running);
-  $('counts').textContent = `${doc.components.length} components · ${doc.wires.length} tubes`;
+  $('counts').textContent =
+    `${doc.components.filter((c) => c.type !== 'tubeNode').length} components · ${doc.wires.length} tubes`;
   for (const id of ['undoBtn', 'redoBtn', 'deleteBtn', 'wireBtn'])
     $(id).disabled = locked || running;
   $('undoBtn').disabled = locked || running || !history.length;
@@ -247,7 +254,7 @@ function tubeProperties(w) {
       const c = doc.components.find((c) => c.id === end[0]);
       return c.type === 'tubeNode' ? 'จุดแยกท่อ' : tag(c) + ' ' + portLabel(c, end[1]);
     },
-    dis = !editable() || running ? 'disabled' : '';
+    dis = locked || running ? 'disabled' : '';
   $('properties').innerHTML =
     `<h3>Properties · Tube</h3><p class="pneu-sub"><b>Tube · ท่อลม</b><br>${esc(name(w.a))} → ${esc(name(w.b))}<br>ลากสี่เหลี่ยมบนท่อเพื่อขยับช่วงท่อ · ลากจุดเพื่อย้ายมุม</p>` +
     `<div class="prop-buttons"><button data-tube="bend" ${dis}>Add bend · เพิ่มจุดหักมุม</button><button data-tube="auto" ${dis}>Auto route · จัดท่ออัตโนมัติ</button><button data-tube="delete" ${dis}>Delete · ลบท่อ</button></div>`;
@@ -261,6 +268,10 @@ $('properties').addEventListener('click', (e) => {
   if (b.dataset.tube === 'auto') delete w.points;
   else {
     const pts = addDogleg(route(w)).slice(1, -1);
+    if (pts.length > MAX_BENDS) {
+      history.pop();
+      return status('ท่อเส้นนี้มีจุดหักมุมมากเกินไป · กดจัดท่ออัตโนมัติแล้วเริ่มใหม่', true);
+    }
     if (pts.length) w.points = pts;
   }
   changed();
@@ -350,6 +361,7 @@ $('properties').addEventListener('change', (e) => {
     const checked = validateDoc(trial);
     snapshot();
     doc = checked;
+    if (removed) cleanNodes();
     changed();
     status(removed ? `เปลี่ยนค่าแล้ว · ลบท่อที่ต่อพอร์ตไพลอทซึ่งไม่มีแล้ว ${removed} เส้น` : 'เปลี่ยนค่าแล้ว');
   } catch (err) {
@@ -376,6 +388,7 @@ function portMap() {
     TYPES[c.type].ports.forEach((_, i) => m.set(key(c.id, i), portPoint(c, i)));
   return m;
 }
+const MAX_BENDS = 50; // the file format allows 200; keep well inside it
 const asRoute = (w) => ({ from: key(...w.a), to: key(...w.b), points: w.points || [] });
 function route(w, ports = portMap()) {
   return wireRoute(asRoute(w), ports);
@@ -434,7 +447,7 @@ function flip(w) {
   return f;
 }
 function wireHandles() {
-  if (running || !editable() || pending) return '';
+  if (running || locked || pending) return '';
   const w = doc.wires.find((w) => w.id === selection);
   if (!w) return '';
   const r = route(w),
@@ -618,6 +631,7 @@ $('diagramBtn').onclick = () => {
 };
 $('diagramClose').onclick = () => $('diagramBtn').onclick();
 function render() {
+  tubeBar();
   markPlacing();
   plot();
   properties();
@@ -665,8 +679,9 @@ function render() {
 }
 function bounds() {
   if (!doc.components.length) return { x: 0, y: 0, w: 900, h: 600 };
-  const xs = doc.components.map((c) => c.x),
-    ys = doc.components.map((c) => c.y);
+  const pts = [...doc.components, ...doc.wires.flatMap((w) => w.points || [])],
+    xs = pts.map((c) => c.x),
+    ys = pts.map((c) => c.y);
   const x = Math.min(...xs) - 155,
     y = Math.min(...ys) - 100;
   return { x, y, w: Math.max(...xs) + 210 - x, h: Math.max(...ys) + 110 - y };
@@ -761,10 +776,20 @@ function actuate(control, preferSide) {
   net = solve(doc, sim);
   render();
 }
+// Whether a tube from port a to port b would be refused (same port, or already joined).
+function refused(a, b) {
+  const pair = [key(...a), key(...b)].sort().join('|');
+  return (
+    key(...a) === key(...b) ||
+    doc.wires.some((w) => [key(...w.a), key(...w.b)].sort().join('|') === pair)
+  );
+}
 function connect(p) {
+  if (pending && !doc.components.some((c) => c.id === pending.from[0])) pending = null;
   if (!pending) {
     pending = { from: p, points: [], pointer: null };
-    status('แตะพอร์ตหรือท่อปลายทาง · แตะพื้นที่ว่างเพื่อเพิ่มจุดหักมุม · Backspace ลบจุดล่าสุด · Esc ยกเลิก');
+    tubeBar();
+    status('แตะพอร์ตหรือท่อปลายทาง · แตะพื้นที่ว่างเพื่อเพิ่มจุดหักมุม · ลากพื้นที่ว่างเพื่อเลื่อนมุมมอง');
     render();
     return;
   }
@@ -772,8 +797,9 @@ function connect(p) {
   pending = start.from;
   if (key(...p) === key(...pending)) {
     pending = null;
+    tubeBar();
     render();
-    return;
+    return false;
   }
   if (
     doc.wires.some(
@@ -784,8 +810,9 @@ function connect(p) {
   ) {
     status('พอร์ตคู่นี้มีท่อเชื่อมอยู่แล้ว');
     pending = null;
+    tubeBar();
     render();
-    return;
+    return false;
   }
   if (!branching) snapshot();
   doc.wires.push({
@@ -800,9 +827,28 @@ function connect(p) {
     if (part?.plugs?.[n]) delete part.plugs[n];
   }
   pending = null;
+  tubeBar();
   changed();
   status('ต่อท่อแล้ว · แตะพอร์ตเพื่อเริ่มท่อถัดไป');
+  return true;
 }
+// On-screen buttons while a tube is being drawn (an iPad has no Backspace or Esc key).
+function tubeBar() {
+  const bar = $('tubeBar');
+  bar.hidden = !pending || Array.isArray(pending);
+  if (!bar.hidden) $('tubeUndoBend').disabled = !pending.points.length;
+}
+$('tubeUndoBend').onclick = () => {
+  if (pending?.points?.length) pending.points.pop();
+  tubeBar();
+  render();
+};
+$('tubeCancel').onclick = () => {
+  pending = null;
+  tubeBar();
+  status('ยกเลิกการต่อท่อ');
+  render();
+};
 svg.addEventListener('pointerdown', (e) => {
   // On narrow screens a tap on the canvas (other than placing a part) closes the library.
   if (!placing && narrow() && !ws.classList.contains('library-hidden')) panel('library', false);
@@ -856,6 +902,24 @@ svg.addEventListener('pointerdown', (e) => {
       return;
     }
   }
+  const nodePort = port && doc.components.find((c) => c.id === port.dataset.port.split(':')[0]);
+  if (nodePort?.type === 'tubeNode' && mode === 'select' && !pending && editable()) {
+    // A branch point: select or drag it; start a tube from it in tube mode.
+    selection = nodePort.id;
+    gesture = {
+      type: 'part',
+      id: e.pointerId,
+      c: nodePort,
+      px: p.x,
+      py: p.y,
+      x: nodePort.x,
+      y: nodePort.y,
+      moved: false,
+    };
+    svg.setPointerCapture(e.pointerId);
+    render();
+    return;
+  }
   if (mode !== 'pan' && port && editable()) {
     const [id, n] = port.dataset.port.split(':');
     connect([id, +n]);
@@ -863,17 +927,25 @@ svg.addEventListener('pointerdown', (e) => {
   }
   // Tap on a tube while drawing one (or in tube mode): branch it there.
   if (mode !== 'pan' && wire && editable() && (pending || mode === 'wire')) {
-    const w = doc.wires.find((w) => w.id === wire.dataset.wire);
+    const w = doc.wires.find((w) => w.id === wire.dataset.wire),
+      before = JSON.stringify(doc);
     snapshot();
     const at = branchTube(w, p);
-    if (!at) {
+    if (!at || (pending && refused(pending.from, at))) {
+      // Nothing to do (or the new tube would be refused): leave the circuit as it was.
+      doc = JSON.parse(before);
       history.pop();
+      if (pending) status('พอร์ตคู่นี้มีท่อเชื่อมอยู่แล้ว');
+      render();
       return;
     }
     if (pending) {
       branching = true;
-      connect(at);
-      branching = false;
+      try {
+        connect(at);
+      } finally {
+        branching = false;
+      }
     } else {
       changed();
       connect(at);
@@ -881,9 +953,17 @@ svg.addEventListener('pointerdown', (e) => {
     return;
   }
   if (pending && mode !== 'pan' && editable()) {
-    pending.points.push({ x: snapToGrid(p.x), y: snapToGrid(p.y) });
-    pending.pointer = p;
-    render();
+    // Empty canvas while drawing: a tap adds a bend point, a drag pans the view.
+    gesture = {
+      type: 'pan',
+      id: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      vx: view.x,
+      vy: view.y,
+      bend: { x: snapToGrid(p.x), y: snapToGrid(p.y) },
+    };
+    svg.setPointerCapture(e.pointerId);
     return;
   }
   if (mode !== 'pan' && part && editable() && !pending) {
@@ -908,6 +988,7 @@ svg.addEventListener('pointerdown', (e) => {
 let previewFrame = 0;
 svg.addEventListener('pointermove', (e) => {
   if (pending && !gesture) {
+    if (e.isPrimary === false) return;
     pending.pointer = point(e);
     if (!previewFrame)
       previewFrame = requestAnimationFrame(() => {
@@ -926,6 +1007,7 @@ svg.addEventListener('pointermove', (e) => {
           ? dragSegment(gesture.route, gesture.index, delta)
           : dragBend(gesture.route, gesture.index, delta),
       pts = r.slice(1, -1);
+    if (pts.length > MAX_BENDS) return;
     if (!gesture.moved) snapshot();
     gesture.moved = true;
     if (pts.length) gesture.w.points = pts;
@@ -934,6 +1016,8 @@ svg.addEventListener('pointermove', (e) => {
     return;
   }
   if (gesture.type === 'pan') {
+    if (gesture.bend && Math.hypot(e.clientX - gesture.x, e.clientY - gesture.y) > 8)
+      gesture.bend = null; // dragged: it is a pan, not a bend point
     view.x = gesture.vx - (e.clientX - gesture.x) / view.scale;
     view.y = gesture.vy - (e.clientY - gesture.y) / view.scale;
     render();
@@ -953,6 +1037,12 @@ svg.addEventListener('pointermove', (e) => {
   }
 });
 function endGesture() {
+  if (gesture?.type === 'pan' && gesture.bend && pending && !Array.isArray(pending)) {
+    if (pending.points.length < MAX_BENDS) pending.points.push(gesture.bend);
+    pending.pointer = gesture.bend;
+    tubeBar();
+    render();
+  }
   if (['part', 'segment', 'bend'].includes(gesture?.type) && gesture.moved) changed();
   // iPad portrait: a tap (no drag) on a part with settings opens the panel to show them.
   if (
@@ -1080,23 +1170,22 @@ $('draftBtn').onclick = () => {
   }
 };
 for (const m of ['select', 'wire', 'pan']) $(m + 'Btn').onclick = () => setMode(m);
-function remove() {
-  if (!editable() || !selection) return;
-  snapshot();
-  doc.components = doc.components.filter((c) => c.id !== selection);
-  doc.wires = doc.wires.filter(
-    (w) => w.id !== selection && w.a[0] !== selection && w.b[0] !== selection,
-  );
-  // A branch point left with no tube goes too; one joining just two tubes becomes a bend.
+// Branch points with no tube go; with one tube the tube is a dead end that would plug the
+// port at its other end, so both go; with two tubes they are joined back into one tube.
+function cleanNodes() {
   for (const n of doc.components.filter((c) => c.type === 'tubeNode')) {
     const ws = doc.wires.filter((w) => w.a[0] === n.id || w.b[0] === n.id);
-    if (ws.length === 0) doc.components = doc.components.filter((c) => c !== n);
+    if (ws.length <= 1) {
+      doc.wires = doc.wires.filter((w) => !ws.includes(w));
+      doc.components = doc.components.filter((c) => c !== n);
+    }
     if (ws.length === 2) {
       const [w1, w2] = ws.map((w) => (w.b[0] === n.id ? w : flip(w))),
         // w1 ends at the node, w2 (flipped) also ends at it: join w1 + reversed w2.
         r1 = route(w1),
         r2 = route(w2).reverse(),
         pts = simplifyRoute([...r1, ...r2.slice(1)]).slice(1, -1);
+      if (pts.length > MAX_BENDS) continue;
       const pair = [key(...w1.a), key(...w2.a)].sort().join('|');
       if (
         key(...w1.a) === key(...w2.a) ||
@@ -1110,6 +1199,17 @@ function remove() {
       doc.components = doc.components.filter((c) => c !== n);
     }
   }
+}
+function remove() {
+  if (!editable() || !selection) return;
+  snapshot();
+  pending = null;
+  tubeBar();
+  doc.components = doc.components.filter((c) => c.id !== selection);
+  doc.wires = doc.wires.filter(
+    (w) => w.id !== selection && w.a[0] !== selection && w.b[0] !== selection,
+  );
+  cleanNodes();
   selection = null;
   changed();
 }
@@ -1374,6 +1474,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Backspace' && pending?.points.length) {
     e.preventDefault();
     pending.points.pop();
+    tubeBar();
     render();
     return;
   }
