@@ -264,3 +264,43 @@ html[data-theme='dark'] .pneu-status {
 .canvas-wrap:has(#exampleBadge:not([hidden])) .pneu-status {
   top: 48px;
 }
+#properties:not(:empty) {
+  margin-bottom: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #e6ece9;
+}
+.prop {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+  font-size: 11px;
+  color: #536965;
+}
+.prop select,
+.prop input:not([type='checkbox']) {
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 1px solid #d9e6e1;
+  border-radius: 7px;
+  background: #fff;
+  font-size: 12px;
+}
+.prop.check {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 8px;
+}
+.prop.check input {
+  width: 20px;
+  height: 20px;
+  accent-color: #087f8d;
+}
+html[data-theme='dark'] .prop select,
+html[data-theme='dark'] .prop input:not([type='checkbox']) {
+  background: #16232a;
+  color: #dbe8ec;
+  border-color: #2c3d45;
+}
+html[data-theme='dark'] #properties:not(:empty) {
+  border-color: #2c3d45;
+}

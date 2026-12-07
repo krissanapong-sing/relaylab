@@ -15,7 +15,7 @@ Entry: `dist/pneumatics.html`, linked from the electrical toolbar/header and mob
 
 Qualitative connectivity model, not compressible fluid dynamics. A source-connected sealed net is pressurized; open ports and exhaust symbols vent to atmosphere; isolated nets are trapped. Supply connected directly to atmosphere is flagged as a leak; affected cylinders do not move. An unconnected valve exhaust is an open atmospheric outlet. Line crossings are not junctions; use a tee or a shared port.
 
-A single cylinder extends with supply and returns with exhaust. A double cylinder moves only when one chamber has supply and the opposite has an exhaust path. Trapped or conflicting chambers hold. The model does not calculate force, rod/piston area difference, pressure magnitude, friction, flow coefficient, air compressibility, or load. Position changes at a demonstration rate, and the UI explicitly labels this limitation. Pneumatic/electrical coupling, pilot valves, throttle control and physical pressure calculations are not part of this release.
+A single cylinder extends with supply and returns with exhaust. A double cylinder moves only when one chamber has supply and the opposite has an exhaust path. Trapped or conflicting chambers hold. The model does not calculate force, rod/piston area difference, pressure magnitude, friction, flow coefficient, air compressibility, or load. Position changes at a demonstration rate, and the UI explicitly labels this limitation. Pneumatic/electrical coupling (solenoids, limit switches) and physical pressure calculations are not part of this release.
 
 ## Validation
 
@@ -23,3 +23,11 @@ A single cylinder extends with supply and returns with exhaust. A double cylinde
 - Browser QA: built a three-device/two-pipe circuit via visible controls; moved a cylinder and undid movement; reloaded with topology intact; exported PNG and JSON; reimported exported JSON; tested held 5/2 valve to 100% extension and release to 0%; verified examples locked.
 - Responsive viewport checks: 1280 desktop, 820 tablet, 390 mobile. No horizontal page overflow. Real iPad/Android touch hardware has not been tested.
 - No browser console errors observed during these checks.
+
+## Phase 1 (December 2026)
+
+- Configurable way valves 2/2, 3/2 (NC/NO), 4/2, 5/2, 5/3 (closed / exhaust / pressurised centre), each side with an actuator (push button, lever, lever with detent, pneumatic pilot, none) and optional return spring, after FluidSIM-P's valve dialog. Pilot ports 12 / 14 / 10 by ISO 5599; port letters P/A/B/R/S as in the course book.
+- Pilot chambers keep air while their line is closed off; they lose the signal only when the line exhausts.
+- Check valve, shuttle (OR), two-pressure (AND), quick exhaust, throttle and one-way flow control. The air network is a directed graph; cylinder speed scales with the narrowest opening on its feed and exhaust paths (qualitative, not a flow calculation).
+- Air service unit, pressure gauge, air motor (both directions), semi-rotary actuator.
+- Examples: direct control (single, double), indirect control with a pilot 5/2 valve, memory circuit with a double-pilot 5/2 valve.
