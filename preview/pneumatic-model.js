@@ -602,7 +602,15 @@ function connectivity(doc, state) {
 function logicState(doc, state, c) {
   const g = graph(doc, state, c.id),
     air = reach(g, g.supplies, false),
-    has = (letter) => air.has(key(c.id, portIndex(c.type, letter)));
+    out = reach(g, g.vents, true);
+  // An input line closed off on the outside keeps the air it had (like a pilot chamber).
+  state.lineAir ??= {};
+  const has = (letter) => {
+    const k = key(c.id, portIndex(c.type, letter));
+    if (air.has(k)) state.lineAir[k] = true;
+    else if (out.has(k)) state.lineAir[k] = false;
+    return !!state.lineAir[k];
+  };
   const cur = state.logic?.[c.id] ?? 'both';
   if (c.type === 'quickExhaust') return has('P') ? 'P' : 'R';
   const x = has('X'),
@@ -679,11 +687,29 @@ export function solve(doc, state) {
     if (!changed) return net;
     net = connectivity(doc, state);
   }
-  net.warnings.push('วาล์วสลับตำแหน่งไปมาไม่หยุด: ตรวจสัญญาณไพลอทที่ป้อนกลับ');
+  net.warnings.push('วาล์วสลับตำแหน่งไปมาไม่หยุด: ตรวจสัญญาณที่ป้อนกลับ (ไพลอท, วาล์ว OR/AND, วาล์วระบายเร็ว)');
+  return net;
+}
+// The air network only changes when an input changes (buttons, air on/off), so the last
+// solution is reused while the inputs are the same: important on iPads.
+const solved = new WeakMap();
+function solveCached(doc, state) {
+  const sig = JSON.stringify([state.active, state.activeRight, state.off]),
+    hit = solved.get(state);
+  if (
+    hit &&
+    hit.sig === sig &&
+    hit.doc === doc &&
+    hit.parts === doc.components.length &&
+    hit.wires === doc.wires.length
+  )
+    return hit.net;
+  const net = solve(doc, state);
+  solved.set(state, { sig, doc, parts: doc.components.length, wires: doc.wires.length, net });
   return net;
 }
 export function step(doc, state, dt) {
-  const net = solve(doc, state);
+  const net = solveCached(doc, state);
   dt = Math.max(0, Math.min(0.1, Number(dt) || 0));
   state.time += dt;
   state.rotation ??= {};

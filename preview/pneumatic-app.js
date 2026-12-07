@@ -16,8 +16,8 @@ import {
   emptyDoc,
   example,
   EXAMPLES,
-} from './pneumatic-model.js?v=519d1d5c';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=26a8ec07';
+} from './pneumatic-model.js?v=56b0b077';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=49e00687';
 const $ = (id) => document.getElementById(id),
   svg = $('canvas'),
   STORE = 'relaylab-pneumatic-v1',
