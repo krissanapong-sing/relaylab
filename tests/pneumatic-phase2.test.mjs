@@ -394,3 +394,13 @@ test('tube branch point joins every tube on it; bend points are kept and checked
   assert.equal(s.pressure['c4:0'], 6);
   assert.throws(() => validateDoc({ ...d, wires: [{ ...d.wires[0], points: [{ x: 'a' }] }] }));
 });
+
+test('a tube may have up to 200 bend points in a file', () => {
+  const d = emptyDoc();
+  d.components = [part('c1', 'source'), part('c2', 'gauge')];
+  const pts = (n) => Array.from({ length: n }, (_, i) => ({ x: i * 20, y: (i % 2) * 20 }));
+  d.wires = [{ id: 'w1', a: ['c1', 0], b: ['c2', 0], points: pts(200) }];
+  assert.equal(validateDoc(d).wires[0].points.length, 200);
+  d.wires[0].points = pts(201);
+  assert.throws(() => validateDoc(d));
+});

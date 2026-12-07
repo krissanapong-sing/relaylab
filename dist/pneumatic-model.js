@@ -1357,7 +1357,7 @@ export function validateDoc(raw) {
     if (key(...w.a) === key(...w.b) || pairs.has(pair)) throw Error('มีท่อซ้ำหรือต่อกลับพอร์ตเดิม');
     pairs.add(pair);
     // Optional bend points of a hand-routed tube (on the 20 px grid when drawn in the app).
-    if (w.points !== undefined && (!Array.isArray(w.points) || w.points.length > 60))
+    if (w.points !== undefined && (!Array.isArray(w.points) || w.points.length > 200))
       throw Error('ข้อมูลจุดหักมุมของท่อไม่ถูกต้อง');
     const points = (w.points || []).map((q) => {
       if (!q || ![q.x, q.y].every((n) => Number.isFinite(n) && Math.abs(n) < 100000))
