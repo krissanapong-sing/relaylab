@@ -1,7 +1,360 @@
-<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RelayLab · นิวเมติกส์พื้นฐาน</title><meta name="description" content="วาดและจำลองวงจรนิวเมติกส์พื้นฐาน ทดลองวาล์วและกระบอกสูบ"><link rel="icon" href="favicon.svg"><link rel="stylesheet" href="pneumatics.css?v=dad430ca"></head><body>
-<header><a class="brand" href="./">Relay<span>Lab</span></a><nav aria-label="ประเภทวงจร"><a href="./">วงจรไฟฟ้า</a><a class="current" href="pneumatics.html" aria-current="page">นิวเมติกส์</a></nav><span class="tag">พื้นฐาน · รุ่นทดลอง</span><button id="help">วิธีใช้งาน</button></header>
-<div class="toolbar"><button id="new">＋ ใหม่</button><button id="draft">งานของฉัน</button><button id="open">เปิดไฟล์</button><button id="png">รูป PNG</button><button id="export">ส่งออก</button><span class="sep"></span><button id="undo" aria-label="ย้อนกลับ">↶</button><button id="redo" aria-label="ทำซ้ำ">↷</button><button id="select" class="chosen">↖ เลือก</button><button id="wire">⌁ ต่อท่อ</button><button id="pan">✥ เลื่อน</button><button id="delete">ลบ</button><span class="spacer"></span><select id="speed" aria-label="ความเร็วสาธิต"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select><button id="run" class="primary">▶ เริ่มจำลอง</button><button id="reset">■ รีเซ็ต</button></div>
-<main><aside class="library"><h1>นิวเมติกส์</h1><p class="sub">เลือกอุปกรณ์ แล้วแตะพื้นที่เพื่อวาง</p><div id="catalog"></div><h2>วงจรตัวอย่าง</h2><button class="example" data-example="single">กระบอกสูบทางเดียว <span>↗</span></button><button class="example" data-example="double">กระบอกสูบสองทาง <span>↗</span></button><p class="sub">ตัวอย่างอ่านอย่างเดียว ทดลองจำลองได้</p></aside>
-<section class="editor"><div class="canvas-head"><input id="title" aria-label="ชื่อวงจร" maxlength="80"><span id="badge">งานของฉัน</span></div><div class="canvas-wrap"><svg id="canvas" role="application" tabindex="0" aria-label="พื้นที่วงจรนิวเมติกส์"><defs><pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle r="1.1" fill="#a2b7bd"/></pattern></defs><g id="scene"></g></svg><div class="zoom"><button id="out" aria-label="ย่อ">−</button><span id="zoom">100%</span><button id="in" aria-label="ขยาย">＋</button><button id="fit">พอดีวงจร</button></div></div><div id="status" role="status" aria-live="polite">เลือกอุปกรณ์จากด้านซ้ายเพื่อเริ่มต้น</div></section>
-<aside class="inspector"><h2>ทดลองการทำงาน</h2><p class="sub">เริ่มจำลอง แล้วกดปุ่มวาล์วค้างไว้เพื่อจ่ายลม ปล่อยเพื่อคืนสปริง</p><div id="controls"></div><div id="readings"></div><div class="legend"><span><i style="background:#007fb6"></i>มีแรงดัน</span><span><i style="background:#c27b20"></i>ทางระบาย</span><span><i style="background:#8c6bb1"></i>ปิด / กักลม</span><span><i style="background:#d54444"></i>ลมรั่ว</span></div><p class="model-note">แบบจำลองเพื่อเรียนรู้ลำดับการทำงาน ความเร็วเป็นค่าประกอบการสาธิต ไม่คำนวณแรง โหลด หรืออัตราการไหลจริง</p><p class="sub" id="autosave"></p></aside></main>
-<dialog id="helpDialog"><button id="closeHelp" class="close" aria-label="ปิด">×</button><h2>เริ่มต้นวงจรลม</h2><ol><li>เลือกอุปกรณ์จากคลัง แล้วแตะบนพื้นที่เพื่อวาง ลากตัวอุปกรณ์เพื่อจัดตำแหน่ง</li><li>แตะวงกลมพอร์ตต้นทางและปลายทางเพื่อต่อท่อ ใช้ข้อต่อสามทางเมื่อต้องการแยกลม เส้นที่ตัดกันไม่เชื่อมถึงกัน</li><li>พอร์ต 1 คือแหล่งจ่าย พอร์ต 2 และ 4 ไปกระบอกสูบ พอร์ต 3 และ 5 ระบายลม</li><li>กด “เริ่มจำลอง” แล้วกดปุ่มวาล์วค้าง ปล่อยเพื่อคืนสปริง (คีย์บอร์ดใช้ Space บนปุ่มวาล์ว)</li><li>กด “หยุดพัก” เพื่อแก้ไขวงจร หรือ “รีเซ็ต” เพื่อคืนตำแหน่งเริ่มต้น</li></ol><p>พอร์ตที่ไม่ได้ต่อท่อถือว่าเปิดสู่บรรยากาศ ถ้าลมจ่ายไหลถึงทางเปิดโดยตรงจะแสดงสีแดงและหยุดการขับกระบอกสูบในสายนั้น พอร์ตที่ถูกวาล์วปิดถือว่ากักลม กระบอกสูบสองทางต้องมีทั้งทางจ่ายและทางระบายจึงเคลื่อนที่</p><p>งานของฉันบันทึกในเบราว์เซอร์อัตโนมัติ ใช้ “ส่งออก” เพื่อเก็บไฟล์ไว้ และ “เปิดไฟล์” เพื่อนำกลับมา ตัวอย่างอ่านอย่างเดียว ไม่แทนที่งานของฉัน</p><p>ใช้แนวทางการอ่านสัญลักษณ์แบบ FluidSIM-P โดยวาดสัญลักษณ์ใหม่สำหรับเว็บนี้ · <a href="https://www.festo.com/gb/en/e/blog/in-practice/pneumatic-valves-id_1517691" target="_blank" rel="noopener">อ้างอิงหลักการวาล์วจาก Festo</a></p></dialog><input id="file" type="file" accept=".pneumatic.json,.json" hidden><script type="module" src="pneumatic-app.js?v=828b3706"></script></body></html>
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#087caa" />
+    <meta name="description" content="วาดและจำลองวงจรนิวเมติกส์พื้นฐาน ทดลองวาล์วและกระบอกสูบ" />
+    <title>RelayLab — Pneumatics</title>
+    <link rel="stylesheet" href="style.css?v=f96bd8be" />
+    <link rel="stylesheet" href="bright.css?v=b6abb336" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="dark.css?v=26b0b988" />
+    <link rel="stylesheet" href="pneumatics.css?v=f463069b" />
+    <script>
+      try{if(localStorage.getItem('relaylab.theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}
+    </script>
+  </head>
+  <body class="pneumatics-page">
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <defs>
+        <g id="ui-new"><path d="M14 3H6v18h12V7z M14 3v4h4 M12 11v6 M9 14h6" /></g>
+        <g id="ui-undo"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" /></g>
+        <g id="ui-redo"><path d="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" /></g>
+        <g id="ui-pan">
+          <path
+            d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.4l-3.6-3.6a2 2 0 0 1 2.8-2.8L6 15"
+          />
+        </g>
+        <g id="ui-rotate"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 3v5h-5" /></g>
+        <g id="ui-dup">
+          <rect x="8" y="8" width="12" height="12" rx="2" />
+          <path d="M15 4H6a2 2 0 0 0-2 2v9" />
+        </g>
+        <g id="ui-del"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7" /></g>
+        <g id="ui-box"><rect x="3" y="3" width="18" height="18" rx="1" stroke-dasharray="3 3" /></g>
+        <g id="ui-step"><path d="M5 5l10 7-10 7z M19 5v14" /></g>
+        <g id="ui-cube"><path d="M12 2 3 7v10l9 5 9-5V7z M3 7l9 5 9-5 M12 12v10" /></g>
+        <g id="ui-gear">
+          <circle cx="12" cy="12" r="3" />
+          <path
+            d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"
+          />
+          <circle cx="12" cy="12" r="7" />
+        </g>
+        <g id="ui-expand">
+          <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M4 4l6 6M20 4l-6 6M20 20l-6-6M4 20l6-6" />
+        </g>
+        <g id="ui-collapse">
+          <path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5M4 4l5 5M20 4l-5 5M20 20l-5-5M4 20l5-5" />
+        </g>
+        <g id="ui-pin"><path d="M9 3h6M10 3v6l-3 4h10l-3-4V3M12 13v8" /></g>
+        <g id="ui-unpin">
+          <path d="M9 3h6M10 3v6l-3 4h10l-3-4V3M12 13v8" transform="rotate(35 12 12)" />
+        </g>
+        <g id="ui-library"><path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z" /></g>
+        <g id="ui-select"><path d="m4 3 5 17 3-7 7-3z" /></g>
+        <g id="ui-wire">
+          <circle cx="4" cy="6" r="2" />
+          <circle cx="20" cy="18" r="2" />
+          <path d="M6 6h6v12h6" />
+        </g>
+        <g id="ui-play"><path fill="currentColor" d="m7 4 13 8-13 8z" /></g>
+        <g id="ui-pause"><path stroke-width="4" d="M8 4v16m8-16v16" /></g>
+        <g id="ui-stop"><rect x="5" y="5" width="14" height="14" rx="1" fill="currentColor" /></g>
+        <g id="ui-panels">
+          <rect x="2" y="4" width="20" height="16" rx="2" />
+          <path d="M8 5v14M3 9h18" />
+        </g>
+        <g id="ui-details">
+          <path d="M3 6h6m4 0h8M3 12h12m4 0h2M3 18h3m4 0h11" />
+          <circle cx="11" cy="6" r="2" />
+          <circle cx="17" cy="12" r="2" />
+          <circle cx="8" cy="18" r="2" />
+        </g>
+        <g id="ui-open"><path d="M2 18V5h7l3 3h8v3M2 19l3-8h17l-3 8z" /></g>
+        <g id="ui-png"><path d="M12 3v11m-5-5 5 5 5-5M4 16v4h16v-4" /></g>
+        <g id="ui-sound-on">
+          <path d="M4 9v6h4l5 4V5L8 9z M16.5 8.5a5 5 0 0 1 0 7 M19 6a8.5 8.5 0 0 1 0 12" />
+        </g>
+        <g id="ui-sound-off"><path d="M4 9v6h4l5 4V5L8 9z M17 9l5 6 M22 9l-5 6" /></g>
+        <g id="ui-export"><path d="M12 6H4v14h15v-8M13 3h8v8m0-8-11 11" /></g>
+      </defs>
+    </svg>
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="RelayLab หน้าหลัก"
+        ><svg viewBox="0 0 32 32" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path
+            d="M12.5 3h7M13.5 3v8L5.2 26.4a1.7 1.7 0 0 0 1.5 2.6h18.6a1.7 1.7 0 0 0 1.5-2.6L18.5 11V3M9 23h4.5M13.5 23L17.5 18M19 23h4"
+          /></svg
+        ><span
+          >Relay<span class="brand-light">Lab</span><small>วงจรของคุณ เป็นไปได้เสมอ</small></span
+        ></a
+      >
+      <div class="project-title">
+        <input id="projectName" aria-label="Circuit name" maxlength="80" /><span id="autosave"
+          >Auto-saved in this browser</span
+        >
+      </div>
+      <nav class="mode-switch" aria-label="ประเภทวงจร">
+        <a href="./">Electrical</a><a href="pneumatics.html" aria-current="page">Pneumatics</a>
+      </nav>
+      <button
+        id="themeBtn"
+        class="top-button theme-toggle"
+        type="button"
+        aria-pressed="false"
+        title="Night mode"
+        aria-label="Night mode"
+      >
+        <svg class="sun" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="4" />
+          <path
+            d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"
+          /></svg
+        ><svg class="moon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z" />
+        </svg></button
+      ><button id="examplesBtn" class="top-button">Examples</button
+      ><button id="helpBtn" class="top-button">? <span>Help</span></button>
+    </header>
+    <div class="toolbar">
+      <details class="more-menu" id="moreMenu">
+        <summary aria-label="Menu">☰ <span>Menu</span></summary>
+        <div class="more-menu-items">
+          <a href="./" style="display:block;padding:12px;color:#087caa;text-decoration:none"
+            >Electrical ↗</a
+          ><button data-action="libraryToggle">▦ Component Library</button
+          ><button data-action="inspectorToggle">☰ Simulation panel</button
+          ><button data-action="draftBtn">↺ My circuit</button
+          ><button data-action="newBtn">＋ New circuit</button
+          ><button data-action="openBtn">↥ Open file</button
+          ><button data-action="pngSaveBtn">↓ Save PNG</button
+          ><button data-action="exportBtn">⇱ Export</button
+          ><button data-action="examplesBtn">Examples</button
+          ><button data-action="helpBtn">? Help</button
+          ><button data-action="themeBtn">◐ Day / night mode</button>
+        </div>
+      </details>
+      <div class="tool-group panel-left">
+        <button
+          id="libraryToggle"
+          title="คลังอุปกรณ์"
+          aria-label="คลังอุปกรณ์"
+          aria-controls="libraryPanel"
+          aria-expanded="true"
+        >
+          <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <use href="#ui-library" /></svg
+          ><span>คลังอุปกรณ์</span>
+        </button>
+      </div>
+      <div class="tool-group file-actions">
+        <button id="newBtn" title="วงจรใหม่" aria-label="วงจรใหม่">
+          <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <use href="#ui-new" />
+          </svg></button
+        ><button id="openBtn" title="เปิดไฟล์วงจร" aria-label="เปิดไฟล์วงจร">
+          <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <use href="#ui-open" />
+          </svg></button
+        ><button id="pngSaveBtn" title="ดาวน์โหลดภาพวงจร PNG" aria-label="ดาวน์โหลดภาพวงจร PNG">
+          <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <use href="#ui-png" />
+          </svg></button
+        ><button id="exportBtn" title="ส่งออกไฟล์วงจร" aria-label="ส่งออกไฟล์วงจร">
+          <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <use href="#ui-export" />
+          </svg>
+        </button>
+      </div>
+      <div class="tool-group history-actions">
+        <button id="undoBtn" title="ย้อนกลับ Ctrl+Z" aria-label="ย้อนกลับ">
+          <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <use href="#ui-undo" />
+          </svg></button
+        ><button id="redoBtn" title="ทำซ้ำ Ctrl+Shift+Z" aria-label="ทำซ้ำ">
+          <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <use href="#ui-redo" />
+          </svg>
+        </button>
+      </div>
+      <div class="tool-group modes">
+        <button id="selectBtn" class="active" title="เลือก / ย้าย" aria-label="เลือก / ย้าย">
+          <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <use href="#ui-select" />
+          </svg></button
+        ><button id="wireBtn" title="ต่อท่อลม" aria-label="ต่อท่อลม">
+          <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <use href="#ui-wire" />
+          </svg></button
+        ><button id="panBtn" title="เลื่อนพื้นที่" aria-label="เลื่อนพื้นที่">
+          <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-pan" /></svg>
+        </button>
+      </div>
+      <div class="tool-group edit-actions">
+        <button id="deleteBtn" title="ลบ (Delete)" aria-label="ลบ">
+          <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-del" /></svg>
+        </button>
+      </div>
+      <div class="run-controls">
+        <select id="speed" aria-label="ความเร็วสาธิต">
+          <option value="0.5">0.5×</option>
+          <option value="1" selected>1×</option>
+          <option value="2">2×</option></select
+        ><button id="runBtn" class="primary" title="เริ่มจำลอง" aria-label="เริ่มจำลอง">
+          <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-play" /></svg
+          ><span>เริ่มจำลอง</span></button
+        ><button id="resetBtn" title="หยุดและรีเซ็ต" aria-label="หยุดและรีเซ็ต">
+          <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-stop" /></svg
+          ><span>หยุด</span>
+        </button>
+      </div>
+      <div class="tool-group panel-right">
+        <button
+          id="inspectorToggle"
+          title="แผงจำลอง"
+          aria-label="แผงจำลอง"
+          aria-controls="inspectorPanel"
+          aria-expanded="true"
+        >
+          <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <use href="#ui-details" /></svg
+          ><span>แผงจำลอง</span></button
+        ><button id="focusToggle" title="ขยายพื้นที่" aria-label="ขยายพื้นที่" aria-pressed="false">
+          <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <use href="#ui-expand" /></svg
+          ><span>ขยายพื้นที่</span>
+        </button>
+      </div>
+    </div>
+    <main class="workspace" id="workspace">
+      <aside class="library" id="libraryPanel" aria-label="คลังอุปกรณ์">
+        <div class="panel-heading">
+          <div>
+            <h2 class="panel-title"><span class="pt-long">Component </span>Library</h2>
+          </div>
+          <div class="panel-heading-actions">
+            <button id="collapseLibrary" class="panel-close" aria-label="ปิดคลังอุปกรณ์">×</button>
+          </div>
+        </div>
+        <div class="search-box">
+          <span>⌕</span
+          ><input id="search" placeholder="Search components…" aria-label="Search components" />
+        </div>
+        <div class="library-subhead">
+          <span>Pneumatic components <span id="catalogCount"></span></span
+          ><span class="place-hint">Tap to place</span>
+        </div>
+        <div id="catalog" class="component-list"></div>
+      </aside>
+      <section class="editor">
+        <div id="canvasWrap" class="canvas-wrap">
+          <svg id="canvas" role="application" tabindex="0" aria-label="พื้นที่วงจรนิวเมติกส์">
+            <defs>
+              <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
+                <circle cx="0" cy="0" r="1.35" fill="#859b99" />
+              </pattern>
+            </defs>
+            <g id="scene"></g>
+          </svg>
+          <div id="exampleBadge" class="example-badge" hidden>
+            วงจรตัวอย่าง อ่านอย่างเดียว · ทดลองจำลองได้ · เลือก “My circuit” เพื่อกลับไปงานของฉัน
+          </div>
+          <div class="canvas-controls">
+            <button id="gridBtn" class="active" title="เปิด/ปิดกริด">▦</button
+            ><button id="zoomOut" title="ย่อ">−</button
+            ><button id="zoomLabel" title="ซูมกลับ 100%">100%</button
+            ><button id="zoomIn" title="ขยาย">＋</button><span></span
+            ><button id="fitBtn" title="พอดีวงจร (F)">⛶</button>
+          </div>
+        </div>
+        <div class="statusbar">
+          <span class="status-mode"
+            ><span
+              ><i class="status-dot" id="statusDot"></i><b id="modeLabel">Design mode</b>
+              <span id="docLabel">My circuit</span></span
+            ></span
+          ><span id="counts"></span
+          ><span class="canvas-hint" id="status" role="status" aria-live="polite"
+            >เลือกอุปกรณ์จากคลังเพื่อเริ่มต้น</span
+          ><span id="timeLabel">Time 0.0 s</span>
+        </div>
+      </section>
+      <aside class="inspector" id="inspectorPanel" aria-label="แผงจำลอง">
+        <div class="panel-heading">
+          <div><h2 class="panel-title">Simulation</h2></div>
+          <div class="panel-heading-actions">
+            <button id="collapseInspector" class="panel-close" aria-label="ปิดแผงจำลอง">×</button>
+          </div>
+        </div>
+        <div class="pneu-panel">
+          <p class="pneu-sub">เริ่มจำลอง แล้วกดปุ่มวาล์วค้างไว้เพื่อจ่ายลม ปล่อยเพื่อคืนสปริง</p>
+          <h3>Controls</h3>
+          <div id="controls" class="pneu-controls"></div>
+          <h3>Cylinders</h3>
+          <div id="readings"></div>
+          <h3>Line colours</h3>
+          <div class="legend">
+            <span><i style="background:#007fb6"></i>Pressurised · มีแรงดัน</span
+            ><span><i style="background:#c27b20"></i>Exhaust · ทางระบาย</span
+            ><span><i style="background:#8c6bb1"></i>Blocked · ปิด/กักลม</span
+            ><span><i style="background:#d54444"></i>Leak · ลมรั่ว</span>
+          </div>
+          <p class="model-note">
+            แบบจำลองเพื่อเรียนรู้ลำดับการทำงาน ความเร็วเป็นค่าประกอบการสาธิต ไม่คำนวณแรง โหลด หรืออัตราการไหลจริง
+          </p>
+        </div>
+        <div class="inspector-bottom compact">
+          <button id="quickHelp" type="button">? วิธีใช้</button
+          ><span class="version">RelayLab Pneumatics · รุ่นทดลอง</span>
+        </div>
+      </aside>
+    </main>
+    <dialog id="examplesDialog" class="pneu-dialog">
+      <button class="close" data-close aria-label="ปิด">×</button>
+      <h2>Examples</h2>
+      <p class="pneu-sub">ตัวอย่างอ่านอย่างเดียว ทดลองจำลองได้ และไม่แทนที่งานของฉัน</p>
+      <div class="pneu-examples">
+        <button data-example="single">
+          Single-Acting Cylinder Control<span>กระบอกสูบทางเดียว + วาล์ว 3/2</span></button
+        ><button data-example="double">
+          Double-Acting Cylinder Control<span>กระบอกสูบสองทาง + วาล์ว 5/2</span></button
+        ><button id="draftBtn">My circuit<span>กลับไปงานที่บันทึกในเบราว์เซอร์</span></button>
+      </div>
+    </dialog>
+    <dialog id="helpDialog" class="pneu-dialog">
+      <button class="close" data-close aria-label="ปิด">×</button>
+      <h2>เริ่มต้นวงจรลม</h2>
+      <ol>
+        <li>เลือกอุปกรณ์จากคลัง แล้วแตะบนพื้นที่เพื่อวาง ลากตัวอุปกรณ์เพื่อจัดตำแหน่ง</li>
+        <li>
+          แตะวงกลมพอร์ตต้นทางและปลายทางเพื่อต่อท่อ ใช้ข้อต่อสามทาง (Tee Junction) เมื่อต้องการแยกลม
+          เส้นที่ตัดกันไม่เชื่อมถึงกัน
+        </li>
+        <li>พอร์ต 1 คือแหล่งจ่าย พอร์ต 2 และ 4 ไปกระบอกสูบ พอร์ต 3 และ 5 ระบายลม</li>
+        <li>กดเริ่มจำลอง แล้วกดปุ่มวาล์วค้างในแผงจำลอง ปล่อยเพื่อคืนสปริง (คีย์บอร์ดใช้ Space บนปุ่มวาล์ว)</li>
+        <li>กดหยุดพักเพื่อแก้ไขวงจร หรือกดหยุดเพื่อคืนตำแหน่งเริ่มต้น</li>
+      </ol>
+      <p>
+        พอร์ตที่ไม่ได้ต่อท่อถือว่าเปิดสู่บรรยากาศ ถ้าลมจ่ายไหลถึงทางเปิดโดยตรงจะแสดงสีแดงและหยุดการขับกระบอกสูบในสายนั้น
+        พอร์ตที่ถูกวาล์วปิดถือว่ากักลม กระบอกสูบสองทางต้องมีทั้งทางจ่ายและทางระบายจึงเคลื่อนที่
+      </p>
+      <p>งานของฉันบันทึกในเบราว์เซอร์อัตโนมัติ ใช้ส่งออกเพื่อเก็บไฟล์ไว้ และเปิดไฟล์เพื่อนำกลับมา</p>
+      <p>
+        ใช้แนวทางการอ่านสัญลักษณ์แบบ FluidSIM-P โดยวาดสัญลักษณ์ใหม่สำหรับเว็บนี้ ·
+        <a
+          href="https://www.festo.com/gb/en/e/blog/in-practice/pneumatic-valves-id_1517691"
+          target="_blank"
+          rel="noopener"
+          >อ้างอิงหลักการวาล์วจาก Festo</a
+        >
+      </p>
+    </dialog>
+    <input id="file" type="file" accept=".pneumatic.json,.json" hidden />
+    <script type="module" src="pneumatic-app.js?v=7281965b"></script>
+    <script>
+      (()=>{const b=document.getElementById('themeBtn');if(!b)return;const sync=()=>{const d=document.documentElement.dataset.theme==='dark';b.setAttribute('aria-pressed',String(d));b.title=b.ariaLabel=d?'Day mode':'Night mode';};sync();b.onclick=()=>{const d=document.documentElement.dataset.theme!=='dark';if(d)document.documentElement.dataset.theme='dark';else delete document.documentElement.dataset.theme;try{localStorage.setItem('relaylab.theme',d?'dark':'light')}catch{}sync();};})();
+    </script>
+  </body>
+</html>
