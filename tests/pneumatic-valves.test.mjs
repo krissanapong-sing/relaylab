@@ -515,3 +515,8 @@ test('step reuses the solution while inputs are unchanged and re-solves when the
   s.active.c5 = true;
   assert.notEqual(step(d, s, 0.01), b);
 });
+
+import { GROUPS } from '../dist/pneumatic-model.js';
+test('every library part belongs to a listed category', () => {
+  for (const [type, t] of Object.entries(TYPES)) assert.ok(GROUPS.includes(t.group), type);
+});
