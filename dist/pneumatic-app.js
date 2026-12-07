@@ -10,8 +10,8 @@ import {
   backupUnreadable,
   emptyDoc,
   example,
-} from './pneumatic-model.js?v=cbf500c8';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=5bb2c2fe';
+} from './pneumatic-model.js?v=d04d9451';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=a1359eba';
 const $ = (id) => document.getElementById(id),
   svg = $('canvas'),
   STORE = 'relaylab-pneumatic-v1',
@@ -33,7 +33,9 @@ let doc = emptyDoc(),
   last = 0,
   lastPaint = 0,
   grid = true,
-  autosaveBlocked = false;
+  autosaveBlocked = false,
+  startupWarning = '',
+  statusTimer = 0;
 // Reading window.localStorage itself can throw (e.g. SecurityError when storage is blocked).
 const storage = (() => {
   try {
@@ -44,7 +46,7 @@ const storage = (() => {
 })();
 if (!storage) {
   autosaveBlocked = true;
-  $('autosave').textContent = 'เบราว์เซอร์นี้ไม่อนุญาตให้บันทึกอัตโนมัติ กรุณาส่งออกไฟล์เก็บไว้';
+  startupWarning = 'เบราว์เซอร์นี้ไม่อนุญาตให้บันทึกอัตโนมัติ กรุณาส่งออกไฟล์เก็บไว้';
 } else
   try {
     const saved = storage.getItem(STORE);
@@ -52,7 +54,7 @@ if (!storage) {
   } catch {
     // Keep the unreadable draft; if it can't be copied aside, never autosave over it.
     autosaveBlocked = !backupUnreadable(storage, STORE);
-    $('autosave').textContent = autosaveBlocked
+    startupWarning = autosaveBlocked
       ? 'อ่านงานที่บันทึกไว้ไม่ได้ และสำรองไม่ได้ · ปิดบันทึกอัตโนมัติเพื่อไม่ให้งานเดิมหาย กรุณาส่งออกไฟล์เก็บไว้'
       : 'อ่านงานที่บันทึกไว้ไม่ได้ สามารถเปิดไฟล์สำรองได้';
   }
@@ -65,19 +67,31 @@ const uid = (p) => {
   } while (doc.components.some((c) => c.id === id) || doc.wires.some((w) => w.id === id));
   return id;
 };
-const status = (t) => {
-  $('status').textContent = t;
-  $('status').title = t;
-};
+// Messages float over the canvas (visible at every width). Hints fade after a while;
+// warnings (save problems, file errors) stay until the next message.
+function status(t, sticky = false) {
+  const el = $('status');
+  clearTimeout(statusTimer);
+  el.textContent = t;
+  el.hidden = !t;
+  el.classList.toggle('warn', sticky);
+  if (t && !sticky) statusTimer = setTimeout(() => (el.hidden = true), 7000);
+}
+// Save state in the top bar; problems are also shown as a sticky message.
+function saveState(text, problem = false) {
+  $('autosave').textContent = text;
+  $('autosave').classList.toggle('save-problem', problem);
+  if (problem) status(text, true);
+}
 // Label set by the user (e.g. A, 1V1) or the default short tag (A3, V2).
 const tag = (c) => c.label || TYPES[c.type].short + c.id.slice(1);
 function save() {
   if (locked || autosaveBlocked) return;
   try {
     storage.setItem(STORE, JSON.stringify(doc));
-    $('autosave').textContent = 'Auto-saved in this browser';
+    saveState('Auto-saved · บันทึกในเบราว์เซอร์แล้ว');
   } catch {
-    $('autosave').textContent = 'บันทึกอัตโนมัติไม่ได้ กรุณาส่งออกไฟล์เก็บไว้';
+    saveState('บันทึกอัตโนมัติไม่ได้ กรุณาส่งออกไฟล์เก็บไว้', true);
   }
 }
 function snapshot() {
@@ -94,7 +108,7 @@ function changed() {
 }
 function editable() {
   if (locked) {
-    status('วงจรตัวอย่างอ่านอย่างเดียว · เลือก “งานของฉัน” หรือ “ใหม่” เพื่อออกแบบ');
+    status('วงจรตัวอย่างอ่านอย่างเดียว · เลือก “My circuit” หรือ “New circuit” เพื่อออกแบบ');
     return false;
   }
   if (running) {
@@ -108,6 +122,7 @@ function stop() {
   release();
   runLabel();
 }
+const sourceLabel = (id) => (sim.off[id] ? 'Turn air on · เปิดลม' : 'Turn air off · ปิดลม');
 function runLabel() {
   const b = $('runBtn'),
     t = running ? 'หยุดพัก' : 'เริ่มจำลอง';
@@ -149,7 +164,7 @@ function controls() {
       .filter((c) => ['source', 'valve32', 'valve52'].includes(c.type))
       .map(
         (c) =>
-          `<button data-control="${c.id}" ${running ? '' : 'disabled'}><b>${esc(tag(c))}</b>${c.type === 'source' ? (sim.off[c.id] ? 'Air off · เปิดลม' : 'Air on · ปิดลม') : 'Hold · กดค้าง'}</button>`,
+          `<button data-control="${c.id}" ${running ? '' : 'disabled'}><b>${esc(tag(c))}</b><span>${c.type === 'source' ? sourceLabel(c.id) : 'Hold · กดค้าง'}</span></button>`,
       )
       .join('') || '<p class="pneu-sub">เพิ่มแหล่งจ่ายลมและวาล์ว หรือเปิดวงจรตัวอย่าง</p>';
 }
@@ -254,6 +269,7 @@ function load(d, isExample = false) {
   controls();
   fit();
   if (!locked) save();
+  else saveState('Example · not saved · ตัวอย่างไม่ถูกบันทึก');
   status(
     locked
       ? 'ตัวอย่างอ่านอย่างเดียว · เริ่มจำลอง แล้วกดปุ่มวาล์วค้างเพื่อทดลอง'
@@ -269,8 +285,12 @@ function actuate(id) {
   if (!running) return;
   const c = doc.components.find((c) => c.id === id);
   if (!c) return;
-  if (c.type === 'source') sim.off[id] = !sim.off[id];
-  else sim.active[id] = true;
+  if (c.type === 'source') {
+    sim.off[id] = !sim.off[id];
+    // Update the label in place: rebuilding the buttons would drop a held pointer.
+    const b = document.querySelector(`[data-control="${id}"] span`);
+    if (b) b.textContent = sourceLabel(id);
+  } else sim.active[id] = true;
   document.querySelector(`[data-control="${id}"]`)?.classList.add('held');
   net = solve(doc, sim);
   render();
@@ -306,6 +326,8 @@ function connect(p) {
   status('ต่อท่อแล้ว · แตะพอร์ตเพื่อเริ่มท่อถัดไป');
 }
 svg.addEventListener('pointerdown', (e) => {
+  // On narrow screens a tap on the canvas (other than placing a part) closes the library.
+  if (!placing && narrow() && !ws.classList.contains('library-hidden')) panel('library', false);
   if (e.button !== 0 || e.isPrimary === false || (gesture && gesture.id !== e.pointerId)) return;
   e.preventDefault();
   svg.focus();
@@ -332,6 +354,7 @@ svg.addEventListener('pointerdown', (e) => {
     });
     placing = null;
     changed();
+    if (narrow()) panel('library', false);
     status('วางอุปกรณ์แล้ว · แตะวงกลมพอร์ตเพื่อต่อท่อ');
     return;
   }
@@ -566,7 +589,15 @@ $('gridBtn').onclick = () => {
 $('zoomLabel').onclick = () => zoom(1 / view.scale);
 // Panels behave like the electrical page: toggle library / simulation panel, or hide both.
 const ws = $('workspace');
+const narrow = () => matchMedia('(max-width: 900px)').matches;
 function panel(name, show) {
+  // On narrow screens (iPad portrait) only one panel is open at a time.
+  if (show && narrow()) {
+    const other = name === 'library' ? 'inspector' : 'library';
+    ws.classList.add(other + '-hidden');
+    $(other + 'Toggle').setAttribute('aria-expanded', 'false');
+    $(other + 'Toggle').classList.remove('active');
+  }
   ws.classList.toggle(name + '-hidden', !show);
   if (name === 'library' && show) requestAnimationFrame(cropPreviews);
   $(name + 'Toggle').setAttribute('aria-expanded', String(show));
@@ -581,14 +612,41 @@ $('focusToggle').onclick = () => {
   const focus = !(
     ws.classList.contains('library-hidden') && ws.classList.contains('inspector-hidden')
   );
-  panel('library', !focus);
-  panel('inspector', !focus);
-  $('focusToggle').setAttribute('aria-pressed', String(focus));
+  panel('library', !focus && !narrow());
+  panel('inspector', !focus && !narrow());
+  focusLabel(focus);
 };
-if (matchMedia('(max-width: 900px)').matches) {
-  panel('library', false);
-  panel('inspector', false);
+function focusLabel(focus) {
+  const b = $('focusToggle'),
+    t = focus ? 'แสดงแถบ' : 'ขยายพื้นที่';
+  b.setAttribute('aria-pressed', String(focus));
+  b.title = t;
+  b.setAttribute('aria-label', t);
+  b.innerHTML = `<svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-${focus ? 'collapse' : 'expand'}" /></svg><span>${t}</span>`;
 }
+// Re-check the layout when the screen size changes (e.g. rotating an iPad).
+let wasNarrow = null;
+function layout() {
+  const n = narrow();
+  if (n === wasNarrow) return;
+  wasNarrow = n;
+  panel('library', !n);
+  panel('inspector', !n);
+  focusLabel(false);
+}
+layout();
+window.addEventListener('resize', layout);
+document.querySelectorAll('#speedButtons [data-speed]').forEach(
+  (b) =>
+    (b.onclick = () => {
+      $('speed').value = b.dataset.speed;
+      $('speed').onchange();
+    }),
+);
+$('speed').onchange = () =>
+  document
+    .querySelectorAll('#speedButtons [data-speed]')
+    .forEach((b) => b.classList.toggle('active', b.dataset.speed === $('speed').value));
 $('moreMenu').addEventListener('click', (e) => {
   const b = e.target.closest('[data-action]');
   if (!b) return;
@@ -600,7 +658,7 @@ $('search').oninput = () => {
   let n = 0;
   document.querySelectorAll('#catalog [data-add]').forEach((b) => {
     const t = TYPES[b.dataset.add],
-      hit = !q || (t.name + ' ' + t.hint).toLowerCase().includes(q);
+      hit = !q || (t.name + ' ' + t.th + ' ' + t.hint).toLowerCase().includes(q);
     b.hidden = !hit;
     n += hit;
   });
@@ -616,7 +674,10 @@ function download(blob, name) {
   setTimeout(() => URL.revokeObjectURL(u), 30000);
 }
 $('exportBtn').onclick = () => {
-  if (locked) return;
+  if (locked) {
+    status('วงจรตัวอย่างส่งออกไม่ได้ · เลือก “My circuit” เพื่อส่งออกงานของคุณ');
+    return;
+  }
   download(
     new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' }),
     'relaylab-pneumatic.json',
@@ -634,7 +695,7 @@ $('file').onchange = async () => {
     load(d);
     status('เปิดไฟล์วงจรนิวเมติกส์แล้ว');
   } catch (e) {
-    status('เปิดไฟล์ไม่ได้: ' + e.message);
+    status('เปิดไฟล์ไม่ได้: ' + e.message, true);
   } finally {
     $('file').value = '';
   }
@@ -674,7 +735,7 @@ $('pngSaveBtn').onclick = async () => {
       URL.revokeObjectURL(u);
     }
   } catch {
-    status('ส่งออกภาพไม่สำเร็จ ลองลดขนาดวงจรแล้วส่งออกอีกครั้ง');
+    status('ส่งออกภาพไม่สำเร็จ ลองลดขนาดวงจรแล้วส่งออกอีกครั้ง', true);
   }
 };
 document.addEventListener('keydown', (e) => {
@@ -712,6 +773,7 @@ function markPlacing() {
     .forEach((b) => b.classList.toggle('selected', b.dataset.add === placing));
 }
 runLabel();
+if (startupWarning) saveState(startupWarning, true);
 controls();
 fit();
 requestAnimationFrame(frame);
