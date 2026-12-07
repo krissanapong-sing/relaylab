@@ -1,0 +1,98 @@
+const specs = [
+  [
+    'e3z',
+    'โฟโต้อิเล็กทริก OMRON E3Z-T81 2M',
+    'Sensors',
+    'B',
+    'E3Z-T81',
+    ['TX BN', 'TX BU'],
+    ['RX BN', 'RX BU', 'RX BK'],
+    'ตัวส่งและตัวรับ 12–24 VDC · BN น้ำตาล +, BU น้ำเงิน 0 V, BK ดำ OUT แบบ PNP · เลือกสายพานหรือแตะเพื่อบังแสง',
+    'https://www.omron-ap.co.th/products/family/407/specification.html',
+    'https://kuplus.co.th/product/1DF6189F62/e3z-t81-2m',
+  ],
+  [
+    'rm17',
+    'รีเลย์ตรวจเฟส Schneider RM17TG20',
+    'Protections',
+    'K',
+    'RM17TG20',
+    ['L1', 'L2', 'L3'],
+    ['11', '12', '14', '21', '22', '24'],
+    'รับไฟจากสามเฟส 208–480 VAC · จำลองเฟสขาดและลำดับเฟส · เมื่อเฟสถูกต้อง 11–14 และ 21–24 ปิด',
+    'https://www.se.com/th/en/product/RM17TG20/',
+    'https://www.digikey.co.th/en/products/detail/schneider-electric/RM17TG20/16614581',
+  ],
+  [
+    'fluke101',
+    'ดิจิทัลมัลติมิเตอร์ Fluke 101 · โหมดวัดแรงดัน',
+    'Others',
+    'V',
+    'Fluke 101',
+    ['V', 'COM'],
+    [],
+    'สายแดง V สายดำ COM · แสดงค่าอุดมคติสำหรับวงจรที่แทนด้วย DC 24 V หรือ AC 230/400 V · ขั้วลอยหรือศักย์กำกวมแสดง —',
+    'https://www.fluke.com/th-th/product/electrical-testing/digital-multimeters/fluke-101',
+    'https://shop.sangchaimeter.com/th/product/1332949/FLUKE-101',
+  ],
+];
+const pins = (labels, y) => labels.map((_, i) => [(i - (labels.length - 1) / 2) * 40, y]);
+export const commercialCatalog = Object.fromEntries(
+  specs.map(([type, name, group, prefix, model, top, bottom, note, manufacturer, supplier]) => [
+    type,
+    {
+      type,
+      refName: type,
+      name,
+      group,
+      prefix,
+      model,
+      note,
+      manufacturer,
+      supplier,
+      shape: 'commercial',
+      listed: true,
+      poles: 1,
+      width: Math.max(top.length, bottom.length) * 40,
+      height: 120,
+      nodeLabels: [...top, ...bottom],
+      terminals: [...pins(top, -60), ...pins(bottom, 60)],
+    },
+  ]),
+);
+export function commercialState(c, phase, blocked) {
+  if (c.type === 'rm17') {
+    const seq = [phase(0), phase(1), phase(2)].join('/');
+    const on = ['L1/L2/L3', 'L2/L3/L1', 'L3/L1/L2'].includes(seq);
+    return { on, text: on ? 'เฟสปกติ' : 'เฟสขาดหรือผิดลำดับ' };
+  }
+  if (c.type === 'e3z') {
+    const lit = phase(0) === 'DC+' && phase(1) === 'DC-' && !blocked;
+    const powered = phase(2) === 'DC+' && phase(3) === 'DC-';
+    const on = powered && (c.instrumentMode === 'light' ? lit : !lit);
+    return {
+      on,
+      text: powered ? (lit ? 'รับแสง' : 'มืด') + ' · OUT ' + (on ? 'ON' : 'OFF') : 'ตัวรับไม่มีไฟ',
+    };
+  }
+  const red = phase(0),
+    black = phase(1),
+    ac = c.instrumentMode === 'ac';
+  const dc = (p) => p === 'DC+' || p === 'DC-';
+  const mains = (p) => ['L1', 'L2', 'L3', 'N'].includes(p);
+  let value;
+  if (dc(red) && dc(black)) value = ac || red === black ? 0 : red === 'DC+' ? 24 : -24;
+  if (mains(red) && mains(black))
+    value = !ac || red === black ? 0 : [red, black].includes('N') ? 230 : 400;
+  return {
+    on: value !== undefined,
+    text: (value === undefined ? '—' : value.toFixed(1)) + ' V ' + (ac ? 'AC' : 'DC'),
+  };
+}
+export function commercialEdges(c, on, link) {
+  if (c.type === 'rm17') {
+    link(3, on ? 5 : 4);
+    link(6, on ? 8 : 7);
+  }
+  if (c.type === 'e3z' && on) link(2, 4, true);
+}
