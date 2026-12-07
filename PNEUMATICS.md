@@ -1,6 +1,6 @@
 # Pneumatics teaching mode — 2026-11-12
 
-Entry: `dist/pneumatics.html`, linked from the electrical toolbar/header and mobile project menu. Electrical circuits and their storage are unchanged. Pneumatic work uses its own `relaylab-pneumatic-v1` browser storage key and validated JSON file format.
+Entry: `dist/pneumatics.html`, linked from the electrical toolbar/header and mobile project menu. Since 2026-12-07 the page uses the same shell as the electrical editor (top bar, icon toolbar, Component Library panel, Simulation panel, canvas controls, status bar, day/night theme) and English device names with Thai explanations. Electrical circuits and their storage are unchanged. Pneumatic work uses its own `relaylab-pneumatic-v1` browser storage key and validated JSON file format.
 
 ## First release
 
