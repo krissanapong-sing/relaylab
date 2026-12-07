@@ -33,16 +33,28 @@ let doc = emptyDoc(),
   last = 0,
   lastPaint = 0,
   autosaveBlocked = false;
-try {
-  const saved = localStorage.getItem(STORE);
-  if (saved) doc = validateDoc(JSON.parse(saved));
-} catch {
-  // Keep the unreadable draft; if it can't be copied aside, never autosave over it.
-  autosaveBlocked = !backupUnreadable(localStorage, STORE);
-  $('autosave').textContent = autosaveBlocked
-    ? 'อ่านงานที่บันทึกไว้ไม่ได้ และสำรองไม่ได้ · ปิดบันทึกอัตโนมัติเพื่อไม่ให้งานเดิมหาย กรุณาส่งออกไฟล์เก็บไว้'
-    : 'อ่านงานที่บันทึกไว้ไม่ได้ สามารถเปิดไฟล์สำรองได้';
-}
+// Reading window.localStorage itself can throw (e.g. SecurityError when storage is blocked).
+const storage = (() => {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+})();
+if (!storage) {
+  autosaveBlocked = true;
+  $('autosave').textContent = 'เบราว์เซอร์นี้ไม่อนุญาตให้บันทึกอัตโนมัติ กรุณาส่งออกไฟล์เก็บไว้';
+} else
+  try {
+    const saved = storage.getItem(STORE);
+    if (saved) doc = validateDoc(JSON.parse(saved));
+  } catch {
+    // Keep the unreadable draft; if it can't be copied aside, never autosave over it.
+    autosaveBlocked = !backupUnreadable(storage, STORE);
+    $('autosave').textContent = autosaveBlocked
+      ? 'อ่านงานที่บันทึกไว้ไม่ได้ และสำรองไม่ได้ · ปิดบันทึกอัตโนมัติเพื่อไม่ให้งานเดิมหาย กรุณาส่งออกไฟล์เก็บไว้'
+      : 'อ่านงานที่บันทึกไว้ไม่ได้ สามารถเปิดไฟล์สำรองได้';
+  }
 sim = initialState(doc);
 net = solve(doc, sim);
 const uid = (p) => {
@@ -56,7 +68,7 @@ const status = (t) => ($('status').textContent = t);
 function save() {
   if (locked || autosaveBlocked) return;
   try {
-    localStorage.setItem(STORE, JSON.stringify(doc));
+    storage.setItem(STORE, JSON.stringify(doc));
     $('autosave').textContent = 'บันทึกงานของฉันในเบราว์เซอร์แล้ว';
   } catch {
     $('autosave').textContent = 'บันทึกอัตโนมัติไม่ได้ กรุณาส่งออกไฟล์เก็บไว้';
@@ -431,7 +443,7 @@ $('new').onclick = () => {
 };
 $('draft').onclick = () => {
   try {
-    const data = localStorage.getItem(STORE);
+    const data = storage.getItem(STORE);
     load(data ? validateDoc(JSON.parse(data)) : emptyDoc());
   } catch {
     status('เปิดงานในเบราว์เซอร์ไม่ได้ กรุณาเปิดไฟล์สำรอง');
