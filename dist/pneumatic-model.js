@@ -115,7 +115,7 @@ export const TYPES = {
       [-170, 0, 'pilot', 'L'],
       [134, 0, 'pilot', 'R'],
     ],
-    hint: 'วาล์ว 3/2 ไพลอทที่มีรูหรี่และถังลมในตัว · สัญญาณลมที่ 12 ต้องค้างอยู่ครบเวลาที่ตั้ง วาล์วจึงสลับ · ตัดสัญญาณแล้วคืนทันที',
+    hint: 'วาล์ว 3/2 ไพลอทที่มีรูหรี่ เช็ควาล์ว และถังลมในตัว · สัญญาณลมที่พอร์ตไพลอท (12 แบบ NC, 10 แบบ NO) ต้องค้างครบเวลาที่ตั้ง วาล์วจึงสลับ · ตัดสัญญาณแล้วลมในถังระบายผ่านเช็ควาล์ว วาล์วคืนทันที',
   },
   nonReturn: {
     group: 'Non-Return & Logic Valves',
@@ -785,9 +785,17 @@ function nextPosition(c, cur, left, right) {
 export function solve(doc, state) {
   const net = solveInner(doc, state);
   // Roller valves must name a cylinder that is on the circuit.
-  const tags = new Set(doc.components.filter((c) => MOVERS.includes(c.type)).map(tagOf));
+  const names = doc.components
+      .filter((c) => MOVERS.includes(c.type))
+      .map((c) => tagOf(c).toUpperCase()),
+    tags = new Set(names);
+  for (const n of new Set(names.filter((n, i) => names.indexOf(n) !== i)))
+    net.warnings.push(`มีกระบอกสูบชื่อ ${n} ซ้ำกัน: ลิมิตวาล์วจะอ่านเฉพาะตัวแรก ตั้งชื่อให้ไม่ซ้ำ`);
   for (const c of doc.components.filter(isValve))
-    if ((MECHANICAL.includes(c.leftAct) || MECHANICAL.includes(c.rightAct)) && !tags.has(c.sensor))
+    if (
+      (MECHANICAL.includes(c.leftAct) || MECHANICAL.includes(c.rightAct)) &&
+      !tags.has((c.sensor || '').toUpperCase())
+    )
       net.warnings.push(
         `ลิมิตวาล์ว ${tagOf(c)}: ${c.sensor ? `ไม่พบกระบอกสูบชื่อ ${c.sensor}` : 'ยังไม่ได้ตั้งชื่อกระบอกสูบที่กดลูกกลิ้ง'}`,
       );
@@ -839,7 +847,8 @@ export function updateMechanical(doc, state) {
         ? c.rightAct
         : null;
     if (!act) continue;
-    const cyl = c.sensor && movers.find((m) => tagOf(m) === c.sensor);
+    // Names typed on an iPad may differ in case (1a1 / 1A1).
+    const cyl = c.sensor && movers.find((m) => tagOf(m).toUpperCase() === c.sensor.toUpperCase());
     if (!cyl) {
       state.mech[c.id] = false;
       continue;
@@ -853,8 +862,8 @@ export function updateMechanical(doc, state) {
           ? p >= 0.99
           : p <= 0.01
         : end
-          ? p >= 0.9 && dir > 0
-          : p <= 0.1 && dir < 0;
+          ? p >= 0.98 && dir > 0 // only in the last part of the stroke, so the rod reaches the end
+          : p <= 0.02 && dir < 0;
   }
 }
 function solveCached(doc, state) {
@@ -1053,7 +1062,7 @@ export const EXAMPLES = {
   },
   cascade: {
     title: 'Cascade A+ B+ B− A−',
-    th: 'ลำดับนี้มีสัญญาณซ้อน แก้ด้วยวงจรคาสเคด 2 กลุ่ม (วาล์ว 0V1 เลือกสายกลุ่ม G1/G2)',
+    th: 'ลำดับนี้มีสัญญาณซ้อน แก้ด้วยวงจรคาสเคด 2 กลุ่ม (วาล์ว 0V1 เลือกสายกลุ่ม G1/G2) · เปลี่ยนปุ่ม 0S1 เป็นคันโยกค้างตำแหน่งเพื่อทำงานต่อเนื่อง',
   },
 };
 // Festo designations: cylinders 1A1/2A1, final control valves 1V1/2V1, signal elements
@@ -1065,95 +1074,73 @@ function sequenceExample(d, type, part, w) {
     p12 = pi('valve52', 'pilot', 'R'),
     memory = { leftAct: 'pilot', rightAct: 'pilot', rightSpring: false },
     limit = (label, sensor, sensorAt) => ({ leftAct: 'roller', sensor, sensorAt, label });
-  let n = 0;
+  let n = 0,
+    extra = 20;
   const wires = [],
-    tube = (a, b) => wires.push(w('w' + ++n, a, b));
+    tube = (a, b) => wires.push(w('w' + ++n, a, b)),
+    // One supply symbol under each valve that needs air, as FluidSIM drawings do, so the
+    // signal lines stay readable.
+    supply = (target, x, y) => {
+      const id = 'c' + ++extra;
+      d.components.push(part(id, 'source', x, y));
+      tube([id, 0], target);
+    },
+    tee = (x, y) => {
+      const id = 'c' + ++extra;
+      d.components.push(part(id, 'junction', x, y));
+      return id;
+    };
+  const cascade = type === 'cascade';
   d.components = [
-    part('c1', 'source', 120, 900),
     part('c2', 'double', 300, 80, { label: '1A1' }),
     part('c3', 'double', 900, 80, { label: '2A1' }),
     part('c4', 'valve52', 320, 280, { ...memory, label: '1V1' }),
     part('c5', 'valve52', 920, 280, { ...memory, label: '2V1' }),
-    part('c6', 'valve32', 120, 520, { label: '0S1' }),
-    part('c7', 'valve32', 360, 520, limit('1S1', '1A1', 'start')),
-    part('c8', 'valve32', 600, 520, limit('1S2', '1A1', 'end')),
+    part('c6', 'valve32', 40, 520, { label: '0S1' }),
+    part('c7', 'valve32', 380, 520, limit('1S1', '1A1', 'start')),
+    part('c8', 'valve32', 620, 520, limit('1S2', '1A1', 'end')),
     part('c9', 'valve32', 840, 520, limit('2S1', '2A1', 'start')),
-    part('c10', 'valve32', 1080, 520, limit('2S2', '2A1', 'end')),
+    part('c10', 'valve32', 1200, 520, limit('2S2', '2A1', 'end')),
   ];
-  // Cylinders on their valves (A extends, B retracts).
+  // Cylinders on their valves (A extends, B retracts) and air to the main valves.
   tube(['c4', v52('A')], ['c2', 0]);
   tube(['c4', v52('B')], ['c2', 1]);
   tube(['c5', v52('A')], ['c3', 0]);
   tube(['c5', v52('B')], ['c3', 1]);
-  // A row of tees from the supply: each top port feeds one part, the last right port another.
-  const manifold = (feed, targets, y, firstId, x0 = 220, dx = 200) => {
-    let prev = feed;
-    targets.forEach((t, i) => {
-      if (i === targets.length - 1) return tube(prev, t);
-      const id = 'c' + (firstId + i);
-      d.components.push(part(id, 'junction', x0 + i * dx, y));
-      tube(prev, [id, 0]);
-      tube([id, 2], t);
-      prev = [id, 1];
-    });
-  };
-  if (type === 'sequence') {
-    manifold(
-      ['c1', 0],
-      [
-        ['c4', v52('P')],
-        ['c5', v52('P')],
-        ['c6', v32('P')],
-        ['c7', v32('P')],
-        ['c8', v32('P')],
-        ['c10', v32('P')],
-      ],
-      800,
-      11,
-    );
+  supply(['c4', v52('P')], 320, 385);
+  supply(['c5', v52('P')], 920, 385);
+  if (!cascade) {
+    for (const [id, x] of [
+      ['c6', 28],
+      ['c7', 368],
+      ['c8', 608],
+      ['c10', 1188],
+    ])
+      supply([id, v32('P')], x, 625);
     tube(['c6', v32('A')], ['c9', v32('P')]); // start AND b0 (2S1) in series → A+
     tube(['c9', v32('A')], ['c4', p14]);
     tube(['c8', v32('A')], ['c5', p14]); // a1 (1S2) → B+
     tube(['c10', v32('A')], ['c4', p12]); // b1 (2S2) → A−
     tube(['c7', v32('A')], ['c5', p12]); // a0 (1S1) → B−
   } else {
-    d.components.push(part('c20', 'valve52', 660, 780, { ...memory, label: '0V1' }));
-    manifold(
-      ['c1', 0],
-      [
-        ['c20', v52('P')],
-        ['c4', v52('P')],
-        ['c5', v52('P')],
-      ],
-      860,
-      11,
-    );
-    // Group line G1 (0V1 output A) feeds A+ and the group-I signal valves 1S2, 2S2.
-    manifold(
-      ['c20', v52('A')],
-      [
-        ['c4', p14],
-        ['c8', v32('P')],
-        ['c10', v32('P')],
-      ],
-      680,
-      13,
-      560,
-      240,
-    );
-    // Group line G2 (0V1 output B) feeds B− and the group-II signal valves 2S1, 1S1.
-    manifold(
-      ['c20', v52('B')],
-      [
-        ['c5', p12],
-        ['c9', v32('P')],
-        ['c7', v32('P')],
-      ],
-      640,
-      15,
-      760,
-      -240,
-    );
+    d.components.push(part('c20', 'valve52', 660, 860, { ...memory, label: '0V1' }));
+    supply(['c20', v52('P')], 660, 965);
+    // Group line G1 (0V1 output A, row y 620): A+ directly, then signal valves 1S2 and 2S2.
+    const g1a = tee(186, 620),
+      g1b = tee(608, 620);
+    tube(['c20', v52('A')], [g1a, 0]);
+    tube([g1a, 2], ['c4', p14]);
+    tube([g1a, 1], [g1b, 0]);
+    tube([g1b, 2], ['c8', v32('P')]);
+    tube([g1b, 1], ['c10', v32('P')]);
+    // Group line G2 (0V1 output B, row y 700): 1S1, B− directly, then 2S1.
+    const g2a = tee(368, 700),
+      g2b = tee(1054, 700);
+    tube(['c20', v52('B')], [g2a, 0]);
+    tube([g2a, 2], ['c7', v32('P')]);
+    tube([g2a, 1], [g2b, 0]);
+    tube([g2b, 2], ['c5', p12]);
+    tube([g2b, 1], ['c9', v32('P')]);
     tube(['c8', v32('A')], ['c5', p14]); // a1 → B+
     tube(['c10', v32('A')], ['c20', p12]); // b1 → switch to group II
     tube(['c9', v32('A')], ['c4', p12]); // b0 → A−

@@ -10,6 +10,7 @@ import {
   isValve,
   boxes,
   portEnabled,
+  portLabel,
   valveProblems,
   FIELDS,
   backupUnreadable,
@@ -20,8 +21,8 @@ import {
   LIBRARY,
   MECHANICAL,
   tagOf,
-} from './pneumatic-model.js?v=49c387bb';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=db18773f';
+} from './pneumatic-model.js?v=56e87e39';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=20358ee6';
 const $ = (id) => document.getElementById(id),
   svg = $('canvas'),
   STORE = 'relaylab-pneumatic-v1',
@@ -319,7 +320,8 @@ function drawing(exporting = false) {
   for (const v of doc.components.filter((c) => isValve(c) && c.sensor)) {
     if (!MECHANICAL.includes(v.leftAct) && !MECHANICAL.includes(v.rightAct)) continue;
     const cyl = doc.components.find(
-      (c) => ['single', 'double'].includes(c.type) && tag(c) === v.sensor,
+      (c) =>
+        ['single', 'double'].includes(c.type) && tag(c).toUpperCase() === v.sensor.toUpperCase(),
     );
     if (!cyl) continue;
     const x = cyl.x + (v.sensorAt === 'end' ? 150 : 72),
@@ -395,7 +397,8 @@ function plot() {
     if (pts.length)
       g += `<polyline fill="none" stroke="#087f8d" stroke-width="2" points="${pts.map((s) => x(s.t).toFixed(1) + ',' + y(s.p[c.id]).toFixed(1)).join(' ')}"/>`;
   });
-  for (let t = Math.ceil(t0); t <= t1; t += t1 - t0 > 15 ? 5 : 1)
+  const tick = t1 - t0 > 15 ? 5 : 1;
+  for (let t = Math.ceil(t0 / tick) * tick; t <= t1; t += tick)
     g += `<text x="${x(t)}" y="${H - 2}" font-size="9" text-anchor="middle" fill="#7c97a1">${t}s</text>`;
   $('diagramPlot').innerHTML =
     `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="แผนภาพการเคลื่อนที่ของกระบอกสูบตามเวลา">${g}</svg>`;
@@ -424,7 +427,20 @@ function render() {
       .filter((c) => ['single', 'double', 'semiRotary', 'airMotor', 'timeDelay'].includes(c.type))
       .map(
         (c) =>
-          `<div class="reading"><b>${esc(tag(c))} · ${READING_NAME[c.type]}</b>${reading(c)}<span>${TYPES[c.type].ports.map((p, i) => p[2] + ': ' + { supply: 'มีแรงดัน', vent: 'ระบาย', trapped: 'กักลม', leak: 'ลมรั่ว' }[net.ports[key(c.id, i)]]).join(' · ')}</span></div>`,
+          `<div class="reading"><b>${esc(tag(c))} · ${READING_NAME[c.type]}</b>${reading(c)}<span>${TYPES[
+            c.type
+          ].ports
+            .map((p, i) => i)
+            .filter((i) => portEnabled(c, i))
+            .map(
+              (i) =>
+                portLabel(c, i) +
+                ': ' +
+                { supply: 'มีแรงดัน', vent: 'ระบาย', trapped: 'กักลม', leak: 'ลมรั่ว' }[
+                  net.ports[key(c.id, i)]
+                ],
+            )
+            .join(' · ')}</span></div>`,
       )
       .join('') || '<p class="pneu-sub">ยังไม่มีกระบอกสูบหรือตัวขับในวงจร</p>') +
     (running && net.warnings.length
