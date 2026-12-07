@@ -5,7 +5,7 @@ import {
   portEnabled,
   portLabel,
   restPosition,
-} from './pneumatic-model.js?v=49c387bb';
+} from './pneumatic-model.js?v=56e87e39';
 export const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -53,7 +53,7 @@ function actuatorSymbol(act, x, y, d) {
       line(f + d * 4, y, f + d * 13, y - 9) +
       `<circle cx="${f + d * 16}" cy="${y - 12}" r="4.5" fill="#fff"/>` +
       `<circle cx="${f + d * 16}" cy="${y - 12}" r="1.2" fill="#355761"/>` +
-      arrow(f + d * 4, y + 6, f + d * 14, y + 6)
+      `<circle cx="${f + d * 4}" cy="${y}" r="1.6" fill="#355761"/>`
     );
   if (act === 'pushbutton')
     return (
@@ -140,15 +140,18 @@ export function symbol(c, state = {}, mini = false) {
   }
   if (isValve(c)) s = valve(c, state, mini);
   if (c.type === 'timeDelay')
-    // FluidSIM time delay valve: pilot air fills a small reservoir through a throttle with a
-    // check valve, then switches a 3/2 valve; all inside one housing (dashed).
+    // FluidSIM time delay valve: pilot air fills a small reservoir through a throttle; a check
+    // valve in parallel empties it at once when the signal goes (immediate reset). The housing
+    // covers both valve positions.
     s =
-      '<rect x="-156" y="-40" width="210" height="76" fill="none" stroke-dasharray="5 4"/>' +
+      '<rect x="-160" y="-40" width="292" height="76" fill="none" stroke-dasharray="5 4"/>' +
       s +
-      '<rect x="-118" y="6" width="22" height="16" rx="4" fill="#fff"/>' +
-      line(-107, 0, -107, 6) +
-      '<path d="M-138 -6Q-133 0 -138 6M-127 -6Q-132 0 -127 6"/>' +
-      arrow(-140, 8, -124, -8);
+      '<path d="M-150 0V14H-128V0"/>' +
+      `<g transform="translate(-139 14)">${checkSymbol(-11, 11, 0, true)}</g>` +
+      '<path d="M-143 -6Q-139 0 -143 6M-135 -6Q-139 0 -135 6"/>' +
+      arrow(-145, 6, -133, -6) +
+      '<rect x="-118" y="8" width="22" height="16" rx="4" fill="#fff"/>' +
+      line(-107, 0, -107, 8);
   if (c.type === 'nonReturn') s = checkSymbol(-40, 40, 0);
   if (c.type === 'serviceUnit')
     // Simplified air service unit (filter, regulator and gauge in one housing).
