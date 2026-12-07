@@ -21,8 +21,8 @@ import {
   LIBRARY,
   MECHANICAL,
   tagOf,
-} from './pneumatic-model.js?v=56e87e39';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=20358ee6';
+} from './pneumatic-model.js?v=09ff9153';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=3001c033';
 const $ = (id) => document.getElementById(id),
   svg = $('canvas'),
   STORE = 'relaylab-pneumatic-v1',
@@ -216,6 +216,9 @@ const FIELD_LABELS = {
   delay: 'Delay (s) · เวลาหน่วง',
   sensor: 'Tripped by cylinder · กระบอกสูบที่กดลูกกลิ้ง',
   sensorAt: 'At · ตำแหน่งที่กด',
+  initial: 'Initial position · ตำแหน่งเริ่มต้น',
+  startPos: 'Piston start position (%) · ตำแหน่งลูกสูบเริ่มต้น',
+  plugs: 'Unconnected ports · ปลายพอร์ตที่ไม่ได้ต่อท่อ',
   opening: 'Opening (%) · ความเปิดรูหรี่',
 };
 let propsKey = '';
@@ -235,6 +238,18 @@ function properties() {
       .map(([name, f]) => {
         const lab = esc(FIELD_LABELS[name] || name),
           dis = locked ? 'disabled' : '';
+        if (f.kind === 'plugs') {
+          // One row per working port: open to atmosphere or plugged (only when no tube is on it).
+          const ports = TYPES[c.type].ports.map((q, i) => [q, i]).filter(([q]) => q[2] !== 'pilot');
+          return `<div class="prop"><span>${lab}</span><div class="plug-grid">${ports
+            .map(([q, i]) => {
+              const tubed = doc.wires.some(
+                (w) => key(...w.a) === key(c.id, i) || key(...w.b) === key(c.id, i),
+              );
+              return `<label><b>${esc(q[2])}</b><select data-plug="${i}" ${dis || (tubed ? 'disabled' : '')}><option value="">${tubed ? 'Tube connected · ต่อท่อแล้ว' : 'Open · เปิดสู่บรรยากาศ'}</option><option value="plug" ${c.plugs?.[i] === 'plug' && !tubed ? 'selected' : ''}>Plug · อุดปิด</option></select></label>`;
+            })
+            .join('')}</div></div>`;
+        }
         if (f.kind === 'enum')
           return `<label class="prop"><span>${lab}</span><select data-field="${name}" ${dis}>${f.values.map((v) => `<option value="${v}" ${c[name] === v ? 'selected' : ''}>${esc(f.labels?.[v] || v)}</option>`).join('')}</select></label>`;
         if (f.kind === 'bool')
@@ -247,14 +262,23 @@ function properties() {
     `<h3>Properties · ${esc(tag(c))}</h3><p class="pneu-sub"><b>${esc(t.name)}</b><br>${esc(t.hint)}</p>${rows.join('')}`;
 }
 $('properties').addEventListener('change', (e) => {
-  const el = e.target.closest('[data-field]'),
+  const plug = e.target.closest('[data-plug]');
+  const el = plug || e.target.closest('[data-field]'),
     c = doc.components.find((c) => c.id === selection);
   if (!el || !c || !editable()) return;
-  const f = FIELDS[c.type][el.dataset.field],
-    value =
-      f.kind === 'bool' ? el.checked : f.kind === 'number' ? Number(el.value) : el.value.trim();
-  const next = { ...c, [el.dataset.field]: value },
-    problems = valveProblems(next);
+  let next;
+  if (plug) {
+    const plugs = { ...c.plugs };
+    if (plug.value === 'plug') plugs[plug.dataset.plug] = 'plug';
+    else delete plugs[plug.dataset.plug];
+    next = { ...c, plugs };
+  } else {
+    const f = FIELDS[c.type][el.dataset.field],
+      value =
+        f.kind === 'bool' ? el.checked : f.kind === 'number' ? Number(el.value) : el.value.trim();
+    next = { ...c, [el.dataset.field]: value };
+  }
+  const problems = valveProblems(next);
   if (problems.length) {
     status(problems.join(' · '), true);
     propsKey = '';
@@ -571,6 +595,11 @@ function connect(p) {
   }
   snapshot();
   doc.wires.push({ id: uid('w'), a: pending, b: p });
+  // A tube on a plugged port replaces the plug.
+  for (const [id, n] of [pending, p]) {
+    const part = doc.components.find((c) => c.id === id);
+    if (part?.plugs?.[n]) delete part.plugs[n];
+  }
   pending = null;
   changed();
   status('ต่อท่อแล้ว · แตะพอร์ตเพื่อเริ่มท่อถัดไป');

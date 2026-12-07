@@ -5,7 +5,7 @@ import {
   portEnabled,
   portLabel,
   restPosition,
-} from './pneumatic-model.js?v=56e87e39';
+} from './pneumatic-model.js?v=09ff9153';
 export const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -246,6 +246,17 @@ export function symbol(c, state = {}, mini = false) {
             `<g data-port="${c.id}:${p}"><circle cx="${x}" cy="${y}" r="14" fill="transparent" stroke="none"/><circle cx="${x}" cy="${y}" r="5" fill="#fff" stroke="#217b91"/><text x="${x + 9}" y="${y + (y < 0 ? -7 : 16)}" stroke="none" fill="#365c6b" font-size="11">${label}</text></g>`,
         )
         .join('');
+  // Plugged ports: a closing bar across the end of the port (FluidSIM terminator).
+  if (!mini && c.plugs)
+    for (const k of Object.keys(c.plugs)) {
+      const q = TYPES[c.type].ports[k];
+      if (!q) continue;
+      const [x, y] = q,
+        vertical = Math.abs(x) > Math.abs(y);
+      s += vertical
+        ? `<path d="M${x + Math.sign(x) * 7} ${y - 7}V${y + 7}" stroke-width="4"/>`
+        : `<path d="M${x - 7} ${y + Math.sign(y) * 7}H${x + 7}" stroke-width="4"/>`;
+    }
   return `<g fill="none" stroke="#355761" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${s}</g>${ports}`;
 }
 export const defs =

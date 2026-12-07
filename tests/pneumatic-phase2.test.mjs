@@ -162,3 +162,53 @@ test('sequence example repeats while the start signal stays on (continuous cycle
 test('cascade example runs A+ B+ B− A− with no signal overlap', () => {
   assert.deepEqual(cycle('cascade'), ['A+', 'B+', 'B−', 'A−']);
 });
+
+test('plugged port is closed, not open to atmosphere: 5/2 used as a 3/2', () => {
+  // 5/2 with B plugged and S plugged drives a single-acting cylinder on A like a 3/2 NC.
+  const d = emptyDoc();
+  d.components = [
+    part('c1', 'source'),
+    part('c2', 'valve52', { plugs: { [T('valve52', 'B')]: 'plug' } }),
+    part('c3', 'single'),
+  ];
+  d.wires = [
+    { id: 'w1', a: ['c1', 0], b: ['c2', T('valve52', 'P')] },
+    { id: 'w2', a: ['c2', T('valve52', 'A')], b: ['c3', 0] },
+  ];
+  const doc = validateDoc(d),
+    s = initialState(doc);
+  assert.deepEqual(solve(doc, s).warnings, [], 'no leak at B');
+  s.active.c2 = true;
+  run(doc, s, 3);
+  assert.equal(s.position.c3, 1);
+  // Without the plug, the open B port at rest is a leak.
+  const open = validateDoc({
+    ...d,
+    components: [d.components[0], part('c2', 'valve52'), d.components[2]],
+  });
+  assert.ok(solve(open, initialState(open)).warnings.length);
+  // Plugs on pilot ports or unknown ports are refused.
+  const bad = structuredClone(d);
+  bad.components[1].plugs = { 9: 'plug' };
+  assert.throws(() => validateDoc(bad), /plugs/);
+});
+
+test('valve initial position and cylinder start position', () => {
+  const d = emptyDoc();
+  d.components = [
+    part('c1', 'valve52', {
+      leftAct: 'pilot',
+      rightAct: 'pilot',
+      rightSpring: false,
+      initial: 'left',
+    }),
+    part('c2', 'double', { startPos: 100 }),
+  ];
+  const doc = validateDoc(d),
+    s = initialState(doc);
+  assert.equal(s.valve.c1, 0);
+  assert.equal(s.position.c2, 1);
+  const bad = structuredClone(d);
+  bad.components[0].initial = 'centre';
+  assert.throws(() => validateDoc(bad), /ตำแหน่งกลาง/);
+});
