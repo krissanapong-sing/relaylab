@@ -1,4 +1,11 @@
-import { TYPES } from './pneumatic-model.js?v=d04d9451';
+import {
+  TYPES,
+  boxes,
+  isValve,
+  portEnabled,
+  portLabel,
+  restPosition,
+} from './pneumatic-model.js?v=f490eaca';
 export const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -7,10 +14,81 @@ export const esc = (s) =>
 const line = (x1, y1, x2, y2, extra = '') =>
   `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" ${extra}/>`;
 const arrow = (x1, y1, x2, y2) => line(x1, y1, x2, y2, 'marker-end="url(#airArrow)"');
-const spring = (x, y, w = 28) => `<path d="M${x} ${y}l4 0 3 -8 5 16 5 -16 5 16 3 -8 ${w - 25} 0"/>`;
+// Return spring drawn outward from a valve edge at x (d = -1 left side, +1 right side).
+const spring = (x, y, d = 1) =>
+  `<path d="M${x} ${y}h${4 * d}l${3 * d} -8 ${5 * d} 16 ${5 * d} -16 ${5 * d} 16 ${3 * d} -8 ${3 * d} 0"/>`;
+// ISO 1219-1 style actuators at a valve edge (stem pointing outward).
+function actuatorSymbol(act, x, y, d) {
+  const stem = (len) => line(x, y, x + d * len, y);
+  if (act === 'pushbutton')
+    return (
+      stem(9) +
+      line(x + d * 9, y - 7, x + d * 9, y + 7) +
+      `<path d="M${x + d * 9} ${y - 7}A7 7 0 0 ${d > 0 ? 1 : 0} ${x + d * 9} ${y + 7}"/>`
+    );
+  if (act === 'lever' || act === 'detent')
+    return (
+      stem(8) +
+      line(x + d * 8, y - 7, x + d * 8, y + 7) +
+      line(x + d * 8, y, x + d * 20, y - 12) +
+      `<circle cx="${x + d * 21}" cy="${y - 13}" r="2"/>` +
+      (act === 'detent'
+        ? `<path d="M${x + d * 1} ${y - 10}l${d * 2} 4 ${d * 2} -4 ${d * 2} 4"/>` +
+          line(x + d * 1, y - 10, x + d * 1, y - 3)
+        : '')
+    );
+  return '';
+}
+// Way valve: position boxes shift so the box in use lines up with the ports (as in FluidSIM).
+function valve(c, state, mini) {
+  const b = boxes(c),
+    n = b.length,
+    a = mini ? restPosition(c) : (state.valve?.[c.id] ?? restPosition(c)),
+    ports = TYPES[c.type].ports.filter((q) => q[2] !== 'pilot'),
+    px = (letter) => ports.find((q) => q[2] === letter)[0],
+    top = (letter) => ports.find((q) => q[2] === letter)[1] < 0;
+  let g = '';
+  b.forEach((pairs, i) => {
+    const ox = (i - a) * 60,
+      used = new Set(pairs.flat());
+    g += `<rect x="${ox - 30}" y="-30" width="60" height="60" fill="${i === a ? '#d3f3e8' : '#fff'}"/>`;
+    for (const [f, t] of pairs) {
+      const y1 = top(f) ? -27 : 27,
+        y2 = top(t) ? -27 : 27;
+      g += arrow(ox + px(f), y1, ox + px(t), y2 === y1 ? y2 + (y2 < 0 ? 12 : -12) : y2);
+    }
+    for (const [x, y, letter] of ports)
+      if (!used.has(letter)) {
+        const yy = y < 0 ? -30 : 30,
+          end = y < 0 ? -15 : 15;
+        g += line(ox + x, yy, ox + x, end) + line(ox + x - 7, end, ox + x + 7, end);
+      }
+  });
+  const left = -a * 60 - 30,
+    right = (n - 1 - a) * 60 + 30;
+  for (const [side, x, d] of [
+    ['left', left, -1],
+    ['right', right, 1],
+  ]) {
+    const act = c[side + 'Act'],
+      spr = c[side + 'Spring'],
+      both = act !== 'none' && act !== 'pilot' && spr,
+      y = both ? -9 : 0;
+    g += actuatorSymbol(act, x, y, d);
+    if (spr) g += spring(x, act === 'none' || act === 'pilot' ? (act === 'pilot' ? 10 : 0) : 9, d);
+  }
+  let out = `<g>${g}</g>`;
+  // Fixed stubs from the body to the ports, and pilot lines (dashed) to the pilot ports.
+  for (const [x, y] of ports) out += line(x, y < 0 ? -30 : 30, x, y);
+  TYPES[c.type].ports.forEach(([x, , kind, side], p) => {
+    if (kind !== 'pilot' || !portEnabled(c, p)) return;
+    const edge = side === 'L' ? left : right;
+    out += line(x, 0, edge, 0, 'stroke-dasharray="5 4"');
+  });
+  return out;
+}
 export function symbol(c, state = {}, mini = false) {
-  let s = '',
-    active = !!state.active?.[c.id];
+  let s = '';
   if (c.type === 'source')
     s = `<path d="M0 -30V-15M0 -15L-19 16H19Z" fill="${state.off?.[c.id] ? '#e5e9ec' : '#d7f3fd'}"/>`;
   if (c.type === 'exhaust') s = '<path d="M0 -25V-6M-17 -6H17L0 16Z"/>';
@@ -25,41 +103,14 @@ export function symbol(c, state = {}, mini = false) {
       s += `<path d="M${px + 4} 12l${dx} -5 ${dx} 10 ${dx} -10 ${dx} 10 ${dx} -10 ${dx} 5"/>`;
     }
   }
-  if (c.type === 'valve32' || c.type === 'valve52') {
-    const shift = active ? 60 : 0;
-    s = `<g transform="translate(${shift} 0)"><rect x="-90" y="-30" width="60" height="60" fill="${active ? '#d3f3e8' : '#fff'}"/><rect x="-30" y="-30" width="60" height="60" fill="${active ? '#fff' : '#d3f3e8'}"/>`;
-    if (c.type === 'valve32')
-      s +=
-        arrow(-60, 27, -80, -26) +
-        line(-40, 30, -40, 15) +
-        line(-47, 15, -33, 15) +
-        arrow(-20, -27, 20, 27) +
-        line(0, 30, 0, 12) +
-        line(-7, 12, 7, 12);
-    else
-      s +=
-        arrow(-60, 27, -80, -26) +
-        arrow(-40, -27, -30, 27) +
-        line(-90, 30, -90, 15) +
-        line(-96, 15, -84, 15) +
-        arrow(0, 27, 20, -26) +
-        arrow(-20, -27, -30, 27) +
-        line(30, 30, 30, 15) +
-        line(24, 15, 36, 15);
-    s +=
-      line(-90, 0, -106, 0) +
-      '<path d="M-106 -14V14M-112 -14H-106M-112 14H-106"/>' +
-      spring(30, 0) +
-      '</g>';
-    s += line(0, 30, 0, 45) + line(-20, -30, -20, -45);
-    if (c.type === 'valve32') s += line(20, 30, 20, 45);
-    else s += line(20, -30, 20, -45) + line(-30, 30, -30, 45) + line(30, 30, 30, 45);
-  }
+  if (isValve(c)) s = valve(c, state, mini);
   const ports = mini
     ? ''
     : TYPES[c.type].ports
+        .map(([x, y], p) => [x, y, portLabel(c, p), p])
+        .filter(([, , , p]) => portEnabled(c, p))
         .map(
-          ([x, y, label], p) =>
+          ([x, y, label, p]) =>
             `<g data-port="${c.id}:${p}"><circle cx="${x}" cy="${y}" r="14" fill="transparent" stroke="none"/><circle cx="${x}" cy="${y}" r="5" fill="#fff" stroke="#217b91"/><text x="${x + 9}" y="${y + (y < 0 ? -7 : 16)}" stroke="none" fill="#365c6b" font-size="11">${label}</text></g>`,
         )
         .join('');

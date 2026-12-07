@@ -8,31 +8,84 @@ export const TYPES = {
     ports: [[0, -30, 'P']],
     hint: 'จ่ายลมเข้าสู่วงจร · เปิด/ปิดได้ขณะจำลอง',
   },
-  valve32: {
-    th: 'วาล์ว 3/2 ปุ่มกด–สปริง',
-    name: '3/2-Way Valve NC, Push Button, Spring Return',
+  valve22: {
+    th: 'วาล์ว 2/2',
+    name: '2/2-Way Valve',
     short: 'V',
-    // Port letters as in the course book (ISO 5599 numbers: P=1, A=2, R=3).
+    body: '22',
+    // Port letters as in the course book (ISO 5599 numbers: P=1, A=2).
     ports: [
       [0, 45, 'P'],
-      [-20, -45, 'A'],
-      [20, 45, 'R'],
+      [0, -45, 'A'],
+      [-134, 0, 'pilot', 'L'],
+      [134, 0, 'pilot', 'R'],
     ],
-    hint: 'วาล์ว 3/2 ปกติปิด · ปกติ A→R · กดค้าง P→A · ปล่อยคืนด้วยสปริง',
+    hint: 'วาล์ว 2/2 · เปิด/ปิดทางลม P→A · ตั้งค่าปกติปิด (NC) หรือปกติเปิด (NO) และตัวขับแต่ละข้างได้',
+  },
+  valve32: {
+    th: 'วาล์ว 3/2',
+    name: '3/2-Way Valve',
+    short: 'V',
+    body: '32',
+    // Port letters as in the course book (ISO 5599 numbers: P=1, A=2, R=3).
+    // P sits under A so the working position reads as a straight P→A path (as in FluidSIM).
+    ports: [
+      [-12, 45, 'P'],
+      [-12, -45, 'A'],
+      [12, 45, 'R'],
+      [-134, 0, 'pilot', 'L'],
+      [134, 0, 'pilot', 'R'],
+    ],
+    hint: 'วาล์ว 3/2 · ปกติปิด (NC): ปกติ A→R ทำงาน P→A · ปกติเปิด (NO): ปกติ P→A ทำงาน A→R',
+  },
+  valve42: {
+    th: 'วาล์ว 4/2',
+    name: '4/2-Way Valve',
+    short: 'V',
+    body: '42',
+    // Port letters as in the course book (ISO 5599 numbers: P=1, B=2, R=3, A=4).
+    ports: [
+      [-15, 45, 'P'],
+      [15, -45, 'B'],
+      [15, 45, 'R'],
+      [-15, -45, 'A'],
+      [-134, 0, 'pilot', 'L'],
+      [134, 0, 'pilot', 'R'],
+    ],
+    hint: 'วาล์ว 4/2 · ตำแหน่งขวา P→B และ A→R · ตำแหน่งซ้าย P→A และ B→R',
   },
   valve52: {
-    th: 'วาล์ว 5/2 ปุ่มกด–สปริง',
-    name: '5/2-Way Valve, Push Button, Spring Return',
+    th: 'วาล์ว 5/2',
+    name: '5/2-Way Valve',
     short: 'V',
+    body: '52',
     // Port letters as in the course book (ISO 5599 numbers: P=1, B=2, S=3, A=4, R=5).
     ports: [
       [0, 45, 'P'],
-      [20, -45, 'B'],
-      [30, 45, 'S'],
-      [-20, -45, 'A'],
-      [-30, 45, 'R'],
+      [12, -45, 'B'],
+      [24, 45, 'S'],
+      [-12, -45, 'A'],
+      [-24, 45, 'R'],
+      [-134, 0, 'pilot', 'L'],
+      [134, 0, 'pilot', 'R'],
     ],
-    hint: 'วาล์ว 5/2 · ปกติ P→B และ A→R · กดค้าง P→A และ B→S · ปล่อยคืนด้วยสปริง',
+    hint: 'วาล์ว 5/2 · ตำแหน่งขวา P→B และ A→R · ตำแหน่งซ้าย P→A และ B→S',
+  },
+  valve53: {
+    th: 'วาล์ว 5/3',
+    name: '5/3-Way Valve',
+    short: 'V',
+    body: '53',
+    ports: [
+      [0, 45, 'P'],
+      [12, -45, 'B'],
+      [24, 45, 'S'],
+      [-12, -45, 'A'],
+      [-24, 45, 'R'],
+      [-194, 0, 'pilot', 'L'],
+      [194, 0, 'pilot', 'R'],
+    ],
+    hint: 'วาล์ว 5/3 · ซ้าย P→A, B→S · ขวา P→B, A→R · ตำแหน่งกลางเลือกได้: ปิดทุกพอร์ต / ระบาย / จ่ายลม',
   },
   single: {
     th: 'กระบอกสูบทางเดียว',
@@ -79,10 +132,46 @@ const LABEL = {
   pattern: /^[A-Za-z0-9+\-\u2212./]*$/, // accepts A+, A- and A− (U+2212)
   hint: 'ชื่ออุปกรณ์ เช่น A, B, 1V1',
 };
-const VALVE_FIELDS = {
-  label: LABEL,
-  // Only actuators the model simulates are allowed; later phases add solenoid, pilot, roller.
-  actuator: { kind: 'enum', default: 'pushbutton', values: ['pushbutton'], hint: 'ชนิดตัวขับวาล์ว' },
+// Each side of a way valve has an actuator and may have a return spring (as in FluidSIM's
+// valve dialog). Solenoids and rollers come in later phases.
+export const ACTUATORS = {
+  none: 'None',
+  pushbutton: 'Push button',
+  lever: 'Lever',
+  detent: 'Lever with detent',
+  pilot: 'Pneumatic pilot',
+};
+const actuator = (def, hint) => ({
+  kind: 'enum',
+  default: def,
+  values: Object.keys(ACTUATORS),
+  labels: ACTUATORS,
+  hint,
+});
+const spring = (def, hint) => ({ kind: 'bool', default: def, hint });
+const SIDES = {
+  leftAct: actuator('pushbutton', 'ตัวขับด้านซ้าย'),
+  leftSpring: spring(false, 'สปริงด้านซ้าย'),
+  rightAct: actuator('none', 'ตัวขับด้านขวา'),
+  rightSpring: spring(true, 'สปริงด้านขวา'),
+};
+const NORMAL = {
+  kind: 'enum',
+  default: 'NC',
+  values: ['NC', 'NO'],
+  labels: { NC: 'Normally closed (NC)', NO: 'Normally open (NO)' },
+  hint: 'สภาวะปกติเมื่อไม่มีสัญญาณ',
+};
+const CENTRE = {
+  kind: 'enum',
+  default: 'closed',
+  values: ['closed', 'exhaust', 'pressure'],
+  labels: {
+    closed: 'Closed centre',
+    exhaust: 'Exhaust centre',
+    pressure: 'Pressurised centre',
+  },
+  hint: 'ตำแหน่งกลาง',
 };
 const CYLINDER_FIELDS = {
   label: LABEL,
@@ -98,14 +187,24 @@ const CYLINDER_FIELDS = {
 };
 export const FIELDS = {
   source: { label: LABEL },
-  valve32: VALVE_FIELDS,
-  valve52: VALVE_FIELDS,
+  valve22: { label: LABEL, normal: NORMAL, ...SIDES },
+  valve32: { label: LABEL, normal: NORMAL, ...SIDES },
+  valve42: { label: LABEL, ...SIDES },
+  valve52: { label: LABEL, ...SIDES },
+  valve53: {
+    label: LABEL,
+    centre: CENTRE,
+    leftAct: actuator('lever', 'ตัวขับด้านซ้าย'),
+    leftSpring: spring(true, 'สปริงด้านซ้าย'),
+    rightAct: actuator('lever', 'ตัวขับด้านขวา'),
+    rightSpring: spring(true, 'สปริงด้านขวา'),
+  },
   single: CYLINDER_FIELDS,
   double: CYLINDER_FIELDS,
   junction: {},
   exhaust: {},
 };
-const ALL_FIELDS = new Set(Object.values(FIELDS).flatMap(Object.keys));
+const ALL_FIELDS = new Set([...Object.values(FIELDS).flatMap(Object.keys), 'actuator']);
 // Copies an unreadable autosave aside. Returns false if it could not be kept, so the caller
 // must not autosave over the original.
 export function backupUnreadable(storage, storeKey) {
@@ -128,6 +227,7 @@ function readField(f, value) {
       ? value
       : undefined;
   if (f.kind === 'enum') return f.values.includes(value) ? value : undefined;
+  if (f.kind === 'bool') return typeof value === 'boolean' ? value : undefined;
   if (f.kind === 'number')
     return Number.isFinite(value) && value >= f.min && value <= f.max ? value : undefined;
 }
@@ -136,18 +236,123 @@ export function portPoint(c, p) {
   const a = TYPES[c.type].ports[p];
   return { x: c.x + a[0], y: c.y + a[1] };
 }
+export const isValve = (c) => !!TYPES[c.type]?.body;
+const portIndex = (type, letter) => TYPES[type].ports.findIndex((p) => p[2] === letter);
+// Passages in each position box of a way valve, left box first. Each entry is
+// [from, to] in flow direction (used for arrows); listed ports not in any pair are blocked.
+export function boxes(c) {
+  const nc = c.normal !== 'NO';
+  switch (TYPES[c.type].body) {
+    case '22':
+      return nc ? [[['P', 'A']], []] : [[], [['P', 'A']]];
+    case '32':
+      return nc ? [[['P', 'A']], [['A', 'R']]] : [[['A', 'R']], [['P', 'A']]];
+    case '42':
+      return [
+        [
+          ['P', 'A'],
+          ['B', 'R'],
+        ],
+        [
+          ['P', 'B'],
+          ['A', 'R'],
+        ],
+      ];
+    case '52':
+      return [
+        [
+          ['P', 'A'],
+          ['B', 'S'],
+        ],
+        [
+          ['P', 'B'],
+          ['A', 'R'],
+        ],
+      ];
+    case '53':
+      return [
+        [
+          ['P', 'A'],
+          ['B', 'S'],
+        ],
+        {
+          closed: [],
+          exhaust: [
+            ['A', 'R'],
+            ['B', 'S'],
+          ],
+          pressure: [
+            ['P', 'A'],
+            ['P', 'B'],
+          ],
+        }[c.centre || 'closed'],
+        [
+          ['P', 'B'],
+          ['A', 'R'],
+        ],
+      ];
+  }
+  return [];
+}
+// A pilot port exists only on a side whose actuator is a pneumatic pilot.
+export function portEnabled(c, p) {
+  const port = TYPES[c.type].ports[p];
+  if (!port) return false;
+  if (port[2] !== 'pilot') return true;
+  return c[port[3] === 'L' ? 'leftAct' : 'rightAct'] === 'pilot';
+}
+// ISO 5599 number of a working port, used to name pilot ports 12 / 14 / 10.
+function isoNumber(c, letter) {
+  const body = TYPES[c.type].body;
+  if (letter === 'A') return body === '22' || body === '32' ? 2 : 4;
+  if (letter === 'B') return 2;
+  return 0;
+}
+// Pilot port name: 1 followed by the port that P connects to in the box it selects, or 10.
+export function portLabel(c, p) {
+  const port = TYPES[c.type].ports[p];
+  if (port[2] !== 'pilot') return port[2];
+  const b = boxes(c),
+    box = port[3] === 'L' ? b[0] : b[b.length - 1],
+    out = box.find(([f]) => f === 'P');
+  return out ? '1' + isoNumber(c, out[1]) : '10';
+}
+// Position a valve takes with no signal: the spring side, the centre of a spring-centred
+// 3-position valve, otherwise the right box.
+export function restPosition(c) {
+  const n = boxes(c).length;
+  if (n === 3) return 1;
+  if (c.leftSpring && !c.rightSpring) return 0;
+  return n - 1;
+}
+// Problems that make a valve configuration impossible to operate; empty when valid.
+export function valveProblems(c) {
+  if (!isValve(c)) return [];
+  const n = boxes(c).length,
+    out = [];
+  if (n === 2 && c.leftSpring && c.rightSpring) out.push('วาล์ว 2 ตำแหน่งมีสปริงได้ข้างเดียว');
+  for (const [side, th] of [
+    ['left', 'ซ้าย'],
+    ['right', 'ขวา'],
+  ])
+    if (c[side + 'Act'] === 'none' && (n === 3 || !c[side + 'Spring']))
+      out.push(`ด้าน${th}ต้องมีตัวขับ${n === 3 ? '' : 'หรือสปริง'}`);
+  return out;
+}
 export function initialState(doc) {
   return {
     time: 0,
-    active: {},
+    active: {}, // left-side manual signal (held button or latched detent)
+    activeRight: {}, // right-side manual signal
     off: {},
+    valve: Object.fromEntries(doc.components.filter(isValve).map((c) => [c.id, restPosition(c)])),
     position: Object.fromEntries(
       doc.components.filter((c) => ['single', 'double'].includes(c.type)).map((c) => [c.id, 0]),
     ),
     chambers: {},
   };
 }
-export function solve(doc, state) {
+function connectivity(doc, state) {
   const parent = new Map(),
     connected = new Set();
   for (const c of doc.components)
@@ -178,18 +383,11 @@ export function solve(doc, state) {
       j(0, 1);
       j(1, 2);
     }
-    if (c.type === 'valve32') {
-      if (state.active[c.id]) j(0, 1);
-      else j(1, 2);
-    }
-    if (c.type === 'valve52') {
-      if (state.active[c.id]) {
-        j(0, 3);
-        j(1, 2);
-      } else {
-        j(0, 1);
-        j(3, 4);
-      }
+    if (isValve(c)) {
+      const b = boxes(c),
+        pos = state.valve?.[c.id] ?? restPosition(c);
+      for (const [from, to] of b[Math.min(pos, b.length - 1)])
+        j(portIndex(c.type, from), portIndex(c.type, to));
     }
   }
   const groups = new Map();
@@ -198,16 +396,22 @@ export function solve(doc, state) {
     if (!groups.has(r)) groups.set(r, { supply: false, vent: false });
   }
   for (const c of doc.components)
-    TYPES[c.type].ports.forEach((_, p) => {
+    TYPES[c.type].ports.forEach((port, p) => {
       const k = key(c.id, p),
         g = groups.get(find(k));
       if (c.type === 'source' && !state.off[c.id]) g.supply = true;
-      if (c.type === 'exhaust' || (c.type === 'source' && state.off[c.id]) || !connected.has(k))
+      // An unconnected working port is open to atmosphere. A pilot port only leads to the
+      // pilot chamber, so an unconnected one simply has no signal.
+      if (
+        c.type === 'exhaust' ||
+        (c.type === 'source' && state.off[c.id]) ||
+        (!connected.has(k) && port[2] !== 'pilot')
+      )
         g.vent = true;
     });
   const ports = {},
     warnings = [];
-  for (const [r, g] of groups)
+  for (const [, g] of groups)
     if (g.supply && g.vent) warnings.push('ลมจ่ายถึงทางเปิด/ทางระบายโดยตรง: ตรวจพอร์ตและปลายท่อ');
   for (const k of parent.keys()) {
     const g = groups.get(find(k));
@@ -218,6 +422,53 @@ export function solve(doc, state) {
     warnings: [...new Set(warnings)],
     wireStates: Object.fromEntries(doc.wires.map((w) => [w.id, ports[key(...w.a)]])),
   };
+}
+// Signal on one side of a valve: its manual input, or air at its pilot port.
+function signal(c, side, state, ports) {
+  const act = c[side + 'Act'];
+  if (act === 'pilot') {
+    const p = TYPES[c.type].ports.findIndex(
+      (q) => q[2] === 'pilot' && q[3] === side[0].toUpperCase(),
+    );
+    return ports[key(c.id, p)] === 'supply';
+  }
+  if (act === 'none') return false;
+  return !!(side === 'left' ? state.active[c.id] : state.activeRight?.[c.id]);
+}
+// New box index from the two side signals; springs only act when neither side is signalled.
+function nextPosition(c, cur, left, right) {
+  const n = boxes(c).length;
+  if (left && !right) return 0;
+  if (right && !left) return n - 1;
+  if (left && right) return cur; // opposing signals: the valve stays where it is
+  if (n === 3) return c.leftSpring && c.rightSpring ? 1 : cur;
+  if (c.rightSpring && !c.leftSpring) return n - 1;
+  if (c.leftSpring && !c.rightSpring) return 0;
+  return cur; // no spring: memory (bistable) valve
+}
+// Valves switch from manual inputs and pilot air; the circuit is re-solved until every
+// valve position is stable (pilot signals can switch further valves).
+export function solve(doc, state) {
+  state.valve ??= {};
+  let net = connectivity(doc, state);
+  for (let i = 0; i < 12; i++) {
+    let changed = false;
+    for (const c of doc.components.filter(isValve)) {
+      const cur = state.valve[c.id] ?? restPosition(c),
+        next = nextPosition(
+          c,
+          cur,
+          signal(c, 'left', state, net.ports),
+          signal(c, 'right', state, net.ports),
+        );
+      if (next !== cur) changed = true;
+      state.valve[c.id] = next;
+    }
+    if (!changed) return net;
+    net = connectivity(doc, state);
+  }
+  net.warnings.push('วาล์วสลับตำแหน่งไปมาไม่หยุด: ตรวจสัญญาณไพลอทที่ป้อนกลับ');
+  return net;
 }
 export function step(doc, state, dt) {
   const net = solve(doc, state);
@@ -276,6 +527,12 @@ export function validateDoc(raw) {
       throw Error('ข้อมูลอุปกรณ์ไม่ถูกต้อง');
     ids.add(c.id);
     const out = { id: c.id, type: c.type, x: c.x, y: c.y };
+    // Files from PR #2 stored a single 'actuator' (only 'pushbutton') for the left side.
+    if (isValve(c) && Object.hasOwn(c, 'actuator')) {
+      if (c.actuator !== 'pushbutton') throw Error(`ค่า actuator ของอุปกรณ์ ${c.id} ไม่ถูกต้อง`);
+      c = { ...c, leftAct: c.leftAct ?? 'pushbutton' };
+      delete c.actuator;
+    }
     for (const name of ALL_FIELDS)
       if (Object.hasOwn(c, name) && !Object.hasOwn(FIELDS[c.type], name))
         throw Error(`ฟิลด์ ${name} ใช้กับอุปกรณ์ ${c.id} ไม่ได้`);
@@ -284,6 +541,8 @@ export function validateDoc(raw) {
       if (v === undefined) throw Error(`ค่า ${name} ของอุปกรณ์ ${c.id} ไม่ถูกต้อง`);
       out[name] = v;
     }
+    const problems = valveProblems(out);
+    if (problems.length) throw Error(`วาล์ว ${c.id}: ${problems.join(' · ')}`);
     return out;
   });
   const map = new Map(components.map((c) => [c.id, c])),
@@ -298,7 +557,7 @@ export function validateDoc(raw) {
         p.length !== 2 ||
         !map.has(p[0]) ||
         !Number.isInteger(p[1]) ||
-        !TYPES[map.get(p[0]).type].ports[p[1]]
+        !portEnabled(map.get(p[0]), p[1])
       )
         throw Error('ท่อต่อกับพอร์ตที่ไม่มีอยู่');
     const pair = [key(...w.a), key(...w.b)].sort().join('|');
@@ -323,19 +582,71 @@ export function emptyDoc() {
     wires: [],
   };
 }
+const pi = (type, letter, side) =>
+  TYPES[type].ports.findIndex((p) => p[2] === letter && (!side || p[3] === side));
+export const EXAMPLES = {
+  single: {
+    title: 'Single-Acting Cylinder Control',
+    th: 'กระบอกสูบทางเดียว + วาล์ว 3/2 (ควบคุมโดยตรง)',
+  },
+  double: {
+    title: 'Double-Acting Cylinder Control',
+    th: 'กระบอกสูบสองทาง + วาล์ว 5/2 (ควบคุมโดยตรง)',
+  },
+  indirect: {
+    title: 'Indirect Control, Pilot 5/2 Valve',
+    th: 'ปุ่มกด 3/2 ส่งสัญญาณลมไปสั่งวาล์ว 5/2 ไพลอท–สปริง (ควบคุมโดยอ้อม)',
+  },
+  memory: {
+    title: 'Memory Circuit, Double-Pilot 5/2 Valve',
+    th: 'ปุ่มกด 3/2 สองตัวสั่งวาล์ว 5/2 ไพลอทสองข้าง วาล์วจำตำแหน่งหลังปล่อยปุ่ม',
+  },
+};
 export function example(type) {
   const d = emptyDoc();
-  d.title = type === 'single' ? 'Single-Acting Cylinder Control' : 'Double-Acting Cylinder Control';
+  d.title = EXAMPLES[type].title;
+  const part = (id, t, x, y, f = {}) => ({ id, type: t, x, y, ...defaultsFor(t), ...f });
+  const w = (id, a, b) => ({ id, a, b });
+  if (type === 'single' || type === 'double') {
+    const v = type === 'single' ? 'valve32' : 'valve52';
+    d.components = [
+      part('c1', 'source', 440, 500),
+      part('c2', v, 440, 350),
+      part('c3', type, 420, 150),
+    ];
+    d.wires = [w('w1', ['c1', 0], ['c2', 0]), w('w2', ['c2', pi(v, 'A')], ['c3', 0])];
+    if (type === 'double') d.wires.push(w('w3', ['c2', pi(v, 'B')], ['c3', 1]));
+    return d;
+  }
+  // Indirect / memory: one supply through tees to the main valve P and the signal valves.
+  const memory = type === 'memory';
   d.components = [
-    { id: 'c1', type: 'source', x: 440, y: 500 },
-    { id: 'c2', type: type === 'single' ? 'valve32' : 'valve52', x: 440, y: 350 },
-    { id: 'c3', type, x: 420, y: 150 },
+    part('c1', 'source', 440, 720),
+    part('c2', 'junction', 440, 590),
+    part('c3', 'valve52', 440, 330, {
+      leftAct: 'pilot',
+      rightAct: memory ? 'pilot' : 'none',
+      rightSpring: !memory,
+    }),
+    part('c4', 'double', 420, 140),
+    part('c5', 'valve32', 140, 470),
   ];
-  d.components = d.components.map((c) => ({ ...c, ...defaultsFor(c.type) }));
   d.wires = [
-    { id: 'w1', a: ['c1', 0], b: ['c2', 0] },
-    { id: 'w2', a: ['c2', type === 'single' ? 1 : 3], b: ['c3', 0] },
+    w('w1', ['c1', 0], ['c2', 2]),
+    w('w2', ['c2', 1], ['c3', pi('valve52', 'P')]),
+    w('w3', ['c2', 0], ['c5', pi('valve32', 'P')]),
+    w('w4', ['c5', pi('valve32', 'A')], ['c3', pi('valve52', 'pilot', 'L')]),
+    w('w5', ['c3', pi('valve52', 'A')], ['c4', 0]),
+    w('w6', ['c3', pi('valve52', 'B')], ['c4', 1]),
   ];
-  if (type === 'double') d.wires.push({ id: 'w3', a: ['c2', 1], b: ['c3', 1] });
+  if (memory) {
+    d.components.push(part('c6', 'junction', 740, 630), part('c7', 'valve32', 740, 470));
+    d.wires[0] = w('w1', ['c1', 0], ['c6', 0]);
+    d.wires.push(
+      w('w7', ['c6', 2], ['c2', 2]),
+      w('w8', ['c6', 1], ['c7', pi('valve32', 'P')]),
+      w('w9', ['c7', pi('valve32', 'A')], ['c3', pi('valve52', 'pilot', 'R')]),
+    );
+  }
   return d;
 }
