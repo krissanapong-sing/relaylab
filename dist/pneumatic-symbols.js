@@ -5,7 +5,7 @@ import {
   portEnabled,
   portLabel,
   restPosition,
-} from './pneumatic-model.js?v=f490eaca';
+} from './pneumatic-model.js?v=a6599287';
 export const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -17,6 +17,18 @@ const arrow = (x1, y1, x2, y2) => line(x1, y1, x2, y2, 'marker-end="url(#airArro
 // Return spring drawn outward from a valve edge at x (d = -1 left side, +1 right side).
 const spring = (x, y, d = 1) =>
   `<path d="M${x} ${y}h${4 * d}l${3 * d} -8 ${5 * d} 16 ${5 * d} -16 ${5 * d} 16 ${3 * d} -8 ${3 * d} 0"/>`;
+// Check valve (ball and V seat): free flow left to right, or right to left when reversed.
+function checkSymbol(x1, x2, y, reversed = false) {
+  const d = reversed ? -1 : 1,
+    inlet = reversed ? x2 : x1,
+    outlet = reversed ? x1 : x2;
+  return (
+    line(inlet, y, -12 * d, y) +
+    `<path d="M${-2 * d} ${y - 8}L${-12 * d} ${y}L${-2 * d} ${y + 8}"/>` +
+    `<circle cx="${2 * d}" cy="${y}" r="5" fill="#fff"/>` +
+    line(7 * d, y, outlet, y)
+  );
+}
 // ISO 1219-1 style actuators at a valve edge (stem pointing outward).
 function actuatorSymbol(act, x, y, d) {
   const stem = (len) => line(x, y, x + d * len, y);
@@ -104,6 +116,45 @@ export function symbol(c, state = {}, mini = false) {
     }
   }
   if (isValve(c)) s = valve(c, state, mini);
+  if (c.type === 'nonReturn') s = checkSymbol(-40, 40, 0);
+  if (c.type === 'shuttle' || c.type === 'quickExhaust') {
+    // Housing, ball on the seat of the input without air, output from the centre.
+    const st = state.logic?.[c.id],
+      bx = c.type === 'quickExhaust' ? (st === 'R' ? -9 : 9) : st === 'Y' ? -9 : 9;
+    s =
+      '<rect x="-26" y="-13" width="52" height="26" fill="#fff"/>' +
+      line(-40, 0, -26, 0) +
+      line(0, -13, 0, -35) +
+      // Seats: the V points toward each inlet; the ball closes the inlet without air.
+      `<path d="M-14 -8L-20 0L-14 8"/>` +
+      (c.type === 'shuttle'
+        ? line(26, 0, 40, 0) + `<path d="M14 -8L20 0L14 8"/>`
+        : // quick exhaust: built-in exhaust (triangle) on the right
+          `<path d="M14 -8L20 0L14 8"/>` + line(26, 0, 32, 0) + '<path d="M32 -6L40 0L32 6Z"/>') +
+      `<circle cx="${bx}" cy="0" r="5" fill="#fff"/>` +
+      '<circle cx="0" cy="0" r="2.2" fill="#355761"/>';
+  }
+  if (c.type === 'twoPressure')
+    s =
+      '<rect x="-26" y="-13" width="52" height="26" fill="#fff"/>' +
+      line(-40, 0, 40, 0) +
+      line(0, -13, 0, -35) +
+      line(-12, -8, -12, 8) +
+      line(12, -8, 12, 8);
+  if (c.type === 'throttle' || c.type === 'flowControl') {
+    // Restriction ")(" with the adjustable arrow; the one-way version adds a parallel check valve.
+    const restriction = '<path d="M-8 -9Q-2 0 -8 9M8 -9Q2 0 8 9"/>' + arrow(-12, 12, 12, -12);
+    if (c.type === 'throttle') s = line(-40, 0, -8, 0) + line(8, 0, 40, 0) + restriction;
+    else
+      s =
+        '<rect x="-32" y="-30" width="64" height="56" fill="none" stroke-dasharray="4 3"/>' +
+        line(-40, 0, -24, 0) +
+        line(24, 0, 40, 0) +
+        line(-24, -14, -24, 14) +
+        line(24, -14, 24, 14) +
+        `<g transform="translate(0 -14)">${line(-24, 0, -8, 0) + line(8, 0, 24, 0) + restriction}</g>` +
+        `<g transform="translate(0 14)">${checkSymbol(-24, 24, 0, true)}</g>`;
+  }
   const ports = mini
     ? ''
     : TYPES[c.type].ports

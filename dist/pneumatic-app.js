@@ -15,8 +15,8 @@ import {
   emptyDoc,
   example,
   EXAMPLES,
-} from './pneumatic-model.js?v=f490eaca';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=47fd0504';
+} from './pneumatic-model.js?v=a6599287';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=c035f8a8';
 const $ = (id) => document.getElementById(id),
   svg = $('canvas'),
   STORE = 'relaylab-pneumatic-v1',
@@ -198,6 +198,7 @@ const FIELD_LABELS = {
   rightAct: 'Right actuator · ตัวขับขวา',
   rightSpring: 'Right spring return · สปริงขวา',
   travelTime: 'Stroke time (s) · เวลาช่วงชัก',
+  opening: 'Opening (%) · ความเปิดรูหรี่',
 };
 let propsKey = '';
 function properties() {
@@ -218,7 +219,7 @@ function properties() {
       if (f.kind === 'bool')
         return `<label class="prop check"><input type="checkbox" data-field="${name}" ${c[name] ? 'checked' : ''} ${dis}><span>${lab}</span></label>`;
       if (f.kind === 'number')
-        return `<label class="prop"><span>${lab}</span><input type="number" data-field="${name}" min="${f.min}" max="${f.max}" step="0.1" value="${Math.round(c[name] * 10) / 10}" ${dis}></label>`;
+        return `<label class="prop"><span>${lab}</span><input type="number" data-field="${name}" min="${f.min}" max="${f.max}" step="${f.step || 0.1}" value="${Math.round(c[name] * 10) / 10}" ${dis}></label>`;
       return `<label class="prop"><span>${lab}</span><input data-field="${name}" maxlength="${f.max}" value="${esc(c[name])}" placeholder="${esc(tag(c))}" ${dis}></label>`;
     });
   $('properties').innerHTML =

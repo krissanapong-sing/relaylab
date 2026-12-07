@@ -230,3 +230,162 @@ test('memory circuit: one tap extends and the cylinder stays out until the other
   run(d, s, 3);
   assert.equal(s.position.c4, 0);
 });
+
+// ---- Directional and flow valves ----
+const T = (type, letter) => TYPES[type].ports.findIndex((p) => p[2] === letter);
+// Two 3/2 push-button valves (c2, c3) from one supply feed inputs X and Y of a logic valve c4,
+// whose output A drives a single-acting cylinder c5.
+function logicRig(type) {
+  const d = emptyDoc();
+  const part = (id, t, x, y) => ({ id, type: t, x, y, ...defaultsFor(t) });
+  d.components = [
+    part('c1', 'source', 0, 300),
+    part('c2', 'valve32', -200, 200),
+    part('c3', 'valve32', 200, 200),
+    part('c4', type, 0, 100),
+    part('c5', 'single', 0, 0),
+    part('c6', 'junction', 0, 250),
+  ];
+  d.wires = [
+    { id: 'w1', a: ['c1', 0], b: ['c6', 2] },
+    { id: 'w2', a: ['c6', 0], b: ['c2', T('valve32', 'P')] },
+    { id: 'w3', a: ['c6', 1], b: ['c3', T('valve32', 'P')] },
+    { id: 'w4', a: ['c2', T('valve32', 'A')], b: ['c4', T(type, 'X')] },
+    { id: 'w5', a: ['c3', T('valve32', 'A')], b: ['c4', T(type, 'Y')] },
+    { id: 'w6', a: ['c4', T(type, 'A')], b: ['c5', 0] },
+  ];
+  return validateDoc(d);
+}
+for (const [type, table] of [
+  ['shuttle', [0, 1, 1, 1]],
+  ['twoPressure', [0, 0, 0, 1]],
+])
+  test(`${type} truth table (X, Y → cylinder out) and no back-flow into the idle input`, () => {
+    [
+      [false, false],
+      [true, false],
+      [false, true],
+      [true, true],
+    ].forEach(([x, y], i) => {
+      const d = logicRig(type),
+        s = initialState(d);
+      s.active.c2 = x;
+      s.active.c3 = y;
+      run(d, s, 3);
+      assert.equal(s.position.c5, table[i], `${type} X=${x} Y=${y}`);
+      const net = solve(d, s);
+      assert.deepEqual(net.warnings, [], `${type} X=${x} Y=${y} no leak`);
+      if (type === 'shuttle' && x !== y)
+        // The idle input line exhausts through its own 3/2 valve; it is not fed from the other side.
+        assert.equal(net.ports[key(x ? 'c3' : 'c2', T('valve32', 'A'))], 'vent');
+    });
+    // Release after extending: the output exhausts and the spring returns the cylinder.
+    const d = logicRig(type),
+      s = initialState(d);
+    s.active.c2 = s.active.c3 = true;
+    run(d, s, 3);
+    s.active.c2 = s.active.c3 = false;
+    run(d, s, 3);
+    assert.equal(s.position.c5, 0);
+  });
+
+test('non-return valve passes 1→2 and blocks 2→1', () => {
+  const d = emptyDoc();
+  d.components = [
+    { id: 'c1', type: 'source', x: 0, y: 0, ...defaultsFor('source') },
+    { id: 'c2', type: 'nonReturn', x: 0, y: 0, ...defaultsFor('nonReturn') },
+    { id: 'c3', type: 'single', x: 0, y: 0, ...defaultsFor('single') },
+  ];
+  d.wires = [
+    { id: 'w1', a: ['c1', 0], b: ['c2', 0] },
+    { id: 'w2', a: ['c2', 1], b: ['c3', 0] },
+  ];
+  let doc = validateDoc(d),
+    s = initialState(doc);
+  run(doc, s, 3);
+  assert.equal(s.position.c3, 1);
+  s.off.c1 = true; // supply off: the check valve holds the air in the cylinder
+  run(doc, s, 3);
+  assert.equal(s.position.c3, 1);
+  assert.equal(solve(doc, s).ports['c3:0'], 'trapped');
+  d.wires = [
+    { id: 'w1', a: ['c1', 0], b: ['c2', 1] },
+    { id: 'w2', a: ['c2', 0], b: ['c3', 0] },
+  ];
+  doc = validateDoc(d);
+  s = initialState(doc);
+  run(doc, s, 3);
+  assert.equal(s.position.c3, 0, 'reversed: blocked');
+});
+
+test('quick exhaust: air passes P→A, and A exhausts at the valve when P loses air', () => {
+  const d = emptyDoc();
+  const part = (id, t) => ({ id, type: t, x: 0, y: 0, ...defaultsFor(t) });
+  d.components = [
+    part('c1', 'source'),
+    part('c2', 'valve32'),
+    part('c3', 'quickExhaust'),
+    part('c4', 'single'),
+  ];
+  d.wires = [
+    { id: 'w1', a: ['c1', 0], b: ['c2', T('valve32', 'P')] },
+    { id: 'w2', a: ['c2', T('valve32', 'A')], b: ['c3', T('quickExhaust', 'P')] },
+    { id: 'w3', a: ['c3', T('quickExhaust', 'A')], b: ['c4', 0] },
+  ];
+  const doc = validateDoc(d),
+    s = initialState(doc);
+  s.active.c2 = true;
+  run(doc, s, 3);
+  assert.equal(s.position.c4, 1);
+  assert.equal(s.logic.c3, 'P');
+  s.active.c2 = false;
+  solve(doc, s);
+  assert.equal(s.logic.c3, 'R');
+  assert.equal(solve(doc, s).ports['c4:0'], 'vent');
+  run(doc, s, 3);
+  assert.equal(s.position.c4, 0);
+});
+
+test('one-way flow control: meter-out slows extension only; throttle slows both ways', () => {
+  // 5/2 valve with a flow control valve between B and the cylinder.
+  const build = (type, cylinderPort, opening) => {
+    const d = emptyDoc();
+    const part = (id, t, f = {}) => ({ id, type: t, x: 0, y: 0, ...defaultsFor(t), ...f });
+    d.components = [
+      part('c1', 'source'),
+      part('c2', 'valve52'),
+      part('c3', 'double', { travelTime: 1 }),
+      part('c4', type, { opening }),
+    ];
+    d.wires = [
+      { id: 'w1', a: ['c1', 0], b: ['c2', T('valve52', 'P')] },
+      { id: 'w2', a: ['c2', T('valve52', 'A')], b: ['c3', 0] },
+      { id: 'w3', a: ['c2', T('valve52', 'B')], b: ['c4', cylinderPort === '1' ? 1 : 0] },
+      { id: 'w4', a: ['c4', cylinderPort === '1' ? 0 : 1], b: ['c3', 1] },
+    ];
+    return validateDoc(d);
+  };
+  const strokeTime = (d, extend) => {
+    const s = initialState(d);
+    if (!extend) {
+      s.position.c3 = 1;
+      s.active.c2 = false;
+    } else s.active.c2 = true;
+    let t = 0;
+    while ((extend ? s.position.c3 < 1 : s.position.c3 > 0) && t < 20) {
+      step(d, s, 0.01);
+      t += 0.01;
+    }
+    return t;
+  };
+  // Meter-out on B: port 1 at the cylinder, so air leaving B is throttled (1→2).
+  const meterOut = build('flowControl', '1', 25);
+  assert.ok(Math.abs(strokeTime(meterOut, true) - 4) < 0.05, 'extend throttled to 25%');
+  assert.ok(
+    Math.abs(strokeTime(meterOut, false) - 1) < 0.05,
+    'retract free through the check valve',
+  );
+  const throttle = build('throttle', '1', 50);
+  assert.ok(Math.abs(strokeTime(throttle, true) - 2) < 0.05);
+  assert.ok(Math.abs(strokeTime(throttle, false) - 2) < 0.05);
+});
