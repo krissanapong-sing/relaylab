@@ -344,6 +344,22 @@ const SIDES = {
   rightSpring: spring(true, 'สปริงด้านขวา'),
   ...SENSOR,
 };
+// Valve position when the simulation starts ("rest" = the spring side / centre).
+const INITIAL = {
+  kind: 'enum',
+  default: 'rest',
+  values: ['rest', 'left', 'centre', 'right'],
+  labels: {
+    rest: 'Rest position (spring side)',
+    left: 'Left box',
+    centre: 'Centre box (3 positions only)',
+    right: 'Right box',
+  },
+  hint: 'ตำแหน่งเริ่มต้นของวาล์ว',
+};
+// Port terminators (FluidSIM "Terminator"): an unconnected working port is open to atmosphere
+// unless it is plugged. Map of port index → 'plug'.
+const PLUGS = { kind: 'plugs', default: {}, hint: 'ปิดปลายพอร์ตที่ไม่ได้ต่อท่อ' };
 // Settings a part type always has (shown nowhere, but kept in files for the solver).
 const fixed = (value) => ({ kind: 'fixed', default: value });
 const NORMAL = {
@@ -374,6 +390,15 @@ const CYLINDER_FIELDS = {
     max: 10,
     unit: 's',
     hint: 'เวลาเคลื่อนที่เต็มช่วงชัก (สาธิต)',
+  },
+  startPos: {
+    kind: 'number',
+    default: 0,
+    min: 0,
+    max: 100,
+    step: 5,
+    unit: '%',
+    hint: 'ตำแหน่งลูกสูบเมื่อเริ่มจำลอง (0 = หดสุด)',
   },
 };
 // Throttle opening in percent: the demonstration speed of a cylinder fed or exhausted
@@ -434,6 +459,10 @@ export const FIELDS = {
   throttle: { label: LABEL, opening: OPENING },
   flowControl: { label: LABEL, opening: OPENING },
 };
+for (const [type, fields] of Object.entries(FIELDS)) {
+  if (TYPES[type].body) fields.initial = INITIAL;
+  if (!['source', 'gauge', 'exhaust'].includes(type)) fields.plugs = PLUGS;
+}
 const ALL_FIELDS = new Set([...Object.values(FIELDS).flatMap(Object.keys), 'actuator']);
 // Copies an unreadable autosave aside. Returns false if it could not be kept, so the caller
 // must not autosave over the original.
@@ -448,7 +477,9 @@ export function backupUnreadable(storage, storeKey) {
   }
 }
 export function defaultsFor(type) {
-  return Object.fromEntries(Object.entries(FIELDS[type]).map(([n, f]) => [n, f.default]));
+  return Object.fromEntries(
+    Object.entries(FIELDS[type]).map(([n, f]) => [n, structuredClone(f.default)]),
+  );
 }
 function readField(f, value) {
   if (value === undefined) return f.default;
@@ -459,6 +490,15 @@ function readField(f, value) {
   if (f.kind === 'enum') return f.values.includes(value) ? value : undefined;
   if (f.kind === 'bool') return typeof value === 'boolean' ? value : undefined;
   if (f.kind === 'fixed') return value === f.default ? value : undefined;
+  if (f.kind === 'plugs') {
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined;
+    const out = {};
+    for (const [k, v] of Object.entries(value)) {
+      if (!/^[0-9]+$/.test(k) || v !== 'plug') return undefined;
+      out[k] = v;
+    }
+    return out;
+  }
   if (f.kind === 'number')
     return Number.isFinite(value) && value >= f.min && value <= f.max ? value : undefined;
 }
@@ -558,6 +598,11 @@ export function restPosition(c) {
   if (c.leftSpring && !c.rightSpring) return 0;
   return n - 1;
 }
+// Position at the start of a simulation: the chosen box, or the rest position.
+export function initialPosition(c) {
+  const n = boxes(c).length;
+  return { left: 0, centre: 1, right: n - 1 }[c.initial] ?? restPosition(c);
+}
 // Problems that make a valve configuration impossible to operate; empty when valid.
 export function valveProblems(c) {
   if (!isValve(c)) return [];
@@ -575,6 +620,7 @@ export function valveProblems(c) {
   ])
     if (c[side + 'Act'] === 'none' && (n === 3 || !c[side + 'Spring']))
       out.push(`ด้าน${th}ต้องมีตัวขับ${n === 3 ? '' : 'หรือสปริง'}`);
+  if (c.initial === 'centre' && n !== 3) out.push('ตำแหน่งกลางมีเฉพาะวาล์ว 3 ตำแหน่ง');
   if (MECHANICAL.includes(c.leftAct) && MECHANICAL.includes(c.rightAct))
     out.push('ลูกกลิ้งมีได้ข้างเดียว');
   return out;
@@ -587,9 +633,13 @@ export function initialState(doc) {
     active: {}, // left-side manual signal (held button or latched detent)
     activeRight: {}, // right-side manual signal
     off: {},
-    valve: Object.fromEntries(doc.components.filter(isValve).map((c) => [c.id, restPosition(c)])),
+    valve: Object.fromEntries(
+      doc.components.filter(isValve).map((c) => [c.id, initialPosition(c)]),
+    ),
     position: Object.fromEntries(
-      doc.components.filter((c) => MOVERS.includes(c.type)).map((c) => [c.id, 0]),
+      doc.components
+        .filter((c) => MOVERS.includes(c.type))
+        .map((c) => [c.id, (c.startPos || 0) / 100]),
     ),
     chambers: {},
     rotation: {},
@@ -664,7 +714,7 @@ function graph(doc, state, skip) {
       if (
         c.type === 'exhaust' ||
         (c.type === 'source' && state.off[c.id]) ||
-        (!connected.has(k) && port[2] !== 'pilot' && c.type !== 'gauge')
+        (!connected.has(k) && port[2] !== 'pilot' && c.type !== 'gauge' && c.plugs?.[p] !== 'plug')
       )
         vents.push(k);
     });
@@ -996,6 +1046,10 @@ export function validateDoc(raw) {
       if (v === undefined) throw Error(`ค่า ${name} ของอุปกรณ์ ${c.id} ไม่ถูกต้อง`);
       out[name] = v;
     }
+    if (out.plugs)
+      for (const k of Object.keys(out.plugs))
+        if (!TYPES[c.type].ports[k] || TYPES[c.type].ports[k][2] === 'pilot')
+          throw Error(`ค่า plugs ของอุปกรณ์ ${c.id} ไม่ถูกต้อง`);
     const problems = valveProblems(out);
     if (problems.length) throw Error(`วาล์ว ${c.id}: ${problems.join(' · ')}`);
     return out;

@@ -351,3 +351,26 @@ html[data-theme='dark'] .pneu-diagram {
   top: -8px;
   background: inherit;
 }
+.plug-grid {
+  display: grid;
+  gap: 4px;
+}
+.plug-grid label {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  align-items: center;
+  gap: 6px;
+}
+.plug-grid select {
+  min-height: 34px;
+  padding: 4px 6px;
+  border: 1px solid #d9e6e1;
+  border-radius: 7px;
+  background: #fff;
+  font-size: 11px;
+}
+html[data-theme='dark'] .plug-grid select {
+  background: #16232a;
+  color: #dbe8ec;
+  border-color: #2c3d45;
+}
