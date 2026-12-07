@@ -304,3 +304,41 @@ html[data-theme='dark'] .prop input:not([type='checkbox']) {
 html[data-theme='dark'] #properties:not(:empty) {
   border-color: #2c3d45;
 }
+.pneu-diagram {
+  position: absolute;
+  right: 10px;
+  bottom: 70px;
+  z-index: 5;
+  width: min(460px, calc(100% - 20px));
+  padding: 8px 10px 6px;
+  border: 1px solid #d9e6e1;
+  border-radius: 10px;
+  background: #fffffff2;
+  box-shadow: 0 6px 22px #173d2920;
+  color: #294856;
+}
+.pneu-diagram[hidden] {
+  display: none;
+}
+.pneu-diagram header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.pneu-diagram header span {
+  color: #6c8491;
+  font-size: 11px;
+}
+.pneu-diagram header button {
+  margin-left: auto;
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  font-size: 18px;
+}
+html[data-theme='dark'] .pneu-diagram {
+  background: #16232af2;
+  border-color: #2c3d45;
+  color: #dbe8ec;
+}

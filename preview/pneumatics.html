@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="bright.css?v=b6abb336" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="dark.css?v=26b0b988" />
-    <link rel="stylesheet" href="pneumatics.css?v=9efad76b" />
+    <link rel="stylesheet" href="pneumatics.css?v=f5e7ee1a" />
     <script>
       try{if(localStorage.getItem('relaylab.theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}
     </script>
@@ -267,6 +267,13 @@
             aria-live="polite"
             hidden
           ></div>
+          <section id="diagram" class="pneu-diagram" hidden aria-label="Displacement–time diagram">
+            <header>
+              <b>Displacement–Time Diagram</b> <span>แผนภาพการเคลื่อนที่–เวลา</span
+              ><button id="diagramClose" aria-label="ปิดแผนภาพ">×</button>
+            </header>
+            <div id="diagramPlot"></div>
+          </section>
           <div id="exampleBadge" class="example-badge" hidden>
             วงจรตัวอย่าง อ่านอย่างเดียว · ทดลองจำลองได้ · เลือก “My circuit” เพื่อกลับไปงานของฉัน
           </div>
@@ -275,6 +282,7 @@
             ><button id="zoomOut" title="ย่อ">−</button
             ><button id="zoomLabel" title="ซูมกลับ 100%">100%</button
             ><button id="zoomIn" title="ขยาย">＋</button><span></span
+            ><button id="diagramBtn" title="แผนภาพการเคลื่อนที่–เวลา" aria-pressed="false">📈</button
             ><button id="fitBtn" title="พอดีวงจร (F)">⛶</button>
           </div>
         </div>
@@ -366,7 +374,7 @@
       </p>
     </dialog>
     <input id="file" type="file" accept=".pneumatic.json,.json" hidden />
-    <script type="module" src="pneumatic-app.js?v=db9370a3"></script>
+    <script type="module" src="pneumatic-app.js?v=6c77519a"></script>
     <script>
       (()=>{const b=document.getElementById('themeBtn');if(!b)return;const sync=()=>{const d=document.documentElement.dataset.theme==='dark';b.setAttribute('aria-pressed',String(d));b.title=b.ariaLabel=d?'Day mode':'Night mode';};sync();b.onclick=()=>{const d=document.documentElement.dataset.theme!=='dark';if(d)document.documentElement.dataset.theme='dark';else delete document.documentElement.dataset.theme;try{localStorage.setItem('relaylab.theme',d?'dark':'light')}catch{}sync();};})();
     </script>
