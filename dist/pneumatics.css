@@ -1,463 +1,266 @@
-* {
-  box-sizing: border-box;
+/* Pneumatics page: only what the shared electrical styles (style.css, bright.css, dark.css)
+   do not already cover — the simulation panel, its controls and the dialogs. */
+.pneu-panel {
+  padding: 0 18px 18px;
+  flex: 1;
 }
-body {
+.pneu-panel h3 {
+  margin: 18px 0 8px;
+  font-size: 11px;
+  font-weight: 650;
+  color: #6d8b81;
+  letter-spacing: 0.2px;
+}
+.pneu-sub {
   margin: 0;
-  font-family: Tahoma, 'Segoe UI', sans-serif;
-  font-size: 13px;
-  color: #294856;
-  background: #f4f8fa;
+  font-size: 11px;
+  line-height: 1.7;
+  color: #6c8491;
 }
-button,
-input,
-select {
-  font: inherit;
-}
-button,
-a,
-input,
-select {
-  -webkit-tap-highlight-color: transparent;
-}
-button {
-  border: 1px solid #d4e1e7;
-  background: #fff;
-  color: #365966;
-  border-radius: 7px;
-  padding: 9px 11px;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-button:hover {
-  background: #eef6fa;
-}
-button:focus-visible,
-a:focus-visible,
-input:focus-visible {
-  outline: 3px solid #dfa52a;
-  outline-offset: 2px;
-}
-button:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-header {
-  height: 67px;
-  padding: 12px 22px;
-  display: flex;
-  align-items: center;
-  gap: 25px;
-  background: linear-gradient(110deg, #086c98, #087d91, #146caa);
-  color: #fff;
-}
-.brand {
-  font-size: 25px;
-  font-weight: bold;
-  color: white;
-  text-decoration: none;
-}
-.brand span {
-  font-weight: 400;
-  color: #bcffdf;
-}
-nav {
-  display: flex;
+.pneu-controls {
+  display: grid;
   gap: 6px;
 }
-nav a {
-  padding: 10px 13px;
-  border-radius: 7px;
-  color: #ddf5ff;
-  text-decoration: none;
-}
-.current {
-  background: #ffffff25;
-  color: #fff !important;
-  box-shadow: inset 0 -2px #a4f5df;
-}
-.tag {
-  margin-left: auto;
-  font-size: 11px;
-  color: #d5f4f7;
-}
-header button {
-  background: transparent;
-  color: white;
-  border-color: #ffffff40;
-}
-.toolbar {
+.pneu-controls button {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 5px;
-  padding: 9px 14px;
-  background: #f8fbff;
-  border-bottom: 1px solid #d4e1e7;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #d9e6e1;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 12px;
+  text-align: left;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
-.toolbar button {
-  padding: 8px 10px;
+.pneu-controls button b {
+  min-width: 34px;
+  font-size: 12px;
 }
-.sep {
-  height: 22px;
-  border-left: 1px solid #d1e0e5;
-  margin: 0 4px;
+.pneu-controls button:not(:disabled):hover {
+  border-color: #51ac8d;
 }
-.spacer {
-  flex: 1;
+.pneu-controls button:disabled {
+  opacity: 0.55;
 }
-.primary {
-  background: #087f6e !important;
-  color: white;
+.pneu-controls button.held {
+  background: #087f8d;
+  border-color: #087f8d;
+  color: #fff;
 }
-.chosen {
-  background: #ddf0fc;
-  border-color: #6badd1;
-  color: #125d88;
-}
-main {
-  display: grid;
-  grid-template-columns: 225px minmax(0, 1fr) 235px;
-  height: calc(100dvh - 122px);
-  min-height: 500px;
-}
-aside {
-  padding: 18px 14px;
-  overflow: auto;
-  background: #fbfdff;
-}
-.library {
-  border-right: 1px solid #d8e5eb;
-}
-.inspector {
-  border-left: 1px solid #d8e5eb;
-}
-h1 {
-  font-size: 22px;
-  margin: 0 0 6px;
-}
-h2 {
-  font-size: 15px;
-  margin: 0 0 12px;
-}
-.sub {
+.reading {
+  border: 1px solid #e6ece9;
+  border-radius: 8px;
+  padding: 9px 11px;
+  margin-bottom: 6px;
   font-size: 11px;
-  color: #708894;
-  line-height: 1.8;
-  margin: 6px 0 14px;
+  line-height: 1.6;
 }
-#catalog {
+.reading b {
+  display: block;
+}
+.reading strong {
+  font-size: 18px;
+  color: #087f8d;
+}
+.reading small {
+  color: #6c8491;
+}
+.reading progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin: 4px 0;
+  accent-color: #087f8d;
+}
+.reading span {
+  color: #6c8491;
+  font-size: 10px;
+}
+.legend {
+  display: grid;
+  gap: 6px;
+  font-size: 11px;
+  color: #536965;
+}
+.legend span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.legend i {
+  width: 22px;
+  height: 4px;
+  border-radius: 2px;
+}
+.model-note {
+  margin: 16px 0 0;
+  padding: 10px 11px;
+  border-radius: 8px;
+  background: #f6f8f7;
+  font-size: 10px;
+  line-height: 1.7;
+  color: #6c8491;
+}
+.warning {
+  margin: 8px 0 0;
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: #fdeeee;
+  color: #b03535;
+  font-size: 11px;
+  line-height: 1.6;
+}
+.component-card[hidden] {
+  display: none;
+}
+.pneu-dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 40px);
+  border: 0;
+  border-radius: 16px;
+  padding: 24px 26px;
+  box-shadow: 0 20px 60px #0d2a3540;
+  color: #294856;
+  font-size: 13px;
+  line-height: 1.8;
+}
+.pneu-dialog::backdrop {
+  background: #0d2a3540;
+}
+.pneu-dialog h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+.pneu-dialog .close {
+  float: right;
+  width: 36px;
+  height: 36px;
+  font-size: 20px;
+  border-radius: 8px;
+}
+.pneu-dialog ol {
+  padding-left: 20px;
+}
+.pneu-examples {
   display: grid;
   gap: 8px;
-  margin-bottom: 24px;
+  margin-top: 14px;
 }
-#catalog button {
-  display: flex;
-  align-items: center;
-  text-align: left;
-  font-size: 11px;
-  padding: 4px 8px;
-  min-height: 63px;
-  background: #f0f7fc;
-}
-#catalog svg {
-  width: 72px;
-  height: 52px;
-  flex-shrink: 0;
-  margin-right: 6px;
-  pointer-events: none;
-}
-.example {
-  width: 100%;
-  text-align: left;
-  margin: 0 0 7px;
-  padding: 12px 9px;
-  background: #f0f9f6;
-}
-.example span {
-  float: right;
-}
-.editor {
+.pneu-examples button {
   display: flex;
   flex-direction: column;
-  min-width: 0;
-  min-height: 400px;
-}
-.canvas-head {
-  display: flex;
-  align-items: center;
-  padding: 10px 15px;
-  border-bottom: 1px solid #dce7ec;
-  gap: 10px;
-  background: white;
-}
-#title {
-  min-width: 0;
-  flex: 1;
-  color: #315565;
-  background: transparent;
-  border: 0;
-  padding: 5px;
-}
-#badge {
-  font-size: 10px;
-  color: #087f6e;
-  white-space: nowrap;
-}
-.canvas-wrap {
-  position: relative;
-  flex: 1;
-  overflow: hidden;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid #e0e9e5;
+  border-radius: 10px;
   background: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+}
+.pneu-examples button:hover {
+  border-color: #51ac8d;
+  background: #f3faf7;
+}
+.pneu-examples span {
+  font-size: 11px;
+  font-weight: 400;
+  color: #6c8491;
 }
 #canvas {
   width: 100%;
   height: 100%;
   display: block;
   touch-action: none;
-  user-select: none;
 }
-.zoom {
-  position: absolute;
-  bottom: 12px;
-  right: 12px;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  background: #fff;
-  padding: 4px;
-  border-radius: 9px;
-  box-shadow: 0 2px 12px #31556520;
+html[data-theme='dark'] .pneu-controls button,
+html[data-theme='dark'] .pneu-examples button,
+html[data-theme='dark'] .pneu-dialog {
+  background: #16232a;
+  color: #dbe8ec;
+  border-color: #2c3d45;
 }
-.zoom span {
-  font-size: 11px;
-  min-width: 40px;
-  text-align: center;
+html[data-theme='dark'] .reading {
+  border-color: #2c3d45;
 }
-.zoom button {
-  padding: 7px 10px;
+html[data-theme='dark'] .model-note {
+  background: #1a2a31;
+  color: #a8bcc4;
 }
-#status {
-  padding: 9px 15px;
-  min-height: 37px;
-  border-top: 1px solid #d8e5eb;
-  font-size: 11px;
-  background: #f5f9fc;
+html[data-theme='dark'] .pneu-panel h3,
+html[data-theme='dark'] .pneu-sub,
+html[data-theme='dark'] .legend {
+  color: #a8bcc4;
+}
+.pneu-status {
+  left: 10px;
+  top: 10px;
+  max-width: min(520px, calc(100% - 20px));
+  padding: 8px 12px;
+  font-size: 13px;
   line-height: 1.5;
+  background: #eef8fbf5;
+  border-color: #9fcfe0;
+  color: #1d4d5e;
 }
-#controls {
+.pneu-status.warn {
+  background: #fdeeeef7;
+  border-color: #e2a0a0;
+  color: #9b2c2c;
+  font-weight: 600;
+}
+.pneu-status[hidden] {
+  display: none;
+}
+#autosave.save-problem {
+  color: #ffd0d0;
+}
+.pneu-speed {
   display: grid;
-  gap: 8px;
-  margin: 14px 0;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
 }
-#controls button {
-  width: 100%;
-  text-align: left;
-  user-select: none;
-  touch-action: none;
-}
-.held {
-  background: #c9f1e4 !important;
-  border-color: #168c72 !important;
-}
-.reading {
-  margin: 10px 0;
-  background: #edf6fb;
+.pneu-speed button {
+  min-height: 40px;
+  border: 1px solid #d9e6e1;
   border-radius: 8px;
-  padding: 12px;
-  font-size: 11px;
-  line-height: 1.7;
-}
-.reading strong {
-  font-size: 18px;
-  color: #127b9d;
-}
-.reading progress {
-  width: 100%;
-  height: 7px;
-  accent-color: #1599bb;
-}
-.legend {
-  border-top: 1px solid #dce7ec;
-  margin-top: 20px;
-  padding-top: 15px;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  font-size: 10px;
-}
-.legend i {
-  display: inline-block;
-  width: 15px;
-  height: 3px;
-  vertical-align: middle;
-  margin-right: 5px;
-}
-.model-note {
-  font-size: 10px;
-  color: #70848c;
-  line-height: 1.9;
-  margin-top: 22px;
-}
-.warning {
-  color: #b13d3d;
-  background: #fff0ee;
-  padding: 10px;
-  border-radius: 7px;
-  font-size: 11px;
-  line-height: 1.7;
-}
-.part {
-  cursor: move;
-}
-.port {
-  cursor: crosshair;
-}
-dialog {
-  border: 1px solid #d2e0e5;
-  border-radius: 15px;
-  max-width: 600px;
-  width: calc(100% - 32px);
-  padding: 30px;
-  color: #315565;
-  line-height: 1.9;
-}
-dialog::backdrop {
-  background: #153a4e75;
-}
-dialog li {
-  margin-bottom: 10px;
-}
-dialog p {
+  background: #fff;
   font-size: 12px;
 }
-.close {
-  float: right;
+.pneu-speed button.active {
+  background: #e9f5ef;
+  border-color: #51ac8d;
+  color: #187454;
+  font-weight: 650;
 }
-dialog a {
+.pneu-menu-link {
+  display: block;
+  padding: 12px;
   color: #087caa;
+  text-decoration: none;
 }
-@media (max-width: 1150px) {
-  main {
-    grid-template-columns: 190px minmax(0, 1fr) 190px;
-  }
-  header {
-    gap: 12px;
-  }
-  .toolbar {
-    padding: 7px;
-  }
-  main {
-    height: calc(100dvh - 154px);
-  }
-  .tag {
-    display: none;
-  }
+html[data-theme='dark'] .pneu-menu-link {
+  color: #7fd0ee;
 }
-@media (max-width: 760px) {
-  header {
-    height: auto;
-    min-height: 60px;
-    padding: 10px;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-  .brand {
-    font-size: 21px;
-  }
-  nav a {
-    padding: 8px;
-    font-size: 12px;
-  }
-  header button {
-    margin-left: auto;
-    font-size: 11px;
-  }
-  .toolbar {
-    gap: 4px;
-  }
-  .toolbar button {
-    font-size: 11px;
-    padding: 8px;
-  }
-  .sep {
-    display: none;
-  }
-  main {
-    height: auto;
-    min-height: 0;
-    grid-template-columns: 1fr;
-  }
-  .library {
-    padding: 12px;
-    border-right: 0;
-    border-bottom: 1px solid #d8e5eb;
-  }
-  h1 {
-    font-size: 18px;
-  }
-  .library > .sub {
-    margin-bottom: 7px;
-  }
-  #catalog {
-    display: flex;
-    overflow: auto;
-    margin: 5px 0 12px;
-    padding-bottom: 5px;
-  }
-  #catalog button {
-    min-width: 155px;
-    min-height: 56px;
-  }
-  #catalog svg {
-    width: 62px;
-  }
-  .library h2 {
-    display: inline;
-    margin-right: 10px;
-    font-size: 12px;
-  }
-  .example {
-    width: auto;
-    font-size: 11px;
-    padding: 8px;
-    margin-right: 5px;
-  }
-  .example span {
-    display: none;
-  }
-  .library > .sub:last-child {
-    display: none;
-  }
-  .editor {
-    height: 64dvh;
-    min-height: 400px;
-  }
-  .inspector {
-    border-left: 0;
-    border-top: 1px solid #d8e5eb;
-    padding: 14px;
-  }
-  .inspector > .sub {
-    margin: 0;
-  }
-  #controls {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  #readings {
-    display: flex;
-    gap: 10px;
-    flex-wrap: wrap;
-  }
-  .reading {
-    flex: 1;
-    min-width: 130px;
-  }
-  .legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 18px;
-  }
-  .model-note {
-    margin-top: 12px;
-  }
+html[data-theme='dark'] .pneu-speed button {
+  background: #16232a;
+  color: #dbe8ec;
+  border-color: #2c3d45;
+}
+html[data-theme='dark'] .pneu-speed button.active {
+  background: #173a32;
+  color: #9fe3c4;
+}
+html[data-theme='dark'] .pneu-status {
+  background: #12323df2;
+  border-color: #2b6375;
+  color: #d4eef6;
+}
+.canvas-wrap:has(#exampleBadge:not([hidden])) .pneu-status {
+  top: 48px;
 }

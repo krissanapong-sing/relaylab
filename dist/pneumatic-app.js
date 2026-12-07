@@ -10,8 +10,8 @@ import {
   backupUnreadable,
   emptyDoc,
   example,
-} from './pneumatic-model.js?v=d60f839e';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=e9696e75';
+} from './pneumatic-model.js?v=d04d9451';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=a1359eba';
 const $ = (id) => document.getElementById(id),
   svg = $('canvas'),
   STORE = 'relaylab-pneumatic-v1',
@@ -32,7 +32,10 @@ let doc = emptyDoc(),
   view = { x: 0, y: 0, scale: 1 },
   last = 0,
   lastPaint = 0,
-  autosaveBlocked = false;
+  grid = true,
+  autosaveBlocked = false,
+  startupWarning = '',
+  statusTimer = 0;
 // Reading window.localStorage itself can throw (e.g. SecurityError when storage is blocked).
 const storage = (() => {
   try {
@@ -43,7 +46,7 @@ const storage = (() => {
 })();
 if (!storage) {
   autosaveBlocked = true;
-  $('autosave').textContent = 'เบราว์เซอร์นี้ไม่อนุญาตให้บันทึกอัตโนมัติ กรุณาส่งออกไฟล์เก็บไว้';
+  startupWarning = 'เบราว์เซอร์นี้ไม่อนุญาตให้บันทึกอัตโนมัติ กรุณาส่งออกไฟล์เก็บไว้';
 } else
   try {
     const saved = storage.getItem(STORE);
@@ -51,7 +54,7 @@ if (!storage) {
   } catch {
     // Keep the unreadable draft; if it can't be copied aside, never autosave over it.
     autosaveBlocked = !backupUnreadable(storage, STORE);
-    $('autosave').textContent = autosaveBlocked
+    startupWarning = autosaveBlocked
       ? 'อ่านงานที่บันทึกไว้ไม่ได้ และสำรองไม่ได้ · ปิดบันทึกอัตโนมัติเพื่อไม่ให้งานเดิมหาย กรุณาส่งออกไฟล์เก็บไว้'
       : 'อ่านงานที่บันทึกไว้ไม่ได้ สามารถเปิดไฟล์สำรองได้';
   }
@@ -64,14 +67,31 @@ const uid = (p) => {
   } while (doc.components.some((c) => c.id === id) || doc.wires.some((w) => w.id === id));
   return id;
 };
-const status = (t) => ($('status').textContent = t);
+// Messages float over the canvas (visible at every width). Hints fade after a while;
+// warnings (save problems, file errors) stay until the next message.
+function status(t, sticky = false) {
+  const el = $('status');
+  clearTimeout(statusTimer);
+  el.textContent = t;
+  el.hidden = !t;
+  el.classList.toggle('warn', sticky);
+  if (t && !sticky) statusTimer = setTimeout(() => (el.hidden = true), 7000);
+}
+// Save state in the top bar; problems are also shown as a sticky message.
+function saveState(text, problem = false) {
+  $('autosave').textContent = text;
+  $('autosave').classList.toggle('save-problem', problem);
+  if (problem) status(text, true);
+}
+// Label set by the user (e.g. A, 1V1) or the default short tag (A3, V2).
+const tag = (c) => c.label || TYPES[c.type].short + c.id.slice(1);
 function save() {
   if (locked || autosaveBlocked) return;
   try {
     storage.setItem(STORE, JSON.stringify(doc));
-    $('autosave').textContent = 'บันทึกงานของฉันในเบราว์เซอร์แล้ว';
+    saveState('Auto-saved · บันทึกในเบราว์เซอร์แล้ว');
   } catch {
-    $('autosave').textContent = 'บันทึกอัตโนมัติไม่ได้ กรุณาส่งออกไฟล์เก็บไว้';
+    saveState('บันทึกอัตโนมัติไม่ได้ กรุณาส่งออกไฟล์เก็บไว้', true);
   }
 }
 function snapshot() {
@@ -88,7 +108,7 @@ function changed() {
 }
 function editable() {
   if (locked) {
-    status('วงจรตัวอย่างอ่านอย่างเดียว · เลือก “งานของฉัน” หรือ “ใหม่” เพื่อออกแบบ');
+    status('วงจรตัวอย่างอ่านอย่างเดียว · เลือก “My circuit” หรือ “New circuit” เพื่อออกแบบ');
     return false;
   }
   if (running) {
@@ -100,13 +120,22 @@ function editable() {
 function stop() {
   running = false;
   release();
-  $('run').textContent = '▶ เริ่มจำลอง';
+  runLabel();
+}
+const sourceLabel = (id) => (sim.off[id] ? 'Turn air on · เปิดลม' : 'Turn air off · ปิดลม');
+function runLabel() {
+  const b = $('runBtn'),
+    t = running ? 'หยุดพัก' : 'เริ่มจำลอง';
+  b.innerHTML = `<svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-${running ? 'pause' : 'play'}" /></svg><span>${t}</span>`;
+  b.title = t;
+  b.setAttribute('aria-label', t);
+  b.classList.toggle('running', running);
 }
 function setMode(m) {
   mode = m;
   placing = null;
   pending = null;
-  for (const id of ['select', 'wire', 'pan']) $(id).classList.toggle('chosen', id === m);
+  for (const id of ['select', 'wire', 'pan']) $(id + 'Btn').classList.toggle('active', id === m);
   status(
     m === 'wire'
       ? 'แตะพอร์ตต้นทาง แล้วแตะพอร์ตปลายทาง · Esc ยกเลิก'
@@ -117,22 +146,27 @@ function setMode(m) {
   render();
 }
 function controls() {
-  $('title').value = doc.title;
-  $('title').disabled = locked || running;
-  $('badge').textContent = locked ? 'ตัวอย่าง · อ่านอย่างเดียว' : 'งานของฉัน';
-  for (const id of ['undo', 'redo', 'delete', 'wire']) $(id).disabled = locked || running;
-  $('undo').disabled = locked || running || !history.length;
-  $('redo').disabled = locked || running || !future.length;
-  $('export').disabled = locked;
+  $('projectName').value = doc.title;
+  $('projectName').disabled = locked || running;
+  $('docLabel').textContent = locked ? 'Example · read-only' : 'My circuit';
+  $('exampleBadge').hidden = !locked;
+  $('modeLabel').textContent = running ? 'Simulating' : 'Design mode';
+  $('statusDot').classList.toggle('running', running);
+  $('counts').textContent = `${doc.components.length} components · ${doc.wires.length} tubes`;
+  for (const id of ['undoBtn', 'redoBtn', 'deleteBtn', 'wireBtn'])
+    $(id).disabled = locked || running;
+  $('undoBtn').disabled = locked || running || !history.length;
+  $('redoBtn').disabled = locked || running || !future.length;
+  $('exportBtn').disabled = locked;
   document.querySelectorAll('[data-add]').forEach((b) => (b.disabled = locked || running));
   $('controls').innerHTML =
     doc.components
       .filter((c) => ['source', 'valve32', 'valve52'].includes(c.type))
       .map(
         (c) =>
-          `<button data-control="${c.id}" ${running ? '' : 'disabled'}>${c.type === 'source' ? '● เปิด/ปิดลม' : 'กดค้าง'} · ${esc(TYPES[c.type].short + c.id.slice(1))}</button>`,
+          `<button data-control="${c.id}" ${running ? '' : 'disabled'}><b>${esc(tag(c))}</b><span>${c.type === 'source' ? sourceLabel(c.id) : 'Hold · กดค้าง'}</span></button>`,
       )
-      .join('') || '<p class="sub">เพิ่มแหล่งจ่ายลมและวาล์ว หรือเปิดวงจรตัวอย่าง</p>';
+      .join('') || '<p class="pneu-sub">เพิ่มแหล่งจ่ายลมและวาล์ว หรือเปิดวงจรตัวอย่าง</p>';
 }
 function size() {
   return { w: Math.max(1, svg.clientWidth), h: Math.max(1, svg.clientHeight) };
@@ -162,7 +196,7 @@ function drawing(exporting = false) {
   const parts = doc.components
     .map(
       (c) =>
-        `<g data-part="${c.id}" class="part" transform="translate(${c.x} ${c.y})">${selection === c.id && !exporting ? '<rect x="-130" y="-72" width="310" height="142" rx="7" fill="none" stroke="#10a488" stroke-dasharray="5 4" pointer-events="none"/>' : ''}<text x="0" y="-64" text-anchor="middle" font-family="Tahoma,sans-serif" font-size="12" fill="#4a6b76">${esc(TYPES[c.type].short + c.id.slice(1))}</text>${symbol(c, sim)}</g>`,
+        `<g data-part="${c.id}" class="part" transform="translate(${c.x} ${c.y})">${selection === c.id && !exporting ? '<rect x="-130" y="-72" width="310" height="142" rx="7" fill="none" stroke="#10a488" stroke-dasharray="5 4" pointer-events="none"/>' : ''}<text x="0" y="-64" text-anchor="middle" font-family="Tahoma,sans-serif" font-size="12" fill="#4a6b76">${esc(tag(c))}</text>${symbol(c, sim)}</g>`,
     )
     .join('');
   let selected = '';
@@ -176,21 +210,22 @@ function drawing(exporting = false) {
   return defs + wires + parts + selected;
 }
 function render() {
+  markPlacing();
   const { w, h } = size();
   svg.setAttribute('viewBox', `${view.x} ${view.y} ${w / view.scale} ${h / view.scale}`);
   $('scene').innerHTML =
-    `<rect x="${view.x}" y="${view.y}" width="${w / view.scale}" height="${h / view.scale}" fill="url(#dots)"/>` +
+    `<rect x="${view.x}" y="${view.y}" width="${w / view.scale}" height="${h / view.scale}" fill="${grid ? 'url(#dots)' : 'none'}"/>` +
     drawing();
-  $('zoom').textContent = Math.round(view.scale * 100) + '%';
+  $('zoomLabel').textContent = Math.round(view.scale * 100) + '%';
+  $('timeLabel').textContent = `Time ${sim.time.toFixed(1)} s`;
   $('readings').innerHTML =
-    (running || sim.time ? `<p class="sub">เวลาสาธิต ${sim.time.toFixed(1)} s</p>` : '') +
-    doc.components
+    (doc.components
       .filter((c) => ['single', 'double'].includes(c.type))
       .map(
         (c) =>
-          `<div class="reading"><b>${esc(TYPES[c.type].short + c.id.slice(1))} · ${c.type === 'single' ? 'ทางเดียว' : 'สองทาง'}</b><br><strong>${Math.round((sim.position[c.id] || 0) * 100)}%</strong> ระยะยืด<progress max="1" value="${sim.position[c.id] || 0}"></progress><span>${TYPES[c.type].ports.map((p, i) => p[2] + ': ' + { supply: 'มีแรงดัน', vent: 'ระบาย', trapped: 'กักลม', leak: 'ลมรั่ว' }[net.ports[key(c.id, i)]]).join(' · ')}</span></div>`,
+          `<div class="reading"><b>${esc(tag(c))} · ${c.type === 'single' ? 'Single-acting' : 'Double-acting'}</b><strong>${Math.round((sim.position[c.id] || 0) * 100)}%</strong> <small>Extended · ระยะยืด</small><progress max="1" value="${sim.position[c.id] || 0}"></progress><span>${TYPES[c.type].ports.map((p, i) => p[2] + ': ' + { supply: 'มีแรงดัน', vent: 'ระบาย', trapped: 'กักลม', leak: 'ลมรั่ว' }[net.ports[key(c.id, i)]]).join(' · ')}</span></div>`,
       )
-      .join('') +
+      .join('') || '<p class="pneu-sub">ยังไม่มีกระบอกสูบในวงจร</p>') +
     (running && net.warnings.length
       ? `<p class="warning">${esc(net.warnings.join(' · '))}</p>`
       : '');
@@ -234,6 +269,7 @@ function load(d, isExample = false) {
   controls();
   fit();
   if (!locked) save();
+  else saveState('Example · not saved · ตัวอย่างไม่ถูกบันทึก');
   status(
     locked
       ? 'ตัวอย่างอ่านอย่างเดียว · เริ่มจำลอง แล้วกดปุ่มวาล์วค้างเพื่อทดลอง'
@@ -249,8 +285,12 @@ function actuate(id) {
   if (!running) return;
   const c = doc.components.find((c) => c.id === id);
   if (!c) return;
-  if (c.type === 'source') sim.off[id] = !sim.off[id];
-  else sim.active[id] = true;
+  if (c.type === 'source') {
+    sim.off[id] = !sim.off[id];
+    // Update the label in place: rebuilding the buttons would drop a held pointer.
+    const b = document.querySelector(`[data-control="${id}"] span`);
+    if (b) b.textContent = sourceLabel(id);
+  } else sim.active[id] = true;
   document.querySelector(`[data-control="${id}"]`)?.classList.add('held');
   net = solve(doc, sim);
   render();
@@ -286,6 +326,8 @@ function connect(p) {
   status('ต่อท่อแล้ว · แตะพอร์ตเพื่อเริ่มท่อถัดไป');
 }
 svg.addEventListener('pointerdown', (e) => {
+  // On narrow screens a tap on the canvas (other than placing a part) closes the library.
+  if (!placing && narrow() && !ws.classList.contains('library-hidden')) panel('library', false);
   if (e.button !== 0 || e.isPrimary === false || (gesture && gesture.id !== e.pointerId)) return;
   e.preventDefault();
   svg.focus();
@@ -312,6 +354,7 @@ svg.addEventListener('pointerdown', (e) => {
     });
     placing = null;
     changed();
+    if (narrow()) panel('library', false);
     status('วางอุปกรณ์แล้ว · แตะวงกลมพอร์ตเพื่อต่อท่อ');
     return;
   }
@@ -419,29 +462,48 @@ document.addEventListener('visibilitychange', () => {
 $('catalog').innerHTML = Object.entries(TYPES)
   .map(
     ([type, t]) =>
-      `<button data-add="${type}" title="${esc(t.hint)}"><svg viewBox="-145 -75 345 150" aria-hidden="true">${defs}${symbol({ type, id: 'preview' }, {}, true)}</svg><span>${t.name}</span></button>`,
+      `<button class="component-card" data-add="${type}" title="${esc(t.hint)}"><small>＋</small><svg viewBox="-145 -75 345 150" aria-hidden="true">${defs}<g class="preview">${symbol({ type, id: 'preview' }, {}, true)}</g></svg><span>${esc(t.name)}</span></button>`,
   )
   .join('');
+// Crop each library preview to its symbol so small parts (supply, tee) are as legible as valves.
+function cropPreviews() {
+  document.querySelectorAll('#catalog svg').forEach((svgEl) => {
+    try {
+      const b = svgEl.querySelector('.preview').getBBox();
+      if (!b.width || !b.height) return;
+      const w = Math.max(b.width, 70) + 16,
+        h = Math.max(b.height, 50) + 16;
+      svgEl.setAttribute(
+        'viewBox',
+        `${b.x + b.width / 2 - w / 2} ${b.y + b.height / 2 - h / 2} ${w} ${h}`,
+      );
+    } catch {}
+  });
+}
+requestAnimationFrame(cropPreviews);
 $('catalog').addEventListener('click', (e) => {
   const b = e.target.closest('[data-add]');
   if (!b || !editable()) return;
   setMode('select');
   placing = b.dataset.add;
+  markPlacing();
   status('แตะพื้นที่เพื่อวาง ' + TYPES[placing].name + ' · Esc ยกเลิก');
 });
 document.querySelectorAll('[data-example]').forEach(
   (b) =>
     (b.onclick = () => {
       if (!locked) save();
+      $('examplesDialog').close();
       load(example(b.dataset.example), true);
     }),
 );
-$('new').onclick = () => {
+$('newBtn').onclick = () => {
   if (!locked && doc.components.length && !confirm('เริ่มวงจรใหม่แทนงานของฉัน? ควรส่งออกไฟล์เก็บไว้ก่อน'))
     return;
   load(emptyDoc());
 };
-$('draft').onclick = () => {
+$('draftBtn').onclick = () => {
+  $('examplesDialog').close();
   try {
     const data = storage.getItem(STORE);
     load(data ? validateDoc(JSON.parse(data)) : emptyDoc());
@@ -449,7 +511,7 @@ $('draft').onclick = () => {
     status('เปิดงานในเบราว์เซอร์ไม่ได้ กรุณาเปิดไฟล์สำรอง');
   }
 };
-for (const m of ['select', 'wire', 'pan']) $(m).onclick = () => setMode(m);
+for (const m of ['select', 'wire', 'pan']) $(m + 'Btn').onclick = () => setMode(m);
 function remove() {
   if (!editable() || !selection) return;
   snapshot();
@@ -460,7 +522,7 @@ function remove() {
   selection = null;
   changed();
 }
-$('delete').onclick = remove;
+$('deleteBtn').onclick = remove;
 function travel(redo = false) {
   if (!editable()) return;
   const from = redo ? future : history,
@@ -472,16 +534,16 @@ function travel(redo = false) {
   pending = null;
   changed();
 }
-$('undo').onclick = () => travel();
-$('redo').onclick = () => travel(true);
-$('title').onchange = () => {
+$('undoBtn').onclick = () => travel();
+$('redoBtn').onclick = () => travel(true);
+$('projectName').onchange = () => {
   if (!editable()) return;
   snapshot();
-  doc.title = $('title').value.trim() || 'วงจรนิวเมติกส์';
+  doc.title = $('projectName').value.trim() || 'วงจรนิวเมติกส์';
   save();
   controls();
 };
-$('run').onclick = () => {
+$('runBtn').onclick = () => {
   if (running) {
     stop();
     controls();
@@ -498,12 +560,12 @@ $('run').onclick = () => {
   pending = null;
   selection = null;
   last = 0;
-  $('run').textContent = 'Ⅱ หยุดพัก';
+  runLabel();
   controls();
   status('กำลังจำลอง · กดปุ่มวาล์วค้าง แล้วปล่อยเพื่อคืนสปริง');
   render();
 };
-$('reset').onclick = () => {
+$('resetBtn').onclick = () => {
   stop();
   sim = initialState(doc);
   net = solve(doc, sim);
@@ -511,11 +573,98 @@ $('reset').onclick = () => {
   render();
   status('รีเซ็ตการจำลองแล้ว');
 };
-$('in').onclick = () => zoom(1.2);
-$('out').onclick = () => zoom(1 / 1.2);
-$('fit').onclick = fit;
-$('help').onclick = () => $('helpDialog').showModal();
-$('closeHelp').onclick = () => $('helpDialog').close();
+$('zoomIn').onclick = () => zoom(1.2);
+$('zoomOut').onclick = () => zoom(1 / 1.2);
+$('fitBtn').onclick = fit;
+$('helpBtn').onclick = $('quickHelp').onclick = () => $('helpDialog').showModal();
+$('examplesBtn').onclick = () => $('examplesDialog').showModal();
+document
+  .querySelectorAll('dialog [data-close]')
+  .forEach((b) => (b.onclick = () => b.closest('dialog').close()));
+$('gridBtn').onclick = () => {
+  grid = !grid;
+  $('gridBtn').classList.toggle('active', grid);
+  render();
+};
+$('zoomLabel').onclick = () => zoom(1 / view.scale);
+// Panels behave like the electrical page: toggle library / simulation panel, or hide both.
+const ws = $('workspace');
+const narrow = () => matchMedia('(max-width: 900px)').matches;
+function panel(name, show) {
+  // On narrow screens (iPad portrait) only one panel is open at a time.
+  if (show && narrow()) {
+    const other = name === 'library' ? 'inspector' : 'library';
+    ws.classList.add(other + '-hidden');
+    $(other + 'Toggle').setAttribute('aria-expanded', 'false');
+    $(other + 'Toggle').classList.remove('active');
+  }
+  ws.classList.toggle(name + '-hidden', !show);
+  if (name === 'library' && show) requestAnimationFrame(cropPreviews);
+  $(name + 'Toggle').setAttribute('aria-expanded', String(show));
+  $(name + 'Toggle').classList.toggle('active', show);
+  requestAnimationFrame(render);
+}
+$('libraryToggle').onclick = () => panel('library', ws.classList.contains('library-hidden'));
+$('inspectorToggle').onclick = () => panel('inspector', ws.classList.contains('inspector-hidden'));
+$('collapseLibrary').onclick = () => panel('library', false);
+$('collapseInspector').onclick = () => panel('inspector', false);
+$('focusToggle').onclick = () => {
+  const focus = !(
+    ws.classList.contains('library-hidden') && ws.classList.contains('inspector-hidden')
+  );
+  panel('library', !focus && !narrow());
+  panel('inspector', !focus && !narrow());
+  focusLabel(focus);
+};
+function focusLabel(focus) {
+  const b = $('focusToggle'),
+    t = focus ? 'แสดงแถบ' : 'ขยายพื้นที่';
+  b.setAttribute('aria-pressed', String(focus));
+  b.title = t;
+  b.setAttribute('aria-label', t);
+  b.innerHTML = `<svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-${focus ? 'collapse' : 'expand'}" /></svg><span>${t}</span>`;
+}
+// Re-check the layout when the screen size changes (e.g. rotating an iPad).
+let wasNarrow = null;
+function layout() {
+  const n = narrow();
+  if (n === wasNarrow) return;
+  wasNarrow = n;
+  panel('library', !n);
+  panel('inspector', !n);
+  focusLabel(false);
+}
+layout();
+window.addEventListener('resize', layout);
+document.querySelectorAll('#speedButtons [data-speed]').forEach(
+  (b) =>
+    (b.onclick = () => {
+      $('speed').value = b.dataset.speed;
+      $('speed').onchange();
+    }),
+);
+$('speed').onchange = () =>
+  document
+    .querySelectorAll('#speedButtons [data-speed]')
+    .forEach((b) => b.classList.toggle('active', b.dataset.speed === $('speed').value));
+$('moreMenu').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-action]');
+  if (!b) return;
+  $('moreMenu').open = false;
+  $(b.dataset.action).click();
+});
+$('search').oninput = () => {
+  const q = $('search').value.trim().toLowerCase();
+  let n = 0;
+  document.querySelectorAll('#catalog [data-add]').forEach((b) => {
+    const t = TYPES[b.dataset.add],
+      hit = !q || (t.name + ' ' + t.th + ' ' + t.hint).toLowerCase().includes(q);
+    b.hidden = !hit;
+    n += hit;
+  });
+  $('catalogCount').textContent = `(${n})`;
+};
+$('search').oninput();
 function download(blob, name) {
   const u = URL.createObjectURL(blob),
     a = document.createElement('a');
@@ -524,15 +673,18 @@ function download(blob, name) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(u), 30000);
 }
-$('export').onclick = () => {
-  if (locked) return;
+$('exportBtn').onclick = () => {
+  if (locked) {
+    status('วงจรตัวอย่างส่งออกไม่ได้ · เลือก “My circuit” เพื่อส่งออกงานของคุณ');
+    return;
+  }
   download(
     new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' }),
     'relaylab-pneumatic.json',
   );
   status('ส่งออกไฟล์วงจรแล้ว');
 };
-$('open').onclick = () => $('file').click();
+$('openBtn').onclick = () => $('file').click();
 $('file').onchange = async () => {
   const f = $('file').files[0];
   if (!f) return;
@@ -543,12 +695,12 @@ $('file').onchange = async () => {
     load(d);
     status('เปิดไฟล์วงจรนิวเมติกส์แล้ว');
   } catch (e) {
-    status('เปิดไฟล์ไม่ได้: ' + e.message);
+    status('เปิดไฟล์ไม่ได้: ' + e.message, true);
   } finally {
     $('file').value = '';
   }
 };
-$('png').onclick = async () => {
+$('pngSaveBtn').onclick = async () => {
   if (!doc.components.length) {
     status('เพิ่มอุปกรณ์ก่อนส่งออกภาพ');
     return;
@@ -583,11 +735,11 @@ $('png').onclick = async () => {
       URL.revokeObjectURL(u);
     }
   } catch {
-    status('ส่งออกภาพไม่สำเร็จ ลองลดขนาดวงจรแล้วส่งออกอีกครั้ง');
+    status('ส่งออกภาพไม่สำเร็จ ลองลดขนาดวงจรแล้วส่งออกอีกครั้ง', true);
   }
 };
 document.addEventListener('keydown', (e) => {
-  if (e.target.matches('input,select,textarea') || $('helpDialog').open) return;
+  if (e.target.matches('input,select,textarea') || document.querySelector('dialog[open]')) return;
   if (e.key === 'Escape') {
     pending = null;
     placing = null;
@@ -615,6 +767,13 @@ function frame(now) {
   last = now;
   requestAnimationFrame(frame);
 }
+function markPlacing() {
+  document
+    .querySelectorAll('#catalog [data-add]')
+    .forEach((b) => b.classList.toggle('selected', b.dataset.add === placing));
+}
+runLabel();
+if (startupWarning) saveState(startupWarning, true);
 controls();
 fit();
 requestAnimationFrame(frame);

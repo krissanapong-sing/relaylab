@@ -2,41 +2,48 @@
 // Deliberately not a force, compressible-flow or real-time sizing calculation.
 export const TYPES = {
   source: {
-    name: 'แหล่งจ่ายลม',
+    th: 'แหล่งจ่ายลม',
+    name: 'Compressed Air Supply',
     short: 'P',
     ports: [[0, -30, 'P']],
     hint: 'จ่ายลมเข้าสู่วงจร · เปิด/ปิดได้ขณะจำลอง',
   },
   valve32: {
-    name: 'วาล์ว 3/2 ปุ่มกด–สปริง',
+    th: 'วาล์ว 3/2 ปุ่มกด–สปริง',
+    name: '3/2-Way Valve NC, Push Button, Spring Return',
     short: 'V',
+    // Port letters as in the course book (ISO 5599 numbers: P=1, A=2, R=3).
     ports: [
-      [0, 45, '1'],
-      [-20, -45, '2'],
-      [20, 45, '3'],
+      [0, 45, 'P'],
+      [-20, -45, 'A'],
+      [20, 45, 'R'],
     ],
-    hint: 'ปกติ 2→3 · กดค้าง 1→2 · ปล่อยคืนด้วยสปริง',
+    hint: 'วาล์ว 3/2 ปกติปิด · ปกติ A→R · กดค้าง P→A · ปล่อยคืนด้วยสปริง',
   },
   valve52: {
-    name: 'วาล์ว 5/2 ปุ่มกด–สปริง',
+    th: 'วาล์ว 5/2 ปุ่มกด–สปริง',
+    name: '5/2-Way Valve, Push Button, Spring Return',
     short: 'V',
+    // Port letters as in the course book (ISO 5599 numbers: P=1, B=2, S=3, A=4, R=5).
     ports: [
-      [0, 45, '1'],
-      [20, -45, '2'],
-      [30, 45, '3'],
-      [-20, -45, '4'],
-      [-30, 45, '5'],
+      [0, 45, 'P'],
+      [20, -45, 'B'],
+      [30, 45, 'S'],
+      [-20, -45, 'A'],
+      [-30, 45, 'R'],
     ],
-    hint: 'ปกติ 1→2 และ 4→5 · กดค้าง 1→4 และ 2→3',
+    hint: 'วาล์ว 5/2 · ปกติ P→B และ A→R · กดค้าง P→A และ B→S · ปล่อยคืนด้วยสปริง',
   },
   single: {
-    name: 'กระบอกสูบทางเดียว',
+    th: 'กระบอกสูบทางเดียว',
+    name: 'Single-Acting Cylinder',
     short: 'A',
     ports: [[-50, 35, 'A']],
     hint: 'ลมดันให้ยืด · ระบายลมแล้วสปริงดึงกลับ',
   },
   double: {
-    name: 'กระบอกสูบสองทาง',
+    th: 'กระบอกสูบสองทาง',
+    name: 'Double-Acting Cylinder',
     short: 'A',
     ports: [
       [-50, 35, 'A'],
@@ -45,7 +52,8 @@ export const TYPES = {
     hint: 'จ่าย A / ระบาย B เพื่อยืด · จ่าย B / ระบาย A เพื่อหด',
   },
   junction: {
-    name: 'ข้อต่อสามทาง',
+    th: 'ข้อต่อสามทาง',
+    name: 'Tee Junction',
     short: 'T',
     ports: [
       [-30, 0, '1'],
@@ -55,7 +63,8 @@ export const TYPES = {
     hint: 'ใช้แยกท่อลม · เส้นที่ตัดกันไม่ถือว่าต่อถึงกัน',
   },
   exhaust: {
-    name: 'ทางระบายลม',
+    th: 'ทางระบายลม',
+    name: 'Exhaust Port',
     short: 'R',
     ports: [[0, -25, 'R']],
     hint: 'ระบายออกสู่บรรยากาศ · ใช้ต่อปลายท่อระบาย',
