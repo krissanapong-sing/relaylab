@@ -479,3 +479,39 @@ test('5/3 rules: springs on both sides or none; double detent returns to centre'
   solve(d, s);
   assert.equal(s.valve.c2, 1);
 });
+
+test('logic valves keep air held in a closed-off input line', () => {
+  // 3/2 → 2/2 → quick exhaust → single-acting cylinder; closing the 2/2 must hold the cylinder.
+  const d = emptyDoc();
+  const part = (id, t, f = {}) => ({ id, type: t, x: 0, y: 0, ...defaultsFor(t), ...f });
+  d.components = [
+    part('c1', 'source'),
+    part('c2', 'valve22'),
+    part('c3', 'quickExhaust'),
+    part('c4', 'single'),
+  ];
+  d.wires = [
+    { id: 'w1', a: ['c1', 0], b: ['c2', T('valve22', 'P')] },
+    { id: 'w2', a: ['c2', T('valve22', 'A')], b: ['c3', T('quickExhaust', 'P')] },
+    { id: 'w3', a: ['c3', T('quickExhaust', 'A')], b: ['c4', 0] },
+  ];
+  const doc = validateDoc(d),
+    s = initialState(doc);
+  s.active.c2 = true;
+  run(doc, s, 3);
+  assert.equal(s.position.c4, 1);
+  s.active.c2 = false;
+  run(doc, s, 3);
+  assert.equal(s.logic.c3, 'P');
+  assert.equal(s.position.c4, 1, 'held, as without the quick exhaust valve');
+});
+
+test('step reuses the solution while inputs are unchanged and re-solves when they change', () => {
+  const d = example('indirect'),
+    s = initialState(d);
+  const a = step(d, s, 0.01),
+    b = step(d, s, 0.01);
+  assert.equal(a, b);
+  s.active.c5 = true;
+  assert.notEqual(step(d, s, 0.01), b);
+});

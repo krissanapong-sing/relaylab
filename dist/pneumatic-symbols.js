@@ -5,7 +5,7 @@ import {
   portEnabled,
   portLabel,
   restPosition,
-} from './pneumatic-model.js?v=519d1d5c';
+} from './pneumatic-model.js?v=56b0b077';
 export const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -92,10 +92,11 @@ function valve(c, state, mini) {
       both = act !== 'none' && act !== 'pilot' && spr,
       y = both ? -9 : 0;
     g += actuatorSymbol(act, x, y, d);
-    if (spr) g += spring(x, act === 'none' || act === 'pilot' ? (act === 'pilot' ? 10 : 0) : 9, d);
+    // With a pilot on the same side the spring goes below the actuator field.
+    if (spr) g += spring(x, act === 'none' ? 0 : act === 'pilot' ? 15 : 9, d);
   }
   let out = `<g>${g}</g>`;
-  // Fixed stubs from the body to the ports, and pilot lines (dashed) to the pilot ports.
+  // Fixed stubs from the body to the ports, and pilot lines to the pilot ports' actuator field.
   for (const [x, y] of ports) out += line(x, y < 0 ? -30 : 30, x, y);
   TYPES[c.type].ports.forEach(([x, , kind, side], p) => {
     if (kind !== 'pilot' || !portEnabled(c, p)) return;
@@ -138,7 +139,7 @@ export function symbol(c, state = {}, mini = false) {
       line(0, 35, 0, 16) +
       `<circle cx="0" cy="0" r="16" fill="${on ? '#d7f3fd' : '#fff'}"/>` +
       // needle: down-left at no pressure, up-right with pressure
-      line(0, 0, on ? 9 : -9, on ? -9 : 9) +
+      arrow(0, 0, on ? 10 : -10, on ? -10 : 10) +
       '<circle cx="0" cy="0" r="2" fill="#355761"/>';
   }
   if (c.type === 'airMotor') {
@@ -148,9 +149,10 @@ export function symbol(c, state = {}, mini = false) {
       line(-45, 0, -22, 0) +
       line(22, 0, 45, 0) +
       '<circle cx="0" cy="0" r="22" fill="#fff"/>' +
-      // Two outward triangles: rotation in both directions (ISO 1219-1)
-      '<path d="M-7 -10L7 -10L0 -21Z" fill="#355761"/>' +
-      '<path d="M-7 10L7 10L0 21Z" fill="#355761"/>' +
+      // Pneumatic motor, both directions: hollow triangles on the A and B lines pointing in
+      // (energy flows into the motor); filled would mean hydraulic, outward a pump/compressor.
+      '<path d="M-22 -7L-22 7L-10 0Z"/>' +
+      '<path d="M22 -7L22 7L10 0Z"/>' +
       // shaft and a marker that turns while the motor runs
       line(16, -16, 26, -26) +
       line(19, -13, 29, -23) +
