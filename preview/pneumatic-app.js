@@ -7,11 +7,16 @@ import {
   step,
   validateDoc,
   defaultsFor,
+  isValve,
+  portEnabled,
+  valveProblems,
+  FIELDS,
   backupUnreadable,
   emptyDoc,
   example,
-} from './pneumatic-model.js?v=d04d9451';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=a1359eba';
+  EXAMPLES,
+} from './pneumatic-model.js?v=f490eaca';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=47fd0504';
 const $ = (id) => document.getElementById(id),
   svg = $('canvas'),
   STORE = 'relaylab-pneumatic-v1',
@@ -122,6 +127,18 @@ function stop() {
   release();
   runLabel();
 }
+// Manual actuators on a valve: momentary (push button, lever) or latching (detent).
+const MANUAL = ['pushbutton', 'lever', 'detent'];
+const manualSides = (c) =>
+  ['L', 'R'].filter((s) => MANUAL.includes(c[s === 'L' ? 'leftAct' : 'rightAct']));
+const sideSignals = (side) => (side === 'L' ? sim.active : sim.activeRight);
+function manualLabel(c, side) {
+  const act = c[side === 'L' ? 'leftAct' : 'rightAct'],
+    arrow = manualSides(c).length > 1 ? (side === 'L' ? '◀ ' : '▶ ') : '';
+  if (act === 'detent')
+    return arrow + (sideSignals(side)[c.id] ? 'Release · ปลดค้าง' : 'Switch · โยกค้าง');
+  return arrow + 'Hold · กดค้าง';
+}
 const sourceLabel = (id) => (sim.off[id] ? 'Turn air on · เปิดลม' : 'Turn air off · ปิดลม');
 function runLabel() {
   const b = $('runBtn'),
@@ -161,13 +178,89 @@ function controls() {
   document.querySelectorAll('[data-add]').forEach((b) => (b.disabled = locked || running));
   $('controls').innerHTML =
     doc.components
-      .filter((c) => ['source', 'valve32', 'valve52'].includes(c.type))
-      .map(
-        (c) =>
-          `<button data-control="${c.id}" ${running ? '' : 'disabled'}><b>${esc(tag(c))}</b><span>${c.type === 'source' ? sourceLabel(c.id) : 'Hold · กดค้าง'}</span></button>`,
-      )
+      .flatMap((c) => {
+        const btn = (control, text) =>
+          `<button data-control="${control}" ${running ? '' : 'disabled'}><b>${esc(tag(c))}</b><span>${text}</span></button>`;
+        if (c.type === 'source') return [btn(c.id, sourceLabel(c.id))];
+        if (!isValve(c)) return [];
+        return manualSides(c).map((side) => btn(c.id + ':' + side, manualLabel(c, side)));
+      })
       .join('') || '<p class="pneu-sub">เพิ่มแหล่งจ่ายลมและวาล์ว หรือเปิดวงจรตัวอย่าง</p>';
+  properties();
 }
+// Properties of the selected part (design mode): label, valve body options, actuators.
+const FIELD_LABELS = {
+  label: 'Label · ชื่ออุปกรณ์',
+  normal: 'Normal position · สภาวะปกติ',
+  centre: 'Centre position · ตำแหน่งกลาง',
+  leftAct: 'Left actuator · ตัวขับซ้าย',
+  leftSpring: 'Left spring return · สปริงซ้าย',
+  rightAct: 'Right actuator · ตัวขับขวา',
+  rightSpring: 'Right spring return · สปริงขวา',
+  travelTime: 'Stroke time (s) · เวลาช่วงชัก',
+};
+let propsKey = '';
+function properties() {
+  const c = doc.components.find((c) => c.id === selection),
+    k = c && !running ? JSON.stringify(c) + locked : '';
+  if (k === propsKey) return; // unchanged: keep the form (and any focus) as it is
+  propsKey = k;
+  if (!k) {
+    $('properties').innerHTML = '';
+    return;
+  }
+  const t = TYPES[c.type],
+    rows = Object.entries(FIELDS[c.type]).map(([name, f]) => {
+      const lab = esc(FIELD_LABELS[name] || name),
+        dis = locked ? 'disabled' : '';
+      if (f.kind === 'enum')
+        return `<label class="prop"><span>${lab}</span><select data-field="${name}" ${dis}>${f.values.map((v) => `<option value="${v}" ${c[name] === v ? 'selected' : ''}>${esc(f.labels?.[v] || v)}</option>`).join('')}</select></label>`;
+      if (f.kind === 'bool')
+        return `<label class="prop check"><input type="checkbox" data-field="${name}" ${c[name] ? 'checked' : ''} ${dis}><span>${lab}</span></label>`;
+      if (f.kind === 'number')
+        return `<label class="prop"><span>${lab}</span><input type="number" data-field="${name}" min="${f.min}" max="${f.max}" step="0.1" value="${Math.round(c[name] * 10) / 10}" ${dis}></label>`;
+      return `<label class="prop"><span>${lab}</span><input data-field="${name}" maxlength="${f.max}" value="${esc(c[name])}" placeholder="${esc(tag(c))}" ${dis}></label>`;
+    });
+  $('properties').innerHTML =
+    `<h3>Properties · ${esc(tag(c))}</h3><p class="pneu-sub"><b>${esc(t.name)}</b><br>${esc(t.hint)}</p>${rows.join('')}`;
+}
+$('properties').addEventListener('change', (e) => {
+  const el = e.target.closest('[data-field]'),
+    c = doc.components.find((c) => c.id === selection);
+  if (!el || !c || !editable()) return;
+  const f = FIELDS[c.type][el.dataset.field],
+    value =
+      f.kind === 'bool' ? el.checked : f.kind === 'number' ? Number(el.value) : el.value.trim();
+  const next = { ...c, [el.dataset.field]: value },
+    problems = valveProblems(next);
+  if (problems.length) {
+    status(problems.join(' · '), true);
+    propsKey = '';
+    properties();
+    return;
+  }
+  try {
+    // Validate the whole document with the change; tubes on removed pilot ports go too.
+    const trial = structuredClone(doc);
+    trial.components = trial.components.map((x) => (x.id === c.id ? next : x));
+    trial.wires = trial.wires.filter((w) =>
+      [w.a, w.b].every(([id, p]) => {
+        const part = trial.components.find((x) => x.id === id);
+        return portEnabled(part, p);
+      }),
+    );
+    const removed = doc.wires.length - trial.wires.length;
+    const checked = validateDoc(trial);
+    snapshot();
+    doc = checked;
+    changed();
+    status(removed ? `เปลี่ยนค่าแล้ว · ลบท่อที่ต่อพอร์ตไพลอทซึ่งไม่มีแล้ว ${removed} เส้น` : 'เปลี่ยนค่าแล้ว');
+  } catch (err) {
+    status(err.message, true);
+    propsKey = '';
+    properties();
+  }
+});
 function size() {
   return { w: Math.max(1, svg.clientWidth), h: Math.max(1, svg.clientHeight) };
 }
@@ -211,6 +304,7 @@ function drawing(exporting = false) {
 }
 function render() {
   markPlacing();
+  properties();
   const { w, h } = size();
   svg.setAttribute('viewBox', `${view.x} ${view.y} ${w / view.scale} ${h / view.scale}`);
   $('scene').innerHTML =
@@ -276,22 +370,54 @@ function load(d, isExample = false) {
       : 'เลือกอุปกรณ์เพื่อวาง หรือแตะพอร์ตเพื่อต่อท่อ',
   );
 }
+// Releasing lets momentary actuators (push button, plain lever) go; detents stay latched.
 function release() {
-  sim.active = {};
-  document.querySelectorAll('[data-control]').forEach((b) => b.classList.remove('held'));
+  for (const c of doc.components.filter(isValve))
+    for (const side of ['L', 'R'])
+      if (c[side === 'L' ? 'leftAct' : 'rightAct'] !== 'detent') delete sideSignals(side)[c.id];
+  document.querySelectorAll('[data-control]').forEach((b) => {
+    const [id, side] = b.dataset.control.split(':'),
+      latched = side && sideSignals(side)[id];
+    b.classList.toggle('held', !!latched);
+  });
   net = solve(doc, sim);
 }
-function actuate(id) {
+function actuate(control, preferSide) {
   if (!running) return;
+  let [id, side] = control.split(':');
   const c = doc.components.find((c) => c.id === id);
   if (!c) return;
+  if (isValve(c) && !side) {
+    // Tapping the symbol: use the side that was tapped, or the only manual side.
+    const sides = manualSides(c);
+    side = sides.includes(preferSide) ? preferSide : sides[0];
+    control = id + ':' + side;
+  }
   if (c.type === 'source') {
     sim.off[id] = !sim.off[id];
     // Update the label in place: rebuilding the buttons would drop a held pointer.
     const b = document.querySelector(`[data-control="${id}"] span`);
     if (b) b.textContent = sourceLabel(id);
-  } else sim.active[id] = true;
-  document.querySelector(`[data-control="${id}"]`)?.classList.add('held');
+  } else {
+    if (!side) return;
+    const act = c[side === 'L' ? 'leftAct' : 'rightAct'];
+    if (act === 'detent') {
+      const on = !sideSignals(side)[c.id];
+      sideSignals(side)[c.id] = on;
+      if (on) delete sideSignals(side === 'L' ? 'R' : 'L')[c.id]; // the other detent lets go
+      if (!on) delete sideSignals(side)[c.id];
+      document.querySelectorAll(`[data-control^="${c.id}:"]`).forEach((b) => {
+        const s2 = b.dataset.control.split(':')[1];
+        b.classList.toggle('held', !!sideSignals(s2)[c.id]);
+        b.querySelector('span').textContent = manualLabel(c, s2);
+      });
+      net = solve(doc, sim);
+      render();
+      return;
+    }
+    sideSignals(side)[c.id] = true;
+  }
+  document.querySelector(`[data-control="${control}"]`)?.classList.add('held');
   net = solve(doc, sim);
   render();
 }
@@ -337,7 +463,8 @@ svg.addEventListener('pointerdown', (e) => {
     wire = e.target.closest('[data-wire]');
   if (running) {
     if (part) {
-      actuate(part.dataset.part);
+      const c = doc.components.find((c) => c.id === part.dataset.part);
+      actuate(part.dataset.part, c && p.x < c.x ? 'L' : 'R');
       svg.setPointerCapture(e.pointerId);
       gesture = { type: 'hold', id: e.pointerId };
     }
@@ -460,9 +587,13 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 $('catalog').innerHTML = Object.entries(TYPES)
-  .map(
-    ([type, t]) =>
-      `<button class="component-card" data-add="${type}" title="${esc(t.hint)}"><small>＋</small><svg viewBox="-145 -75 345 150" aria-hidden="true">${defs}<g class="preview">${symbol({ type, id: 'preview' }, {}, true)}</g></svg><span>${esc(t.name)}</span></button>`,
+  .map(([type, t]) =>
+    // Library previews get their own arrow marker id: the library can be hidden, and a marker
+    // inside a hidden panel would make the canvas arrows disappear.
+    `<button class="component-card" data-add="${type}" title="${esc(t.hint)}"><small>＋</small><svg viewBox="-145 -75 345 150" aria-hidden="true">${defs}<g class="preview">${symbol({ type, id: 'preview', ...defaultsFor(type) }, {}, true)}</g></svg><span>${esc(t.name)}</span></button>`.replace(
+      /airArrow/g,
+      'airArrowLib',
+    ),
   )
   .join('');
 // Crop each library preview to its symbol so small parts (supply, tee) are as legible as valves.
@@ -489,6 +620,9 @@ $('catalog').addEventListener('click', (e) => {
   markPlacing();
   status('แตะพื้นที่เพื่อวาง ' + TYPES[placing].name + ' · Esc ยกเลิก');
 });
+$('exampleList').innerHTML = Object.entries(EXAMPLES)
+  .map(([k, e]) => `<button data-example="${k}">${esc(e.title)}<span>${esc(e.th)}</span></button>`)
+  .join('');
 document.querySelectorAll('[data-example]').forEach(
   (b) =>
     (b.onclick = () => {
