@@ -261,6 +261,17 @@ export const TYPES = {
     ],
     hint: 'จ่าย A / ระบาย B เพื่อยืด · จ่าย B / ระบาย A เพื่อหด',
   },
+  // Branch point made by tapping on a tube while wiring (as in FluidSIM): one connection
+  // point that any number of tubes can join. Not in the library.
+  tubeNode: {
+    group: 'Supply & Service',
+    th: 'จุดแยกท่อ',
+    name: 'Tube Branch Point',
+    short: 'N',
+    hidden: true,
+    ports: [[0, 0, '']],
+    hint: 'จุดแยกท่อ: ท่อทุกเส้นที่ต่อเข้าจุดนี้เชื่อมถึงกัน',
+  },
   junction: {
     group: 'Supply & Service',
     th: 'ข้อต่อสามทาง',
@@ -303,7 +314,9 @@ export const PRESETS = {
   },
 };
 export const LIBRARY = () => [
-  ...Object.entries(TYPES).map(([key, t]) => ({ key, type: key, preset: {}, ...t })),
+  ...Object.entries(TYPES)
+    .filter(([, t]) => !t.hidden)
+    .map(([key, t]) => ({ key, type: key, preset: {}, ...t })),
   ...Object.entries(PRESETS).map(([key, p]) => ({ key, ...TYPES[p.type], ...p })),
 ];
 // Per-device fields stored in files. Every field has a type and a default, so v1 files
@@ -520,6 +533,7 @@ export const FIELDS = {
   single: CYLINDER_FIELDS,
   double: CYLINDER_FIELDS,
   junction: {},
+  tubeNode: {},
   exhaust: {},
   nonReturn: { label: LABEL },
   serviceUnit: { label: LABEL, pressure: PRESSURE(6, 'ความดันที่ตั้งไว้ที่ตัวปรับความดัน') },
@@ -1166,7 +1180,7 @@ export function portPressures(doc, state, net) {
       const [id, i] = k.split(':'),
         c = byId.get(id),
         q = c && TYPES[c.type].ports[+i];
-      return !q || q[2] === 'pilot' || ['gauge', 'junction'].includes(c.type);
+      return !q || q[2] === 'pilot' || ['gauge', 'junction', 'tubeNode'].includes(c.type);
     };
   const pairs = [];
   for (const c of doc.components.filter((c) => PASSIVE.includes(c.type))) {
@@ -1342,7 +1356,15 @@ export function validateDoc(raw) {
     const pair = [key(...w.a), key(...w.b)].sort().join('|');
     if (key(...w.a) === key(...w.b) || pairs.has(pair)) throw Error('มีท่อซ้ำหรือต่อกลับพอร์ตเดิม');
     pairs.add(pair);
-    return { id: w.id, a: [...w.a], b: [...w.b] };
+    // Optional bend points of a hand-routed tube (on the 20 px grid when drawn in the app).
+    if (w.points !== undefined && (!Array.isArray(w.points) || w.points.length > 200))
+      throw Error('ข้อมูลจุดหักมุมของท่อไม่ถูกต้อง');
+    const points = (w.points || []).map((q) => {
+      if (!q || ![q.x, q.y].every((n) => Number.isFinite(n) && Math.abs(n) < 100000))
+        throw Error('ข้อมูลจุดหักมุมของท่อไม่ถูกต้อง');
+      return { x: q.x, y: q.y };
+    });
+    return { id: w.id, a: [...w.a], b: [...w.b], ...(points.length ? { points } : {}) };
   });
   return {
     format: 'relaylab-pneumatic',

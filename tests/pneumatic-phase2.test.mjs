@@ -369,3 +369,38 @@ test('older files: a semi-rotary with a stroke time and a start position in % st
     }),
   );
 });
+
+test('tube branch point joins every tube on it; bend points are kept and checked', async () => {
+  const { LIBRARY } = await import('../dist/pneumatic-model.js');
+  assert.ok(!LIBRARY().some((e) => e.type === 'tubeNode'), 'not in the library');
+  const d = emptyDoc();
+  d.components = [
+    part('c1', 'source'),
+    part('c2', 'tubeNode'),
+    part('c3', 'gauge'),
+    part('c4', 'gauge'),
+  ];
+  d.wires = [
+    { id: 'w1', a: ['c1', 0], b: ['c2', 0], points: [{ x: 40, y: 60 }] },
+    { id: 'w2', a: ['c2', 0], b: ['c3', 0] },
+    { id: 'w3', a: ['c2', 0], b: ['c4', 0] },
+  ];
+  const doc = validateDoc(d),
+    s = initialState(doc);
+  step(doc, s, 0.01);
+  assert.deepEqual(doc.wires[0].points, [{ x: 40, y: 60 }]);
+  assert.ok(!('points' in doc.wires[1]));
+  assert.equal(s.pressure['c3:0'], 6);
+  assert.equal(s.pressure['c4:0'], 6);
+  assert.throws(() => validateDoc({ ...d, wires: [{ ...d.wires[0], points: [{ x: 'a' }] }] }));
+});
+
+test('a tube may have up to 200 bend points in a file', () => {
+  const d = emptyDoc();
+  d.components = [part('c1', 'source'), part('c2', 'gauge')];
+  const pts = (n) => Array.from({ length: n }, (_, i) => ({ x: i * 20, y: (i % 2) * 20 }));
+  d.wires = [{ id: 'w1', a: ['c1', 0], b: ['c2', 0], points: pts(200) }];
+  assert.equal(validateDoc(d).wires[0].points.length, 200);
+  d.wires[0].points = pts(201);
+  assert.throws(() => validateDoc(d));
+});
