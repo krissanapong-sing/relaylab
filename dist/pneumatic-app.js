@@ -7,10 +7,11 @@ import {
   step,
   validateDoc,
   defaultsFor,
+  backupUnreadable,
   emptyDoc,
   example,
-} from './pneumatic-model.js?v=43ce29a7';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=c299e8e7';
+} from './pneumatic-model.js?v=d60f839e';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=e9696e75';
 const $ = (id) => document.getElementById(id),
   svg = $('canvas'),
   STORE = 'relaylab-pneumatic-v1',
@@ -30,16 +31,17 @@ let doc = emptyDoc(),
   counter = 1,
   view = { x: 0, y: 0, scale: 1 },
   last = 0,
-  lastPaint = 0;
+  lastPaint = 0,
+  autosaveBlocked = false;
 try {
   const saved = localStorage.getItem(STORE);
   if (saved) doc = validateDoc(JSON.parse(saved));
 } catch {
-  // Keep the unreadable draft before the next autosave overwrites the key.
-  try {
-    localStorage.setItem(STORE + '-unreadable', localStorage.getItem(STORE));
-  } catch {}
-  $('autosave').textContent = 'อ่านงานที่บันทึกไว้ไม่ได้ สามารถเปิดไฟล์สำรองได้';
+  // Keep the unreadable draft; if it can't be copied aside, never autosave over it.
+  autosaveBlocked = !backupUnreadable(localStorage, STORE);
+  $('autosave').textContent = autosaveBlocked
+    ? 'อ่านงานที่บันทึกไว้ไม่ได้ และสำรองไม่ได้ · ปิดบันทึกอัตโนมัติเพื่อไม่ให้งานเดิมหาย กรุณาส่งออกไฟล์เก็บไว้'
+    : 'อ่านงานที่บันทึกไว้ไม่ได้ สามารถเปิดไฟล์สำรองได้';
 }
 sim = initialState(doc);
 net = solve(doc, sim);
@@ -52,7 +54,7 @@ const uid = (p) => {
 };
 const status = (t) => ($('status').textContent = t);
 function save() {
-  if (locked) return;
+  if (locked || autosaveBlocked) return;
   try {
     localStorage.setItem(STORE, JSON.stringify(doc));
     $('autosave').textContent = 'บันทึกงานของฉันในเบราว์เซอร์แล้ว';

@@ -121,7 +121,7 @@ test('geometry changes do not affect pneumatic connectivity', () => {
 });
 
 // Field schema: v1 files without fields open unchanged; settings survive save/load; bad values are refused.
-import { FIELDS, defaultsFor, emptyDoc } from '../dist/pneumatic-model.js';
+import { FIELDS, defaultsFor, emptyDoc, backupUnreadable } from '../dist/pneumatic-model.js';
 // A file saved by the first release: only id/type/x/y on each device.
 const v1File = () => {
   const d = JSON.parse(JSON.stringify(example('double')));
@@ -176,7 +176,8 @@ test('invalid actuator, out-of-range setting or bad label is refused', () => {
   const cases = [
     ['c2', 'actuator', 'solenoid'],
     ['c2', 'actuator', 'roller'],
-    ['c3', 'actuator', 'pushbutton'], // cylinders have no actuator: ignored, not an error
+    ['c3', 'actuator', 'pushbutton'], // a valve field on a cylinder
+    ['c1', 'travelTime', 3], // a cylinder field on the air source
     ['c3', 'travelTime', 0.1],
     ['c3', 'travelTime', 99],
     ['c3', 'travelTime', '3'],
@@ -188,8 +189,49 @@ test('invalid actuator, out-of-range setting or bad label is refused', () => {
   for (const [id, field, value] of cases) {
     const raw = v1File();
     raw.components.find((c) => c.id === id)[field] = value;
-    if (id === 'c3' && field === 'actuator')
-      assert.equal(validateDoc(raw).components[2].actuator, undefined);
-    else assert.throws(() => validateDoc(raw), new RegExp(field), `${field}=${String(value)}`);
+    assert.throws(() => validateDoc(raw), new RegExp(field), `${field}=${String(value)}`);
   }
+});
+
+test('coil-style labels A+, A- and A− (U+2212) are accepted and survive save/reopen', () => {
+  for (const label of ['A+', 'A-', 'A\u2212', '1V1', 'a0']) {
+    const raw = v1File();
+    raw.components.find((c) => c.id === 'c3').label = label;
+    const back = validateDoc(JSON.parse(JSON.stringify(validateDoc(raw))));
+    assert.equal(back.components.find((c) => c.id === 'c3').label, label);
+  }
+});
+const memoryStorage = (failWrites = false) => {
+  const m = new Map();
+  return {
+    m,
+    getItem: (k) => (m.has(k) ? m.get(k) : null),
+    setItem: (k, v) => {
+      if (failWrites) throw Error('QuotaExceededError');
+      m.set(k, String(v));
+    },
+  };
+};
+test('unreadable autosave is copied aside before it can be overwritten', () => {
+  const st = memoryStorage(),
+    original =
+      '{"format":"relaylab-pneumatic","version":1,"components":[{"id":"c1","type":"double","x":0,"y":0,"travelTime":999}],"wires":[]}';
+  st.m.set('relaylab-pneumatic-v1', original);
+  assert.throws(() => validateDoc(JSON.parse(original)));
+  assert.equal(backupUnreadable(st, 'relaylab-pneumatic-v1'), true);
+  assert.equal(st.m.get('relaylab-pneumatic-v1-unreadable'), original);
+});
+test('failed backup reports false so autosave must not overwrite the original', () => {
+  const st = memoryStorage(true),
+    original = '{"broken": true';
+  st.m.set('relaylab-pneumatic-v1', original);
+  assert.equal(backupUnreadable(st, 'relaylab-pneumatic-v1'), false);
+  assert.equal(st.m.get('relaylab-pneumatic-v1'), original);
+});
+test('default travel time matches the first release rate exactly', () => {
+  const a = validateDoc(v1File()),
+    s = initialState(a);
+  s.active.c2 = true;
+  step(a, s, 0.1);
+  assert.ok(Math.abs(s.position.c3 - 0.1 * 0.45) < 1e-12);
 });

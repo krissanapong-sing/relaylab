@@ -67,7 +67,7 @@ const LABEL = {
   kind: 'text',
   default: '',
   max: 12,
-  pattern: /^[A-Za-z0-9+\-./]*$/,
+  pattern: /^[A-Za-z0-9+\-\u2212./]*$/, // accepts A+, A- and A− (U+2212)
   hint: 'ชื่ออุปกรณ์ เช่น A, B, 1V1',
 };
 const VALVE_FIELDS = {
@@ -80,7 +80,7 @@ const CYLINDER_FIELDS = {
   // Demonstration speed only: seconds for a full stroke with supply on one side and exhaust on the other.
   travelTime: {
     kind: 'number',
-    default: 2.2,
+    default: 1 / 0.45, // the first release's fixed rate, so v1 files move exactly as before
     min: 0.5,
     max: 10,
     unit: 's',
@@ -96,6 +96,19 @@ export const FIELDS = {
   junction: {},
   exhaust: {},
 };
+const ALL_FIELDS = new Set(Object.values(FIELDS).flatMap(Object.keys));
+// Copies an unreadable autosave aside. Returns false if it could not be kept, so the caller
+// must not autosave over the original.
+export function backupUnreadable(storage, storeKey) {
+  try {
+    const raw = storage.getItem(storeKey);
+    if (raw === null) return true;
+    storage.setItem(storeKey + '-unreadable', raw);
+    return storage.getItem(storeKey + '-unreadable') === raw;
+  } catch {
+    return false;
+  }
+}
 export function defaultsFor(type) {
   return Object.fromEntries(Object.entries(FIELDS[type]).map(([n, f]) => [n, f.default]));
 }
@@ -254,6 +267,9 @@ export function validateDoc(raw) {
       throw Error('ข้อมูลอุปกรณ์ไม่ถูกต้อง');
     ids.add(c.id);
     const out = { id: c.id, type: c.type, x: c.x, y: c.y };
+    for (const name of ALL_FIELDS)
+      if (Object.hasOwn(c, name) && !Object.hasOwn(FIELDS[c.type], name))
+        throw Error(`ฟิลด์ ${name} ใช้กับอุปกรณ์ ${c.id} ไม่ได้`);
     for (const [name, f] of Object.entries(FIELDS[c.type])) {
       const v = readField(f, c[name]);
       if (v === undefined) throw Error(`ค่า ${name} ของอุปกรณ์ ${c.id} ไม่ถูกต้อง`);
