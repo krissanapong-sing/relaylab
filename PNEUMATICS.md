@@ -31,3 +31,11 @@ A single cylinder extends with supply and returns with exhaust. A double cylinde
 - Check valve, shuttle (OR), two-pressure (AND), quick exhaust, throttle and one-way flow control. The air network is a directed graph; cylinder speed scales with the narrowest opening on its feed and exhaust paths (qualitative, not a flow calculation).
 - Air service unit, pressure gauge, air motor (both directions), semi-rotary actuator.
 - Examples: direct control (single, double), indirect control with a pilot 5/2 valve, memory circuit with a double-pilot 5/2 valve.
+
+## Phase 2 (December 2026)
+
+- Roller and idle-return roller actuation on any way valve, tripped by a named cylinder (label, e.g. 1A1) at its start or end; distance-rule marks on the cylinder. Library presets: 3/2 roller limit valve, 3/2 idle-return roller valve.
+- Time delay valve (NC/NO) after FluidSIM: switches when pilot air has been present for the set delay.
+- Displacement–time diagram (canvas button), recorded while simulating.
+- Examples with Festo designations: sequence A+ B+ A− B− (single cycle; continuous with a detent start), cascade A+ B+ B− A− (two groups, group valve 0V1).
+- Not modelled yet: pressure sequence valve (needs pressure levels).

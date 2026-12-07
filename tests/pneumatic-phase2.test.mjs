@@ -1,0 +1,164 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  TYPES,
+  defaultsFor,
+  emptyDoc,
+  initialState,
+  solve,
+  step,
+  validateDoc,
+  key,
+  LIBRARY,
+} from '../dist/pneumatic-model.js';
+
+const T = (type, letter, side) =>
+  TYPES[type].ports.findIndex((p) => p[2] === letter && (!side || p[3] === side));
+const part = (id, t, f = {}) => ({ id, type: t, x: 0, y: 0, ...defaultsFor(t), ...f });
+const run = (d, s, t) => {
+  for (let i = 0; i < t * 100; i++) step(d, s, 0.01);
+};
+// Cylinder 1A1 on a 5/2 push-button valve; a 3/2 roller valve 1S2 (fed from the same supply)
+// sensing 1A1 at a chosen end; its output goes to a single-acting "indicator" cylinder 2A1.
+function rig(roller, at) {
+  const d = emptyDoc();
+  d.components = [
+    part('c1', 'source'),
+    part('c2', 'junction'),
+    part('c3', 'valve52'),
+    part('c4', 'double', { label: '1A1', travelTime: 1 }),
+    part('c5', 'valve32', { leftAct: roller, sensor: '1A1', sensorAt: at, label: '1S2' }),
+    part('c6', 'single', { label: '2A1', travelTime: 0.5 }),
+  ];
+  d.wires = [
+    { id: 'w1', a: ['c1', 0], b: ['c2', 2] },
+    { id: 'w2', a: ['c2', 0], b: ['c3', T('valve52', 'P')] },
+    { id: 'w3', a: ['c3', T('valve52', 'A')], b: ['c4', 0] },
+    { id: 'w4', a: ['c3', T('valve52', 'B')], b: ['c4', 1] },
+    { id: 'w5', a: ['c2', 1], b: ['c5', T('valve32', 'P')] },
+    { id: 'w6', a: ['c5', T('valve32', 'A')], b: ['c6', 0] },
+  ];
+  return validateDoc(d);
+}
+
+test('roller limit valve is pressed while the named cylinder is at that end', () => {
+  let d = rig('roller', 'end'),
+    s = initialState(d);
+  assert.equal(s.mech.c5, false);
+  s.active.c3 = true;
+  run(d, s, 1.3);
+  assert.equal(s.position.c4, 1);
+  assert.equal(s.mech.c5, true);
+  assert.equal(solve(d, s).ports[key('c5', T('valve32', 'A'))], 'supply');
+  s.active.c3 = false;
+  run(d, s, 0.2);
+  assert.equal(s.mech.c5, false, 'released as soon as the rod leaves the end');
+  d = rig('roller', 'start');
+  s = initialState(d);
+  assert.equal(s.mech.c5, true, 'a roller at the start position is pressed at rest');
+});
+
+test('idle-return roller gives a short signal on the way out and none on the way back', () => {
+  const d = rig('idleRoller', 'end'),
+    s = initialState(d);
+  s.active.c3 = true;
+  let seen = false;
+  for (let i = 0; i < 130; i++) {
+    step(d, s, 0.01);
+    seen ||= s.mech.c5;
+  }
+  assert.ok(seen, 'tripped while running onto it');
+  run(d, s, 0.5);
+  assert.equal(s.mech.c5, false, 'no signal while resting at the end');
+  s.active.c3 = false;
+  let back = false;
+  for (let i = 0; i < 130; i++) {
+    step(d, s, 0.01);
+    back ||= s.mech.c5;
+  }
+  assert.equal(back, false, 'folds away on the return stroke');
+});
+
+test('roller valve without a matching cylinder warns and stays unpressed', () => {
+  const raw = rig('roller', 'end');
+  raw.components[4].sensor = '9A9';
+  const d = validateDoc(raw),
+    s = initialState(d);
+  assert.match(solve(d, s).warnings.join(' '), /9A9/);
+  assert.equal(s.mech.c5, false);
+});
+
+test('time delay valve switches only after its pilot has held air for the set time', () => {
+  const d = emptyDoc();
+  d.components = [
+    part('c1', 'source'),
+    part('c2', 'junction'),
+    part('c3', 'valve32', { label: '1S1' }),
+    part('c4', 'timeDelay', { delay: 2 }),
+    part('c5', 'single', { travelTime: 0.5 }),
+  ];
+  d.wires = [
+    { id: 'w1', a: ['c1', 0], b: ['c2', 2] },
+    { id: 'w2', a: ['c2', 0], b: ['c3', T('valve32', 'P')] },
+    { id: 'w3', a: ['c3', T('valve32', 'A')], b: ['c4', T('timeDelay', 'pilot', 'L')] },
+    { id: 'w4', a: ['c2', 1], b: ['c4', T('timeDelay', 'P')] },
+    { id: 'w5', a: ['c4', T('timeDelay', 'A')], b: ['c5', 0] },
+  ];
+  const doc = validateDoc(d),
+    s = initialState(doc);
+  s.active.c3 = true;
+  run(doc, s, 1.9);
+  assert.equal(s.position.c5, 0, 'not yet');
+  run(doc, s, 0.5);
+  assert.ok(s.position.c5 > 0.5, 'switched after 2 s');
+  s.active.c3 = false;
+  run(doc, s, 0.5);
+  assert.equal(s.position.c5, 0, 'resets at once when the signal goes');
+  assert.equal(s.timer.c4, 0);
+  // Its fixed settings cannot be changed in a file.
+  const bad = structuredClone(d);
+  bad.components[3].leftAct = 'pushbutton';
+  assert.throws(() => validateDoc(bad), /leftAct/);
+});
+
+test('library presets place valid valves', () => {
+  for (const e of LIBRARY()) {
+    const d = emptyDoc();
+    d.components = [{ id: 'c1', type: e.type, x: 0, y: 0, ...defaultsFor(e.type), ...e.preset }];
+    assert.doesNotThrow(() => validateDoc(d), e.key);
+  }
+});
+
+import { example } from '../dist/pneumatic-model.js';
+// Records the order in which cylinders 1A1 (c2) and 2A1 (c3) reach their ends.
+function cycle(name, { hold = 0.3, time = 12, continuous = false } = {}) {
+  const d = validateDoc(JSON.parse(JSON.stringify(example(name)))),
+    s = initialState(d);
+  assert.deepEqual(solve(d, s).warnings, [], name + ' clean at rest');
+  const order = [],
+    at = { c2: 0, c3: 0 };
+  s.active.c6 = true;
+  for (let i = 0; i < time * 100; i++) {
+    if (!continuous && i === hold * 100) s.active.c6 = false;
+    step(d, s, 0.01);
+    for (const [id, name2] of [
+      ['c2', 'A'],
+      ['c3', 'B'],
+    ]) {
+      const p = s.position[id];
+      if (p >= 0.98 && at[id] !== 1) (order.push(name2 + '+'), (at[id] = 1));
+      if (p <= 0.02 && at[id] === 1) (order.push(name2 + '−'), (at[id] = 0));
+    }
+  }
+  return order;
+}
+test('sequence example runs A+ B+ A− B− once per start', () => {
+  assert.deepEqual(cycle('sequence'), ['A+', 'B+', 'A−', 'B−']);
+});
+test('sequence example repeats while the start signal stays on (continuous cycle)', () => {
+  const o = cycle('sequence', { continuous: true, time: 20 });
+  assert.deepEqual(o.slice(0, 8), ['A+', 'B+', 'A−', 'B−', 'A+', 'B+', 'A−', 'B−']);
+});
+test('cascade example runs A+ B+ B− A− with no signal overlap', () => {
+  assert.deepEqual(cycle('cascade'), ['A+', 'B+', 'B−', 'A−']);
+});

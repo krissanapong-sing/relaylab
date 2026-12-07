@@ -5,7 +5,7 @@ import {
   portEnabled,
   portLabel,
   restPosition,
-} from './pneumatic-model.js?v=252f0fea';
+} from './pneumatic-model.js?v=49c387bb';
 export const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -38,6 +38,23 @@ function actuatorSymbol(act, x, y, d) {
     field = `<path d="M${x} ${y - 7}H${f}V${y + 7}H${x}"/>`,
     stem = (len) => line(f, y, f + d * len, y);
   if (act === 'pilot') return field; // the pilot line from port 12/14 ends on the field
+  if (act === 'roller')
+    return (
+      field +
+      stem(6) +
+      `<circle cx="${f + d * 12}" cy="${y}" r="5.5" fill="#fff"/>` +
+      `<circle cx="${f + d * 12}" cy="${y}" r="1.2" fill="#355761"/>`
+    );
+  if (act === 'idleRoller')
+    // Idle-return roller: the roller sits on a hinged lever that folds away on the return stroke.
+    return (
+      field +
+      stem(4) +
+      line(f + d * 4, y, f + d * 13, y - 9) +
+      `<circle cx="${f + d * 16}" cy="${y - 12}" r="4.5" fill="#fff"/>` +
+      `<circle cx="${f + d * 16}" cy="${y - 12}" r="1.2" fill="#355761"/>` +
+      arrow(f + d * 4, y + 6, f + d * 14, y + 6)
+    );
   if (act === 'pushbutton')
     return (
       field +
@@ -122,6 +139,16 @@ export function symbol(c, state = {}, mini = false) {
     }
   }
   if (isValve(c)) s = valve(c, state, mini);
+  if (c.type === 'timeDelay')
+    // FluidSIM time delay valve: pilot air fills a small reservoir through a throttle with a
+    // check valve, then switches a 3/2 valve; all inside one housing (dashed).
+    s =
+      '<rect x="-156" y="-40" width="210" height="76" fill="none" stroke-dasharray="5 4"/>' +
+      s +
+      '<rect x="-118" y="6" width="22" height="16" rx="4" fill="#fff"/>' +
+      line(-107, 0, -107, 6) +
+      '<path d="M-138 -6Q-133 0 -138 6M-127 -6Q-132 0 -127 6"/>' +
+      arrow(-140, 8, -124, -8);
   if (c.type === 'nonReturn') s = checkSymbol(-40, 40, 0);
   if (c.type === 'serviceUnit')
     // Simplified air service unit (filter, regulator and gauge in one housing).
