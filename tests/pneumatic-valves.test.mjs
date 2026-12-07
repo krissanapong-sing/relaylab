@@ -389,3 +389,42 @@ test('one-way flow control: meter-out slows extension only; throttle slows both 
   assert.ok(Math.abs(strokeTime(throttle, true) - 2) < 0.05);
   assert.ok(Math.abs(strokeTime(throttle, false) - 2) < 0.05);
 });
+
+test('service unit passes air, gauge never leaks, air motor and semi-rotary follow the valve', () => {
+  const d = emptyDoc();
+  const part = (id, t, f = {}) => ({ id, type: t, x: 0, y: 0, ...defaultsFor(t), ...f });
+  d.components = [
+    part('c1', 'source'),
+    part('c2', 'serviceUnit'),
+    part('c3', 'junction'),
+    part('c4', 'gauge'),
+    part('c5', 'valve52'),
+    part('c6', 'airMotor'),
+    part('c7', 'gauge'), // unconnected gauge: no leak
+  ];
+  d.wires = [
+    { id: 'w1', a: ['c1', 0], b: ['c2', 0] },
+    { id: 'w2', a: ['c2', 1], b: ['c3', 0] },
+    { id: 'w3', a: ['c3', 2], b: ['c4', 0] },
+    { id: 'w4', a: ['c3', 1], b: ['c5', T('valve52', 'P')] },
+    { id: 'w5', a: ['c5', T('valve52', 'A')], b: ['c6', 0] },
+    { id: 'w6', a: ['c5', T('valve52', 'B')], b: ['c6', 1] },
+  ];
+  const doc = validateDoc(d),
+    s = initialState(doc);
+  let net = solve(doc, s);
+  assert.deepEqual(net.warnings, []);
+  assert.equal(net.ports['c4:0'], 'supply');
+  step(doc, s, 0.1);
+  assert.ok(s.speed.c6 < 0, 'at rest P→B: turns B→A');
+  s.active.c5 = true;
+  step(doc, s, 0.1);
+  assert.ok(s.speed.c6 > 0, 'actuated P→A: turns A→B');
+  // Semi-rotary in place of the motor moves between its end positions like a cylinder.
+  d.components[5] = part('c6', 'semiRotary', { travelTime: 1 });
+  const doc2 = validateDoc(d),
+    s2 = initialState(doc2);
+  s2.active.c5 = true;
+  run(doc2, s2, 1.2);
+  assert.equal(s2.position.c6, 1);
+});

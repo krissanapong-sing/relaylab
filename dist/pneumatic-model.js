@@ -149,6 +149,43 @@ export const TYPES = {
     ],
     hint: 'ทาง 1→2 ลมไหลผ่านรูหรี่ (ปรับได้) · ทาง 2→1 ไหลผ่านเช็ควาล์วได้เต็มที่ · ใช้ปรับความเร็วแบบ meter-in / meter-out',
   },
+  serviceUnit: {
+    th: 'ชุดปรับปรุงคุณภาพลม',
+    name: 'Air Service Unit',
+    short: 'Z',
+    ports: [
+      [-45, 0, '1'],
+      [45, 0, '2'],
+    ],
+    hint: 'กรองลม ปรับความดัน และแสดงความดันด้วยเกจ · ต่อหลังแหล่งจ่ายลม ก่อนเข้าวงจร',
+  },
+  gauge: {
+    th: 'เกจวัดความดัน มาโนมิเตอร์',
+    name: 'Pressure Gauge',
+    short: 'G',
+    ports: [[0, 35, 'P']],
+    hint: 'แสดงว่ามีแรงดันลมที่จุดที่ต่ออยู่หรือไม่ · ไม่ทำให้ลมรั่ว',
+  },
+  airMotor: {
+    th: 'มอเตอร์ลม',
+    name: 'Air Motor',
+    short: 'M',
+    ports: [
+      [-45, 0, 'A'],
+      [45, 0, 'B'],
+    ],
+    hint: 'หมุนได้สองทิศทาง · ลมเข้า A ออก B หมุนทางหนึ่ง · ลมเข้า B ออก A หมุนกลับ',
+  },
+  semiRotary: {
+    th: 'ตัวขับหมุนครึ่งรอบ',
+    name: 'Semi-Rotary Actuator',
+    short: 'A',
+    ports: [
+      [-15, 40, 'A'],
+      [15, 40, 'B'],
+    ],
+    hint: 'หมุนกลับไปมาในมุมจำกัด (0–180°) · ลมเข้า A หมุนไป ลมเข้า B หมุนกลับ',
+  },
   single: {
     th: 'กระบอกสูบทางเดียว',
     name: 'Single-Acting Cylinder',
@@ -277,6 +314,10 @@ export const FIELDS = {
   junction: {},
   exhaust: {},
   nonReturn: { label: LABEL },
+  serviceUnit: { label: LABEL },
+  gauge: { label: LABEL },
+  airMotor: { label: LABEL },
+  semiRotary: CYLINDER_FIELDS,
   shuttle: { label: LABEL },
   twoPressure: { label: LABEL },
   quickExhaust: { label: LABEL },
@@ -418,6 +459,8 @@ export function valveProblems(c) {
       out.push(`ด้าน${th}ต้องมีตัวขับ${n === 3 ? '' : 'หรือสปริง'}`);
   return out;
 }
+// Parts that move between two end positions (0 = retracted / start angle, 1 = end).
+const MOVERS = ['single', 'double', 'semiRotary'];
 export function initialState(doc) {
   return {
     time: 0,
@@ -426,9 +469,10 @@ export function initialState(doc) {
     off: {},
     valve: Object.fromEntries(doc.components.filter(isValve).map((c) => [c.id, restPosition(c)])),
     position: Object.fromEntries(
-      doc.components.filter((c) => ['single', 'double'].includes(c.type)).map((c) => [c.id, 0]),
+      doc.components.filter((c) => MOVERS.includes(c.type)).map((c) => [c.id, 0]),
     ),
     chambers: {},
+    rotation: {},
   };
 }
 // Logic elements whose internal path depends on which inputs have air.
@@ -469,6 +513,7 @@ function graph(doc, state, skip) {
       for (const [from, to] of b[Math.min(pos, b.length - 1)]) both(k(from), k(to));
     }
     if (c.type === 'nonReturn') arc(k('1'), k('2'));
+    if (c.type === 'serviceUnit') both(k('1'), k('2'));
     if (c.type === 'throttle') both(k('1'), k('2'), c.opening / 100);
     if (c.type === 'flowControl') {
       arc(k('1'), k('2'), c.opening / 100); // through the throttle
@@ -497,7 +542,7 @@ function graph(doc, state, skip) {
       if (
         c.type === 'exhaust' ||
         (c.type === 'source' && state.off[c.id]) ||
-        (!connected.has(k) && port[2] !== 'pilot')
+        (!connected.has(k) && port[2] !== 'pilot' && c.type !== 'gauge')
       )
         vents.push(k);
     });
@@ -625,8 +670,21 @@ export function step(doc, state, dt) {
   const net = solve(doc, state);
   dt = Math.max(0, Math.min(0.1, Number(dt) || 0));
   state.time += dt;
+  state.rotation ??= {};
   for (const c of doc.components) {
-    if (!['single', 'double'].includes(c.type)) continue;
+    if (c.type === 'airMotor') {
+      // Turns while one side has air and the other an exhaust path; demonstration speed.
+      const a = net.ports[key(c.id, 0)],
+        b = net.ports[key(c.id, 1)],
+        f = (k1, k2) => Math.min(net.air.get(key(c.id, k1)) || 0, net.out.get(key(c.id, k2)) || 0),
+        dir = a === 'supply' && b === 'vent' ? 1 : b === 'supply' && a === 'vent' ? -1 : 0,
+        factor = dir > 0 ? f(0, 1) : dir < 0 ? f(1, 0) : 0;
+      state.speed ??= {};
+      state.speed[c.id] = dir * factor;
+      state.rotation[c.id] = ((state.rotation[c.id] || 0) + dir * factor * dt * 180) % 360;
+      continue;
+    }
+    if (!MOVERS.includes(c.type)) continue;
     const a = net.ports[key(c.id, 0)],
       b = net.ports[key(c.id, 1)];
     // Preserve trapped pressure; movement is allowed only with a verified exhaust path.

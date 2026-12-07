@@ -15,8 +15,8 @@ import {
   emptyDoc,
   example,
   EXAMPLES,
-} from './pneumatic-model.js?v=a6599287';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=c035f8a8';
+} from './pneumatic-model.js?v=0876a5ba';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=90563d44';
 const $ = (id) => document.getElementById(id),
   svg = $('canvas'),
   STORE = 'relaylab-pneumatic-v1',
@@ -287,10 +287,11 @@ function drawing(exporting = false) {
       return `<g data-wire="${w.id}">${exporting ? '' : `<path d="${d}" fill="none" stroke="transparent" stroke-width="${16 / view.scale}"/>`}<path d="${d}" fill="none" stroke="${selection === w.id && !exporting ? '#0a9a81' : color}" stroke-width="${selection === w.id && !exporting ? 4 : 2.5}" ${net.wireStates[w.id] === 'vent' && (running || sim.time) ? 'stroke-dasharray="6 4"' : ''}/></g>`;
     })
     .join('');
+  const view2 = { ...sim, ports: net.ports };
   const parts = doc.components
     .map(
       (c) =>
-        `<g data-part="${c.id}" class="part" transform="translate(${c.x} ${c.y})">${selection === c.id && !exporting ? '<rect x="-130" y="-72" width="310" height="142" rx="7" fill="none" stroke="#10a488" stroke-dasharray="5 4" pointer-events="none"/>' : ''}<text x="0" y="-64" text-anchor="middle" font-family="Tahoma,sans-serif" font-size="12" fill="#4a6b76">${esc(tag(c))}</text>${symbol(c, sim)}</g>`,
+        `<g data-part="${c.id}" class="part" transform="translate(${c.x} ${c.y})">${selection === c.id && !exporting ? '<rect x="-130" y="-72" width="310" height="142" rx="7" fill="none" stroke="#10a488" stroke-dasharray="5 4" pointer-events="none"/>' : ''}<text x="0" y="-64" text-anchor="middle" font-family="Tahoma,sans-serif" font-size="12" fill="#4a6b76">${esc(tag(c))}</text>${symbol(c, view2)}</g>`,
     )
     .join('');
   let selected = '';
@@ -302,6 +303,22 @@ function drawing(exporting = false) {
     }
   }
   return defs + wires + parts + selected;
+}
+const READING_NAME = {
+  single: 'Single-acting',
+  double: 'Double-acting',
+  semiRotary: 'Semi-rotary',
+  airMotor: 'Air motor',
+};
+function reading(c) {
+  if (c.type === 'airMotor') {
+    const v = sim.speed?.[c.id] || 0;
+    return `<strong>${v > 0 ? '↻' : v < 0 ? '↺' : '■'}</strong> <small>${v > 0 ? 'Turning (A→B) · หมุนไป' : v < 0 ? 'Turning (B→A) · หมุนกลับ' : 'Stopped · หยุด'}</small><br>`;
+  }
+  const p = sim.position[c.id] || 0,
+    value = c.type === 'semiRotary' ? Math.round(p * 180) + '°' : Math.round(p * 100) + '%',
+    what = c.type === 'semiRotary' ? 'Angle · มุมหมุน' : 'Extended · ระยะยืด';
+  return `<strong>${value}</strong> <small>${what}</small><progress max="1" value="${p}"></progress>`;
 }
 function render() {
   markPlacing();
@@ -315,12 +332,12 @@ function render() {
   $('timeLabel').textContent = `Time ${sim.time.toFixed(1)} s`;
   $('readings').innerHTML =
     (doc.components
-      .filter((c) => ['single', 'double'].includes(c.type))
+      .filter((c) => ['single', 'double', 'semiRotary', 'airMotor'].includes(c.type))
       .map(
         (c) =>
-          `<div class="reading"><b>${esc(tag(c))} · ${c.type === 'single' ? 'Single-acting' : 'Double-acting'}</b><strong>${Math.round((sim.position[c.id] || 0) * 100)}%</strong> <small>Extended · ระยะยืด</small><progress max="1" value="${sim.position[c.id] || 0}"></progress><span>${TYPES[c.type].ports.map((p, i) => p[2] + ': ' + { supply: 'มีแรงดัน', vent: 'ระบาย', trapped: 'กักลม', leak: 'ลมรั่ว' }[net.ports[key(c.id, i)]]).join(' · ')}</span></div>`,
+          `<div class="reading"><b>${esc(tag(c))} · ${READING_NAME[c.type]}</b>${reading(c)}<span>${TYPES[c.type].ports.map((p, i) => p[2] + ': ' + { supply: 'มีแรงดัน', vent: 'ระบาย', trapped: 'กักลม', leak: 'ลมรั่ว' }[net.ports[key(c.id, i)]]).join(' · ')}</span></div>`,
       )
-      .join('') || '<p class="pneu-sub">ยังไม่มีกระบอกสูบในวงจร</p>') +
+      .join('') || '<p class="pneu-sub">ยังไม่มีกระบอกสูบหรือตัวขับในวงจร</p>') +
     (running && net.warnings.length
       ? `<p class="warning">${esc(net.warnings.join(' · '))}</p>`
       : '');

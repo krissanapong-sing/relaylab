@@ -5,7 +5,7 @@ import {
   portEnabled,
   portLabel,
   restPosition,
-} from './pneumatic-model.js?v=a6599287';
+} from './pneumatic-model.js?v=0876a5ba';
 export const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -117,6 +117,50 @@ export function symbol(c, state = {}, mini = false) {
   }
   if (isValve(c)) s = valve(c, state, mini);
   if (c.type === 'nonReturn') s = checkSymbol(-40, 40, 0);
+  if (c.type === 'serviceUnit')
+    // Simplified air service unit (filter, regulator and gauge in one housing).
+    s =
+      line(-45, 0, -28, 0) +
+      line(28, 0, 45, 0) +
+      '<rect x="-28" y="-18" width="56" height="36" rx="3" fill="#fff"/>' +
+      '<path d="M-24 0L-14 -10L-4 0L-14 10Z"/>' +
+      line(-14, -10, -14, 10, 'stroke-dasharray="2 2"') +
+      '<circle cx="13" cy="0" r="9" fill="#fff"/>' +
+      line(13, 0, 18, -6);
+  if (c.type === 'gauge') {
+    const on = state.ports?.[c.id + ':0'] === 'supply' || state.ports?.[c.id + ':0'] === 'leak';
+    s =
+      line(0, 35, 0, 16) +
+      `<circle cx="0" cy="0" r="16" fill="${on ? '#d7f3fd' : '#fff'}"/>` +
+      // needle: down-left at no pressure, up-right with pressure
+      line(0, 0, on ? 9 : -9, on ? -9 : 9) +
+      '<circle cx="0" cy="0" r="2" fill="#355761"/>';
+  }
+  if (c.type === 'airMotor') {
+    const r = state.rotation?.[c.id] || 0,
+      rad = (r * Math.PI) / 180;
+    s =
+      line(-45, 0, -22, 0) +
+      line(22, 0, 45, 0) +
+      '<circle cx="0" cy="0" r="22" fill="#fff"/>' +
+      // Two outward triangles: rotation in both directions (ISO 1219-1)
+      '<path d="M-7 -10L7 -10L0 -21Z" fill="#355761"/>' +
+      '<path d="M-7 10L7 10L0 21Z" fill="#355761"/>' +
+      // shaft and a marker that turns while the motor runs
+      line(16, -16, 26, -26) +
+      line(19, -13, 29, -23) +
+      line(0, 0, 8 * Math.cos(rad), 8 * Math.sin(rad), 'stroke="#0a9a81"');
+  }
+  if (c.type === 'semiRotary') {
+    const a = (mini ? 0.25 : state.position?.[c.id] || 0) * Math.PI;
+    s =
+      line(-15, 40, -15, 10) +
+      line(15, 40, 15, 10) +
+      '<path d="M-28 10A28 28 0 0 1 28 10Z" fill="#fff"/>' +
+      `<path d="M-16 -2A18 18 0 0 1 16 -2" marker-end="url(#airArrow)" marker-start="url(#airArrow)"/>` +
+      // pointer showing the angle from 0° (left) to 180° (right)
+      line(0, 10, -22 * Math.cos(a), 10 - 22 * Math.sin(a), 'stroke="#0a9a81" stroke-width="2.4"');
+  }
   if (c.type === 'shuttle' || c.type === 'quickExhaust') {
     // Housing, ball on the seat of the input without air, output from the centre.
     const st = state.logic?.[c.id],
