@@ -21,13 +21,24 @@ import {
   LIBRARY,
   MECHANICAL,
   tagOf,
-} from './pneumatic-model.js?v=3cfc99e1';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=afadcf15';
+} from './pneumatic-model.js?v=6d881f97';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=15ddf446';
+import {
+  wireRoute,
+  routePath,
+  dragSegment,
+  dragBend,
+  addDogleg,
+  nearestSegment,
+  simplifyRoute,
+  snapToGrid,
+} from './wire-routing.js?v=cc7fc65c';
 const $ = (id) => document.getElementById(id),
   svg = $('canvas'),
   STORE = 'relaylab-pneumatic-v1',
   colors = { supply: '#007fb6', vent: '#c27b20', trapped: '#8c6bb1', leak: '#d54444' };
-let showPressure = false;
+let showPressure = false,
+  branching = false;
 let doc = emptyDoc(),
   locked = false,
   sim,
@@ -228,7 +239,35 @@ const FIELD_LABELS = {
   opening: 'Opening (%) · ความเปิดรูหรี่',
 };
 let propsKey = '';
+function tubeProperties(w) {
+  const k = 'wire' + JSON.stringify(w) + locked + running;
+  if (k === propsKey) return;
+  propsKey = k;
+  const name = (end) => {
+      const c = doc.components.find((c) => c.id === end[0]);
+      return c.type === 'tubeNode' ? 'จุดแยกท่อ' : tag(c) + ' ' + portLabel(c, end[1]);
+    },
+    dis = !editable() || running ? 'disabled' : '';
+  $('properties').innerHTML =
+    `<h3>Properties · Tube</h3><p class="pneu-sub"><b>Tube · ท่อลม</b><br>${esc(name(w.a))} → ${esc(name(w.b))}<br>ลากสี่เหลี่ยมบนท่อเพื่อขยับช่วงท่อ · ลากจุดเพื่อย้ายมุม</p>` +
+    `<div class="prop-buttons"><button data-tube="bend" ${dis}>Add bend · เพิ่มจุดหักมุม</button><button data-tube="auto" ${dis}>Auto route · จัดท่ออัตโนมัติ</button><button data-tube="delete" ${dis}>Delete · ลบท่อ</button></div>`;
+}
+$('properties').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-tube]'),
+    w = doc.wires.find((w) => w.id === selection);
+  if (!b || !w || !editable() || running) return;
+  if (b.dataset.tube === 'delete') return remove();
+  snapshot();
+  if (b.dataset.tube === 'auto') delete w.points;
+  else {
+    const pts = addDogleg(route(w)).slice(1, -1);
+    if (pts.length) w.points = pts;
+  }
+  changed();
+});
 function properties() {
+  const tube = doc.wires.find((w) => w.id === selection);
+  if (tube && !running) return tubeProperties(tube);
   const c = doc.components.find((c) => c.id === selection),
     k = c && !running ? JSON.stringify(c) + locked : '';
   if (k === propsKey) return; // unchanged: keep the form (and any focus) as it is
@@ -329,18 +368,100 @@ function point(e) {
     y: view.y + (e.clientY - r.top) / view.scale,
   };
 }
-function wirePath(w) {
-  const a = doc.components.find((c) => c.id === w.a[0]),
-    b = doc.components.find((c) => c.id === w.b[0]),
-    p = portPoint(a, w.a[1]),
-    q = portPoint(b, w.b[1]);
-  return `M${p.x} ${p.y}V${(p.y + q.y) / 2}H${q.x}V${q.y}`;
+// Tubes are routed like the electrical page's wires: right angles on the 20 px grid, with
+// optional bend points the user sets while drawing or by dragging segments and corners.
+function portMap() {
+  const m = new Map();
+  for (const c of doc.components)
+    TYPES[c.type].ports.forEach((_, i) => m.set(key(c.id, i), portPoint(c, i)));
+  return m;
+}
+const asRoute = (w) => ({ from: key(...w.a), to: key(...w.b), points: w.points || [] });
+function route(w, ports = portMap()) {
+  return wireRoute(asRoute(w), ports);
+}
+function wirePath(w, ports) {
+  return routePath(route(w, ports));
+}
+// Point on a tube nearest to p, on the grid, and where it splits the route.
+function splitAt(w, p, ports = portMap()) {
+  const r = route(w, ports),
+    i = nearestSegment(r, p),
+    a = r[i],
+    b = r[i + 1];
+  if (!a || !b) return null;
+  const clamp = (v, l, h) => Math.max(Math.min(l, h), Math.min(Math.max(l, h), v)),
+    q =
+      a.y === b.y
+        ? { x: clamp(snapToGrid(p.x), a.x, b.x), y: a.y }
+        : { x: a.x, y: clamp(snapToGrid(p.y), a.y, b.y) };
+  return {
+    point: q,
+    head: simplifyRoute([...r.slice(0, i + 1), q]).slice(1, -1),
+    tail: simplifyRoute([q, ...r.slice(i + 1)]).slice(1, -1),
+  };
+}
+// Tapping on a tube while wiring branches it (as in FluidSIM): a branch point is put on the
+// tube, the tube is split in two there, and the branch point's connection is returned.
+function branchTube(w, p) {
+  const ports = portMap(),
+    sp = splitAt(w, p, ports);
+  if (!sp) return null;
+  for (const end of [w.a, w.b]) {
+    const q = ports.get(key(...end));
+    if (q.x === sp.point.x && q.y === sp.point.y) return end; // tapped right on its end
+  }
+  const node = { id: uid('c'), type: 'tubeNode', x: sp.point.x, y: sp.point.y };
+  doc.components.push(node);
+  const tail = w.b;
+  w.b = [node.id, 0];
+  if (sp.head.length) w.points = sp.head;
+  else delete w.points;
+  doc.wires.push({
+    id: uid('w'),
+    a: [node.id, 0],
+    b: tail,
+    ...(sp.tail.length ? { points: sp.tail } : {}),
+  });
+  return [node.id, 0];
+}
+// Drag handles on the selected tube: squares move a segment, dots move a corner.
+function flip(w) {
+  // Same tube drawn the other way round (bend points reversed); the stored tube keeps its id.
+  const i = doc.wires.indexOf(w),
+    f = { ...w, a: w.b, b: w.a, ...(w.points ? { points: [...w.points].reverse() } : {}) };
+  doc.wires[i] = f;
+  return f;
+}
+function wireHandles() {
+  if (running || !editable() || pending) return '';
+  const w = doc.wires.find((w) => w.id === selection);
+  if (!w) return '';
+  const r = route(w),
+    k = 1 / view.scale;
+  return (
+    r
+      .slice(0, -1)
+      .map((a, i) => {
+        const b = r[i + 1];
+        return `<g data-wire-handle="segment" data-index="${i}" transform="translate(${(a.x + b.x) / 2} ${(a.y + b.y) / 2}) scale(${k})" style="cursor:${a.y === b.y ? 'ns-resize' : 'ew-resize'}"><title>ลากเพื่อขยับช่วงท่อ</title><rect x="-16" y="-16" width="32" height="32" fill="transparent"/><rect x="-6" y="-6" width="12" height="12" rx="2" fill="#fff" stroke="#0a9a81" stroke-width="2"/></g>`;
+      })
+      .join('') +
+    r
+      .slice(1, -1)
+      .map(
+        (q, i) =>
+          `<g data-wire-handle="bend" data-index="${i + 1}" transform="translate(${q.x} ${q.y}) scale(${k})" style="cursor:move"><title>ลากจุดหักมุม</title><circle r="15" fill="transparent"/><circle r="5" fill="#0a9a81"/></g>`,
+      )
+      .join('')
+  );
 }
 function drawing(exporting = false) {
+  const ports = portMap();
   const wires = doc.wires
     .map((w) => {
       const color = running || sim.time ? colors[net.wireStates[w.id]] : '#738f9b',
-        d = wirePath(w);
+        d = wirePath(w, ports);
       return `<g data-wire="${w.id}">${exporting ? '' : `<path d="${d}" fill="none" stroke="transparent" stroke-width="${16 / view.scale}"/>`}<path d="${d}" fill="none" stroke="${selection === w.id && !exporting ? '#0a9a81' : color}" stroke-width="${selection === w.id && !exporting ? 4 : 2.5}" ${net.wireStates[w.id] === 'vent' && (running || sim.time) ? 'stroke-dasharray="6 4"' : ''}/></g>`;
     })
     .join('');
@@ -348,7 +469,7 @@ function drawing(exporting = false) {
   const parts = doc.components
     .map(
       (c) =>
-        `<g data-part="${c.id}" class="part" transform="translate(${c.x} ${c.y})">${selection === c.id && !exporting ? '<rect x="-130" y="-72" width="310" height="142" rx="7" fill="none" stroke="#10a488" stroke-dasharray="5 4" pointer-events="none"/>' : ''}<text x="0" y="-70" text-anchor="middle" font-family="Tahoma,sans-serif" font-size="12" fill="#4a6b76">${esc(tag(c))}</text>${symbol(c, view2)}</g>`,
+        `<g data-part="${c.id}" class="part" transform="translate(${c.x} ${c.y})">${selection === c.id && !exporting ? (c.type === 'tubeNode' ? '<circle r="11" fill="none" stroke="#10a488" stroke-width="2" pointer-events="none"/>' : '<rect x="-130" y="-72" width="310" height="142" rx="7" fill="none" stroke="#10a488" stroke-dasharray="5 4" pointer-events="none"/>') : ''}${c.type === 'tubeNode' ? '' : `<text x="0" y="-70" text-anchor="middle" font-family="Tahoma,sans-serif" font-size="12" fill="#4a6b76">${esc(tag(c))}</text>`}${symbol(c, view2)}</g>`,
     )
     .join('');
   // Distance-rule marks: label each roller valve at the rod-tip position that trips it.
@@ -366,18 +487,29 @@ function drawing(exporting = false) {
   }
   let selected = '';
   if (pending && !exporting) {
-    const c = doc.components.find((c) => c.id === pending[0]);
-    if (c) {
-      const p = portPoint(c, pending[1]);
-      selected = `<circle cx="${p.x}" cy="${p.y}" r="11" fill="none" stroke="#0a9a81" stroke-width="3"/>`;
+    const p = ports.get(key(...pending.from));
+    if (p) {
+      // The tube being drawn: from the start port through the bend points to the pointer.
+      const to = pending.pointer || p,
+        d = routePath(
+          wireRoute(
+            { from: 's', to: 'e', points: pending.points },
+            new Map([
+              ['s', p],
+              ['e', { x: snapToGrid(to.x), y: snapToGrid(to.y) }],
+            ]),
+          ),
+        );
+      selected = `<path d="${d}" fill="none" stroke="#0a9a81" stroke-width="2.5" stroke-dasharray="6 4" pointer-events="none"/>${pending.points.map((q) => `<circle cx="${q.x}" cy="${q.y}" r="4" fill="#0a9a81" pointer-events="none"/>`).join('')}<circle cx="${p.x}" cy="${p.y}" r="11" fill="none" stroke="#0a9a81" stroke-width="3" pointer-events="none"/>`;
     }
   }
+  if (!exporting) selected += wireHandles();
   // Pressure display (FluidSIM "show pressures"): the bar value next to every working port.
   let pressures = '';
   if (showPressure && (running || sim.time) && !exporting)
     for (const c of doc.components)
       TYPES[c.type].ports.forEach((q, i) => {
-        if (c.type === 'junction' || !portEnabled(c, i)) return;
+        if (['junction', 'tubeNode'].includes(c.type) || !portEnabled(c, i)) return;
         const p = sim.pressure?.[key(c.id, i)];
         if (p === undefined) return;
         const pt = portPoint(c, i);
@@ -631,11 +763,13 @@ function actuate(control, preferSide) {
 }
 function connect(p) {
   if (!pending) {
-    pending = p;
-    status('เลือกพอร์ตปลายทาง · Esc ยกเลิก');
+    pending = { from: p, points: [], pointer: null };
+    status('แตะพอร์ตหรือท่อปลายทาง · แตะพื้นที่ว่างเพื่อเพิ่มจุดหักมุม · Backspace ลบจุดล่าสุด · Esc ยกเลิก');
     render();
     return;
   }
+  const start = pending;
+  pending = start.from;
   if (key(...p) === key(...pending)) {
     pending = null;
     render();
@@ -653,8 +787,13 @@ function connect(p) {
     render();
     return;
   }
-  snapshot();
-  doc.wires.push({ id: uid('w'), a: pending, b: p });
+  if (!branching) snapshot();
+  doc.wires.push({
+    id: uid('w'),
+    a: pending,
+    b: p,
+    ...(start.points.length ? { points: start.points } : {}),
+  });
   // A tube on a plugged port replaces the plug.
   for (const [id, n] of [pending, p]) {
     const part = doc.components.find((c) => c.id === id);
@@ -699,9 +838,52 @@ svg.addEventListener('pointerdown', (e) => {
     status('วางอุปกรณ์แล้ว · แตะวงกลมพอร์ตเพื่อต่อท่อ');
     return;
   }
+  const handle = e.target.closest('[data-wire-handle]');
+  if (handle && editable()) {
+    const w = doc.wires.find((w) => w.id === selection);
+    if (w) {
+      gesture = {
+        type: handle.dataset.wireHandle,
+        id: e.pointerId,
+        w,
+        index: +handle.dataset.index,
+        route: route(w),
+        origin: p,
+        points: w.points,
+        moved: false,
+      };
+      svg.setPointerCapture(e.pointerId);
+      return;
+    }
+  }
   if (mode !== 'pan' && port && editable()) {
     const [id, n] = port.dataset.port.split(':');
     connect([id, +n]);
+    return;
+  }
+  // Tap on a tube while drawing one (or in tube mode): branch it there.
+  if (mode !== 'pan' && wire && editable() && (pending || mode === 'wire')) {
+    const w = doc.wires.find((w) => w.id === wire.dataset.wire);
+    snapshot();
+    const at = branchTube(w, p);
+    if (!at) {
+      history.pop();
+      return;
+    }
+    if (pending) {
+      branching = true;
+      connect(at);
+      branching = false;
+    } else {
+      changed();
+      connect(at);
+    }
+    return;
+  }
+  if (pending && mode !== 'pan' && editable()) {
+    pending.points.push({ x: snapToGrid(p.x), y: snapToGrid(p.y) });
+    pending.pointer = p;
+    render();
     return;
   }
   if (mode !== 'pan' && part && editable() && !pending) {
@@ -714,7 +896,7 @@ svg.addEventListener('pointerdown', (e) => {
   }
   if (mode !== 'pan' && wire) {
     selection = wire.dataset.wire;
-    status('เลือกท่อแล้ว · กดลบเพื่อตัดท่อ');
+    status('เลือกท่อแล้ว · ลากสี่เหลี่ยมเพื่อขยับช่วงท่อ ลากจุดเพื่อย้ายมุม · กดลบเพื่อตัดท่อ');
     render();
     return;
   }
@@ -723,8 +905,34 @@ svg.addEventListener('pointerdown', (e) => {
   svg.setPointerCapture(e.pointerId);
   render();
 });
+let previewFrame = 0;
 svg.addEventListener('pointermove', (e) => {
+  if (pending && !gesture) {
+    pending.pointer = point(e);
+    if (!previewFrame)
+      previewFrame = requestAnimationFrame(() => {
+        previewFrame = 0;
+        render();
+      });
+    return;
+  }
   if (!gesture || gesture.id !== e.pointerId) return;
+  if (gesture.type === 'segment' || gesture.type === 'bend') {
+    const p = point(e),
+      delta = { x: p.x - gesture.origin.x, y: p.y - gesture.origin.y };
+    if (!gesture.moved && Math.hypot(delta.x, delta.y) * view.scale < 3) return;
+    const r =
+        gesture.type === 'segment'
+          ? dragSegment(gesture.route, gesture.index, delta)
+          : dragBend(gesture.route, gesture.index, delta),
+      pts = r.slice(1, -1);
+    if (!gesture.moved) snapshot();
+    gesture.moved = true;
+    if (pts.length) gesture.w.points = pts;
+    else delete gesture.w.points;
+    render();
+    return;
+  }
   if (gesture.type === 'pan') {
     view.x = gesture.vx - (e.clientX - gesture.x) / view.scale;
     view.y = gesture.vy - (e.clientY - gesture.y) / view.scale;
@@ -745,7 +953,7 @@ svg.addEventListener('pointermove', (e) => {
   }
 });
 function endGesture() {
-  if (gesture?.type === 'part' && gesture.moved) changed();
+  if (['part', 'segment', 'bend'].includes(gesture?.type) && gesture.moved) changed();
   // iPad portrait: a tap (no drag) on a part with settings opens the panel to show them.
   if (
     gesture?.type === 'part' &&
@@ -879,6 +1087,29 @@ function remove() {
   doc.wires = doc.wires.filter(
     (w) => w.id !== selection && w.a[0] !== selection && w.b[0] !== selection,
   );
+  // A branch point left with no tube goes too; one joining just two tubes becomes a bend.
+  for (const n of doc.components.filter((c) => c.type === 'tubeNode')) {
+    const ws = doc.wires.filter((w) => w.a[0] === n.id || w.b[0] === n.id);
+    if (ws.length === 0) doc.components = doc.components.filter((c) => c !== n);
+    if (ws.length === 2) {
+      const [w1, w2] = ws.map((w) => (w.b[0] === n.id ? w : flip(w))),
+        // w1 ends at the node, w2 (flipped) also ends at it: join w1 + reversed w2.
+        r1 = route(w1),
+        r2 = route(w2).reverse(),
+        pts = simplifyRoute([...r1, ...r2.slice(1)]).slice(1, -1);
+      const pair = [key(...w1.a), key(...w2.a)].sort().join('|');
+      if (
+        key(...w1.a) === key(...w2.a) ||
+        doc.wires.some((w) => [key(...w.a), key(...w.b)].sort().join('|') === pair)
+      )
+        continue;
+      w1.b = w2.a;
+      if (pts.length) w1.points = pts;
+      else delete w1.points;
+      doc.wires = doc.wires.filter((w) => w.id !== w2.id);
+      doc.components = doc.components.filter((c) => c !== n);
+    }
+  }
   selection = null;
   changed();
 }
@@ -975,13 +1206,27 @@ $('libraryToggle').onclick = () => panel('library', ws.classList.contains('libra
 $('inspectorToggle').onclick = () => panel('inspector', ws.classList.contains('inspector-hidden'));
 $('collapseLibrary').onclick = () => panel('library', false);
 $('collapseInspector').onclick = () => panel('inspector', false);
+// Expand mode (as on the electrical page): hide the top bar, status bar and both panels;
+// pressing it again brings back the panels that were open before.
+let focusMode = false,
+  focusPanels = null;
 $('focusToggle').onclick = () => {
-  const focus = !(
-    ws.classList.contains('library-hidden') && ws.classList.contains('inspector-hidden')
-  );
-  panel('library', !focus && !narrow());
-  panel('inspector', !focus && !narrow());
-  focusLabel(focus);
+  focusMode = !focusMode;
+  if (focusMode) {
+    focusPanels = {
+      library: !ws.classList.contains('library-hidden'),
+      inspector: !ws.classList.contains('inspector-hidden'),
+    };
+    panel('library', false);
+    panel('inspector', false);
+  } else {
+    const back = focusPanels || { library: !narrow(), inspector: !narrow() };
+    panel('library', back.library && !(narrow() && back.inspector));
+    panel('inspector', back.inspector);
+  }
+  document.body.classList.toggle('focus-mode', focusMode);
+  focusLabel(focusMode);
+  requestAnimationFrame(render);
 };
 function focusLabel(focus) {
   const b = $('focusToggle'),
@@ -999,6 +1244,8 @@ function layout() {
   wasNarrow = n;
   panel('library', !n);
   panel('inspector', !n);
+  focusMode = false;
+  document.body.classList.remove('focus-mode');
   focusLabel(false);
 }
 layout();
@@ -1124,7 +1371,13 @@ document.addEventListener('keydown', (e) => {
     status('ยกเลิกการเลือกแล้ว');
     render();
   }
-  if (e.key === 'Delete') remove();
+  if (e.key === 'Backspace' && pending?.points.length) {
+    e.preventDefault();
+    pending.points.pop();
+    render();
+    return;
+  }
+  if (e.key === 'Delete' || (e.key === 'Backspace' && !pending)) remove();
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
     e.preventDefault();
     travel(e.shiftKey);

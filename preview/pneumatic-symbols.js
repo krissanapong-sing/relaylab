@@ -5,7 +5,7 @@ import {
   portEnabled,
   portLabel,
   restPosition,
-} from './pneumatic-model.js?v=3cfc99e1';
+} from './pneumatic-model.js?v=6d881f97';
 export const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -127,6 +127,7 @@ export function symbol(c, state = {}, mini = false) {
   if (c.type === 'source')
     s = `<path d="M0 -30V-15M0 -15L-19 16H19Z" fill="${state.off?.[c.id] ? '#e5e9ec' : '#d7f3fd'}"/>`;
   if (c.type === 'exhaust') s = '<path d="M0 -25V-6M-17 -6H17L0 16Z"/>';
+  if (c.type === 'tubeNode') s = '<circle r="4.5" fill="#355761"/>';
   if (c.type === 'junction') s = '<path d="M-30 0H30M0 0V-30"/><circle r="4" fill="#385b66"/>';
   if (c.type === 'single' || c.type === 'double') {
     const p = mini ? -0.3 : state.position?.[c.id] || 0,
@@ -259,7 +260,7 @@ export function symbol(c, state = {}, mini = false) {
         .filter(([, , , p]) => portEnabled(c, p))
         .map(
           ([x, y, label, p]) =>
-            `<g data-port="${c.id}:${p}"><circle cx="${x}" cy="${y}" r="14" fill="transparent" stroke="none"/><circle cx="${x}" cy="${y}" r="5" fill="#fff" stroke="#217b91"/><text x="${x + 9}" y="${y + (y < 0 ? -7 : 16)}" stroke="none" fill="#365c6b" font-size="11">${label}</text></g>`,
+            `<g data-port="${c.id}:${p}"><circle cx="${x}" cy="${y}" r="14" fill="transparent" stroke="none"/>${c.type === 'tubeNode' ? '' : `<circle cx="${x}" cy="${y}" r="5" fill="#fff" stroke="#217b91"/><text x="${x + 9}" y="${y + (y < 0 ? -7 : 16)}" stroke="none" fill="#365c6b" font-size="11">${label}</text>`}</g>`,
         )
         .join('');
   // Plugged ports: a closing bar across the end of the port (FluidSIM terminator).
