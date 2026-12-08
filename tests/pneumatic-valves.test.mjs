@@ -556,3 +556,18 @@ test('untitled circuits are called "New circuit", also older drafts with the Tha
     assert.equal(validateDoc({ ...emptyDoc(), title: t }).title, 'New circuit');
   assert.equal(validateDoc({ ...emptyDoc(), title: 'งานกลุ่ม 3' }).title, 'งานกลุ่ม 3');
 });
+
+test('every port lies on the 20 px grid, so tubes between aligned parts run straight', () => {
+  for (const [type, t] of Object.entries(TYPES))
+    for (const [x, y] of t.ports) assert.ok(x % 20 === 0 && y % 20 === 0, `${type} ${x},${y}`);
+});
+
+test('air flow direction: from the supply side along each pressurised tube', () => {
+  const doc = validateDoc(JSON.parse(JSON.stringify(example('single')))),
+    s = initialState(doc);
+  s.active.c2 = true;
+  const net = step(doc, s, 0.01);
+  for (const w of doc.wires) assert.equal(net.wireFlow[w.id], 1, w.id); // drawn supply → cylinder
+  const flipped = { ...doc, wires: doc.wires.map((w) => ({ ...w, a: w.b, b: w.a })) };
+  assert.equal(step(flipped, s, 0.01).wireFlow.w1, -1);
+});

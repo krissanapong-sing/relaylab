@@ -470,3 +470,24 @@ html[data-theme='dark'] .pneu-tubebar button {
 html[data-theme='dark'] .pneu-sub.warn-note {
   color: #f0b45a;
 }
+/* Air flow in pressurised tubes while simulating (like the current flow on the electrical page). */
+.air-flow {
+  stroke: #9fe0fb;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-dasharray: 3 11;
+  animation: air-flow 0.9s linear infinite;
+}
+.air-flow.rev {
+  animation-direction: reverse;
+}
+@keyframes air-flow {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .air-flow {
+    animation: none;
+  }
+}
