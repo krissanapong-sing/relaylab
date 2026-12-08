@@ -23,7 +23,7 @@ import {
   MECHANICAL,
   tagOf,
 } from './pneumatic-model.js?v=4a9bbee9';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=c9af8a63';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=fe4315c8';
 import {
   wireRoute,
   routePath,
@@ -490,7 +490,7 @@ function drawing(exporting = false) {
   const parts = doc.components
     .map(
       (c) =>
-        `<g data-part="${c.id}" class="part" transform="translate(${c.x} ${c.y})">${selection === c.id && !exporting ? (c.type === 'tubeNode' ? '<circle r="11" fill="none" stroke="#10a488" stroke-width="2" pointer-events="none"/>' : '<rect x="-130" y="-72" width="310" height="142" rx="7" fill="none" stroke="#10a488" stroke-dasharray="5 4" pointer-events="none"/>') : ''}${c.type === 'tubeNode' ? '' : `<text x="0" y="-70" text-anchor="middle" font-family="Tahoma,sans-serif" font-size="12" fill="#4a6b76">${esc(tag(c))}</text>`}${symbol(c, view2)}</g>`,
+        `<g data-part="${c.id}" class="part" transform="translate(${c.x} ${c.y})">${selection === c.id && !exporting ? (c.type === 'tubeNode' ? '<circle r="11" fill="none" stroke="#10a488" stroke-width="2" pointer-events="none"/>' : '<rect class="sel-box" x="-40" y="-40" width="80" height="80" rx="7" fill="none" stroke="#10a488" stroke-dasharray="5 4" pointer-events="none"/>') : ''}${c.type === 'tubeNode' ? '' : `<text class="part-tag" x="0" y="${(frameCache.get(cfgKey(c))?.y ?? -62) - 8}" text-anchor="middle" font-family="Tahoma,sans-serif" font-size="12" fill="#4a6b76">${esc(tag(c))}</text>`}<g class="sym">${symbol(c, view2)}</g></g>`,
     )
     .join('');
   // Distance-rule marks: label each roller valve at the rod-tip position that trips it.
@@ -638,6 +638,46 @@ $('diagramBtn').onclick = () => {
   plot();
 };
 $('diagramClose').onclick = () => $('diagramBtn').onclick();
+// The name tag and the selection frame hug each part's own drawing (measured once per
+// configuration), not a fixed box much larger than small parts such as a service unit.
+const frameCache = new Map();
+function cfgKey(c) {
+  const { id, x, y, ...cfg } = c;
+  return JSON.stringify(cfg);
+}
+function partBox(c, g) {
+  const k = cfgKey(c);
+  let b = frameCache.get(k);
+  if (!b) {
+    try {
+      const r = g.getBBox();
+      if (!r.width && !r.height) return null; // not laid out (hidden panel, export)
+      b = { x: r.x, y: r.y, w: r.width, h: r.height };
+    } catch {
+      return null;
+    }
+    if (frameCache.size > 500) frameCache.clear();
+    frameCache.set(k, b);
+  }
+  return b;
+}
+function fitPartFrames() {
+  for (const el of $('scene').querySelectorAll('[data-part]')) {
+    const c = doc.components.find((c) => c.id === el.dataset.part),
+      sym = el.querySelector(':scope > .sym');
+    if (!c || !sym || c.type === 'tubeNode') continue;
+    const b = partBox(c, sym);
+    if (!b) continue;
+    el.querySelector(':scope > .part-tag')?.setAttribute('y', b.y - 8);
+    const box = el.querySelector(':scope > .sel-box');
+    if (box) {
+      box.setAttribute('x', b.x - 8);
+      box.setAttribute('y', b.y - 24);
+      box.setAttribute('width', b.w + 16);
+      box.setAttribute('height', b.h + 32);
+    }
+  }
+}
 function render() {
   tubeBar();
   markPlacing();
@@ -648,6 +688,7 @@ function render() {
   $('scene').innerHTML =
     `<rect x="${view.x}" y="${view.y}" width="${w / view.scale}" height="${h / view.scale}" fill="${grid ? 'url(#dots)' : 'none'}"/>` +
     drawing();
+  fitPartFrames();
   $('zoomLabel').textContent = Math.round(view.scale * 100) + '%';
   $('timeLabel').textContent = `Time ${sim.time.toFixed(1)} s`;
   $('readings').innerHTML =
