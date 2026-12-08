@@ -520,7 +520,7 @@ function drawing(exporting = false) {
   const parts = doc.components
     .map(
       (c) =>
-        `<g data-part="${c.id}" class="part" transform="translate(${c.x} ${c.y})">${(selection === c.id || group.has(c.id)) && !exporting ? (c.type === 'tubeNode' ? '<circle r="11" fill="none" stroke="#10a488" stroke-width="2" pointer-events="none"/>' : '<rect class="sel-box" x="-40" y="-40" width="80" height="80" rx="7" fill="none" stroke="#10a488" stroke-dasharray="5 4" pointer-events="none"/>') : ''}${c.type === 'tubeNode' ? '' : `<text class="part-tag" x="0" y="${(frameCache.get(cfgKey(c))?.y ?? -62) - 8}" text-anchor="middle" font-family="Tahoma,sans-serif" font-size="12" fill="#4a6b76">${esc(tag(c))}</text>`}<g class="sym">${symbol(c, view2)}</g></g>`,
+        `<g data-part="${c.id}" class="part" transform="translate(${c.x} ${c.y})">${(selection === c.id || group.has(c.id)) && !exporting ? (c.type === 'tubeNode' ? '<circle r="11" fill="none" stroke="#10a488" stroke-width="2" pointer-events="none"/>' : '<rect class="sel-box" x="-40" y="-40" width="80" height="80" rx="7" fill="none" stroke="#10a488" stroke-dasharray="5 4" pointer-events="none"/>') : ''}${c.type === 'tubeNode' ? '' : `<text class="part-tag" x="0" y="${(frameCache.get(cfgKey(c))?.y ?? -62) - 8}" text-anchor="middle" font-family="Tahoma,sans-serif" font-size="12" fill="#4a6b76">${esc(tag(c))}</text>`}${c.type === 'tubeNode' ? '' : hitRect(c)}<g class="sym">${symbol(c, view2)}</g></g>`,
     )
     .join('');
   // Distance-rule marks: label each roller valve at the rod-tip position that trips it.
@@ -695,6 +695,12 @@ function partBox(c, g) {
   }
   return b;
 }
+// An invisible box over the whole part, under its ports, so a part drawn with thin lines
+// (exhaust, tee, hollow symbols) can be grabbed anywhere on it, not only on a line.
+function hitRect(c) {
+  const b = frameCache.get(cfgKey(c)) || { x: -20, y: -20, w: 40, h: 40 };
+  return `<rect class="hit" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="transparent" stroke="none"/>`;
+}
 function fitPartFrames() {
   for (const el of $('scene').querySelectorAll('[data-part]')) {
     const c = doc.components.find((c) => c.id === el.dataset.part),
@@ -703,6 +709,13 @@ function fitPartFrames() {
     const b = partBox(c, sym);
     if (!b) continue;
     el.querySelector(':scope > .part-tag')?.setAttribute('y', b.y - 8);
+    const hit = el.querySelector(':scope > .hit');
+    if (hit) {
+      hit.setAttribute('x', b.x);
+      hit.setAttribute('y', b.y);
+      hit.setAttribute('width', b.w);
+      hit.setAttribute('height', b.h);
+    }
     const box = el.querySelector(':scope > .sel-box');
     if (box) {
       box.setAttribute('x', b.x - 8);
