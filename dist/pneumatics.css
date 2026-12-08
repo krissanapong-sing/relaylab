@@ -441,3 +441,32 @@ html[data-theme='dark'] .pneu-tubebar button {
   border-color: #3b5560;
   color: #d5e6ec;
 }
+#catalog .component-card {
+  touch-action: pan-y; /* a sideways drag picks the part up; up/down still scrolls */
+}
+.pneu-drag-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 50;
+  width: 120px;
+  margin: -26px 0 0 -60px;
+  padding: 4px;
+  border: 1px solid #0a9a81;
+  border-radius: 8px;
+  background: #ffffffe6;
+  box-shadow: 0 6px 18px #0003;
+  pointer-events: none;
+}
+.pneu-drag-ghost svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.warn-note {
+  color: #9b5a00;
+  font-weight: 600;
+}
+html[data-theme='dark'] .pneu-sub.warn-note {
+  color: #f0b45a;
+}

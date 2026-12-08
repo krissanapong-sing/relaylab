@@ -5,7 +5,8 @@ import {
   portEnabled,
   portLabel,
   restPosition,
-} from './pneumatic-model.js?v=cc3a8654';
+  sideState,
+} from './pneumatic-model.js?v=8bb17ca8';
 export const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -15,8 +16,13 @@ const line = (x1, y1, x2, y2, extra = '') =>
   `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" ${extra}/>`;
 const arrow = (x1, y1, x2, y2) => line(x1, y1, x2, y2, 'marker-end="url(#airArrow)"');
 // Return spring drawn outward from a valve edge at x (d = -1 left side, +1 right side).
-const spring = (x, y, d = 1) =>
-  `<path d="M${x} ${y}h${4 * d}l${3 * d} -8 ${5 * d} 16 ${5 * d} -16 ${5 * d} 16 ${3 * d} -8 ${3 * d} 0"/>`;
+// Sized like the actuators (about half the 60 px box high) so both sides of a valve balance.
+// A compressed spring (valve pushed against it) is drawn shorter.
+const spring = (x, y, d = 1, a = 9, k = 1) =>
+  `<path d="M${x} ${y}h${4 * d * k}l${3 * d * k} ${-a} ${6 * d * k} ${2 * a} ${6 * d * k} ${-2 * a} ${6 * d * k} ${2 * a} ${3 * d * k} ${-a} ${4 * d * k} 0"/>`;
+// Operated actuator: green fill and a heavier outline; pilot air: blue like a pressurised tube.
+const ON = 'fill="#bdeedd" stroke="#0a8f6e" stroke-width="2.6"',
+  AIR = 'fill="#b9e9fb"';
 // Check valve (ball and V seat): free flow left to right, or right to left when reversed.
 function checkSymbol(x1, x2, y, reversed = false) {
   const d = reversed ? -1 : 1,
@@ -32,44 +38,52 @@ function checkSymbol(x1, x2, y, reversed = false) {
 // ISO 1219-1 style actuators at a valve edge (stem pointing outward).
 // Every operator sits on a small actuator field "[" at the valve end (FluidSIM / ISO 1219-1);
 // the operator symbol is drawn outside it.
-function actuatorSymbol(act, x, y, d) {
+function actuatorSymbol(act, x, y, d, st = '') {
   if (act === 'none') return '';
-  const f = x + d * 7,
-    field = `<path d="M${x} ${y - 7}H${f}V${y + 7}H${x}"/>`,
+  const look = st === 'on' ? ON : st === 'air' ? AIR : '';
+  // Drawn as normal, then tinted: every shape of this actuator takes the state colours.
+  if (look)
+    return `<g ${look}>${actuatorSymbol(act, x, y, d, st === 'on' ? 'pressed' : '').replace(/ fill="#fff"/g, '')}</g>`;
+  // Actuators are drawn at about half the 60 px box height and reach about 32 px from the
+  // body, the same as the return spring, so both sides of a valve balance (as in FluidSIM).
+  const f = x + d * 12,
+    field = `<path d="M${x} ${y - 12}H${f}V${y + 12}H${x}"/>`,
     stem = (len) => line(f, y, f + d * len, y);
   if (act === 'pilot') return field; // the pilot line from port 12/14 ends on the field
   if (act === 'roller')
     return (
       field +
-      stem(6) +
-      `<circle cx="${f + d * 12}" cy="${y}" r="5.5" fill="#fff"/>` +
-      `<circle cx="${f + d * 12}" cy="${y}" r="1.2" fill="#355761"/>`
+      stem(9) +
+      `<circle cx="${f + d * 17}" cy="${y}" r="8" fill="#fff"/>` +
+      `<circle cx="${f + d * 17}" cy="${y}" r="1.6" fill="#355761"/>`
     );
   if (act === 'idleRoller')
     // Idle-return roller: the roller sits on a hinged lever that folds away on the return stroke.
     return (
       field +
-      stem(4) +
-      line(f + d * 4, y, f + d * 13, y - 9) +
-      `<circle cx="${f + d * 16}" cy="${y - 12}" r="4.5" fill="#fff"/>` +
-      `<circle cx="${f + d * 16}" cy="${y - 12}" r="1.2" fill="#355761"/>` +
-      `<circle cx="${f + d * 4}" cy="${y}" r="1.6" fill="#355761"/>`
+      stem(6) +
+      line(f + d * 6, y, f + d * 18, y - 12) +
+      `<circle cx="${f + d * 22}" cy="${y - 16}" r="6.5" fill="#fff"/>` +
+      `<circle cx="${f + d * 22}" cy="${y - 16}" r="1.6" fill="#355761"/>` +
+      `<circle cx="${f + d * 6}" cy="${y}" r="2.2" fill="#355761"/>`
     );
-  if (act === 'pushbutton')
+  if (act === 'pushbutton') {
+    const r = st === 'pressed' ? 5 : 10; // a held button sits closer to the valve
     return (
       field +
-      stem(7) +
-      `<path d="M${f + d * 7} ${y - 6}A6 6 0 0 ${d > 0 ? 1 : 0} ${f + d * 7} ${y + 6}Z"/>`
+      stem(r) +
+      `<path d="M${f + d * r} ${y - 10}A10 10 0 0 ${d > 0 ? 1 : 0} ${f + d * r} ${y + 10}Z"/>`
     );
+  }
   // Lever (and lever with detent): stem with a handle ending in a knob.
   return (
     field +
-    stem(6) +
-    line(f + d * 6, y, f + d * 6, y - 11) +
-    `<circle cx="${f + d * 6}" cy="${y - 13.5}" r="2.5"/>` +
+    stem(10) +
+    line(f + d * 10, y, f + d * 10, y - 16) +
+    `<circle cx="${f + d * 10}" cy="${y - 19.5}" r="3.5"/>` +
     (act === 'detent'
       ? // detent: notches on the stem hold the lever in position
-        `<path d="M${f + d * 1} ${y + 1}l${d * 1.5} 4 ${d * 1.5} -4 ${d * 1.5} 4 ${d * 1.5} -4"/>`
+        `<path d="M${f + d * 1} ${y + 2}l${d * 2} 5 ${d * 2} -5 ${d * 2} 5 ${d * 2} -5"/>`
       : '')
   );
 }
@@ -107,17 +121,31 @@ function valve(c, state, mini) {
     const act = c[side + 'Act'],
       spr = c[side + 'Spring'],
       both = act !== 'none' && act !== 'pilot' && spr,
-      y = both ? -9 : 0;
-    g += actuatorSymbol(act, x, y, d);
-    // With a pilot on the same side the spring goes below the actuator field.
-    if (spr) g += spring(x, act === 'none' ? 0 : act === 'pilot' ? 15 : 9, d);
+      y = both ? -14 : 0;
+    const st = mini ? '' : sideState(c, side, state),
+      // the spring on this side is squeezed when the valve is shifted towards it
+      squeezed =
+        !mini &&
+        (side === 'right'
+          ? a < (n === 3 ? 1 : n - 1) && (n === 3 || !c.leftSpring)
+          : a > (n === 3 ? 1 : 0) && (n === 3 || !c.rightSpring)),
+      k = squeezed ? 0.6 : 1;
+    g += actuatorSymbol(act, x, y, d, st);
+    // With an actuator on the same side the spring goes below it (smaller beside a pilot field).
+    if (spr)
+      g +=
+        act === 'none'
+          ? spring(x, 0, d, 9, k)
+          : act === 'pilot'
+            ? spring(x, 20, d, 6, k)
+            : spring(x, 14, d, 8, k);
   }
   let out = `<g>${g}</g>`;
   // Fixed stubs from the body to the ports, and pilot lines to the pilot ports' actuator field.
   for (const [x, y] of ports) out += line(x, y < 0 ? -30 : 30, x, y);
   TYPES[c.type].ports.forEach(([x, , kind, side], p) => {
     if (kind !== 'pilot' || !portEnabled(c, p)) return;
-    const edge = side === 'L' ? left - 7 : right + 7;
+    const edge = side === 'L' ? left - 12 : right + 12;
     out += line(x, 0, edge, 0);
   });
   return out;

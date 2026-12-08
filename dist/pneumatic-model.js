@@ -298,7 +298,7 @@ export const TYPES = {
 export const PRESETS = {
   rollerLimit: {
     type: 'valve32',
-    preset: { leftAct: 'roller', sensorAt: 'end' },
+    preset: { leftAct: 'roller', rightSpring: true, sensorAt: 'end' },
     group: 'Signal & Timing',
     th: 'ลิมิตวาล์ว วาล์วลูกกลิ้ง',
     name: '3/2 Roller Limit Valve',
@@ -306,7 +306,7 @@ export const PRESETS = {
   },
   idleRollerLimit: {
     type: 'valve32',
-    preset: { leftAct: 'idleRoller', sensorAt: 'end' },
+    preset: { leftAct: 'idleRoller', rightSpring: true, sensorAt: 'end' },
     group: 'Signal & Timing',
     th: 'ลิมิตวาล์ว ลูกกลิ้งทางเดียว',
     name: '3/2 Idle-Return Roller Valve',
@@ -340,14 +340,17 @@ export const ACTUATORS = {
   idleRoller: 'Idle-return roller (one way)',
 };
 export const MECHANICAL = ['roller', 'idleRoller'];
+// `default` fills a field missing from a saved file (older files relied on it); `fresh` is
+// what a part gets when placed from the library: a bare valve the student equips.
 const actuator = (def, hint) => ({
   kind: 'enum',
   default: def,
+  fresh: 'none',
   values: Object.keys(ACTUATORS),
   labels: ACTUATORS,
   hint,
 });
-const spring = (def, hint) => ({ kind: 'bool', default: def, hint });
+const spring = (def, hint) => ({ kind: 'bool', default: def, fresh: false, hint });
 // A roller side is tripped by a cylinder (named by its label, e.g. 1A1) at its start or end
 // position, like the marks on FluidSIM's distance rule.
 const SENSOR = {
@@ -574,9 +577,12 @@ export function backupUnreadable(storage, storeKey) {
     return false;
   }
 }
-export function defaultsFor(type) {
+export function defaultsFor(type, fresh = false) {
   return Object.fromEntries(
-    Object.entries(FIELDS[type]).map(([n, f]) => [n, structuredClone(f.default)]),
+    Object.entries(FIELDS[type]).map(([n, f]) => [
+      n,
+      structuredClone(fresh && 'fresh' in f ? f.fresh : f.default),
+    ]),
   );
 }
 function readField(f, value) {
@@ -712,16 +718,21 @@ export function valveProblems(c) {
     out.push('วาล์ว 2/2 และ 3/2 ใช้สปริงด้านขวา (ตำแหน่งปกติตามที่ตั้ง NC/NO)');
   if (n === 3 && c.leftSpring !== c.rightSpring)
     out.push('วาล์ว 5/3 ต้องมีสปริงทั้งสองข้าง (สปริงจัดกลาง) หรือไม่มีเลย');
-  for (const [side, th] of [
-    ['left', 'ซ้าย'],
-    ['right', 'ขวา'],
-  ])
-    if (c[side + 'Act'] === 'none' && (n === 3 || !c[side + 'Spring']))
-      out.push(`ด้าน${th}ต้องมีตัวขับ${n === 3 ? '' : 'หรือสปริง'}`);
   if (c.initial === 'centre' && n !== 3) out.push('ตำแหน่งกลางมีเฉพาะวาล์ว 3 ตำแหน่ง');
   if (MECHANICAL.includes(c.leftAct) && MECHANICAL.includes(c.rightAct))
     out.push('ลูกกลิ้งมีได้ข้างเดียว');
   return out;
+}
+// Sides still to equip (a new valve comes bare, as in FluidSIM): shown as hints, not errors.
+export function valveMissing(c) {
+  if (!isValve(c)) return [];
+  const n = boxes(c).length;
+  return [
+    ['left', 'ซ้าย'],
+    ['right', 'ขวา'],
+  ]
+    .filter(([side]) => c[side + 'Act'] === 'none' && (n === 3 || !c[side + 'Spring']))
+    .map(([, th]) => `ด้าน${th}ยังไม่มีตัวขับ${n === 3 ? '' : 'หรือสปริง'}`);
 }
 // Parts that move between two end positions (0 = retracted / start angle, 1 = end).
 const MOVERS = ['single', 'double', 'semiRotary'];
@@ -950,6 +961,26 @@ function signal(c, side, state, ports) {
   if (MECHANICAL.includes(act)) return !!state.mech?.[c.id];
   return !!(side === 'left' ? state.active[c.id] : state.activeRight?.[c.id]);
 }
+// What a valve side is doing now, for drawing (no side effects): 'on' when its actuator is
+// operated (button held, lever set, roller pressed, pilot switching), 'air' when pilot air is
+// there but not (yet) switching (time delay running, pressure below the setting).
+export function sideState(c, side, state = {}) {
+  const act = c[side + 'Act'];
+  if (!act || act === 'none') return '';
+  if (act === 'pilot') {
+    const p = TYPES[c.type].ports.findIndex(
+        (q) => q[2] === 'pilot' && q[3] === side[0].toUpperCase(),
+      ),
+      k = key(c.id, p);
+    if (!state.pilot?.[k]) return '';
+    if (c.type === 'timeDelay') return (state.timer?.[c.id] || 0) >= c.delay ? 'on' : 'air';
+    if (c.type === 'pressureSeq')
+      return (state.pressure?.[k] ?? 0) >= c.setting - 1e-9 ? 'on' : 'air';
+    return 'on';
+  }
+  if (MECHANICAL.includes(act)) return state.mech?.[c.id] ? 'on' : '';
+  return (side === 'left' ? state.active?.[c.id] : state.activeRight?.[c.id]) ? 'on' : '';
+}
 // New box index from the two side signals; springs only act when neither side is signalled.
 function nextPosition(c, cur, left, right) {
   const n = boxes(c).length;
@@ -976,6 +1007,11 @@ export function solve(doc, state) {
     tags = new Set(names);
   for (const n of new Set(names.filter((n, i) => names.indexOf(n) !== i)))
     net.warnings.push(`มีกระบอกสูบชื่อ ${n} ซ้ำกัน: ลิมิตวาล์วจะอ่านเฉพาะตัวแรก ตั้งชื่อให้ไม่ซ้ำ`);
+  for (const c of doc.components.filter(isValve)) {
+    const missing = valveMissing(c);
+    if (missing.length)
+      net.warnings.push(`วาล์ว ${tagOf(c)}: ${missing.join(' · ')} · กำหนดในแผงคุณสมบัติ`);
+  }
   for (const c of doc.components.filter(isValve))
     if (
       (MECHANICAL.includes(c.leftAct) || MECHANICAL.includes(c.rightAct)) &&
