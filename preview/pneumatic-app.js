@@ -12,6 +12,7 @@ import {
   portEnabled,
   portLabel,
   valveProblems,
+  valveMissing,
   FIELDS,
   backupUnreadable,
   emptyDoc,
@@ -21,8 +22,8 @@ import {
   LIBRARY,
   MECHANICAL,
   tagOf,
-} from './pneumatic-model.js?v=cc3a8654';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=7524e63c';
+} from './pneumatic-model.js?v=4a9bbee9';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=ee89aa78';
 import {
   wireRoute,
   routePath,
@@ -321,7 +322,11 @@ function properties() {
         return `<label class="prop"><span>${lab}</span><input data-field="${name}" maxlength="${f.max}" value="${esc(c[name])}" placeholder="${esc(tag(c))}" ${dis}></label>`;
       });
   $('properties').innerHTML =
-    `<h3>Properties · ${esc(tag(c))}</h3><p class="pneu-sub"><b>${esc(t.name)}</b><br>${esc(t.hint)}</p>${rows.join('')}`;
+    `<h3>Properties · ${esc(tag(c))}</h3><p class="pneu-sub"><b>${esc(t.name)}</b><br>${esc(t.hint)}</p>` +
+    (valveMissing(c).length
+      ? `<p class="pneu-sub warn-note">ยังต้องกำหนด: ${esc(valveMissing(c).join(' · '))}</p>`
+      : '') +
+    rows.join('');
 }
 $('properties').addEventListener('change', (e) => {
   const plug = e.target.closest('[data-plug]');
@@ -869,19 +874,7 @@ svg.addEventListener('pointerdown', (e) => {
     return;
   }
   if (placing && editable()) {
-    snapshot();
-    doc.components.push({
-      id: uid('c'),
-      type: LIB[placing].type,
-      x: Math.round(p.x / 20) * 20,
-      y: Math.round(p.y / 20) * 20,
-      ...defaultsFor(LIB[placing].type),
-      ...LIB[placing].preset,
-    });
-    placing = null;
-    changed();
-    if (narrow()) panel('library', false);
-    status('วางอุปกรณ์แล้ว · แตะวงกลมพอร์ตเพื่อต่อท่อ');
+    placePart(placing, p);
     return;
   }
   const handle = e.target.closest('[data-wire-handle]');
@@ -1114,7 +1107,7 @@ $('catalog').innerHTML = LIBRARY()
   .map((e) =>
     // Library previews get their own arrow marker id: the library can be hidden, and a marker
     // inside a hidden panel would make the canvas arrows disappear.
-    `<button class="component-card" data-add="${e.key}" title="${esc(e.hint)}"><small>＋</small><svg viewBox="-145 -75 345 150" aria-hidden="true">${defs}<g class="preview">${symbol({ type: e.type, id: 'preview', ...defaultsFor(e.type), ...e.preset }, {}, true)}</g></svg><span>${esc(e.name)}</span></button>`.replace(
+    `<button class="component-card" data-add="${e.key}" title="${esc(e.hint)}"><small>＋</small><svg viewBox="-145 -75 345 150" aria-hidden="true">${defs}<g class="preview">${symbol({ type: e.type, id: 'preview', ...defaultsFor(e.type, true), ...e.preset }, {}, true)}</g></svg><span>${esc(e.name)}</span></button>`.replace(
       /airArrow/g,
       'airArrowLib',
     ),
@@ -1136,8 +1129,85 @@ function cropPreviews() {
   });
 }
 requestAnimationFrame(cropPreviews);
+function placePart(k, p) {
+  snapshot();
+  const c = {
+    id: uid('c'),
+    type: LIB[k].type,
+    x: Math.round(p.x / 20) * 20,
+    y: Math.round(p.y / 20) * 20,
+    ...defaultsFor(LIB[k].type, true),
+    ...LIB[k].preset,
+  };
+  doc.components.push(c);
+  placing = null;
+  selection = c.id;
+  changed();
+  if (narrow()) panel('library', false);
+  status(
+    isValve(c) && valveMissing(c).length
+      ? 'วางวาล์วแล้ว · กำหนดตัวขับและสปริงในแผงคุณสมบัติ · แตะวงกลมพอร์ตเพื่อต่อท่อ'
+      : 'วางอุปกรณ์แล้ว · แตะวงกลมพอร์ตเพื่อต่อท่อ',
+  );
+}
+// Drag a card from the library onto the canvas (as on the electrical page). On a touch screen
+// a sideways drag picks the part up; an up/down swipe still scrolls the library.
+let libDrag = null,
+  skipClick = false;
+$('catalog').addEventListener('pointerdown', (e) => {
+  const b = e.target.closest('[data-add]');
+  if (!b || e.button !== 0 || locked || running) return;
+  libDrag = {
+    b,
+    id: e.pointerId,
+    x: e.clientX,
+    y: e.clientY,
+    ghost: null,
+    touch: e.pointerType !== 'mouse',
+  };
+});
+window.addEventListener('pointermove', (e) => {
+  if (!libDrag || e.pointerId !== libDrag.id) return;
+  const dx = e.clientX - libDrag.x,
+    dy = e.clientY - libDrag.y;
+  if (!libDrag.ghost) {
+    if (Math.hypot(dx, dy) < 8 || (libDrag.touch && Math.abs(dx) < Math.abs(dy))) {
+      if (libDrag.touch && Math.abs(dy) > 8) libDrag = null; // it is a scroll
+      return;
+    }
+    const g = document.createElement('div');
+    g.className = 'pneu-drag-ghost';
+    g.innerHTML = libDrag.b.querySelector('svg').outerHTML;
+    document.body.append(g);
+    libDrag.ghost = g;
+    try {
+      libDrag.b.setPointerCapture(e.pointerId);
+    } catch {}
+    status('ลากไปปล่อยบนพื้นที่ทำงานเพื่อวาง ' + LIB[libDrag.b.dataset.add].name);
+  }
+  libDrag.ghost.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
+  e.preventDefault();
+});
+function endLibDrag(e, drop) {
+  if (!libDrag || e.pointerId !== libDrag.id) return;
+  const d = libDrag;
+  libDrag = null;
+  if (!d.ghost) return;
+  d.ghost.remove();
+  skipClick = true;
+  setTimeout(() => (skipClick = false), 0);
+  // Only a drop on the visible canvas counts (not on a panel lying over it).
+  const under = document.elementFromPoint(e.clientX, e.clientY);
+  if (drop && editable() && under && svg.contains(under)) {
+    setMode('select');
+    placePart(d.b.dataset.add, point(e));
+  } else status('ยกเลิกการวาง');
+}
+window.addEventListener('pointerup', (e) => endLibDrag(e, true));
+window.addEventListener('pointercancel', (e) => endLibDrag(e, false));
 $('catalog').addEventListener('click', (e) => {
   const b = e.target.closest('[data-add]');
+  if (skipClick) return;
   if (!b || !editable()) return;
   setMode('select');
   placing = b.dataset.add;
