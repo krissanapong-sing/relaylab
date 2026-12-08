@@ -15,8 +15,9 @@ const line = (x1, y1, x2, y2, extra = '') =>
   `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" ${extra}/>`;
 const arrow = (x1, y1, x2, y2) => line(x1, y1, x2, y2, 'marker-end="url(#airArrow)"');
 // Return spring drawn outward from a valve edge at x (d = -1 left side, +1 right side).
-const spring = (x, y, d = 1) =>
-  `<path d="M${x} ${y}h${3 * d}l${2 * d} -6 ${4 * d} 12 ${4 * d} -12 ${4 * d} 12 ${2 * d} -6 ${3 * d} 0"/>`;
+// Sized like the actuators (about half the 60 px box high) so both sides of a valve balance.
+const spring = (x, y, d = 1, a = 9) =>
+  `<path d="M${x} ${y}h${4 * d}l${3 * d} ${-a} ${6 * d} ${2 * a} ${6 * d} ${-2 * a} ${6 * d} ${2 * a} ${3 * d} ${-a} ${4 * d} 0"/>`;
 // Check valve (ball and V seat): free flow left to right, or right to left when reversed.
 function checkSymbol(x1, x2, y, reversed = false) {
   const d = reversed ? -1 : 1,
@@ -34,43 +35,44 @@ function checkSymbol(x1, x2, y, reversed = false) {
 // the operator symbol is drawn outside it.
 function actuatorSymbol(act, x, y, d) {
   if (act === 'none') return '';
-  // Actuators reach about 22 px from the body, like the return spring, so both sides balance.
-  const f = x + d * 8,
-    field = `<path d="M${x} ${y - 8}H${f}V${y + 8}H${x}"/>`,
+  // Actuators are drawn at about half the 60 px box height and reach about 32 px from the
+  // body, the same as the return spring, so both sides of a valve balance (as in FluidSIM).
+  const f = x + d * 12,
+    field = `<path d="M${x} ${y - 12}H${f}V${y + 12}H${x}"/>`,
     stem = (len) => line(f, y, f + d * len, y);
   if (act === 'pilot') return field; // the pilot line from port 12/14 ends on the field
   if (act === 'roller')
     return (
       field +
-      stem(6) +
-      `<circle cx="${f + d * 12}" cy="${y}" r="5.5" fill="#fff"/>` +
-      `<circle cx="${f + d * 12}" cy="${y}" r="1.2" fill="#355761"/>`
+      stem(9) +
+      `<circle cx="${f + d * 17}" cy="${y}" r="8" fill="#fff"/>` +
+      `<circle cx="${f + d * 17}" cy="${y}" r="1.6" fill="#355761"/>`
     );
   if (act === 'idleRoller')
     // Idle-return roller: the roller sits on a hinged lever that folds away on the return stroke.
     return (
       field +
-      stem(4) +
-      line(f + d * 4, y, f + d * 13, y - 9) +
-      `<circle cx="${f + d * 16}" cy="${y - 12}" r="4.5" fill="#fff"/>` +
-      `<circle cx="${f + d * 16}" cy="${y - 12}" r="1.2" fill="#355761"/>` +
-      `<circle cx="${f + d * 4}" cy="${y}" r="1.6" fill="#355761"/>`
+      stem(6) +
+      line(f + d * 6, y, f + d * 18, y - 12) +
+      `<circle cx="${f + d * 22}" cy="${y - 16}" r="6.5" fill="#fff"/>` +
+      `<circle cx="${f + d * 22}" cy="${y - 16}" r="1.6" fill="#355761"/>` +
+      `<circle cx="${f + d * 6}" cy="${y}" r="2.2" fill="#355761"/>`
     );
   if (act === 'pushbutton')
     return (
       field +
-      stem(7) +
-      `<path d="M${f + d * 7} ${y - 7}A7 7 0 0 ${d > 0 ? 1 : 0} ${f + d * 7} ${y + 7}Z"/>`
+      stem(10) +
+      `<path d="M${f + d * 10} ${y - 10}A10 10 0 0 ${d > 0 ? 1 : 0} ${f + d * 10} ${y + 10}Z"/>`
     );
   // Lever (and lever with detent): stem with a handle ending in a knob.
   return (
     field +
-    stem(6) +
-    line(f + d * 6, y, f + d * 6, y - 11) +
-    `<circle cx="${f + d * 6}" cy="${y - 13.5}" r="2.5"/>` +
+    stem(10) +
+    line(f + d * 10, y, f + d * 10, y - 16) +
+    `<circle cx="${f + d * 10}" cy="${y - 19.5}" r="3.5"/>` +
     (act === 'detent'
       ? // detent: notches on the stem hold the lever in position
-        `<path d="M${f + d * 1} ${y + 1}l${d * 1.5} 4 ${d * 1.5} -4 ${d * 1.5} 4 ${d * 1.5} -4"/>`
+        `<path d="M${f + d * 1} ${y + 2}l${d * 2} 5 ${d * 2} -5 ${d * 2} 5 ${d * 2} -5"/>`
       : '')
   );
 }
@@ -108,17 +110,23 @@ function valve(c, state, mini) {
     const act = c[side + 'Act'],
       spr = c[side + 'Spring'],
       both = act !== 'none' && act !== 'pilot' && spr,
-      y = both ? -9 : 0;
+      y = both ? -14 : 0;
     g += actuatorSymbol(act, x, y, d);
-    // With a pilot on the same side the spring goes below the actuator field.
-    if (spr) g += spring(x, act === 'none' ? 0 : act === 'pilot' ? 15 : 9, d);
+    // With an actuator on the same side the spring goes below it (smaller beside a pilot field).
+    if (spr)
+      g +=
+        act === 'none'
+          ? spring(x, 0, d)
+          : act === 'pilot'
+            ? spring(x, 20, d, 6)
+            : spring(x, 14, d, 8);
   }
   let out = `<g>${g}</g>`;
   // Fixed stubs from the body to the ports, and pilot lines to the pilot ports' actuator field.
   for (const [x, y] of ports) out += line(x, y < 0 ? -30 : 30, x, y);
   TYPES[c.type].ports.forEach(([x, , kind, side], p) => {
     if (kind !== 'pilot' || !portEnabled(c, p)) return;
-    const edge = side === 'L' ? left - 8 : right + 8;
+    const edge = side === 'L' ? left - 12 : right + 12;
     out += line(x, 0, edge, 0);
   });
   return out;
