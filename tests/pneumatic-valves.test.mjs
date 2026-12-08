@@ -549,3 +549,10 @@ test('sideState tells the drawing which actuator is operated', async () => {
   assert.equal(sideState(t, 'left', { pilot: { [k]: true }, timer: { c3: 0 } }), 'air');
   assert.equal(sideState(t, 'left', { pilot: { [k]: true }, timer: { c3: 99 } }), 'on');
 });
+
+test('untitled circuits are called "New circuit", also older drafts with the Thai default', () => {
+  assert.equal(emptyDoc().title, 'New circuit');
+  for (const t of ['วงจรนิวเมติกส์ของฉัน', 'วงจรนิวเมติกส์', ''])
+    assert.equal(validateDoc({ ...emptyDoc(), title: t }).title, 'New circuit');
+  assert.equal(validateDoc({ ...emptyDoc(), title: 'งานกลุ่ม 3' }).title, 'งานกลุ่ม 3');
+});
