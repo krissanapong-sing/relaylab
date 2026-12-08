@@ -1772,14 +1772,30 @@ window.addEventListener('resize', syncPanels);
 document.querySelectorAll('#speedButtons [data-speed]').forEach(
   (b) =>
     (b.onclick = () => {
-      $('speed').value = b.dataset.speed;
-      $('speed').onchange();
+      setSpeed(b.dataset.speed);
     }),
 );
-$('speed').onchange = () =>
+// Speed: any value from 0.1× to 5× with the slider (fine steps for slow demonstrations), plus
+// quick buttons; the toolbar list shows the same value (a custom entry when it is not listed).
+function setSpeed(v) {
+  v = Math.round(Math.min(5, Math.max(0.1, Number(v) || 1)) * 100) / 100;
+  const sel = $('speed');
+  let opt = [...sel.options].find((o) => Number(o.value) === v);
+  sel.querySelector('option[data-custom]')?.remove();
+  if (!opt) {
+    opt = new Option(v + '×', String(v));
+    opt.dataset.custom = '';
+    sel.add(opt);
+  }
+  sel.value = opt.value;
+  $('speedRange').value = v;
+  $('speedValue').textContent = v.toFixed(2) + '×';
   document
     .querySelectorAll('#speedButtons [data-speed]')
-    .forEach((b) => b.classList.toggle('active', b.dataset.speed === $('speed').value));
+    .forEach((b) => b.classList.toggle('active', Number(b.dataset.speed) === v));
+}
+$('speed').onchange = () => setSpeed($('speed').value);
+$('speedRange').oninput = () => setSpeed($('speedRange').value);
 $('moreMenu').addEventListener('click', (e) => {
   const b = e.target.closest('[data-action]');
   if (!b) return;
