@@ -948,7 +948,9 @@ $('tubeCancel').onclick = () => {
 };
 svg.addEventListener('pointerdown', (e) => {
   // On narrow screens a tap on the canvas (other than placing a part) closes the library.
-  if (!placing && narrow() && !ws.classList.contains('library-hidden')) panel('library', false);
+  dismissFloatingPanels(
+    !!placing || !!e.target.closest('[data-part],[data-wire],[data-wire-handle]'),
+  );
   if (e.button !== 0 || e.isPrimary === false || (gesture && gesture.id !== e.pointerId)) return;
   e.preventDefault();
   svg.focus();
@@ -1363,7 +1365,7 @@ function placePart(k, p) {
   placing = null;
   selection = c.id;
   changed();
-  if (narrow()) panel('library', false);
+  if (!pins.library || innerWidth <= 600) togglePanel('library', false);
   status(
     isValve(c) && valveMissing(c).length
       ? 'วางวาล์วแล้ว · กำหนดตัวขับและสปริงในแผงคุณสมบัติ · แตะวงกลมพอร์ตเพื่อต่อท่อ'
@@ -1504,6 +1506,19 @@ function remove() {
   changed();
 }
 $('deleteBtn').onclick = remove;
+$('duplicateBtn').onclick = duplicate;
+// Step: advance the simulation 0.1 s (pausing it first), to follow a sequence step by step.
+$('stepBtn').onclick = () => {
+  if (!doc.components.length) return;
+  if (running) {
+    stop();
+    controls();
+  }
+  for (let i = 0; i < 10; i++) net = step(doc, sim, 0.01);
+  record();
+  render();
+  status(`เดินเวลา 0.1 s · เวลา ${sim.time.toFixed(1)} s`);
+};
 function travel(redo = false) {
   if (!editable()) return;
   const from = redo ? future : history,
@@ -1580,68 +1595,110 @@ $('zoomLabel').onclick = () => zoom(1 / view.scale);
 // Panels behave like the electrical page: toggle library / simulation panel, or hide both.
 const ws = $('workspace');
 const narrow = () => matchMedia('(max-width: 900px)').matches;
-function panel(name, show) {
-  // On narrow screens (iPad portrait) only one panel is open at a time.
-  if (show && narrow()) {
-    const other = name === 'library' ? 'inspector' : 'library';
-    ws.classList.add(other + '-hidden');
-    $(other + 'Toggle').setAttribute('aria-expanded', 'false');
-    $(other + 'Toggle').classList.remove('active');
-  }
-  ws.classList.toggle(name + '-hidden', !show);
-  if (name === 'library' && show) requestAnimationFrame(cropPreviews);
-  $(name + 'Toggle').setAttribute('aria-expanded', String(show));
-  $(name + 'Toggle').classList.toggle('active', show);
-  requestAnimationFrame(render);
-}
-$('libraryToggle').onclick = () => panel('library', ws.classList.contains('library-hidden'));
-$('inspectorToggle').onclick = () => panel('inspector', ws.classList.contains('inspector-hidden'));
-$('collapseLibrary').onclick = () => panel('library', false);
-$('collapseInspector').onclick = () => panel('inspector', false);
-// Expand mode (as on the electrical page): hide the top bar, status bar and both panels;
-// pressing it again brings back the panels that were open before.
+// Panels work as on the electrical page: open/closed per panel, and a pin (ปักหมุด) that docks
+// a panel beside the canvas; unpinned it floats over the canvas and closes when you tap the
+// canvas. Pins are shared with the electrical page; open panels are remembered per page.
+const touchInput = matchMedia('(any-pointer:coarse)').matches,
+  tabletTouch = matchMedia('(any-pointer:coarse) and (min-width:601px) and (max-width:1440px)'),
+  panelStorageKey = tabletTouch.matches ? 'relaylab.pneu.tablet.panels' : 'relaylab.pneu.panels';
+let pins = { library: innerWidth > 900 && !touchInput, inspector: innerWidth > 900 && !touchInput },
+  panels = tabletTouch.matches
+    ? { library: false, inspector: false }
+    : { library: innerWidth > 600, inspector: innerWidth > 900 };
+try {
+  pins = { ...pins, ...JSON.parse(localStorage.getItem('relaylab.pins') || '{}') };
+  panels = { ...panels, ...JSON.parse(localStorage.getItem(panelStorageKey) || '{}') };
+} catch {}
 let focusMode = false,
   focusPanels = null;
-$('focusToggle').onclick = () => {
-  focusMode = !focusMode;
-  if (focusMode) {
-    focusPanels = {
-      library: !ws.classList.contains('library-hidden'),
-      inspector: !ws.classList.contains('inspector-hidden'),
-    };
-    panel('library', false);
-    panel('inspector', false);
-  } else {
-    const back = focusPanels || { library: !narrow(), inspector: !narrow() };
-    panel('library', back.library && !(narrow() && back.inspector));
-    panel('inspector', back.inspector);
+function syncPanels() {
+  if (innerWidth <= 900 && panels.library && panels.inspector) panels.inspector = false;
+  const left = innerWidth >= 1600 ? 280 : innerWidth <= 1150 ? 215 : 254,
+    right = innerWidth >= 1600 ? 260 : innerWidth <= 1150 ? 195 : 234;
+  ws.style.setProperty('--library-size', left + 'px');
+  ws.style.setProperty('--inspector-size', right + 'px');
+  ws.style.gridTemplateColumns =
+    innerWidth > 900
+      ? `${panels.library && pins.library ? left : 0}px minmax(0,1fr) ${panels.inspector && pins.inspector ? right : 0}px`
+      : '';
+  ws.classList.toggle('library-floating', !pins.library);
+  ws.classList.toggle('inspector-floating', !pins.inspector);
+  for (const [id, k] of [
+    ['pinLibrary', 'library'],
+    ['pinInspector', 'inspector'],
+  ]) {
+    $(id).setAttribute('aria-pressed', String(pins[k]));
+    $(id).innerHTML =
+      `<svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#${pins[k] ? 'ui-pin' : 'ui-unpin'}"/></svg>`;
+    $(id).setAttribute('aria-label', pins[k] ? 'ยกเลิกหมุดแผง' : 'ปักหมุดแผง');
+    $(id).title = pins[k] ? 'ยกเลิกหมุด ให้แผงลอย' : 'ปักหมุดให้แผงอยู่ค้าง';
+  }
+  ws.classList.toggle('library-hidden', !panels.library);
+  ws.classList.toggle('inspector-hidden', !panels.inspector);
+  for (const [id, k] of [
+    ['libraryToggle', 'library'],
+    ['inspectorToggle', 'inspector'],
+  ]) {
+    $(id).setAttribute('aria-expanded', String(panels[k]));
+    $(id).classList.toggle('active', panels[k]);
   }
   document.body.classList.toggle('focus-mode', focusMode);
   focusLabel(focusMode);
+  if (panels.library) requestAnimationFrame(cropPreviews);
+  try {
+    localStorage.setItem(panelStorageKey, JSON.stringify(panels));
+  } catch {}
   requestAnimationFrame(render);
+}
+function togglePin(k) {
+  pins[k] = !pins[k];
+  try {
+    localStorage.setItem('relaylab.pins', JSON.stringify(pins));
+  } catch {}
+  syncPanels();
+}
+function dismissFloatingPanels(keepInspector = false) {
+  let changed = false;
+  for (const k of ['library', 'inspector'])
+    if (panels[k] && !pins[k] && !(k === 'inspector' && keepInspector)) {
+      panels[k] = false;
+      changed = true;
+    }
+  if (changed) syncPanels();
+}
+function togglePanel(k, value = !panels[k]) {
+  panels[k] = value;
+  if ((innerWidth <= 900 || (tabletTouch.matches && !pins.library && !pins.inspector)) && value)
+    panels[k === 'library' ? 'inspector' : 'library'] = false;
+  syncPanels();
+}
+const panel = (name, show) => togglePanel(name, show);
+$('libraryToggle').onclick = () => togglePanel('library');
+$('inspectorToggle').onclick = () => togglePanel('inspector');
+$('collapseLibrary').onclick = () => togglePanel('library', false);
+$('collapseInspector').onclick = () => togglePanel('inspector', false);
+$('pinLibrary').onclick = () => togglePin('library');
+$('pinInspector').onclick = () => togglePin('inspector');
+// Expand mode: hide the top bar, status bar and both panels; pressing again restores them.
+$('focusToggle').onclick = () => {
+  focusMode = !focusMode;
+  if (focusMode) {
+    focusPanels = { ...panels };
+    panels = { library: false, inspector: false };
+  } else if (focusPanels) panels = { ...focusPanels };
+  syncPanels();
 };
 function focusLabel(focus) {
   const b = $('focusToggle'),
     t = focus ? 'แสดงแถบ' : 'ขยายพื้นที่';
   b.setAttribute('aria-pressed', String(focus));
+  b.classList.toggle('active', focus);
   b.title = t;
   b.setAttribute('aria-label', t);
   b.innerHTML = `<svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-${focus ? 'collapse' : 'expand'}" /></svg><span>${t}</span>`;
 }
-// Re-check the layout when the screen size changes (e.g. rotating an iPad).
-let wasNarrow = null;
-function layout() {
-  const n = narrow();
-  if (n === wasNarrow) return;
-  wasNarrow = n;
-  panel('library', !n);
-  panel('inspector', !n);
-  focusMode = false;
-  document.body.classList.remove('focus-mode');
-  focusLabel(false);
-}
-layout();
-window.addEventListener('resize', layout);
+syncPanels();
+window.addEventListener('resize', syncPanels);
 document.querySelectorAll('#speedButtons [data-speed]').forEach(
   (b) =>
     (b.onclick = () => {
@@ -1788,6 +1845,12 @@ document.addEventListener('keydown', (e) => {
     travel(e.shiftKey);
   }
   if (e.key.toLowerCase() === 'f' && !e.ctrlKey && !e.metaKey) fit();
+  if (e.key === '/') {
+    // as on the electrical page: jump to the library search
+    e.preventDefault();
+    if (!panels.library) togglePanel('library', true);
+    $('search').focus();
+  }
 });
 new ResizeObserver(() => render()).observe(svg);
 function frame(now) {
