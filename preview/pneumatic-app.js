@@ -22,8 +22,8 @@ import {
   LIBRARY,
   MECHANICAL,
   tagOf,
-} from './pneumatic-model.js?v=8bb17ca8';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=12af4ab6';
+} from './pneumatic-model.js?v=bd5c57a0';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=1fc0eeae';
 import {
   wireRoute,
   routePath,
@@ -1536,7 +1536,7 @@ $('redoBtn').onclick = () => travel(true);
 $('projectName').onchange = () => {
   if (!editable()) return;
   snapshot();
-  doc.title = $('projectName').value.trim() || 'วงจรนิวเมติกส์';
+  doc.title = $('projectName').value.trim() || 'New circuit';
   save();
   controls();
 };
