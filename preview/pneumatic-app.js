@@ -22,8 +22,8 @@ import {
   LIBRARY,
   MECHANICAL,
   tagOf,
-} from './pneumatic-model.js?v=bd5c57a0';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=1fc0eeae';
+} from './pneumatic-model.js?v=e762bee8';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=0efcb86b';
 import {
   wireRoute,
   routePath,
@@ -508,12 +508,21 @@ function wireHandles() {
   );
 }
 function drawing(exporting = false) {
-  const ports = portMap();
+  const ports = portMap(),
+    // The scene is redrawn many times a second: a negative delay keeps the pulses moving on
+    // from where they were instead of restarting.
+    flowPhase = -((performance.now() / 1000) % 0.9).toFixed(3);
   const wires = doc.wires
     .map((w) => {
       const color = running || sim.time ? colors[net.wireStates[w.id]] : '#738f9b',
         d = wirePath(w, ports);
-      return `<g data-wire="${w.id}">${exporting ? '' : `<path d="${d}" fill="none" stroke="transparent" stroke-width="${16 / view.scale}"/>`}<path d="${d}" fill="none" stroke="${selection === w.id && !exporting ? '#0a9a81' : color}" stroke-width="${selection === w.id && !exporting ? 4 : 2.5}" ${net.wireStates[w.id] === 'vent' && (running || sim.time) ? 'stroke-dasharray="6 4"' : ''}/></g>`;
+      return `<g data-wire="${w.id}">${exporting ? '' : `<path d="${d}" fill="none" stroke="transparent" stroke-width="${16 / view.scale}"/>`}<path d="${d}" fill="none" stroke="${selection === w.id && !exporting ? '#0a9a81' : color}" stroke-width="${selection === w.id && !exporting ? 4 : 2.5}" ${net.wireStates[w.id] === 'vent' && (running || sim.time) ? 'stroke-dasharray="6 4"' : ''}/>${
+        // Air on the move (as the current flow on the electrical page): light pulses run along
+        // a pressurised tube from the supply side while the simulation runs.
+        running && !exporting && net.wireStates[w.id] === 'supply' && net.wireFlow?.[w.id]
+          ? `<path class="air-flow${net.wireFlow[w.id] < 0 ? ' rev' : ''}" d="${d}" fill="none" pointer-events="none" style="animation-delay:${flowPhase}s"/>`
+          : ''
+      }</g>`;
     })
     .join('');
   const view2 = { ...sim, ports: net.ports };
