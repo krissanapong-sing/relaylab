@@ -955,6 +955,67 @@ $('tubeCancel').onclick = () => {
   status('ยกเลิกการต่อท่อ');
   render();
 };
+// Two-finger pinch to zoom and pan (iPad), as on the electrical page. These listeners run
+// first (capture) and keep a second finger away from the one-finger gestures below.
+const touches = new Map();
+function pinchInfo() {
+  const [a, b] = [...touches.values()];
+  return {
+    distance: Math.hypot(a.x - b.x, a.y - b.y),
+    center: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+  };
+}
+svg.addEventListener(
+  'pointerdown',
+  (e) => {
+    if (e.pointerType !== 'touch') return;
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.size !== 2) return;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+    // The first finger's gesture stops here: keep a finished move, drop the rest.
+    if (['part', 'segment', 'bend', 'group'].includes(gesture?.type) && gesture.moved) changed();
+    if (gesture?.type === 'hold') release();
+    gesture = { type: 'pinch', ...pinchInfo() };
+    render();
+  },
+  { capture: true },
+);
+svg.addEventListener(
+  'pointermove',
+  (e) => {
+    if (!touches.has(e.pointerId)) return;
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (gesture?.type !== 'pinch' || touches.size !== 2) return;
+    e.stopImmediatePropagation();
+    const { distance, center } = pinchInfo(),
+      box = svg.getBoundingClientRect(),
+      cx = center.x - box.left,
+      cy = center.y - box.top,
+      px = view.x + cx / view.scale,
+      py = view.y + cy / view.scale;
+    view.scale = Math.max(
+      0.15,
+      Math.min(2.5, (view.scale * distance) / Math.max(1, gesture.distance)),
+    );
+    view.x = px - cx / view.scale - (center.x - gesture.center.x) / view.scale;
+    view.y = py - cy / view.scale - (center.y - gesture.center.y) / view.scale;
+    gesture.distance = distance;
+    gesture.center = center;
+    render();
+  },
+  { capture: true },
+);
+for (const type of ['pointerup', 'pointercancel'])
+  // on the window too: a finger can lift off outside the canvas
+  window.addEventListener(
+    type,
+    (e) => {
+      touches.delete(e.pointerId);
+      if (gesture?.type === 'pinch' && touches.size < 2) gesture = null;
+    },
+    { capture: true },
+  );
 svg.addEventListener('pointerdown', (e) => {
   // On narrow screens a tap on the canvas (other than placing a part) closes the library.
   dismissFloatingPanels(
