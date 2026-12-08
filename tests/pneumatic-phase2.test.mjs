@@ -124,8 +124,17 @@ test('time delay valve switches only after its pilot has held air for the set ti
 test('library presets place valid valves', () => {
   for (const e of LIBRARY()) {
     const d = emptyDoc();
-    d.components = [{ id: 'c1', type: e.type, x: 0, y: 0, ...defaultsFor(e.type), ...e.preset }];
-    assert.doesNotThrow(() => validateDoc(d), e.key);
+    for (const fresh of [false, true]) {
+      // fresh: exactly as placed from the library (bare way valves)
+      d.components = [
+        { id: 'c1', type: e.type, x: 0, y: 0, ...defaultsFor(e.type, fresh), ...e.preset },
+      ];
+      const doc = validateDoc(d),
+        st = initialState(doc);
+      assert.doesNotThrow(() => {
+        for (let i = 0; i < 5; i++) step(doc, st, 0.01);
+      }, e.key);
+    }
   }
 });
 

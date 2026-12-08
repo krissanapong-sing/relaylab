@@ -23,7 +23,7 @@ import {
   MECHANICAL,
   tagOf,
 } from './pneumatic-model.js?v=4a9bbee9';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=ee89aa78';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=c9af8a63';
 import {
   wireRoute,
   routePath,
@@ -344,6 +344,9 @@ $('properties').addEventListener('change', (e) => {
       value =
         f.kind === 'bool' ? el.checked : f.kind === 'number' ? Number(el.value) : el.value.trim();
     next = { ...c, [el.dataset.field]: value };
+    // A 5/3 valve is spring-centred (springs on both sides) or has none: the two go together.
+    if (c.type === 'valve53' && /^(left|right)Spring$/.test(el.dataset.field))
+      next.leftSpring = next.rightSpring = value;
   }
   const problems = valveProblems(next);
   if (problems.length) {
@@ -1156,7 +1159,7 @@ let libDrag = null,
   skipClick = false;
 $('catalog').addEventListener('pointerdown', (e) => {
   const b = e.target.closest('[data-add]');
-  if (!b || e.button !== 0 || locked || running) return;
+  if (!b || e.button !== 0 || !e.isPrimary || libDrag || locked || running) return;
   libDrag = {
     b,
     id: e.pointerId,
