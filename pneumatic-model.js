@@ -1405,7 +1405,11 @@ export function validateDoc(raw) {
   return {
     format: 'relaylab-pneumatic',
     version: 1,
-    title: String(raw.title || 'วงจรนิวเมติกส์').slice(0, 80),
+    // Untitled circuits are "New circuit" (as on the electrical page); older drafts stored a
+    // Thai default name, which is renamed the same way.
+    title: /^วงจรนิว[เแ]มติกส์(ของฉัน)?$/.test(raw.title || '')
+      ? 'New circuit'
+      : String(raw.title || 'New circuit').slice(0, 80),
     components,
     wires,
   };
@@ -1414,7 +1418,7 @@ export function emptyDoc() {
   return {
     format: 'relaylab-pneumatic',
     version: 1,
-    title: 'วงจรนิวเมติกส์ของฉัน',
+    title: 'New circuit',
     components: [],
     wires: [],
   };
