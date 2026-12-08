@@ -1,29 +1,29 @@
-import { buildElectricalPart } from "./electrical-parts.js?v=ready-20261205";
-import { buildPlantPart, updatePlantPart } from "./plant-parts.js?v=ready-20261205";
-import * as T from "./vendor/three.module.min.js";
-import { OrbitControls } from "./vendor/OrbitControls.js";
-import { SVGRenderer } from "./vendor/SVGRenderer.js";
+import { buildElectricalPart } from './electrical-parts.js?v=b4c1868a';
+import { buildPlantPart, updatePlantPart } from './plant-parts.js?v=7b0ab3b4';
+import * as T from './vendor/three.module.min.js';
+import { OrbitControls } from './vendor/OrbitControls.js';
+import { SVGRenderer } from './vendor/SVGRenderer.js';
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
 const metal = 0xa4b3bc,
   dark = 0x29343c,
   enamel = 0x266695;
 const wireColors = {
-  "DC+": 0xcd443a,
-  "DC-": 0x333941,
+  'DC+': 0xcd443a,
+  'DC-': 0x333941,
   L1: 0xa66038,
   L2: 0x383e47,
   L3: 0x797e87,
   N: 0x3083ca,
   PE: 0x329853,
 };
-const contactKinds = new Set(["no", "nc", "contact2", "contact3", "contact4", "relayContact"]);
+const contactKinds = new Set(['no', 'nc', 'contact2', 'contact3', 'contact4', 'relayContact']);
 // A schematic shows a contactor as a coil symbol plus one symbol per contact, all with the
 // same tag. On the bench they are one physical device, so group them under the coil.
 export function physicalDevices(components, catalog, kind, coilTypes) {
-  const isHead = (c) => coilTypes.has(c.type) || catalog[c.type].reference?.info.type === "coil";
+  const isHead = (c) => coilTypes.has(c.type) || catalog[c.type].reference?.info.type === 'coil';
   const isContact = (c) =>
-    catalog[c.type].reference?.info.type === "relayContact" || contactKinds.has(kind(c));
+    catalog[c.type].reference?.info.type === 'relayContact' || contactKinds.has(kind(c));
   const members = new Map(),
     owner = new Map();
   const byTag = new Map();
@@ -42,11 +42,20 @@ export function physicalDevices(components, catalog, kind, coilTypes) {
   }
   return { members, owner };
 }
-export function createBench(
-  host,
-  options,
-) {
-  const { read, catalog, kind, interactive, coilTypes, manual, portMap, wireRoute, refVariant, icon, terminalTag } = options;
+export function createBench(host, options) {
+  const {
+    read,
+    catalog,
+    kind,
+    interactive,
+    coilTypes,
+    manual,
+    portMap,
+    wireRoute,
+    refVariant,
+    icon,
+    terminalTag,
+  } = options;
   let renderer;
   try {
     renderer = new T.WebGLRenderer({ antialias: true });
@@ -57,15 +66,15 @@ export function createBench(
     renderer.shadowMap.type = T.PCFSoftShadowMap;
   } catch {
     renderer = new SVGRenderer();
-    renderer.setQuality("low");
+    renderer.setQuality('low');
   }
   const surface = renderer.domElement,
     scene = new T.Scene(),
     camera = new T.PerspectiveCamera(38, 1, 0.05, 2000);
-  const labels = document.createElement("div");
-  labels.className = "bench-labels";
-  const status = document.createElement("output");
-  status.className = "bench-readout";
+  const labels = document.createElement('div');
+  labels.className = 'bench-labels';
+  const status = document.createElement('output');
+  status.className = 'bench-readout';
   host.replaceChildren(surface, labels, status);
   scene.background = new T.Color(0x1f2a31);
   scene.add(new T.HemisphereLight(0xffffff, 0x6f7f88, 0.9));
@@ -82,7 +91,11 @@ export function createBench(
       lamp = new T.MeshBasicMaterial({ color: 0xffffff }),
       wall = new T.MeshBasicMaterial({ color: 0x3c474e, side: T.BackSide });
     room.add(new T.Mesh(new T.BoxGeometry(20, 12, 20), wall));
-    for (const [x, y, z, w, d] of [[0, 5.9, 0, 9, 6], [-9.9, 2, 0, 0.1, 8], [9.9, 3, -4, 0.1, 5]]) {
+    for (const [x, y, z, w, d] of [
+      [0, 5.9, 0, 9, 6],
+      [-9.9, 2, 0, 0.1, 8],
+      [9.9, 3, -4, 0.1, 5],
+    ]) {
       const panel = new T.Mesh(new T.BoxGeometry(w || 0.1, 0.1, d), lamp);
       panel.position.set(x, y, z);
       if (!w || w < 1) panel.scale.set(1, 40, 1);
@@ -106,7 +119,9 @@ export function createBench(
     geos = new Map();
   // Physically based materials: metals (terminals, steel, brass) reflect the room, plastics are satin,
   // and the lit-lamp colours glow on their own.
-  const metals = new Set([0xa4b3bc, 0xa9b5bc, 0xb89b60, 0xbb9a62, 0xc7a744, 0xc1cbd0, 0xb89958, 0xd4d9dc, 0x9aa4aa]),
+  const metals = new Set([
+      0xa4b3bc, 0xa9b5bc, 0xb89b60, 0xbb9a62, 0xc7a744, 0xc1cbd0, 0xb89958, 0xd4d9dc, 0x9aa4aa,
+    ]),
     glowing = new Set([0xffde65, 0xffdb70, 0xff6a3d, 0x7dff9a]);
   function material(color) {
     if (!mats.has(color)) {
@@ -161,17 +176,31 @@ export function createBench(
   }
   function box(g, x, y, z, w, h, d, color) {
     if (Math.min(w, h, d) < 0.09) {
-      const m = shape(g, geometry("box", () => new T.BoxGeometry()), color, x, y, z);
+      const m = shape(
+        g,
+        geometry('box', () => new T.BoxGeometry()),
+        color,
+        x,
+        y,
+        z,
+      );
       m.scale.set(w, h, d);
       return m;
     }
-    const key = ["rbox", w, h, d].map((v) => (typeof v === "number" ? v.toFixed(3) : v)).join(":");
-    return shape(g, geometry(key, () => roundedBox(w, h, d)), color, x, y, z);
+    const key = ['rbox', w, h, d].map((v) => (typeof v === 'number' ? v.toFixed(3) : v)).join(':');
+    return shape(
+      g,
+      geometry(key, () => roundedBox(w, h, d)),
+      color,
+      x,
+      y,
+      z,
+    );
   }
   function cyl(g, x, y, z, r, h, color, side = false) {
     const m = shape(
       g,
-      geometry("cyl", () => new T.CylinderGeometry(1, 1, 1, 32)),
+      geometry('cyl', () => new T.CylinderGeometry(1, 1, 1, 32)),
       color,
       x,
       y,
@@ -182,21 +211,21 @@ export function createBench(
     return m;
   }
   // Engraved legend plate: white text on black, lying on a top face.
-  function legend(parent, text, x, y, z, w, d, bg = "#1d2327", fg = "#f2f2ee") {
-    if (!document.createElement("canvas").getContext) return null;
-    const key = ["plate", text, bg, fg, w.toFixed(2), d.toFixed(2)].join(":");
+  function legend(parent, text, x, y, z, w, d, bg = '#1d2327', fg = '#f2f2ee') {
+    if (!document.createElement('canvas').getContext) return null;
+    const key = ['plate', text, bg, fg, w.toFixed(2), d.toFixed(2)].join(':');
     if (!mats.has(key)) {
-      const canvas = document.createElement("canvas"),
+      const canvas = document.createElement('canvas'),
         ratio = w / d;
       canvas.width = 256;
       canvas.height = Math.max(32, Math.round(256 / ratio));
-      const ctx = canvas.getContext("2d");
+      const ctx = canvas.getContext('2d');
       if (!ctx) return null;
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.fillStyle = fg;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
       let size = canvas.height * 0.62;
       ctx.font = `700 ${size}px system-ui, sans-serif`;
       while (ctx.measureText(text).width > canvas.width * 0.88 && size > 8) {
@@ -207,19 +236,27 @@ export function createBench(
       const texture = new T.CanvasTexture(canvas);
       texture.colorSpace = T.SRGBColorSpace;
       texture.anisotropy = 4;
-      mats.set(key, renderer.isWebGLRenderer ? new T.MeshStandardMaterial({ map: texture, roughness: 0.6 }) : new T.MeshBasicMaterial({ map: texture }));
+      mats.set(
+        key,
+        renderer.isWebGLRenderer
+          ? new T.MeshStandardMaterial({ map: texture, roughness: 0.6 })
+          : new T.MeshBasicMaterial({ map: texture }),
+      );
     }
-    const mesh = new T.Mesh(geometry("plane", () => new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), mats.get(key));
+    const mesh = new T.Mesh(
+      geometry('plane', () => new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)),
+      mats.get(key),
+    );
     mesh.scale.set(w, 1, d);
     mesh.position.set(x, y, z);
     parent.add(mesh);
     return mesh;
   }
   function caption(parent, point, text, terminal = false) {
-    const label = document.createElement("span");
+    const label = document.createElement('span');
     label.textContent = text;
     labels.append(label);
-    if (terminal) label.className = "bench-port";
+    if (terminal) label.className = 'bench-port';
     captions.push({ parent, point, label, terminal });
     return label;
   }
@@ -231,7 +268,7 @@ export function createBench(
   const doc = read().doc;
   const diagramPorts = portMap(),
     terminalNames = new Map();
-  const physical = doc.components.filter((c) => !["text", "sim_text"].includes(c.type));
+  const physical = doc.components.filter((c) => !['text', 'sim_text'].includes(c.type));
   const devices = physicalDevices(physical, catalog, kind, coilTypes);
   // Long empty stretches of wire in the drawing become short on the bench: gaps between parts
   // are capped, while the order of parts and the run of every wire stay as drawn.
@@ -239,7 +276,9 @@ export function createBench(
     const contacts = devices.members.get(c.id);
     return contacts
       ? [c, ...contacts].reduce((best, m) =>
-          (catalog[m.type].terminals?.length || 0) > (catalog[best.type].terminals?.length || 0) ? m : best,
+          (catalog[m.type].terminals?.length || 0) > (catalog[best.type].terminals?.length || 0)
+            ? m
+            : best,
         )
       : c;
   };
@@ -271,7 +310,7 @@ export function createBench(
         return out / 38;
       };
     };
-    return { x: axis("x"), z: axis("y") };
+    return { x: axis('x'), z: axis('y') };
   })();
   const tagOf = (comp, i) => {
     if (terminalTag) return terminalTag(comp, i);
@@ -291,18 +330,18 @@ export function createBench(
     box(g, x, h - 0.16, z, 0.36, 0.16, 0.36, red ? 0xc44839 : dark);
     cyl(g, x, h - 0.045, z, 0.135, 0.12, 0xbb9a62);
     cyl(g, x, h + 0.02, z, 0.074, 0.025, dark);
-    const key = comp.id + ":" + i;
+    const key = comp.id + ':' + i;
     ports.set(key, g.localToWorld(V(x, h + 0.035, z)));
-    terminalNames.set(key, { part: p, label, name: p.tag + " [" + label + "]" });
+    terminalNames.set(key, { part: p, label, name: p.tag + ' [' + label + ']' });
     caption(g, V(x, h + 0.23, z), label, true);
   }
   // One contactor / relay body carrying the coil and every contact drawn with its tag.
   // Odd terminal numbers (line side) face the back row, even numbers (load side) the front,
   // like a DIN-rail contactor: A1 1 3 5 13 21 … over A2 2 4 6 14 22 …
   function buildAssembly(c, p, g, model, contacts) {
-    const timer = ["ton", "toff", "tontoff", "pulse", "flasher"].includes(kind(c));
+    const timer = ['ton', 'toff', 'tontoff', 'pulse', 'flasher'].includes(kind(c));
     const order = (comp) =>
-      comp === c ? 0 : catalog[comp.type].terminals.length > 2 ? 1 : kind(comp) === "nc" ? 3 : 2;
+      comp === c ? 0 : catalog[comp.type].terminals.length > 2 ? 1 : kind(comp) === 'nc' ? 3 : 2;
     const columns = [];
     for (const comp of [c, ...contacts].sort((a, b) => order(a) - order(b))) {
       const count = catalog[comp.type].terminals?.length || 0;
@@ -323,7 +362,7 @@ export function createBench(
     box(model, 0, 0.84, 0, width - 0.36, 0.3, depth - 0.72, timer ? 0x55606a : 0x60686d);
     box(model, 0, 1.0, -0.02, 0.62, 0.04, 0.36, 0x1d2327); // flag window
     p.armature = box(model, 0, 1.06, -0.02, 0.4, 0.1, 0.22, 0xe7c23a);
-    legend(model, p.tag, 0, 0.995, 0.28, Math.min(width - 0.6, 0.9), 0.2, "#f2f2ee", "#1d2327");
+    legend(model, p.tag, 0, 0.995, 0.28, Math.min(width - 0.6, 0.9), 0.2, '#f2f2ee', '#1d2327');
     p.armatureOn = 0.99;
     p.armatureOff = 1.06;
     if (timer) {
@@ -332,20 +371,22 @@ export function createBench(
     }
     columns.forEach((pair, n) => {
       const x = (n - (columns.length - 1) / 2) * pitch;
-      pair.forEach(({ comp, i, label }, r) => addTerminal(g, model, p, comp, i, x, r ? row : -row, label));
+      pair.forEach(({ comp, i, label }, r) =>
+        addTerminal(g, model, p, comp, i, x, r ? row : -row, label),
+      );
     });
     return 1.2;
   }
   const homeTypes = new Set([
-    "oneWaySwitch",
-    "twoWaySwitch",
-    "intermediateSwitch",
-    "twoGangSwitch",
-    "dimmerSwitch",
-    "incandescentLamp",
-    "consumerUnit",
-    "consumerUnit6",
-    "photoSwitch",
+    'oneWaySwitch',
+    'twoWaySwitch',
+    'intermediateSwitch',
+    'twoGangSwitch',
+    'dimmerSwitch',
+    'incandescentLamp',
+    'consumerUnit',
+    'consumerUnit6',
+    'photoSwitch',
   ]);
   const wallWhite = 0xf3f2ec,
     wallShade = 0xe2e1da,
@@ -364,9 +405,9 @@ export function createBench(
   }
   function buildHomePart(c, model, p) {
     const t = c.type;
-    if (/Switch$/.test(t) && t !== "photoSwitch") {
-      wallPlate(model, t === "twoGangSwitch" ? 1.7 : 1.36);
-      if (t === "twoGangSwitch") {
+    if (/Switch$/.test(t) && t !== 'photoSwitch') {
+      wallPlate(model, t === 'twoGangSwitch' ? 1.7 : 1.36);
+      if (t === 'twoGangSwitch') {
         for (let i = 0; i < 2; i++) {
           const r = rocker(model, (i - 0.5) * 0.62, 0.54, 0.86);
           r.userData.bit = i;
@@ -374,34 +415,51 @@ export function createBench(
           p.levers.push(r);
         }
         p.leverTilt = 0.16;
-      } else if (t === "dimmerSwitch") {
+      } else if (t === 'dimmerSwitch') {
         cyl(model, 0, 0.42, 0, 0.36, 0.1, wallShade);
         p.handle = cyl(model, 0, 0.53, 0, 0.27, 0.16, 0xfafaf6);
         box(p.handle, 0, 0.6, -0.55, 0.12, 0.3, 0.35, 0x7d8a90);
       } else {
         p.rocker = rocker(model, 0, 0.74, 0.9);
-        if (t === "intermediateSwitch") box(model, 0, 0.375, 0.58, 0.32, 0.01, 0.06, 0x7d8a90);
-        if (t === "twoWaySwitch") box(model, 0, 0.375, 0.58, 0.2, 0.01, 0.06, 0x7d8a90);
+        if (t === 'intermediateSwitch') box(model, 0, 0.375, 0.58, 0.32, 0.01, 0.06, 0x7d8a90);
+        if (t === 'twoWaySwitch') box(model, 0, 0.375, 0.58, 0.2, 0.01, 0.06, 0x7d8a90);
       }
       return;
     }
-    if (t === "photoSwitch") {
+    if (t === 'photoSwitch') {
       box(model, 0, 0.32, 0, 1.2, 0.64, 1.0, wallWhite);
-      const dome = shape(model, geometry("photo-dome", () => new T.SphereGeometry(0.3, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2)), 0x2c3a44, 0, 0.64, 0);
+      const dome = shape(
+        model,
+        geometry(
+          'photo-dome',
+          () => new T.SphereGeometry(0.3, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+        ),
+        0x2c3a44,
+        0,
+        0.64,
+        0,
+      );
       dome.scale.y = 0.8;
       // Output LED: on while it is night and the lamp output is switched on.
       p.leds = [cyl(model, 0.42, 0.66, 0.36, 0.06, 0.04, 0x5a4a1e)];
-      p.ledMode = "powered";
+      p.ledMode = 'powered';
       p.ledOn = 0xffd23a;
       p.ledOff = 0x5a4a1e;
       return;
     }
-    if (t === "incandescentLamp") {
+    if (t === 'incandescentLamp') {
       // Ceiling rose with a lamp holder and a clear bulb that glows when powered.
       cyl(model, 0, 0.08, 0, 0.62, 0.16, wallWhite);
       cyl(model, 0, 0.32, 0, 0.24, 0.36, wallWhite);
       cyl(model, 0, 0.55, 0, 0.17, 0.14, 0xb89b60);
-      p.lens = shape(model, geometry("bulb-glass", () => new T.SphereGeometry(0.42, 32, 20)), 0x9a9580, 0, 0.98, 0);
+      p.lens = shape(
+        model,
+        geometry('bulb-glass', () => new T.SphereGeometry(0.42, 32, 20)),
+        0x9a9580,
+        0,
+        0.98,
+        0,
+      );
       p.lens.scale.set(1, 1.08, 1);
       if (renderer.isWebGLRenderer) {
         p.glow = new T.PointLight(0xffc75a, 0, 5, 2);
@@ -410,9 +468,9 @@ export function createBench(
       }
       return;
     }
-    if (t === "consumerUnit" || t === "consumerUnit6") {
+    if (t === 'consumerUnit' || t === 'consumerUnit6') {
       // Consumer unit: white enclosure spanning its terminals, DIN row of breakers with toggles.
-      const six = t === "consumerUnit6",
+      const six = t === 'consumerUnit6',
         pts = catalog[t].terminals.map(([x, z]) => [x / 38, z / 38]),
         x0 = Math.min(...pts.map((q) => q[0])) - 0.35,
         x1 = Math.max(...pts.map((q) => q[0])) + 0.35,
@@ -429,7 +487,16 @@ export function createBench(
           x = count === 1 ? cx : cx - rowW / 2 + 0.3 + i * 0.5 + (main ? 0 : 0.08),
           mw = main ? 0.56 : 0.42;
         box(model, x, 0.66, cz, mw, 0.34, 0.8, 0xfbfbf7);
-        const lever = box(model, x, 0.88, cz, main ? 0.36 : 0.18, 0.15, 0.24, main ? 0x2a6fb0 : 0x2c3338);
+        const lever = box(
+          model,
+          x,
+          0.88,
+          cz,
+          main ? 0.36 : 0.18,
+          0.15,
+          0.24,
+          main ? 0x2a6fb0 : 0x2c3338,
+        );
         if (six) {
           lever.userData.bit = (i + 6) % 7;
           p.levers.push(lever);
@@ -448,19 +515,33 @@ export function createBench(
     const d = catalog[c.type],
       k = kind(c),
       g = new T.Group();
-    const isMotor = d.group === "Motors" || ["motor", "motor3", "motorSCL4"].includes(k);
-    const lamp = /lamp|fluorescentTube/i.test(k + " " + c.type);
-    const coil = coilTypes.has(c.type) || d.group === "Contactors";
+    const isMotor = d.group === 'Motors' || ['motor', 'motor3', 'motorSCL4'].includes(k);
+    const lamp = /lamp|fluorescentTube/i.test(k + ' ' + c.type);
+    const coil = coilTypes.has(c.type) || d.group === 'Contactors';
     const momentary =
-      d.reference?.info.type === "button" ||
-      ["buttonNO", "buttonNC", "buttonMixed", "buttonChangeover", "buttonCrossover"].includes(c.type);
+      d.reference?.info.type === 'button' ||
+      ['buttonNO', 'buttonNC', 'buttonMixed', 'buttonChangeover', 'buttonCrossover'].includes(
+        c.type,
+      );
     const input = interactive.has(c.type);
-    const source = d.group === "Sources" || ["source", "earth", "battery", "generator"].includes(d.shape);
-    const junction = d.shape === "junction" || c.type === "wireJunction";
-    const multi = c.type === "consumerUnit6" ? 7 : c.type === "twoGangSwitch" ? 2 : 0;
+    const source =
+      d.group === 'Sources' || ['source', 'earth', 'battery', 'generator'].includes(d.shape);
+    const junction = d.shape === 'junction' || c.type === 'wireJunction';
+    const multi = c.type === 'consumerUnit6' ? 7 : c.type === 'twoGangSwitch' ? 2 : 0;
     // House wiring parts look like what is fitted in a home, not like panel control devices.
     const home = homeTypes.has(c.type);
-    const p = { c, g, isMotor, lamp, coil, input, momentary, multi, levers: [], tag: c.tag || d.name };
+    const p = {
+      c,
+      g,
+      isMotor,
+      lamp,
+      coil,
+      input,
+      momentary,
+      multi,
+      levers: [],
+      tag: c.tag || d.name,
+    };
     parts.set(c.id, p);
     scene.add(g);
     // An assembled contactor sits where its main (most-terminal) part is drawn, so the heavy
@@ -484,31 +565,38 @@ export function createBench(
       d.nodeLabels ||
       [];
     const name = contacts
-      ? { ton: "Timer relay", toff: "Timer relay", tontoff: "Timer relay", counter: "Counter relay" }[k] || "Contactor"
+      ? {
+          ton: 'Timer relay',
+          toff: 'Timer relay',
+          tontoff: 'Timer relay',
+          counter: 'Counter relay',
+        }[k] || 'Contactor'
       : battery
-        ? "Battery"
+        ? 'Battery'
         : dcMotor
-          ? "DC motor"
-          : d.refName === "switchCrossover"
-            ? "Crossover switch"
+          ? 'DC motor'
+          : d.refName === 'switchCrossover'
+            ? 'Crossover switch'
             : d.englishName || d.name;
     p.name = name;
     const rollerVariant = c.variant >= 0 ? c.variant : (d.variant ?? refVariant(c));
     const fieldTypes = {
-      level: "levelSensor",
-      pressure: "pressureSensor",
-      temperature: "thermalSensor",
-      flow: "flowSensor",
-      levelNC: "levelSensor",
-      pressureNC: "pressureSensor",
-      temperatureNC: "thermalSensor",
-      flowNC: "flowSensor",
-      sim_coilSolenoid: "inletValve",
-      solenoid: "inletValve",
+      level: 'levelSensor',
+      pressure: 'pressureSensor',
+      temperature: 'thermalSensor',
+      flow: 'flowSensor',
+      levelNC: 'levelSensor',
+      pressureNC: 'pressureSensor',
+      temperatureNC: 'thermalSensor',
+      flowNC: 'flowSensor',
+      sim_coilSolenoid: 'inletValve',
+      solenoid: 'inletValve',
     };
     const fieldType =
       (/^sim_roller/.test(c.type) &&
-        [null, null, "pressureSensor", "levelSensor", "flowSensor", "thermalSensor"][rollerVariant]) ||
+        [null, null, 'pressureSensor', 'levelSensor', 'flowSensor', 'thermalSensor'][
+          rollerVariant
+        ]) ||
       fieldTypes[c.type] ||
       c.type;
     const fieldHeight = contacts
@@ -516,9 +604,30 @@ export function createBench(
       : buildPlantPart(fieldType, model, { box, cyl, shape, geometry, material }, p);
     const partHeight = contacts
       ? buildAssembly(c, p, g, model, contacts)
-      : fieldHeight || buildElectricalPart(c, d, model, { box, cyl, group: () => new T.Group(), ring: (parent, y, r, color) => shape(parent, new T.TorusGeometry(r, 0.03, 6, 40).rotateX(Math.PI / 2), color, 0, y, 0) }, p);
+      : fieldHeight ||
+        buildElectricalPart(
+          c,
+          d,
+          model,
+          {
+            box,
+            cyl,
+            group: () => new T.Group(),
+            ring: (parent, y, r, color) =>
+              shape(
+                parent,
+                new T.TorusGeometry(r, 0.03, 6, 40).rotateX(Math.PI / 2),
+                color,
+                0,
+                y,
+                0,
+              ),
+          },
+          p,
+        );
     const tall = partHeight || (isMotor ? 1.95 : 1.3);
-    if (!partHeight && !home) box(model, 0, 0.09, 0, width, 0.18, depth + 0.34, junction ? metal : dark);
+    if (!partHeight && !home)
+      box(model, 0, 0.09, 0, width, 0.18, depth + 0.34, junction ? metal : dark);
     if (!partHeight) {
       if (isMotor) {
         box(model, -0.15, 0.27, 0, 1.85, 0.32, 1.2, enamel);
@@ -549,17 +658,34 @@ export function createBench(
         buildHomePart(c, model, p);
       } else if (input && !multi) {
         // Single-hole control station (like an XAL box): grey case, darker lid, chrome bezel.
-        const stop = momentary && /NC|stop/i.test(c.type + " " + p.tag);
+        const stop = momentary && /NC|stop/i.test(c.type + ' ' + p.tag);
         box(model, 0, 0.36, 0, 1.3, 0.56, 1.34, 0x8d969b);
         box(model, 0, 0.67, 0, 1.36, 0.07, 1.4, 0x5b646a);
-        shape(model, geometry("bezel", () => new T.TorusGeometry(0.4, 0.06, 12, 40).rotateX(Math.PI / 2)), 0xd4d9dc, 0, 0.73, -0.08);
+        shape(
+          model,
+          geometry('bezel', () => new T.TorusGeometry(0.4, 0.06, 12, 40).rotateX(Math.PI / 2)),
+          0xd4d9dc,
+          0,
+          0.73,
+          -0.08,
+        );
         if (momentary) {
           const cap = new T.Group();
           model.add(cap);
           cap.position.set(0, 0.8, -0.08);
           const color = stop ? 0xc8302a : 0x1f9a5c;
           cyl(cap, 0, 0, 0, 0.33, 0.16, color);
-          const dome = shape(cap, geometry("cap-dome", () => new T.SphereGeometry(0.33, 28, 10, 0, Math.PI * 2, 0, Math.PI / 2)), color, 0, 0.08, 0);
+          const dome = shape(
+            cap,
+            geometry(
+              'cap-dome',
+              () => new T.SphereGeometry(0.33, 28, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+            ),
+            color,
+            0,
+            0.08,
+            0,
+          );
           dome.scale.y = 0.28;
           p.actuator = cap;
           p.actuatorUp = 0.8;
@@ -574,7 +700,7 @@ export function createBench(
         if (multi) {
           for (let i = 0; i < multi; i++) {
             const lever = box(model, (i - (multi - 1) / 2) * 0.36, 0.72, 0, 0.26, 0.27, 0.43, dark);
-            lever.userData.bit = c.type === "consumerUnit6" ? (i + 6) % 7 : i;
+            lever.userData.bit = c.type === 'consumerUnit6' ? (i + 6) % 7 : i;
             p.levers.push(lever);
           }
         } else {
@@ -586,17 +712,27 @@ export function createBench(
             0,
             0.385,
             0.25,
-            momentary ? (/NC|stop/i.test(c.type + " " + p.tag) ? 0xc54437 : 0x26966b) : dark,
+            momentary ? (/NC|stop/i.test(c.type + ' ' + p.tag) ? 0xc54437 : 0x26966b) : dark,
           );
           if (!momentary) p.handle = box(model, 0, 0.98, 0, 0.16, 0.16, 0.65, 0x778b94);
         }
       } else if (lamp) {
         box(model, 0, 0.36, 0, 1.3, 0.56, 1.34, 0x8d969b);
         box(model, 0, 0.67, 0, 1.36, 0.07, 1.4, 0x5b646a);
-        shape(model, geometry("bezel", () => new T.TorusGeometry(0.4, 0.06, 12, 40).rotateX(Math.PI / 2)), 0xd4d9dc, 0, 0.73, -0.08);
+        shape(
+          model,
+          geometry('bezel', () => new T.TorusGeometry(0.4, 0.06, 12, 40).rotateX(Math.PI / 2)),
+          0xd4d9dc,
+          0,
+          0.73,
+          -0.08,
+        );
         p.lens = shape(
           model,
-          geometry("lens", () => new T.SphereGeometry(0.36, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2)),
+          geometry(
+            'lens',
+            () => new T.SphereGeometry(0.36, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2),
+          ),
           0x9a9580,
           0,
           0.7,
@@ -616,14 +752,15 @@ export function createBench(
         if (/powerSupply/i.test(c.type)) {
           // "DC OK" LED on the front of the supply
           p.leds = [cyl(model, width / 2 - 0.35, 0.86, 0.42, 0.07, 0.05, 0x234a33)];
-          p.ledMode = "powered";
+          p.ledMode = 'powered';
           p.ledOn = 0x6dff5a;
           p.ledOff = 0x234a33;
         }
         if (coil) {
           box(model, 0, 0.86, 0, 0.83, 0.07, 0.74, dark);
           p.armature = box(model, 0, 0.95, 0, 0.54, 0.18, 0.44, 0x537d91);
-        } else for (let i = -2; i <= 2; i++) box(model, i * 0.17, 0.856, 0, 0.05, 0.035, 0.65, dark);
+        } else
+          for (let i = -2; i <= 2; i++) box(model, i * 0.17, 0.856, 0, 0.05, 0.035, 0.65, dark);
       }
     }
     if (fieldHeight && terminals.length) {
@@ -649,18 +786,20 @@ export function createBench(
     }
     if (!contacts)
       terminals.forEach(([dx, dz], i) => {
-        const label = terminalTag ? tagOf(c, i) : terminalLabels[i] || d.nodeLabels?.[i] || String(i + 1);
-        addTerminal(g, model, p, c, i, dx / 38, dz / 38, label, battery && label === "+");
+        const label = terminalTag
+          ? tagOf(c, i)
+          : terminalLabels[i] || d.nodeLabels?.[i] || String(i + 1);
+        addTerminal(g, model, p, c, i, dx / 38, dz / 38, label, battery && label === '+');
       });
-    p.label = caption(g, V(0, tall, 0), p.tag + " · " + name);
+    p.label = caption(g, V(0, tall, 0), p.tag + ' · ' + name);
     // Live reading or state (motor direction, meter value, sensor value) on a second line.
-    p.stateEl = document.createElement("b");
-    p.stateEl.className = "bench-state";
+    p.stateEl = document.createElement('b');
+    p.stateEl.className = 'bench-state';
     p.stateEl.hidden = true;
     p.label.append(p.stateEl);
     if (!partHeight && !isMotor && !battery && !lamp && !momentary && !junction) {
-      const mark = document.createElement("i");
-      mark.className = "device-glyph";
+      const mark = document.createElement('i');
+      mark.className = 'device-glyph';
       mark.innerHTML = icon(c.type);
       p.label.prepend(mark);
     }
@@ -683,23 +822,23 @@ export function createBench(
       };
     for (const w of doc.wires) parent.set(find(w.from), find(w.to));
     for (const c of physical) {
-      const t = c.type.replace(/^sim_/, "");
+      const t = c.type.replace(/^sim_/, '');
       const roles = /L1L2L3/.test(t)
-        ? ["L1", "L2", "L3"]
+        ? ['L1', 'L2', 'L3']
         : /sourceL1$|^sourceL$/.test(t)
-          ? ["L1"]
+          ? ['L1']
           : /sourceN$/.test(t)
-            ? ["N"]
+            ? ['N']
             : /sourcePE$|^earth$/.test(t)
-              ? ["PE"]
+              ? ['PE']
               : /sourcePlus$/.test(t)
-                ? ["DC+"]
+                ? ['DC+']
                 : /sourceNegative$/.test(t)
-                  ? ["DC-"]
+                  ? ['DC-']
                   : /battery/i.test(t)
-                    ? ["DC+", "DC-"]
+                    ? ['DC+', 'DC-']
                     : [];
-      roles.forEach((role, i) => supplyOf.set(find(c.id + ":" + i), role));
+      roles.forEach((role, i) => supplyOf.set(find(c.id + ':' + i), role));
     }
     for (const w of doc.wires) wireSupply.set(w.id, supplyOf.get(find(w.from)));
   }
@@ -707,7 +846,7 @@ export function createBench(
   // Plan view of each wire (x, z on the plate). Wires to an assembled contactor no longer follow
   // the schematic, because its contacts moved onto one body: they run square like panel wiring.
   const isMerged = (key) => {
-    const id = key.split(":")[0];
+    const id = key.split(':')[0];
     return devices.owner.has(id) || devices.members.has(id);
   };
   const plans = doc.wires.map((w) => {
@@ -736,7 +875,7 @@ export function createBench(
         const vertical = Math.abs(a.x - b.x) < 1e-6,
           horizontal = Math.abs(a.z - b.z) < 1e-6;
         if (vertical === horizontal) continue;
-        const key = vertical ? "v" + key3(a.x) : "h" + key3(a.z);
+        const key = vertical ? 'v' + key3(a.x) : 'h' + key3(a.z);
         const lo = vertical ? Math.min(a.z, b.z) : Math.min(a.x, b.x),
           hi = vertical ? Math.max(a.z, b.z) : Math.max(a.x, b.x);
         if (!runs.has(key)) runs.set(key, []);
@@ -749,7 +888,9 @@ export function createBench(
         end = -Infinity;
       const flush = () => {
         const ids = [...new Set(cluster.map((s) => s.i))];
-        cluster.forEach((s) => lanes.set(s.i + ":" + s.j, ids.length > 1 ? ids.indexOf(s.i) - (ids.length - 1) / 2 : 0));
+        cluster.forEach((s) =>
+          lanes.set(s.i + ':' + s.j, ids.length > 1 ? ids.indexOf(s.i) - (ids.length - 1) / 2 : 0),
+        );
       };
       for (const seg of list) {
         if (seg.lo >= end - 1e-6 && cluster.length) {
@@ -777,7 +918,7 @@ export function createBench(
         dz = 0;
       for (const s of [j - 1, j]) {
         if (s < 0 || s >= plan.length - 1) continue;
-        const lane = lanes.get(i + ":" + s) || 0,
+        const lane = lanes.get(i + ':' + s) || 0,
           q = plan[s],
           r = plan[s + 1];
         if (Math.abs(q.x - r.x) < 1e-6) dx = lane * laneGap;
@@ -811,7 +952,7 @@ export function createBench(
     );
     mesh.castShadow = true;
     const ends = [terminalNames.get(w.from), terminalNames.get(w.to)];
-    wires.push({ w, mesh, ends, description: ends.map((e) => e.name).join(" ↔ ") });
+    wires.push({ w, mesh, ends, description: ends.map((e) => e.name).join(' ↔ ') });
   });
   const bounds = new T.Box3().setFromObject(scene),
     center = bounds.isEmpty() ? V(0, 0, 0) : bounds.getCenter(V()),
@@ -827,11 +968,23 @@ export function createBench(
   const plate = box(scene, center.x, -0.11, center.z, extent.x + 2, 0.2, extent.z + 2, 0xd5dad7);
   plate.receiveShadow = true;
   const shadowSpan = Math.max(extent.x, extent.z) / 2 + 3;
-  Object.assign(sun.shadow.camera, { left: -shadowSpan, right: shadowSpan, top: shadowSpan, bottom: -shadowSpan, near: 1, far: 80 });
+  Object.assign(sun.shadow.camera, {
+    left: -shadowSpan,
+    right: shadowSpan,
+    top: shadowSpan,
+    bottom: -shadowSpan,
+    near: 1,
+    far: 80,
+  });
   sun.position.set(center.x - 8, 22, center.z + 13);
   sun.target.position.copy(center);
   sun.shadow.camera.updateProjectionMatrix();
-  const grid = new T.GridHelper(Math.ceil(size + 4), Math.min(100, Math.ceil(size + 4)), 0xb3bab5, 0xb3bab5);
+  const grid = new T.GridHelper(
+    Math.ceil(size + 4),
+    Math.min(100, Math.ceil(size + 4)),
+    0xb3bab5,
+    0xb3bab5,
+  );
   grid.position.set(center.x, 0.001, center.z);
   grid.scale.set((extent.x + 2) / Math.ceil(size + 4), 1, (extent.z + 2) / Math.ceil(size + 4));
   grid.material.transparent = true;
@@ -842,7 +995,10 @@ export function createBench(
   function hit(e) {
     const r = surface.getBoundingClientRect();
     ray.setFromCamera(
-      new T.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2),
+      new T.Vector2(
+        ((e.clientX - r.left) / r.width) * 2 - 1,
+        1 - ((e.clientY - r.top) / r.height) * 2,
+      ),
       camera,
     );
     return ray.intersectObjects(pickables, false)[0]?.object;
@@ -863,7 +1019,7 @@ export function createBench(
     const s = read();
     return s.running && !s.rt.faults.length;
   }
-  surface.addEventListener("pointerdown", (e) => {
+  surface.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || !e.isPrimary) return;
     const mesh = hit(e),
       p = mesh?.userData.part;
@@ -876,27 +1032,32 @@ export function createBench(
       }
     }
   });
-  surface.addEventListener("pointerup", (e) => {
+  surface.addEventListener('pointerup', (e) => {
     if (!e.isPrimary) return;
     release();
     const mesh = down?.mesh,
       p = mesh?.userData.part;
-    if (p?.input && !p.momentary && canAct() && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 6) {
+    if (
+      p?.input &&
+      !p.momentary &&
+      canAct() &&
+      Math.hypot(e.clientX - down.x, e.clientY - down.y) < 6
+    ) {
       const c = p.c,
         d = catalog[c.type],
         v = read().rt.manual[c.id] ?? c.initial ?? 0;
-      const n = d.positions || d.reference?.info.positions?.split(",").length;
+      const n = d.positions || d.reference?.info.positions?.split(',').length;
       if (p.multi) {
         if (mesh.userData.bit !== undefined) manual(c, Number(v) ^ (1 << mesh.userData.bit));
       } else manual(c, n ? (Number(v) + 1) % n : !v);
     }
     down = null;
   });
-  surface.addEventListener("pointercancel", release);
+  surface.addEventListener('pointercancel', release);
   // A long press on a phone would otherwise open the system menu instead of holding the button.
-  surface.addEventListener("contextmenu", (e) => e.preventDefault());
-  host.addEventListener("selectstart", (e) => e.preventDefault());
-  window.addEventListener("blur", release);
+  surface.addEventListener('contextmenu', (e) => e.preventDefault());
+  host.addEventListener('selectstart', (e) => e.preventDefault());
+  window.addEventListener('blur', release);
   function draw() {
     if (!host.clientWidth || !host.clientHeight) return;
     renderer.render(scene, camera);
@@ -905,16 +1066,22 @@ export function createBench(
     const close = camera.position.distanceTo(controls.target) < fitDistance * 0.62;
     const placed = [];
     for (const { parent, point, label, terminal } of captions) {
-      if (terminal && !close && parent !== selected?.g && !traced?.ends.some((e) => e.part.g === parent)) {
+      if (
+        terminal &&
+        !close &&
+        parent !== selected?.g &&
+        !traced?.ends.some((e) => e.part.g === parent)
+      ) {
         label.hidden = true;
         continue;
       }
       const pos = parent.localToWorld(point.clone()).project(camera);
       label.hidden = pos.z > 1 || pos.z < 0 || Math.abs(pos.x) > 1 || Math.abs(pos.y) > 1;
       if (!label.hidden) {
-        label.style.left = ((pos.x + 1) * width) / 2 + "px";
-        label.style.top = ((1 - pos.y) * height) / 2 + "px";
-        if (!terminal) placed.push({ label, x: ((pos.x + 1) * width) / 2, y: ((1 - pos.y) * height) / 2 });
+        label.style.left = ((pos.x + 1) * width) / 2 + 'px';
+        label.style.top = ((1 - pos.y) * height) / 2 + 'px';
+        if (!terminal)
+          placed.push({ label, x: ((pos.x + 1) * width) / 2, y: ((1 - pos.y) * height) / 2 });
       }
     }
     // Part names must not sit on top of each other: lift a label above any it would cover.
@@ -925,21 +1092,23 @@ export function createBench(
         h = item.label.offsetHeight + 2;
       let y = item.y;
       for (let guard = 0; guard < 12; guard++) {
-        const hit = boxes.find((b) => Math.abs(b.x - item.x) < (b.w + w) / 2 && y > b.y - b.h && y - h < b.y);
+        const hit = boxes.find(
+          (b) => Math.abs(b.x - item.x) < (b.w + w) / 2 && y > b.y - b.h && y - h < b.y,
+        );
         if (!hit) break;
         y = hit.y - hit.h;
       }
-      if (y !== item.y) item.label.style.top = y + "px";
+      if (y !== item.y) item.label.style.top = y + 'px';
       boxes.push({ x: item.x, y, w, h });
     }
     const { rt } = read();
     status.textContent = traced
       ? traced.description
       : !physical.length
-        ? "เพิ่มอุปกรณ์ในแผนผังเพื่อเริ่มจำลอง"
+        ? 'เพิ่มอุปกรณ์ในแผนผังเพื่อเริ่มจำลอง'
         : selected
-          ? selected.tag + " · " + (rt.motorStates[selected.c.id] || selected.name)
-          : parts.size + " parts · " + wires.length + " wires";
+          ? selected.tag + ' · ' + (rt.motorStates[selected.c.id] || selected.name)
+          : parts.size + ' parts · ' + wires.length + ' wires';
   }
   let fitDistance = 20;
   function fit() {
@@ -958,7 +1127,11 @@ export function createBench(
     for (const x of [-1, 1])
       for (const y of [-1, 1])
         for (const z of [-1, 1]) {
-          const v = V((x * (extent.x + 0.6)) / 2, (y * (extent.y + 0.4)) / 2, (z * (extent.z + 0.6)) / 2);
+          const v = V(
+            (x * (extent.x + 0.6)) / 2,
+            (y * (extent.y + 0.4)) / 2,
+            (z * (extent.z + 0.6)) / 2,
+          );
           distance = Math.max(
             distance,
             v.dot(direction) +
@@ -982,10 +1155,23 @@ export function createBench(
   }
   const observer = new ResizeObserver(resize);
   observer.observe(host);
-  controls.addEventListener("change", draw);
+  controls.addEventListener('change', draw);
   resize();
   fit();
-  const stateTypes = new Set(["photoSwitch", "timeSwitch", "pirSwitch", "energyMeter", "panelVoltmeter", "panelAmmeter", "voltSelector", "currentTransformer", "surgeProtector", "emergencyLamp", "dimmerSwitch", "consumerUnit6"]);
+  const stateTypes = new Set([
+    'photoSwitch',
+    'timeSwitch',
+    'pirSwitch',
+    'energyMeter',
+    'panelVoltmeter',
+    'panelAmmeter',
+    'voltSelector',
+    'currentTransformer',
+    'surgeProtector',
+    'emergencyLamp',
+    'dimmerSwitch',
+    'consumerUnit6',
+  ]);
   function update() {
     const { rt, running, paused } = read(),
       dt = Math.max(0, rt.time - lastTime);
@@ -999,23 +1185,25 @@ export function createBench(
       {
         const state =
           rt.motorStates[id] ||
-          (stateTypes.has(p.c.type) ? rt.buildingStates?.[id] : "") ||
-          (p.rotor ? (on ? "กำลังหมุน" : "หยุด") : "");
+          (stateTypes.has(p.c.type) ? rt.buildingStates?.[id] : '') ||
+          (p.rotor ? (on ? 'กำลังหมุน' : 'หยุด') : '');
         const show = !!state && (running || paused);
         p.stateEl.hidden = !show;
         if (show && p.stateEl.textContent !== state) p.stateEl.textContent = state;
-        p.label.title = show ? state : "";
+        p.label.title = show ? state : '';
       }
       if (p.rotor) {
         if (!running && !paused) p.rotor.rotation.x = 0;
-        else if (on && !rt.faults.length) p.rotor.rotation.x += dt * 5 * ([2, 4].includes(frame) ? -1 : 1);
+        else if (on && !rt.faults.length)
+          p.rotor.rotation.x += dt * 5 * ([2, 4].includes(frame) ? -1 : 1);
       }
       if (p.spin && on && running && !rt.faults.length) p.spin.rotation.y += dt * 9;
       if (p.needle) p.needle.rotation.y = p.needleAngle(frame);
       if (p.dial) p.dial.rotation.y = p.dialZero - (Number(value) || 0) * p.dialStep;
       if (p.lens || p.lenses) {
-        const lit = on && (kind(p.c) !== "blinkLamp" || Math.floor(rt.time * 2) % 2 === 0);
-        for (const lens of p.lenses || [p.lens]) lens.material = material(lit ? 0xffde65 : 0x9a9580);
+        const lit = on && (kind(p.c) !== 'blinkLamp' || Math.floor(rt.time * 2) % 2 === 0);
+        for (const lens of p.lenses || [p.lens])
+          lens.material = material(lit ? 0xffde65 : 0x9a9580);
         if (p.glow) p.glow.intensity = lit ? 6 : 0;
       }
       if (p.breaker) p.handle.rotation.x = value ? -0.5 : 0.5;
@@ -1023,7 +1211,10 @@ export function createBench(
       if (p.actuator && p.momentary)
         p.actuator.position.y = value ? (p.actuatorDown ?? 0.69) : (p.actuatorUp ?? 0.8);
       if (p.armature) p.armature.position.y = on ? (p.armatureOn ?? 0.86) : (p.armatureOff ?? 0.95);
-      p.levers.forEach((m) => (m.rotation.x = (Number(value) & (1 << m.userData.bit) ? -1 : 1) * (p.leverTilt ?? 0.55)));
+      p.levers.forEach(
+        (m) =>
+          (m.rotation.x = (Number(value) & (1 << m.userData.bit) ? -1 : 1) * (p.leverTilt ?? 0.55)),
+      );
       if (p.rocker) p.rocker.rotation.x = value ? -0.2 : 0.2;
       // Status shown on the model itself: pressed / tripped / swung parts and indicator LEDs.
       if (p.press) p.press.position.y = (p.pressBase ?? 0) + (value ? p.pressDown : p.pressUp);
@@ -1031,11 +1222,11 @@ export function createBench(
       if (p.leds) {
         const plantState = rt.plant?.[id];
         const lit =
-          p.ledMode === "active"
+          p.ledMode === 'active'
             ? !!(plantState?.active ?? value)
-            : p.ledMode === "manual"
+            : p.ledMode === 'manual'
               ? !!value
-              : p.ledMode === "blink"
+              : p.ledMode === 'blink'
                 ? on && Math.floor(rt.time * 2) % 2 === 0
                 : on;
         for (const m of p.leds) m.material = material(lit ? p.ledOn : p.ledOff);
@@ -1046,9 +1237,14 @@ export function createBench(
         });
       if (p.pumpLeds) {
         const s = rt.plant?.[id];
-        p.pumpLeds.forEach((m, i) => (m.material = material(s?.run && (s.lead === i || s.assist) ? 0x6dff5a : 0x234a33)));
+        p.pumpLeds.forEach(
+          (m, i) =>
+            (m.material = material(s?.run && (s.lead === i || s.assist) ? 0x6dff5a : 0x234a33)),
+        );
       }
-      if (p.gauge) p.gauge.rotation.z = -0.64 + (Math.min(120, Math.max(25, rt.plant?.[id]?.temp ?? 25)) - 25) / 95 * 1.28;
+      if (p.gauge)
+        p.gauge.rotation.z =
+          -0.64 + ((Math.min(120, Math.max(25, rt.plant?.[id]?.temp ?? 25)) - 25) / 95) * 1.28;
     }
     for (const line of wires) {
       const { w, mesh } = line;
@@ -1069,7 +1265,7 @@ export function createBench(
     release();
     observer.disconnect();
     controls.dispose();
-    window.removeEventListener("blur", release);
+    window.removeEventListener('blur', release);
     const geometries = new Set();
     scene.traverse((o) => {
       if (o.geometry) geometries.add(o.geometry);
@@ -1089,8 +1285,39 @@ export function createBench(
     connections: wires,
     // Which moving or lit features each part has (used by the audit tests).
     features() {
-      const keys = ["rotor", "spin", "needle", "dial", "lens", "lenses", "glow", "breaker", "handle", "actuator", "armature", "rocker", "slats", "paddle", "fan", "parcel", "light", "tower", "floatArm", "hoistHook", "press", "lever", "leds", "waves", "pumpLeds", "gauge"];
-      return [...parts.values()].map((p) => ({ type: p.c.type, tag: p.tag, features: keys.filter((k) => p[k]).concat(p.levers.length ? ["levers"] : []) }));
+      const keys = [
+        'rotor',
+        'spin',
+        'needle',
+        'dial',
+        'lens',
+        'lenses',
+        'glow',
+        'breaker',
+        'handle',
+        'actuator',
+        'armature',
+        'rocker',
+        'slats',
+        'paddle',
+        'fan',
+        'parcel',
+        'light',
+        'tower',
+        'floatArm',
+        'hoistHook',
+        'press',
+        'lever',
+        'leds',
+        'waves',
+        'pumpLeds',
+        'gauge',
+      ];
+      return [...parts.values()].map((p) => ({
+        type: p.c.type,
+        tag: p.tag,
+        features: keys.filter((k) => p[k]).concat(p.levers.length ? ['levers'] : []),
+      }));
     },
     trace(id) {
       traced = wires.find((line) => line.w.id === id);

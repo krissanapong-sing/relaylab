@@ -4,7 +4,8 @@
 // The first digit is the sequence number, the second is the function
 // (1-2 NC, 3-4 NO, 5-6 time-delayed NC, 7-8 time-delayed NO).
 
-const isAuxContact = (d) => d?.reference?.info?.type === 'relayContact' && d.terminals?.length === 2;
+const isAuxContact = (d) =>
+  d?.reference?.info?.type === 'relayContact' && d.terminals?.length === 2;
 
 // variantOf(c) must return the reference frame the diagram draws for c (0 = plain relay contact).
 export function contactTerminalTags(doc, catalog, variantOf) {
@@ -14,7 +15,10 @@ export function contactTerminalTags(doc, catalog, variantOf) {
     const d = catalog[c.type];
     if (!c.tag || !isAuxContact(d)) continue;
     const v = Number(variantOf(c)) || 0;
-    const tags = (d.reference.nodes.find(n => Number(n.id) === v) || d.reference.nodes[0])?.nodes?.map(n => n.tag) || [];
+    const tags =
+      (d.reference.nodes.find((n) => Number(n.id) === v) || d.reference.nodes[0])?.nodes?.map(
+        (n) => n.tag,
+      ) || [];
     if (tags.length !== 2 || !/^\d\d$/.test(tags[0]) || !/^\d\d$/.test(tags[1])) continue;
     if (!byTag.has(c.tag)) byTag.set(c.tag, []);
     byTag.get(c.tag).push({ c, v, tags });
@@ -24,20 +28,21 @@ export function contactTerminalTags(doc, catalog, variantOf) {
     const used = new Set();
     let sequence = 0;
     for (const { c, v, tags } of contacts) {
-      const functions = tags.map(t => t[1]);
+      const functions = tags.map((t) => t[1]);
       let pair;
       if (v === 0) {
         // Plain auxiliary contacts: number them in drawing order, 1x, 2x, 3x...
         do {
           sequence++;
-          pair = functions.map(f => String(sequence % 10) + f);
+          pair = functions.map((f) => String(sequence % 10) + f);
         } while (sequence < 9 && (used.has(pair[0]) || used.has(pair[1])));
       } else {
         // Timer and overload contacts keep their own numbers unless one repeats.
         pair = tags;
-        for (let s = Number(tags[0][0]); used.has(pair[0]) || used.has(pair[1]); s++) pair = functions.map(f => String((s + 1) % 10) + f);
+        for (let s = Number(tags[0][0]); used.has(pair[0]) || used.has(pair[1]); s++)
+          pair = functions.map((f) => String((s + 1) % 10) + f);
       }
-      pair.forEach(t => used.add(t));
+      pair.forEach((t) => used.add(t));
       result.set(c.id, pair);
     }
   }

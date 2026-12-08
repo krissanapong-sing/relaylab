@@ -1,81 +1,1511 @@
-import {TYPES,key,portPoint,initialState,solve,step,validateDoc,emptyDoc,example} from './pneumatic-model.js?v=layout57';
-import {symbol,defs,esc} from './pneumatic-symbols.js?v=pneu-20261112';
-const $=id=>document.getElementById(id),svg=$('canvas'),STORE='relaylab-pneumatic-v1',colors={supply:'#007fb6',vent:'#c27b20',trapped:'#8c6bb1',leak:'#d54444'};
-let doc=emptyDoc(),locked=false,sim,running=false,net,mode='select',placing=null,pending=null,selection=null,gesture=null,history=[],future=[],counter=1,view={x:0,y:0,scale:1},last=0,lastPaint=0;
-try{const saved=localStorage.getItem(STORE);if(saved)doc=validateDoc(JSON.parse(saved));}catch{$('autosave').textContent='อ่านงานที่บันทึกไว้ไม่ได้ สามารถเปิดไฟล์สำรองได้';}
-sim=initialState(doc);net=solve(doc,sim);
-const uid=p=>{let id;do{id=p+(counter++);}while(doc.components.some(c=>c.id===id)||doc.wires.some(w=>w.id===id));return id;};
-const status=t=>$('status').textContent=t;
-function save(){if(locked)return;try{localStorage.setItem(STORE,JSON.stringify(doc));$('autosave').textContent='บันทึกงานของฉันในเบราว์เซอร์แล้ว';}catch{$('autosave').textContent='บันทึกอัตโนมัติไม่ได้ กรุณาส่งออกไฟล์เก็บไว้';}}
-function snapshot(){history.push(JSON.stringify(doc));if(history.length>60)history.shift();future=[];}
-function changed(){sim=initialState(doc);net=solve(doc,sim);save();controls();render();}
-function editable(){if(locked){status('วงจรตัวอย่างอ่านอย่างเดียว · เลือก “งานของฉัน” หรือ “ใหม่” เพื่อออกแบบ');return false;}if(running){status('หยุดพักการจำลองก่อนแก้ไขวงจร');return false;}return true;}
-function stop(){running=false;release();$('run').textContent='▶ เริ่มจำลอง';}
-function setMode(m){mode=m;placing=null;pending=null;for(const id of ['select','wire','pan'])$(id).classList.toggle('chosen',id===m);status(m==='wire'?'แตะพอร์ตต้นทาง แล้วแตะพอร์ตปลายทาง · Esc ยกเลิก':m==='pan'?'ลากพื้นที่เพื่อเลื่อนวงจร':'ลากอุปกรณ์เพื่อย้าย · แตะพอร์ตเพื่อต่อท่อ');render();}
-function controls(){
- $('title').value=doc.title;$('title').disabled=locked||running;$('badge').textContent=locked?'ตัวอย่าง · อ่านอย่างเดียว':'งานของฉัน';
- for(const id of ['undo','redo','delete','wire'])$(id).disabled=locked||running;
- $('undo').disabled=locked||running||!history.length;$('redo').disabled=locked||running||!future.length;$('export').disabled=locked;
- document.querySelectorAll('[data-add]').forEach(b=>b.disabled=locked||running);
- $('controls').innerHTML=doc.components.filter(c=>['source','valve32','valve52'].includes(c.type)).map(c=>`<button data-control="${c.id}" ${running?'':'disabled'}>${c.type==='source'?'● เปิด/ปิดลม':'กดค้าง'} · ${esc(TYPES[c.type].short+c.id.slice(1))}</button>`).join('')||'<p class="sub">เพิ่มแหล่งจ่ายลมและวาล์ว หรือเปิดวงจรตัวอย่าง</p>';
+import {
+  TYPES,
+  key,
+  portPoint,
+  initialState,
+  solve,
+  step,
+  validateDoc,
+  defaultsFor,
+  isValve,
+  boxes,
+  portEnabled,
+  portLabel,
+  valveProblems,
+  FIELDS,
+  backupUnreadable,
+  emptyDoc,
+  example,
+  EXAMPLES,
+  GROUPS,
+  LIBRARY,
+  MECHANICAL,
+  tagOf,
+} from './pneumatic-model.js?v=cc3a8654';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=7524e63c';
+import {
+  wireRoute,
+  routePath,
+  dragSegment,
+  dragBend,
+  addDogleg,
+  nearestSegment,
+  simplifyRoute,
+  snapToGrid,
+} from './wire-routing.js?v=cc7fc65c';
+const $ = (id) => document.getElementById(id),
+  svg = $('canvas'),
+  STORE = 'relaylab-pneumatic-v1',
+  colors = { supply: '#007fb6', vent: '#c27b20', trapped: '#8c6bb1', leak: '#d54444' };
+let showPressure = false,
+  branching = false;
+let doc = emptyDoc(),
+  locked = false,
+  sim,
+  running = false,
+  net,
+  mode = 'select',
+  placing = null,
+  pending = null,
+  selection = null,
+  gesture = null,
+  history = [],
+  future = [],
+  counter = 1,
+  view = { x: 0, y: 0, scale: 1 },
+  last = 0,
+  lastPaint = 0,
+  grid = true,
+  autosaveBlocked = false,
+  startupWarning = '',
+  statusTimer = 0;
+// Reading window.localStorage itself can throw (e.g. SecurityError when storage is blocked).
+const storage = (() => {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+})();
+if (!storage) {
+  autosaveBlocked = true;
+  startupWarning = 'เบราว์เซอร์นี้ไม่อนุญาตให้บันทึกอัตโนมัติ กรุณาส่งออกไฟล์เก็บไว้';
+} else
+  try {
+    const saved = storage.getItem(STORE);
+    if (saved) doc = validateDoc(JSON.parse(saved));
+  } catch {
+    // Keep the unreadable draft; if it can't be copied aside, never autosave over it.
+    autosaveBlocked = !backupUnreadable(storage, STORE);
+    startupWarning = autosaveBlocked
+      ? 'อ่านงานที่บันทึกไว้ไม่ได้ และสำรองไม่ได้ · ปิดบันทึกอัตโนมัติเพื่อไม่ให้งานเดิมหาย กรุณาส่งออกไฟล์เก็บไว้'
+      : 'อ่านงานที่บันทึกไว้ไม่ได้ สามารถเปิดไฟล์สำรองได้';
+  }
+sim = initialState(doc);
+net = solve(doc, sim);
+const uid = (p) => {
+  let id;
+  do {
+    id = p + counter++;
+  } while (doc.components.some((c) => c.id === id) || doc.wires.some((w) => w.id === id));
+  return id;
+};
+// Messages float over the canvas (visible at every width). Hints fade after a while;
+// warnings (save problems, file errors) stay until the next message.
+function status(t, sticky = false) {
+  const el = $('status');
+  clearTimeout(statusTimer);
+  el.textContent = t;
+  el.hidden = !t;
+  el.classList.toggle('warn', sticky);
+  if (t && !sticky) statusTimer = setTimeout(() => (el.hidden = true), 7000);
 }
-function size(){return {w:Math.max(1,svg.clientWidth),h:Math.max(1,svg.clientHeight)};}
-function point(e){const r=svg.getBoundingClientRect();return {x:view.x+(e.clientX-r.left)/view.scale,y:view.y+(e.clientY-r.top)/view.scale};}
-function wirePath(w){const a=doc.components.find(c=>c.id===w.a[0]),b=doc.components.find(c=>c.id===w.b[0]),p=portPoint(a,w.a[1]),q=portPoint(b,w.b[1]);return `M${p.x} ${p.y}V${(p.y+q.y)/2}H${q.x}V${q.y}`;}
-function drawing(exporting=false){
- const wires=doc.wires.map(w=>{const color=running||sim.time?colors[net.wireStates[w.id]]:'#738f9b',d=wirePath(w);return `<g data-wire="${w.id}">${exporting?'':`<path d="${d}" fill="none" stroke="transparent" stroke-width="${16/view.scale}"/>`}<path d="${d}" fill="none" stroke="${selection===w.id&&!exporting?'#0a9a81':color}" stroke-width="${selection===w.id&&!exporting?4:2.5}" ${net.wireStates[w.id]==='vent'&&(running||sim.time)?'stroke-dasharray="6 4"':''}/></g>`;}).join('');
- const parts=doc.components.map(c=>`<g data-part="${c.id}" class="part" transform="translate(${c.x} ${c.y})">${selection===c.id&&!exporting?'<rect x="-130" y="-72" width="310" height="142" rx="7" fill="none" stroke="#10a488" stroke-dasharray="5 4" pointer-events="none"/>':''}<text x="0" y="-64" text-anchor="middle" font-family="Tahoma,sans-serif" font-size="12" fill="#4a6b76">${esc(TYPES[c.type].short+c.id.slice(1))}</text>${symbol(c,sim)}</g>`).join('');
- let selected='';if(pending&&!exporting){const c=doc.components.find(c=>c.id===pending[0]);if(c){const p=portPoint(c,pending[1]);selected=`<circle cx="${p.x}" cy="${p.y}" r="11" fill="none" stroke="#0a9a81" stroke-width="3"/>`;}}
- return defs+wires+parts+selected;
+// Save state in the top bar; problems are also shown as a sticky message.
+function saveState(text, problem = false) {
+  $('autosave').textContent = text;
+  $('autosave').classList.toggle('save-problem', problem);
+  if (problem) status(text, true);
 }
-function render(){const {w,h}=size();svg.setAttribute('viewBox',`${view.x} ${view.y} ${w/view.scale} ${h/view.scale}`);$('scene').innerHTML=`<rect x="${view.x}" y="${view.y}" width="${w/view.scale}" height="${h/view.scale}" fill="url(#dots)"/>`+drawing();$('zoom').textContent=Math.round(view.scale*100)+'%';
- $('readings').innerHTML=(running||sim.time?`<p class="sub">เวลาสาธิต ${sim.time.toFixed(1)} s</p>`:'')+doc.components.filter(c=>['single','double'].includes(c.type)).map(c=>`<div class="reading"><b>${esc(TYPES[c.type].short+c.id.slice(1))} · ${c.type==='single'?'ทางเดียว':'สองทาง'}</b><br><strong>${Math.round((sim.position[c.id]||0)*100)}%</strong> ระยะยืด<progress max="1" value="${sim.position[c.id]||0}"></progress><span>${TYPES[c.type].ports.map((p,i)=>p[2]+': '+({supply:'มีแรงดัน',vent:'ระบาย',trapped:'กักลม',leak:'ลมรั่ว'}[net.ports[key(c.id,i)]])).join(' · ')}</span></div>`).join('')+(running&&net.warnings.length?`<p class="warning">${esc(net.warnings.join(' · '))}</p>`:'');
+// Label set by the user (e.g. A, 1V1) or the default short tag (A3, V2).
+const tag = tagOf;
+const LIB = Object.fromEntries(LIBRARY().map((e) => [e.key, e]));
+function save() {
+  if (locked || autosaveBlocked) return;
+  try {
+    validateDoc(JSON.parse(JSON.stringify(doc))); // never store a draft that would not reopen
+  } catch (err) {
+    saveState('บันทึกอัตโนมัติไม่ได้: ' + err.message, true);
+    return;
+  }
+  try {
+    storage.setItem(STORE, JSON.stringify(doc));
+    saveState('Auto-saved · บันทึกในเบราว์เซอร์แล้ว');
+  } catch {
+    saveState('บันทึกอัตโนมัติไม่ได้ กรุณาส่งออกไฟล์เก็บไว้', true);
+  }
 }
-function bounds(){if(!doc.components.length)return {x:0,y:0,w:900,h:600};const xs=doc.components.map(c=>c.x),ys=doc.components.map(c=>c.y);const x=Math.min(...xs)-155,y=Math.min(...ys)-100;return {x,y,w:Math.max(...xs)+210-x,h:Math.max(...ys)+110-y};}
-function fit(){const b=bounds(),s=size();view.scale=Math.min(1.3,Math.max(.15,Math.min(s.w/b.w,s.h/b.h)*.88));view.x=b.x+b.w/2-s.w/view.scale/2;view.y=b.y+b.h/2-s.h/view.scale/2;render();}
-function zoom(f){const s=size(),cx=view.x+s.w/view.scale/2,cy=view.y+s.h/view.scale/2;view.scale=Math.max(.15,Math.min(2.5,view.scale*f));view.x=cx-s.w/view.scale/2;view.y=cy-s.h/view.scale/2;render();}
-function load(d,isExample=false){stop();doc=d;locked=isExample;history=[];future=[];selection=null;pending=null;placing=null;sim=initialState(doc);net=solve(doc,sim);controls();fit();if(!locked)save();status(locked?'ตัวอย่างอ่านอย่างเดียว · เริ่มจำลอง แล้วกดปุ่มวาล์วค้างเพื่อทดลอง':'เลือกอุปกรณ์เพื่อวาง หรือแตะพอร์ตเพื่อต่อท่อ');}
-function release(){sim.active={};document.querySelectorAll('[data-control]').forEach(b=>b.classList.remove('held'));net=solve(doc,sim);}
-function actuate(id){if(!running)return;const c=doc.components.find(c=>c.id===id);if(!c)return;if(c.type==='source')sim.off[id]=!sim.off[id];else sim.active[id]=true;document.querySelector(`[data-control="${id}"]`)?.classList.add('held');net=solve(doc,sim);render();}
-function connect(p){if(!pending){pending=p;status('เลือกพอร์ตปลายทาง · Esc ยกเลิก');render();return;}if(key(...p)===key(...pending)){pending=null;render();return;}if(doc.wires.some(w=>[key(...w.a),key(...w.b)].sort().join('|')===[key(...pending),key(...p)].sort().join('|'))){status('พอร์ตคู่นี้มีท่อเชื่อมอยู่แล้ว');pending=null;render();return;}snapshot();doc.wires.push({id:uid('w'),a:pending,b:p});pending=null;changed();status('ต่อท่อแล้ว · แตะพอร์ตเพื่อเริ่มท่อถัดไป');}
-svg.addEventListener('pointerdown',e=>{
- if(e.button!==0||e.isPrimary===false||(gesture&&gesture.id!==e.pointerId))return;e.preventDefault();svg.focus();const p=point(e),port=e.target.closest('[data-port]'),part=e.target.closest('[data-part]'),wire=e.target.closest('[data-wire]');
- if(running){if(part){actuate(part.dataset.part);svg.setPointerCapture(e.pointerId);gesture={type:'hold',id:e.pointerId};}return;}
- if(placing&&editable()){snapshot();doc.components.push({id:uid('c'),type:placing,x:Math.round(p.x/20)*20,y:Math.round(p.y/20)*20});placing=null;changed();status('วางอุปกรณ์แล้ว · แตะวงกลมพอร์ตเพื่อต่อท่อ');return;}
- if(mode!=='pan'&&port&&editable()){const [id,n]=port.dataset.port.split(':');connect([id,+n]);return;}
- if(mode!=='pan'&&part&&editable()&&!pending){selection=part.dataset.part;const c=doc.components.find(c=>c.id===selection);gesture={type:'part',id:e.pointerId,c,px:p.x,py:p.y,x:c.x,y:c.y,moved:false};svg.setPointerCapture(e.pointerId);render();return;}
- if(mode!=='pan'&&wire){selection=wire.dataset.wire;status('เลือกท่อแล้ว · กดลบเพื่อตัดท่อ');render();return;}
- selection=null;gesture={type:'pan',id:e.pointerId,x:e.clientX,y:e.clientY,vx:view.x,vy:view.y};svg.setPointerCapture(e.pointerId);render();
+function snapshot() {
+  history.push(JSON.stringify(doc));
+  if (history.length > 60) history.shift();
+  future = [];
+}
+function changed() {
+  trace = [];
+  sim = initialState(doc);
+  net = solve(doc, sim);
+  save();
+  controls();
+  render();
+}
+function editable() {
+  if (locked) {
+    status('วงจรตัวอย่างอ่านอย่างเดียว · เลือก “My circuit” หรือ “New circuit” เพื่อออกแบบ');
+    return false;
+  }
+  if (running) {
+    status('หยุดพักการจำลองก่อนแก้ไขวงจร');
+    return false;
+  }
+  return true;
+}
+function stop() {
+  running = false;
+  release();
+  runLabel();
+}
+// Manual actuators on a valve: momentary (push button, lever) or latching (detent).
+const MANUAL = ['pushbutton', 'lever', 'detent'];
+const manualSides = (c) =>
+  ['L', 'R'].filter((s) => MANUAL.includes(c[s === 'L' ? 'leftAct' : 'rightAct']));
+const sideSignals = (side) => (side === 'L' ? sim.active : sim.activeRight);
+function manualLabel(c, side) {
+  const act = c[side === 'L' ? 'leftAct' : 'rightAct'],
+    arrow = manualSides(c).length > 1 ? (side === 'L' ? '◀ ' : '▶ ') : '';
+  if (act === 'detent')
+    return arrow + (sideSignals(side)[c.id] ? 'Release · ปลดค้าง' : 'Switch · โยกค้าง');
+  return arrow + 'Hold · กดค้าง';
+}
+// Middle of a valve body at its current position (the boxes shift with the position).
+function valveMid(c) {
+  if (!isValve(c)) return 0;
+  const n = boxes(c).length,
+    a = sim.valve?.[c.id] ?? 0;
+  return (n - 1 - 2 * a) * 30;
+}
+const sourceLabel = (id) => (sim.off[id] ? 'Turn air on · เปิดลม' : 'Turn air off · ปิดลม');
+function runLabel() {
+  const b = $('runBtn'),
+    t = running ? 'หยุดพัก' : 'เริ่มจำลอง';
+  b.innerHTML = `<svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-${running ? 'pause' : 'play'}" /></svg><span>${t}</span>`;
+  b.title = t;
+  b.setAttribute('aria-label', t);
+  b.classList.toggle('running', running);
+}
+function setMode(m) {
+  mode = m;
+  placing = null;
+  pending = null;
+  for (const id of ['select', 'wire', 'pan']) $(id + 'Btn').classList.toggle('active', id === m);
+  status(
+    m === 'wire'
+      ? 'แตะพอร์ตต้นทาง แล้วแตะพอร์ตปลายทาง · Esc ยกเลิก'
+      : m === 'pan'
+        ? 'ลากพื้นที่เพื่อเลื่อนวงจร'
+        : 'ลากอุปกรณ์เพื่อย้าย · แตะพอร์ตเพื่อต่อท่อ',
+  );
+  render();
+}
+function controls() {
+  $('projectName').value = doc.title;
+  $('projectName').disabled = locked || running;
+  $('docLabel').textContent = locked ? 'Example · read-only' : 'My circuit';
+  $('exampleBadge').hidden = !locked;
+  $('modeLabel').textContent = running ? 'Simulating' : 'Design mode';
+  $('statusDot').classList.toggle('running', running);
+  $('counts').textContent =
+    `${doc.components.filter((c) => c.type !== 'tubeNode').length} components · ${doc.wires.length} tubes`;
+  for (const id of ['undoBtn', 'redoBtn', 'deleteBtn', 'wireBtn'])
+    $(id).disabled = locked || running;
+  $('undoBtn').disabled = locked || running || !history.length;
+  $('redoBtn').disabled = locked || running || !future.length;
+  $('exportBtn').disabled = locked;
+  document.querySelectorAll('[data-add]').forEach((b) => (b.disabled = locked || running));
+  $('controls').innerHTML =
+    doc.components
+      .flatMap((c) => {
+        const btn = (control, text) =>
+          `<button data-control="${control}" ${running ? '' : 'disabled'}><b>${esc(tag(c))}</b><span>${text}</span></button>`;
+        if (c.type === 'source') return [btn(c.id, sourceLabel(c.id))];
+        if (!isValve(c)) return [];
+        return manualSides(c).map((side) => btn(c.id + ':' + side, manualLabel(c, side)));
+      })
+      .join('') || '<p class="pneu-sub">เพิ่มแหล่งจ่ายลมและวาล์ว หรือเปิดวงจรตัวอย่าง</p>';
+  properties();
+}
+// Properties of the selected part (design mode): label, valve body options, actuators.
+const FIELD_LABELS = {
+  label: 'Label · ชื่ออุปกรณ์',
+  normal: 'Normal position · สภาวะปกติ',
+  centre: 'Centre position · ตำแหน่งกลาง',
+  leftAct: 'Left actuator · ตัวขับซ้าย',
+  leftSpring: 'Left spring return · สปริงซ้าย',
+  rightAct: 'Right actuator · ตัวขับขวา',
+  rightSpring: 'Right spring return · สปริงขวา',
+  force: 'Load force (N) · แรงภาระ (+ ต้านการยืด, − ช่วยยืด)',
+  stroke: 'Max. stroke (mm) · ระยะชักสูงสุด',
+  pistonArea: 'Piston area (cm²) · พื้นที่ลูกสูบ',
+  ringArea: 'Piston ring area (cm²) · พื้นที่ด้านก้านสูบ',
+  pressure: 'Operating pressure (bar) · ความดันใช้งาน',
+  setting: 'Switching pressure (bar) · ความดันที่ทำให้สลับ',
+  delay: 'Delay (s) · เวลาหน่วง',
+  sensor: 'Tripped by cylinder · กระบอกสูบที่กดลูกกลิ้ง',
+  sensorAt: 'At · ตำแหน่งที่กด',
+  initial: 'Initial position · ตำแหน่งเริ่มต้น',
+  startPos: 'Piston start position (mm) · ตำแหน่งลูกสูบเริ่มต้น',
+  plugs: 'Unconnected ports · ปลายพอร์ตที่ไม่ได้ต่อท่อ',
+  opening: 'Opening (%) · ความเปิดรูหรี่',
+};
+let propsKey = '';
+function tubeProperties(w) {
+  const k = 'wire' + JSON.stringify(w) + locked + running;
+  if (k === propsKey) return;
+  propsKey = k;
+  const name = (end) => {
+      const c = doc.components.find((c) => c.id === end[0]);
+      return c.type === 'tubeNode' ? 'จุดแยกท่อ' : tag(c) + ' ' + portLabel(c, end[1]);
+    },
+    dis = locked || running ? 'disabled' : '';
+  $('properties').innerHTML =
+    `<h3>Properties · Tube</h3><p class="pneu-sub"><b>Tube · ท่อลม</b><br>${esc(name(w.a))} → ${esc(name(w.b))}<br>ลากสี่เหลี่ยมบนท่อเพื่อขยับช่วงท่อ · ลากจุดเพื่อย้ายมุม</p>` +
+    `<div class="prop-buttons"><button data-tube="bend" ${dis}>Add bend · เพิ่มจุดหักมุม</button><button data-tube="auto" ${dis}>Auto route · จัดท่ออัตโนมัติ</button><button data-tube="delete" ${dis}>Delete · ลบท่อ</button></div>`;
+}
+$('properties').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-tube]'),
+    w = doc.wires.find((w) => w.id === selection);
+  if (!b || !w || !editable() || running) return;
+  if (b.dataset.tube === 'delete') return remove();
+  snapshot();
+  if (b.dataset.tube === 'auto') delete w.points;
+  else {
+    const pts = addDogleg(route(w)).slice(1, -1);
+    if (pts.length > MAX_BENDS) {
+      history.pop();
+      return status('ท่อเส้นนี้มีจุดหักมุมมากเกินไป · กดจัดท่ออัตโนมัติแล้วเริ่มใหม่', true);
+    }
+    if (pts.length) w.points = pts;
+  }
+  changed();
 });
-svg.addEventListener('pointermove',e=>{if(!gesture||gesture.id!==e.pointerId)return;if(gesture.type==='pan'){view.x=gesture.vx-(e.clientX-gesture.x)/view.scale;view.y=gesture.vy-(e.clientY-gesture.y)/view.scale;render();}else if(gesture.type==='part'){const p=point(e),dx=p.x-gesture.px,dy=p.y-gesture.py;if(!gesture.moved&&Math.hypot(dx,dy)>4/view.scale){snapshot();gesture.moved=true;}if(gesture.moved){gesture.c.x=Math.round((gesture.x+dx)/20)*20;gesture.c.y=Math.round((gesture.y+dy)/20)*20;render();}}});
-function endGesture(){if(gesture?.type==='part'&&gesture.moved)changed();if(gesture?.type==='hold'){release();render();}gesture=null;}
-svg.addEventListener('pointerup',endGesture);svg.addEventListener('pointercancel',endGesture);svg.addEventListener('lostpointercapture',endGesture);
-svg.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY<0?1.1:1/1.1);},{passive:false});
-$('controls').addEventListener('pointerdown',e=>{const b=e.target.closest('[data-control]');if(!b||!running)return;e.preventDefault();b.focus();b.setPointerCapture(e.pointerId);actuate(b.dataset.control);});
-for(const event of ['pointerup','pointercancel','lostpointercapture'])$('controls').addEventListener(event,()=>{release();render();});
-$('controls').addEventListener('keydown',e=>{if([' ','Enter'].includes(e.key)&&e.target.dataset.control){e.preventDefault();if(!e.repeat)actuate(e.target.dataset.control);}});
-$('controls').addEventListener('keyup',e=>{if([' ','Enter'].includes(e.key)){e.preventDefault();release();render();}});
-window.addEventListener('blur',()=>{endGesture();release();render();});document.addEventListener('visibilitychange',()=>{if(document.hidden){release();last=0;}});
-$('catalog').innerHTML=Object.entries(TYPES).map(([type,t])=>`<button data-add="${type}" title="${esc(t.hint)}"><svg viewBox="-145 -75 345 150" aria-hidden="true">${defs}${symbol({type,id:'preview'}, {},true)}</svg><span>${t.name}</span></button>`).join('');
-$('catalog').addEventListener('click',e=>{const b=e.target.closest('[data-add]');if(!b||!editable())return;setMode('select');placing=b.dataset.add;status('แตะพื้นที่เพื่อวาง '+TYPES[placing].name+' · Esc ยกเลิก');});
-document.querySelectorAll('[data-example]').forEach(b=>b.onclick=()=>{if(!locked)save();load(example(b.dataset.example),true);});
-$('new').onclick=()=>{if(!locked&&doc.components.length&&!confirm('เริ่มวงจรใหม่แทนงานของฉัน? ควรส่งออกไฟล์เก็บไว้ก่อน'))return;load(emptyDoc());};
-$('draft').onclick=()=>{try{const data=localStorage.getItem(STORE);load(data?validateDoc(JSON.parse(data)):emptyDoc());}catch{status('เปิดงานในเบราว์เซอร์ไม่ได้ กรุณาเปิดไฟล์สำรอง');}};
-for(const m of ['select','wire','pan'])$(m).onclick=()=>setMode(m);
-function remove(){if(!editable()||!selection)return;snapshot();doc.components=doc.components.filter(c=>c.id!==selection);doc.wires=doc.wires.filter(w=>w.id!==selection&&w.a[0]!==selection&&w.b[0]!==selection);selection=null;changed();}
-$('delete').onclick=remove;
-function travel(redo=false){if(!editable())return;const from=redo?future:history,to=redo?history:future;if(!from.length)return;to.push(JSON.stringify(doc));doc=validateDoc(JSON.parse(from.pop()));selection=null;pending=null;changed();}
-$('undo').onclick=()=>travel();$('redo').onclick=()=>travel(true);
-$('title').onchange=()=>{if(!editable())return;snapshot();doc.title=$('title').value.trim()||'วงจรนิวเมติกส์';save();controls();};
-$('run').onclick=()=>{if(running){stop();controls();render();status('หยุดพัก · แก้ไขวงจรได้');return;}if(!doc.components.length){status('เพิ่มอุปกรณ์ หรือเลือกวงจรตัวอย่างก่อนเริ่มจำลอง');return;}running=true;placing=null;pending=null;selection=null;last=0;$('run').textContent='Ⅱ หยุดพัก';controls();status('กำลังจำลอง · กดปุ่มวาล์วค้าง แล้วปล่อยเพื่อคืนสปริง');render();};
-$('reset').onclick=()=>{stop();sim=initialState(doc);net=solve(doc,sim);controls();render();status('รีเซ็ตการจำลองแล้ว');};
-$('in').onclick=()=>zoom(1.2);$('out').onclick=()=>zoom(1/1.2);$('fit').onclick=fit;
-$('help').onclick=()=>$('helpDialog').showModal();$('closeHelp').onclick=()=>$('helpDialog').close();
-function download(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),30000);}
-$('export').onclick=()=>{if(locked)return;download(new Blob([JSON.stringify(doc,null,2)],{type:'application/json'}),'relaylab-pneumatic.json');status('ส่งออกไฟล์วงจรแล้ว');};
-$('open').onclick=()=>$('file').click();$('file').onchange=async()=>{const f=$('file').files[0];if(!f)return;try{if(f.size>1000000)throw Error('ไฟล์ใหญ่เกิน 1 MB');const d=validateDoc(JSON.parse(await f.text()));if(!locked&&doc.components.length&&!confirm('เปิดไฟล์นี้แทนงานของฉัน?'))return;load(d);status('เปิดไฟล์วงจรนิวเมติกส์แล้ว');}catch(e){status('เปิดไฟล์ไม่ได้: '+e.message);}finally{$('file').value='';}};
-$('png').onclick=async()=>{if(!doc.components.length){status('เพิ่มอุปกรณ์ก่อนส่งออกภาพ');return;}try{const b=bounds(),scale=Math.min(2,4096/Math.max(b.w,b.h+50)),img=new Image(),u=URL.createObjectURL(new Blob([`<svg xmlns="http://www.w3.org/2000/svg" width="${b.w}" height="${b.h+50}" viewBox="${b.x} ${b.y-50} ${b.w} ${b.h+50}"><rect x="${b.x}" y="${b.y-50}" width="${b.w}" height="${b.h+50}" fill="white"/><text x="${b.x+20}" y="${b.y-15}" fill="#294856" font-family="Tahoma,sans-serif" font-size="18">${esc(doc.title)} · RelayLab</text>${drawing(true)}</svg>`],{type:'image/svg+xml'}));try{await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=u;});const canvas=document.createElement('canvas');canvas.width=Math.ceil(b.w*scale);canvas.height=Math.ceil((b.h+50)*scale);canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);const blob=await new Promise(r=>canvas.toBlob(r,'image/png'));if(!blob)throw Error();download(blob,'relaylab-pneumatic.png');status('ส่งออกภาพ PNG แล้ว');}finally{URL.revokeObjectURL(u);}}catch{status('ส่งออกภาพไม่สำเร็จ ลองลดขนาดวงจรแล้วส่งออกอีกครั้ง');}};
-document.addEventListener('keydown',e=>{if(e.target.matches('input,select,textarea')||$('helpDialog').open)return;if(e.key==='Escape'){pending=null;placing=null;selection=null;status('ยกเลิกการเลือกแล้ว');render();}if(e.key==='Delete')remove();if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();travel(e.shiftKey);}if(e.key.toLowerCase()==='f'&&!e.ctrlKey&&!e.metaKey)fit();});
-new ResizeObserver(()=>render()).observe(svg);
-function frame(now){if(running&&!document.hidden){const dt=last?Math.min(.1,(now-last)/1000):0;net=step(doc,sim,dt*Number($('speed').value));if(now-lastPaint>65){render();lastPaint=now;}}last=now;requestAnimationFrame(frame);}
-controls();fit();requestAnimationFrame(frame);
+function properties() {
+  const tube = doc.wires.find((w) => w.id === selection);
+  if (tube && !running) return tubeProperties(tube);
+  const c = doc.components.find((c) => c.id === selection),
+    k = c && !running ? JSON.stringify(c) + locked : '';
+  if (k === propsKey) return; // unchanged: keep the form (and any focus) as it is
+  propsKey = k;
+  if (!k) {
+    $('properties').innerHTML = '';
+    return;
+  }
+  const t = TYPES[c.type],
+    roller = MECHANICAL.includes(c.leftAct) || MECHANICAL.includes(c.rightAct),
+    rows = Object.entries(FIELDS[c.type])
+      .filter(
+        ([name, f]) => f.kind !== 'fixed' && !f.hidden && (roller || !name.startsWith('sensor')),
+      )
+      .map(([name, f]) => {
+        const lab = esc(
+            name === 'startPos' && c.type === 'semiRotary'
+              ? 'Start angle (°) · มุมเริ่มต้น'
+              : FIELD_LABELS[name] || name,
+          ),
+          dis = locked ? 'disabled' : '';
+        if (f.kind === 'plugs') {
+          // One row per working port: open to atmosphere or plugged (only when no tube is on it).
+          const ports = TYPES[c.type].ports.map((q, i) => [q, i]).filter(([q]) => q[2] !== 'pilot');
+          return `<div class="prop"><span>${lab}</span><div class="plug-grid">${ports
+            .map(([q, i]) => {
+              const tubed = doc.wires.some(
+                (w) => key(...w.a) === key(c.id, i) || key(...w.b) === key(c.id, i),
+              );
+              return `<label><b>${esc(q[2])}</b><select data-plug="${i}" ${dis || (tubed ? 'disabled' : '')}><option value="">${tubed ? 'Tube connected · ต่อท่อแล้ว' : 'Open · เปิดสู่บรรยากาศ'}</option><option value="plug" ${c.plugs?.[i] === 'plug' && !tubed ? 'selected' : ''}>Plug · อุดปิด</option></select></label>`;
+            })
+            .join('')}</div></div>`;
+        }
+        if (f.kind === 'enum')
+          return `<label class="prop"><span>${lab}</span><select data-field="${name}" ${dis}>${f.values.map((v) => `<option value="${v}" ${c[name] === v ? 'selected' : ''}>${esc(f.labels?.[v] || v)}</option>`).join('')}</select></label>`;
+        if (f.kind === 'bool')
+          return `<label class="prop check"><input type="checkbox" data-field="${name}" ${c[name] ? 'checked' : ''} ${dis}><span>${lab}</span></label>`;
+        if (f.kind === 'number')
+          return `<label class="prop"><span>${lab}</span><input type="number" data-field="${name}" min="${f.min}" max="${f.max}" step="${f.step || 0.1}" value="${Math.round(c[name] * 10) / 10}" ${dis}></label>`;
+        return `<label class="prop"><span>${lab}</span><input data-field="${name}" maxlength="${f.max}" value="${esc(c[name])}" placeholder="${esc(tag(c))}" ${dis}></label>`;
+      });
+  $('properties').innerHTML =
+    `<h3>Properties · ${esc(tag(c))}</h3><p class="pneu-sub"><b>${esc(t.name)}</b><br>${esc(t.hint)}</p>${rows.join('')}`;
+}
+$('properties').addEventListener('change', (e) => {
+  const plug = e.target.closest('[data-plug]');
+  const el = plug || e.target.closest('[data-field]'),
+    c = doc.components.find((c) => c.id === selection);
+  if (!el || !c || !editable()) return;
+  let next;
+  if (plug) {
+    const plugs = { ...c.plugs };
+    if (plug.value === 'plug') plugs[plug.dataset.plug] = 'plug';
+    else delete plugs[plug.dataset.plug];
+    next = { ...c, plugs };
+  } else {
+    const f = FIELDS[c.type][el.dataset.field],
+      value =
+        f.kind === 'bool' ? el.checked : f.kind === 'number' ? Number(el.value) : el.value.trim();
+    next = { ...c, [el.dataset.field]: value };
+  }
+  const problems = valveProblems(next);
+  if (problems.length) {
+    status(problems.join(' · '), true);
+    propsKey = '';
+    properties();
+    return;
+  }
+  try {
+    // Validate the whole document with the change; tubes on removed pilot ports go too.
+    const trial = structuredClone(doc);
+    trial.components = trial.components.map((x) => (x.id === c.id ? next : x));
+    trial.wires = trial.wires.filter((w) =>
+      [w.a, w.b].every(([id, p]) => {
+        const part = trial.components.find((x) => x.id === id);
+        return portEnabled(part, p);
+      }),
+    );
+    const removed = doc.wires.length - trial.wires.length;
+    const checked = validateDoc(trial);
+    snapshot();
+    doc = checked;
+    if (removed) cleanNodes();
+    changed();
+    status(removed ? `เปลี่ยนค่าแล้ว · ลบท่อที่ต่อพอร์ตไพลอทซึ่งไม่มีแล้ว ${removed} เส้น` : 'เปลี่ยนค่าแล้ว');
+  } catch (err) {
+    status(err.message, true);
+    propsKey = '';
+    properties();
+  }
+});
+function size() {
+  return { w: Math.max(1, svg.clientWidth), h: Math.max(1, svg.clientHeight) };
+}
+function point(e) {
+  const r = svg.getBoundingClientRect();
+  return {
+    x: view.x + (e.clientX - r.left) / view.scale,
+    y: view.y + (e.clientY - r.top) / view.scale,
+  };
+}
+// Tubes are routed like the electrical page's wires: right angles on the 20 px grid, with
+// optional bend points the user sets while drawing or by dragging segments and corners.
+function portMap() {
+  const m = new Map();
+  for (const c of doc.components)
+    TYPES[c.type].ports.forEach((_, i) => m.set(key(c.id, i), portPoint(c, i)));
+  return m;
+}
+const MAX_BENDS = 50; // the file format allows 200; keep well inside it
+const asRoute = (w) => ({ from: key(...w.a), to: key(...w.b), points: w.points || [] });
+function route(w, ports = portMap()) {
+  return wireRoute(asRoute(w), ports);
+}
+function wirePath(w, ports) {
+  return routePath(route(w, ports));
+}
+// Point on a tube nearest to p, on the grid, and where it splits the route.
+function splitAt(w, p, ports = portMap()) {
+  const r = route(w, ports),
+    i = nearestSegment(r, p),
+    a = r[i],
+    b = r[i + 1];
+  if (!a || !b) return null;
+  const clamp = (v, l, h) => Math.max(Math.min(l, h), Math.min(Math.max(l, h), v)),
+    q =
+      a.y === b.y
+        ? { x: clamp(snapToGrid(p.x), a.x, b.x), y: a.y }
+        : { x: a.x, y: clamp(snapToGrid(p.y), a.y, b.y) };
+  return {
+    point: q,
+    head: simplifyRoute([...r.slice(0, i + 1), q]).slice(1, -1),
+    tail: simplifyRoute([q, ...r.slice(i + 1)]).slice(1, -1),
+  };
+}
+// Tapping on a tube while wiring branches it (as in FluidSIM): a branch point is put on the
+// tube, the tube is split in two there, and the branch point's connection is returned.
+function branchTube(w, p) {
+  const ports = portMap(),
+    sp = splitAt(w, p, ports);
+  if (!sp) return null;
+  for (const end of [w.a, w.b]) {
+    const q = ports.get(key(...end));
+    if (q.x === sp.point.x && q.y === sp.point.y) return end; // tapped right on its end
+  }
+  const node = { id: uid('c'), type: 'tubeNode', x: sp.point.x, y: sp.point.y };
+  doc.components.push(node);
+  const tail = w.b;
+  w.b = [node.id, 0];
+  if (sp.head.length) w.points = sp.head;
+  else delete w.points;
+  doc.wires.push({
+    id: uid('w'),
+    a: [node.id, 0],
+    b: tail,
+    ...(sp.tail.length ? { points: sp.tail } : {}),
+  });
+  return [node.id, 0];
+}
+// Drag handles on the selected tube: squares move a segment, dots move a corner.
+function flip(w) {
+  // Same tube drawn the other way round (bend points reversed); the stored tube keeps its id.
+  const i = doc.wires.indexOf(w),
+    f = { ...w, a: w.b, b: w.a, ...(w.points ? { points: [...w.points].reverse() } : {}) };
+  doc.wires[i] = f;
+  return f;
+}
+function wireHandles() {
+  if (running || locked || pending) return '';
+  const w = doc.wires.find((w) => w.id === selection);
+  if (!w) return '';
+  const r = route(w),
+    k = 1 / view.scale;
+  return (
+    r
+      .slice(0, -1)
+      .map((a, i) => {
+        const b = r[i + 1];
+        return `<g data-wire-handle="segment" data-index="${i}" transform="translate(${(a.x + b.x) / 2} ${(a.y + b.y) / 2}) scale(${k})" style="cursor:${a.y === b.y ? 'ns-resize' : 'ew-resize'}"><title>ลากเพื่อขยับช่วงท่อ</title><rect x="-16" y="-16" width="32" height="32" fill="transparent"/><rect x="-6" y="-6" width="12" height="12" rx="2" fill="#fff" stroke="#0a9a81" stroke-width="2"/></g>`;
+      })
+      .join('') +
+    r
+      .slice(1, -1)
+      .map(
+        (q, i) =>
+          `<g data-wire-handle="bend" data-index="${i + 1}" transform="translate(${q.x} ${q.y}) scale(${k})" style="cursor:move"><title>ลากจุดหักมุม</title><circle r="15" fill="transparent"/><circle r="5" fill="#0a9a81"/></g>`,
+      )
+      .join('')
+  );
+}
+function drawing(exporting = false) {
+  const ports = portMap();
+  const wires = doc.wires
+    .map((w) => {
+      const color = running || sim.time ? colors[net.wireStates[w.id]] : '#738f9b',
+        d = wirePath(w, ports);
+      return `<g data-wire="${w.id}">${exporting ? '' : `<path d="${d}" fill="none" stroke="transparent" stroke-width="${16 / view.scale}"/>`}<path d="${d}" fill="none" stroke="${selection === w.id && !exporting ? '#0a9a81' : color}" stroke-width="${selection === w.id && !exporting ? 4 : 2.5}" ${net.wireStates[w.id] === 'vent' && (running || sim.time) ? 'stroke-dasharray="6 4"' : ''}/></g>`;
+    })
+    .join('');
+  const view2 = { ...sim, ports: net.ports };
+  const parts = doc.components
+    .map(
+      (c) =>
+        `<g data-part="${c.id}" class="part" transform="translate(${c.x} ${c.y})">${selection === c.id && !exporting ? (c.type === 'tubeNode' ? '<circle r="11" fill="none" stroke="#10a488" stroke-width="2" pointer-events="none"/>' : '<rect x="-130" y="-72" width="310" height="142" rx="7" fill="none" stroke="#10a488" stroke-dasharray="5 4" pointer-events="none"/>') : ''}${c.type === 'tubeNode' ? '' : `<text x="0" y="-70" text-anchor="middle" font-family="Tahoma,sans-serif" font-size="12" fill="#4a6b76">${esc(tag(c))}</text>`}${symbol(c, view2)}</g>`,
+    )
+    .join('');
+  // Distance-rule marks: label each roller valve at the rod-tip position that trips it.
+  let marks = '';
+  for (const v of doc.components.filter((c) => isValve(c) && c.sensor)) {
+    if (!MECHANICAL.includes(v.leftAct) && !MECHANICAL.includes(v.rightAct)) continue;
+    const cyl = doc.components.find(
+      (c) =>
+        ['single', 'double'].includes(c.type) && tag(c).toUpperCase() === v.sensor.toUpperCase(),
+    );
+    if (!cyl) continue;
+    const x = cyl.x + (v.sensorAt === 'end' ? 150 : 72),
+      on = sim.mech?.[v.id];
+    marks += `<g pointer-events="none"><line x1="${x}" y1="${cyl.y - 4}" x2="${x}" y2="${cyl.y - 30}" stroke="${on ? '#0a9a81' : '#7c97a1'}" stroke-width="${on ? 2.5 : 1.5}" stroke-dasharray="3 2"/><text x="${x}" y="${cyl.y - 34}" text-anchor="middle" font-family="Tahoma,sans-serif" font-size="11" fill="${on ? '#0a9a81' : '#4a6b76'}">${esc(tag(v))}</text></g>`;
+  }
+  let selected = '';
+  if (pending && !exporting) {
+    const p = ports.get(key(...pending.from));
+    if (p) {
+      // The tube being drawn: from the start port through the bend points to the pointer.
+      const to = pending.pointer || p,
+        d = routePath(
+          wireRoute(
+            { from: 's', to: 'e', points: pending.points },
+            new Map([
+              ['s', p],
+              ['e', { x: snapToGrid(to.x), y: snapToGrid(to.y) }],
+            ]),
+          ),
+        );
+      selected = `<path d="${d}" fill="none" stroke="#0a9a81" stroke-width="2.5" stroke-dasharray="6 4" pointer-events="none"/>${pending.points.map((q) => `<circle cx="${q.x}" cy="${q.y}" r="4" fill="#0a9a81" pointer-events="none"/>`).join('')}<circle cx="${p.x}" cy="${p.y}" r="11" fill="none" stroke="#0a9a81" stroke-width="3" pointer-events="none"/>`;
+    }
+  }
+  if (!exporting) selected += wireHandles();
+  // Pressure display (FluidSIM "show pressures"): the bar value next to every working port.
+  let pressures = '';
+  if (showPressure && (running || sim.time) && !exporting)
+    for (const c of doc.components)
+      TYPES[c.type].ports.forEach((q, i) => {
+        if (['junction', 'tubeNode'].includes(c.type) || !portEnabled(c, i)) return;
+        const p = sim.pressure?.[key(c.id, i)];
+        if (p === undefined) return;
+        const pt = portPoint(c, i);
+        pressures += `<text x="${pt.x + 6}" y="${pt.y - 5}" font-family="Tahoma,sans-serif" font-size="10" font-weight="bold" fill="${p > 0 ? '#0b6f8c' : '#7c97a1'}" stroke="#fff" stroke-width="3" paint-order="stroke" pointer-events="none">${p.toFixed(1)}</text>`;
+      });
+  return defs + wires + parts + marks + pressures + selected;
+}
+const READING_NAME = {
+  single: 'Single-acting',
+  double: 'Double-acting',
+  semiRotary: 'Semi-rotary',
+  airMotor: 'Air motor',
+  timeDelay: 'Time delay valve',
+  gauge: 'Pressure gauge',
+  pressureSeq: 'Pressure sequence valve',
+};
+const bar = (p) => (p ?? 0).toFixed(1) + ' bar';
+function reading(c) {
+  if (c.type === 'gauge') {
+    const p = sim.pressure?.[key(c.id, 0)] ?? 0;
+    return `<strong>${bar(p)}</strong> <small>Pressure · ความดัน</small><progress max="10" value="${Math.min(p, 10)}"></progress>`;
+  }
+  if (c.type === 'pressureSeq') {
+    const k = key(
+        c.id,
+        TYPES.pressureSeq.ports.findIndex((q) => q[2] === 'pilot' && q[3] === 'L'),
+      ),
+      p = sim.pressure?.[k] ?? 0;
+    return `<strong>${bar(p)} / ${bar(c.setting)}</strong> <small>Pilot · ความดันไพลอท / ค่าที่ตั้ง</small><progress max="${c.setting}" value="${Math.min(p, c.setting)}"></progress>`;
+  }
+  if (c.type === 'timeDelay') {
+    const t = Math.min(sim.timer?.[c.id] || 0, c.delay);
+    return `<strong>${t.toFixed(1)} / ${c.delay.toFixed(1)} s</strong> <small>Delay · เวลาหน่วง</small><progress max="${c.delay}" value="${t}"></progress>`;
+  }
+  if (c.type === 'airMotor') {
+    const v = sim.speed?.[c.id] || 0;
+    return `<strong>${v > 0 ? '↻' : v < 0 ? '↺' : '■'}</strong> <small>${v > 0 ? 'Turning (A→B) · หมุนไป' : v < 0 ? 'Turning (B→A) · หมุนกลับ' : 'Stopped · หยุด'}</small><br>`;
+  }
+  const p = sim.position[c.id] || 0,
+    value = c.type === 'semiRotary' ? Math.round(p * 180) + '°' : Math.round(p * 100) + '%',
+    what = c.type === 'semiRotary' ? 'Angle · มุมหมุน' : 'Extended · ระยะยืด';
+  let extra = '';
+  if (c.type !== 'semiRotary') {
+    const v = sim.velocity?.[c.id] || 0,
+      f = sim.force?.[c.id],
+      stall = sim.load?.[c.id] === 'stall';
+    extra =
+      `<br><small>v = ${Math.abs(v).toFixed(2)} m/s${v ? (v > 0 ? ' (ยืด)' : ' (หด)') : ''}` +
+      (f ? ` · F = ${Math.abs(Math.round(f))} N ${f > 0 ? '(ดัน)' : '(ดึง)'}` : '') +
+      ` · ${Math.round(p * (c.stroke || 100))} mm</small>` +
+      (stall ? '<br><small class="warn">Stalled · แรงไม่พอ: ภาระมากกว่าแรงจากความดัน</small>' : '') +
+      '<br>';
+  }
+  return `<strong>${value}</strong> <small>${what}</small><progress max="1" value="${p}"></progress>${extra}`;
+}
+// Displacement–time diagram (FluidSIM "state diagram"): one row per cylinder / semi-rotary,
+// 0 = retracted (start) and 1 = extended (end), recorded while the simulation runs.
+let trace = [];
+function record() {
+  const movers = doc.components.filter((c) => ['single', 'double', 'semiRotary'].includes(c.type));
+  if (!movers.length) return;
+  const last = trace[trace.length - 1];
+  if (last && sim.time - last.t < 0.05) return;
+  trace.push({
+    t: sim.time,
+    p: Object.fromEntries(movers.map((c) => [c.id, sim.position[c.id] || 0])),
+  });
+  if (trace.length > 2400) trace.shift();
+}
+function plot() {
+  if ($('diagram').hidden) return;
+  const movers = doc.components.filter((c) => ['single', 'double', 'semiRotary'].includes(c.type));
+  if (!movers.length) {
+    $('diagramPlot').innerHTML = '<p class="pneu-sub">เพิ่มกระบอกสูบ แล้วเริ่มจำลองเพื่อดูแผนภาพ</p>';
+    return;
+  }
+  const W = 420,
+    L = 48,
+    row = 46,
+    H = movers.length * row + 22,
+    t1 = Math.max(10, sim.time),
+    t0 = Math.max(0, t1 - 30),
+    x = (t) => L + ((t - t0) / (t1 - t0)) * (W - L - 8);
+  let g = '';
+  movers.forEach((c, i) => {
+    const y0 = 8 + i * row + 34,
+      y1 = 8 + i * row + 6,
+      y = (p) => y0 - p * (y0 - y1);
+    g += `<text x="4" y="${(y0 + y1) / 2 + 4}" font-size="11" fill="currentColor">${esc(tag(c))}</text><text x="${L - 6}" y="${y1 + 4}" font-size="9" text-anchor="end" fill="#7c97a1">1</text><text x="${L - 6}" y="${y0 + 3}" font-size="9" text-anchor="end" fill="#7c97a1">0</text><line x1="${L}" y1="${y0}" x2="${W - 8}" y2="${y0}" stroke="#c9d8de"/><line x1="${L}" y1="${y1}" x2="${W - 8}" y2="${y1}" stroke="#e3ecef" stroke-dasharray="3 3"/>`;
+    const pts = trace.filter((s) => s.t >= t0 && s.p[c.id] !== undefined);
+    if (pts.length)
+      g += `<polyline fill="none" stroke="#087f8d" stroke-width="2" points="${pts.map((s) => x(s.t).toFixed(1) + ',' + y(s.p[c.id]).toFixed(1)).join(' ')}"/>`;
+  });
+  const tick = t1 - t0 > 15 ? 5 : 1;
+  for (let t = Math.ceil(t0 / tick) * tick; t <= t1; t += tick)
+    g += `<text x="${x(t)}" y="${H - 2}" font-size="9" text-anchor="middle" fill="#7c97a1">${t}s</text>`;
+  $('diagramPlot').innerHTML =
+    `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="แผนภาพการเคลื่อนที่ของกระบอกสูบตามเวลา">${g}</svg>`;
+}
+$('diagramBtn').onclick = () => {
+  const show = $('diagram').hidden;
+  $('diagram').hidden = !show;
+  $('diagramBtn').classList.toggle('active', show);
+  $('diagramBtn').setAttribute('aria-pressed', String(show));
+  plot();
+};
+$('diagramClose').onclick = () => $('diagramBtn').onclick();
+function render() {
+  tubeBar();
+  markPlacing();
+  plot();
+  properties();
+  const { w, h } = size();
+  svg.setAttribute('viewBox', `${view.x} ${view.y} ${w / view.scale} ${h / view.scale}`);
+  $('scene').innerHTML =
+    `<rect x="${view.x}" y="${view.y}" width="${w / view.scale}" height="${h / view.scale}" fill="${grid ? 'url(#dots)' : 'none'}"/>` +
+    drawing();
+  $('zoomLabel').textContent = Math.round(view.scale * 100) + '%';
+  $('timeLabel').textContent = `Time ${sim.time.toFixed(1)} s`;
+  $('readings').innerHTML =
+    (doc.components
+      .filter((c) =>
+        [
+          'single',
+          'double',
+          'semiRotary',
+          'airMotor',
+          'timeDelay',
+          'gauge',
+          'pressureSeq',
+        ].includes(c.type),
+      )
+      .map(
+        (c) =>
+          `<div class="reading"><b>${esc(tag(c))} · ${READING_NAME[c.type]}</b>${reading(c)}<span>${TYPES[
+            c.type
+          ].ports
+            .map((p, i) => i)
+            .filter((i) => portEnabled(c, i))
+            .map(
+              (i) =>
+                portLabel(c, i) +
+                ': ' +
+                { supply: 'มีแรงดัน', vent: 'ระบาย', trapped: 'กักลม', leak: 'ลมรั่ว' }[
+                  net.ports[key(c.id, i)]
+                ],
+            )
+            .join(' · ')}</span></div>`,
+      )
+      .join('') || '<p class="pneu-sub">ยังไม่มีกระบอกสูบหรือตัวขับในวงจร</p>') +
+    (running && net.warnings.length
+      ? `<p class="warning">${esc(net.warnings.join(' · '))}</p>`
+      : '');
+}
+function bounds() {
+  if (!doc.components.length) return { x: 0, y: 0, w: 900, h: 600 };
+  const pts = [...doc.components, ...doc.wires.flatMap((w) => w.points || [])],
+    xs = pts.map((c) => c.x),
+    ys = pts.map((c) => c.y);
+  const x = Math.min(...xs) - 155,
+    y = Math.min(...ys) - 100;
+  return { x, y, w: Math.max(...xs) + 210 - x, h: Math.max(...ys) + 110 - y };
+}
+function fit() {
+  const b = bounds(),
+    s = size();
+  view.scale = Math.min(1.3, Math.max(0.15, Math.min(s.w / b.w, s.h / b.h) * 0.88));
+  view.x = b.x + b.w / 2 - s.w / view.scale / 2;
+  view.y = b.y + b.h / 2 - s.h / view.scale / 2;
+  render();
+}
+function zoom(f) {
+  const s = size(),
+    cx = view.x + s.w / view.scale / 2,
+    cy = view.y + s.h / view.scale / 2;
+  view.scale = Math.max(0.15, Math.min(2.5, view.scale * f));
+  view.x = cx - s.w / view.scale / 2;
+  view.y = cy - s.h / view.scale / 2;
+  render();
+}
+function load(d, isExample = false) {
+  stop();
+  doc = d;
+  locked = isExample;
+  history = [];
+  future = [];
+  selection = null;
+  pending = null;
+  placing = null;
+  trace = [];
+  sim = initialState(doc);
+  net = solve(doc, sim);
+  controls();
+  fit();
+  if (!locked) save();
+  else saveState('Example · not saved · ตัวอย่างไม่ถูกบันทึก');
+  status(
+    locked
+      ? 'ตัวอย่างอ่านอย่างเดียว · เริ่มจำลอง แล้วกดปุ่มวาล์วค้างเพื่อทดลอง'
+      : 'เลือกอุปกรณ์เพื่อวาง หรือแตะพอร์ตเพื่อต่อท่อ',
+  );
+}
+// Releasing lets momentary actuators (push button, plain lever) go; detents stay latched.
+function release() {
+  for (const c of doc.components.filter(isValve))
+    for (const side of ['L', 'R'])
+      if (c[side === 'L' ? 'leftAct' : 'rightAct'] !== 'detent') delete sideSignals(side)[c.id];
+  document.querySelectorAll('[data-control]').forEach((b) => {
+    const [id, side] = b.dataset.control.split(':'),
+      latched = side && sideSignals(side)[id];
+    b.classList.toggle('held', !!latched);
+  });
+  net = solve(doc, sim);
+}
+function actuate(control, preferSide) {
+  if (!running) return;
+  let [id, side] = control.split(':');
+  const c = doc.components.find((c) => c.id === id);
+  if (!c) return;
+  if (isValve(c) && !side) {
+    // Tapping the symbol: use the side that was tapped, or the only manual side.
+    const sides = manualSides(c);
+    side = sides.includes(preferSide) ? preferSide : sides[0];
+    control = id + ':' + side;
+  }
+  if (c.type === 'source') {
+    sim.off[id] = !sim.off[id];
+    // Update the label in place: rebuilding the buttons would drop a held pointer.
+    const b = document.querySelector(`[data-control="${id}"] span`);
+    if (b) b.textContent = sourceLabel(id);
+  } else {
+    if (!side) return;
+    const act = c[side === 'L' ? 'leftAct' : 'rightAct'];
+    if (act === 'detent') {
+      const on = !sideSignals(side)[c.id];
+      sideSignals(side)[c.id] = on;
+      if (on) delete sideSignals(side === 'L' ? 'R' : 'L')[c.id]; // the other detent lets go
+      if (!on) delete sideSignals(side)[c.id];
+      document.querySelectorAll(`[data-control^="${c.id}:"]`).forEach((b) => {
+        const s2 = b.dataset.control.split(':')[1];
+        b.classList.toggle('held', !!sideSignals(s2)[c.id]);
+        b.querySelector('span').textContent = manualLabel(c, s2);
+      });
+      net = solve(doc, sim);
+      render();
+      return;
+    }
+    sideSignals(side)[c.id] = true;
+  }
+  document.querySelector(`[data-control="${control}"]`)?.classList.add('held');
+  net = solve(doc, sim);
+  render();
+}
+// Whether a tube from port a to port b would be refused (same port, or already joined).
+function refused(a, b) {
+  const pair = [key(...a), key(...b)].sort().join('|');
+  return (
+    key(...a) === key(...b) ||
+    doc.wires.some((w) => [key(...w.a), key(...w.b)].sort().join('|') === pair)
+  );
+}
+function connect(p) {
+  if (pending && !doc.components.some((c) => c.id === pending.from[0])) pending = null;
+  if (!pending) {
+    pending = { from: p, points: [], pointer: null };
+    tubeBar();
+    status('แตะพอร์ตหรือท่อปลายทาง · แตะพื้นที่ว่างเพื่อเพิ่มจุดหักมุม · ลากพื้นที่ว่างเพื่อเลื่อนมุมมอง');
+    render();
+    return;
+  }
+  const start = pending;
+  pending = start.from;
+  if (key(...p) === key(...pending)) {
+    pending = null;
+    tubeBar();
+    render();
+    return false;
+  }
+  if (
+    doc.wires.some(
+      (w) =>
+        [key(...w.a), key(...w.b)].sort().join('|') ===
+        [key(...pending), key(...p)].sort().join('|'),
+    )
+  ) {
+    status('พอร์ตคู่นี้มีท่อเชื่อมอยู่แล้ว');
+    pending = null;
+    tubeBar();
+    render();
+    return false;
+  }
+  if (!branching) snapshot();
+  doc.wires.push({
+    id: uid('w'),
+    a: pending,
+    b: p,
+    ...(start.points.length ? { points: start.points } : {}),
+  });
+  // A tube on a plugged port replaces the plug.
+  for (const [id, n] of [pending, p]) {
+    const part = doc.components.find((c) => c.id === id);
+    if (part?.plugs?.[n]) delete part.plugs[n];
+  }
+  pending = null;
+  tubeBar();
+  changed();
+  status('ต่อท่อแล้ว · แตะพอร์ตเพื่อเริ่มท่อถัดไป');
+  return true;
+}
+// On-screen buttons while a tube is being drawn (an iPad has no Backspace or Esc key).
+function tubeBar() {
+  const bar = $('tubeBar');
+  bar.hidden = !pending || Array.isArray(pending);
+  if (!bar.hidden) $('tubeUndoBend').disabled = !pending.points.length;
+}
+$('tubeUndoBend').onclick = () => {
+  if (pending?.points?.length) pending.points.pop();
+  tubeBar();
+  render();
+};
+$('tubeCancel').onclick = () => {
+  pending = null;
+  tubeBar();
+  status('ยกเลิกการต่อท่อ');
+  render();
+};
+svg.addEventListener('pointerdown', (e) => {
+  // On narrow screens a tap on the canvas (other than placing a part) closes the library.
+  if (!placing && narrow() && !ws.classList.contains('library-hidden')) panel('library', false);
+  if (e.button !== 0 || e.isPrimary === false || (gesture && gesture.id !== e.pointerId)) return;
+  e.preventDefault();
+  svg.focus();
+  const p = point(e),
+    port = e.target.closest('[data-port]'),
+    part = e.target.closest('[data-part]'),
+    wire = e.target.closest('[data-wire]');
+  if (running) {
+    if (part) {
+      const c = doc.components.find((c) => c.id === part.dataset.part);
+      actuate(part.dataset.part, c && p.x < c.x + valveMid(c) ? 'L' : 'R');
+      svg.setPointerCapture(e.pointerId);
+      gesture = { type: 'hold', id: e.pointerId };
+    }
+    return;
+  }
+  if (placing && editable()) {
+    snapshot();
+    doc.components.push({
+      id: uid('c'),
+      type: LIB[placing].type,
+      x: Math.round(p.x / 20) * 20,
+      y: Math.round(p.y / 20) * 20,
+      ...defaultsFor(LIB[placing].type),
+      ...LIB[placing].preset,
+    });
+    placing = null;
+    changed();
+    if (narrow()) panel('library', false);
+    status('วางอุปกรณ์แล้ว · แตะวงกลมพอร์ตเพื่อต่อท่อ');
+    return;
+  }
+  const handle = e.target.closest('[data-wire-handle]');
+  if (handle && editable()) {
+    const w = doc.wires.find((w) => w.id === selection);
+    if (w) {
+      gesture = {
+        type: handle.dataset.wireHandle,
+        id: e.pointerId,
+        w,
+        index: +handle.dataset.index,
+        route: route(w),
+        origin: p,
+        points: w.points,
+        moved: false,
+      };
+      svg.setPointerCapture(e.pointerId);
+      return;
+    }
+  }
+  const nodePort = port && doc.components.find((c) => c.id === port.dataset.port.split(':')[0]);
+  if (nodePort?.type === 'tubeNode' && mode === 'select' && !pending && editable()) {
+    // A branch point: select or drag it; start a tube from it in tube mode.
+    selection = nodePort.id;
+    gesture = {
+      type: 'part',
+      id: e.pointerId,
+      c: nodePort,
+      px: p.x,
+      py: p.y,
+      x: nodePort.x,
+      y: nodePort.y,
+      moved: false,
+    };
+    svg.setPointerCapture(e.pointerId);
+    render();
+    return;
+  }
+  if (mode !== 'pan' && port && editable()) {
+    const [id, n] = port.dataset.port.split(':');
+    connect([id, +n]);
+    return;
+  }
+  // Tap on a tube while drawing one (or in tube mode): branch it there.
+  if (mode !== 'pan' && wire && editable() && (pending || mode === 'wire')) {
+    const w = doc.wires.find((w) => w.id === wire.dataset.wire),
+      before = JSON.stringify(doc);
+    snapshot();
+    const at = branchTube(w, p);
+    if (!at || (pending && refused(pending.from, at))) {
+      // Nothing to do (or the new tube would be refused): leave the circuit as it was.
+      doc = JSON.parse(before);
+      history.pop();
+      if (pending) status('พอร์ตคู่นี้มีท่อเชื่อมอยู่แล้ว');
+      render();
+      return;
+    }
+    if (pending) {
+      branching = true;
+      try {
+        connect(at);
+      } finally {
+        branching = false;
+      }
+    } else {
+      changed();
+      connect(at);
+    }
+    return;
+  }
+  if (pending && mode !== 'pan' && editable()) {
+    // Empty canvas while drawing: a tap adds a bend point, a drag pans the view.
+    gesture = {
+      type: 'pan',
+      id: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      vx: view.x,
+      vy: view.y,
+      bend: { x: snapToGrid(p.x), y: snapToGrid(p.y) },
+    };
+    svg.setPointerCapture(e.pointerId);
+    return;
+  }
+  if (mode !== 'pan' && part && editable() && !pending) {
+    selection = part.dataset.part;
+    const c = doc.components.find((c) => c.id === selection);
+    gesture = { type: 'part', id: e.pointerId, c, px: p.x, py: p.y, x: c.x, y: c.y, moved: false };
+    svg.setPointerCapture(e.pointerId);
+    render();
+    return;
+  }
+  if (mode !== 'pan' && wire) {
+    selection = wire.dataset.wire;
+    status('เลือกท่อแล้ว · ลากสี่เหลี่ยมเพื่อขยับช่วงท่อ ลากจุดเพื่อย้ายมุม · กดลบเพื่อตัดท่อ');
+    render();
+    return;
+  }
+  selection = null;
+  gesture = { type: 'pan', id: e.pointerId, x: e.clientX, y: e.clientY, vx: view.x, vy: view.y };
+  svg.setPointerCapture(e.pointerId);
+  render();
+});
+let previewFrame = 0;
+svg.addEventListener('pointermove', (e) => {
+  if (pending && !gesture) {
+    if (e.isPrimary === false) return;
+    pending.pointer = point(e);
+    if (!previewFrame)
+      previewFrame = requestAnimationFrame(() => {
+        previewFrame = 0;
+        render();
+      });
+    return;
+  }
+  if (!gesture || gesture.id !== e.pointerId) return;
+  if (gesture.type === 'segment' || gesture.type === 'bend') {
+    const p = point(e),
+      delta = { x: p.x - gesture.origin.x, y: p.y - gesture.origin.y };
+    if (!gesture.moved && Math.hypot(delta.x, delta.y) * view.scale < 3) return;
+    const r =
+        gesture.type === 'segment'
+          ? dragSegment(gesture.route, gesture.index, delta)
+          : dragBend(gesture.route, gesture.index, delta),
+      pts = r.slice(1, -1);
+    if (pts.length > MAX_BENDS) return;
+    if (!gesture.moved) snapshot();
+    gesture.moved = true;
+    if (pts.length) gesture.w.points = pts;
+    else delete gesture.w.points;
+    render();
+    return;
+  }
+  if (gesture.type === 'pan') {
+    if (gesture.bend && Math.hypot(e.clientX - gesture.x, e.clientY - gesture.y) > 8)
+      gesture.bend = null; // dragged: it is a pan, not a bend point
+    view.x = gesture.vx - (e.clientX - gesture.x) / view.scale;
+    view.y = gesture.vy - (e.clientY - gesture.y) / view.scale;
+    render();
+  } else if (gesture.type === 'part') {
+    const p = point(e),
+      dx = p.x - gesture.px,
+      dy = p.y - gesture.py;
+    if (!gesture.moved && Math.hypot(dx, dy) > 4 / view.scale) {
+      snapshot();
+      gesture.moved = true;
+    }
+    if (gesture.moved) {
+      gesture.c.x = Math.round((gesture.x + dx) / 20) * 20;
+      gesture.c.y = Math.round((gesture.y + dy) / 20) * 20;
+      render();
+    }
+  }
+});
+function endGesture() {
+  if (gesture?.type === 'pan' && gesture.bend && pending && !Array.isArray(pending)) {
+    if (pending.points.length < MAX_BENDS) pending.points.push(gesture.bend);
+    pending.pointer = gesture.bend;
+    tubeBar();
+    render();
+  }
+  if (['part', 'segment', 'bend'].includes(gesture?.type) && gesture.moved) changed();
+  // iPad portrait: a tap (no drag) on a part with settings opens the panel to show them.
+  if (
+    gesture?.type === 'part' &&
+    !gesture.moved &&
+    narrow() &&
+    Object.keys(FIELDS[gesture.c.type]).length > 1 &&
+    ws.classList.contains('inspector-hidden')
+  ) {
+    panel('inspector', true);
+    status('ตั้งค่าอุปกรณ์ในแผงด้านขวา · กด × เพื่อปิดแผง');
+  }
+  if (gesture?.type === 'hold') {
+    release();
+    render();
+  }
+  gesture = null;
+}
+svg.addEventListener('pointerup', endGesture);
+svg.addEventListener('pointercancel', endGesture);
+svg.addEventListener('lostpointercapture', endGesture);
+svg.addEventListener(
+  'wheel',
+  (e) => {
+    e.preventDefault();
+    zoom(e.deltaY < 0 ? 1.1 : 1 / 1.1);
+  },
+  { passive: false },
+);
+$('controls').addEventListener('pointerdown', (e) => {
+  const b = e.target.closest('[data-control]');
+  if (!b || !running) return;
+  e.preventDefault();
+  b.focus();
+  b.setPointerCapture(e.pointerId);
+  actuate(b.dataset.control);
+});
+for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'])
+  $('controls').addEventListener(event, () => {
+    release();
+    render();
+  });
+$('controls').addEventListener('keydown', (e) => {
+  if ([' ', 'Enter'].includes(e.key) && e.target.dataset.control) {
+    e.preventDefault();
+    if (!e.repeat) actuate(e.target.dataset.control);
+  }
+});
+$('controls').addEventListener('keyup', (e) => {
+  if ([' ', 'Enter'].includes(e.key)) {
+    e.preventDefault();
+    release();
+    render();
+  }
+});
+window.addEventListener('blur', () => {
+  endGesture();
+  release();
+  render();
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    release();
+    last = 0;
+  }
+});
+$('catalog').innerHTML = LIBRARY()
+  .sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group))
+  .map((e) =>
+    // Library previews get their own arrow marker id: the library can be hidden, and a marker
+    // inside a hidden panel would make the canvas arrows disappear.
+    `<button class="component-card" data-add="${e.key}" title="${esc(e.hint)}"><small>＋</small><svg viewBox="-145 -75 345 150" aria-hidden="true">${defs}<g class="preview">${symbol({ type: e.type, id: 'preview', ...defaultsFor(e.type), ...e.preset }, {}, true)}</g></svg><span>${esc(e.name)}</span></button>`.replace(
+      /airArrow/g,
+      'airArrowLib',
+    ),
+  )
+  .join('');
+// Crop each library preview to its symbol so small parts (supply, tee) are as legible as valves.
+function cropPreviews() {
+  document.querySelectorAll('#catalog svg').forEach((svgEl) => {
+    try {
+      const b = svgEl.querySelector('.preview').getBBox();
+      if (!b.width || !b.height) return;
+      const w = Math.max(b.width, 70) + 16,
+        h = Math.max(b.height, 50) + 16;
+      svgEl.setAttribute(
+        'viewBox',
+        `${b.x + b.width / 2 - w / 2} ${b.y + b.height / 2 - h / 2} ${w} ${h}`,
+      );
+    } catch {}
+  });
+}
+requestAnimationFrame(cropPreviews);
+$('catalog').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-add]');
+  if (!b || !editable()) return;
+  setMode('select');
+  placing = b.dataset.add;
+  markPlacing();
+  status('แตะพื้นที่เพื่อวาง ' + LIB[placing].name + ' · Esc ยกเลิก');
+});
+$('exampleList').innerHTML = Object.entries(EXAMPLES)
+  .map(([k, e]) => `<button data-example="${k}">${esc(e.title)}<span>${esc(e.th)}</span></button>`)
+  .join('');
+document.querySelectorAll('[data-example]').forEach(
+  (b) =>
+    (b.onclick = () => {
+      if (!locked) save();
+      $('examplesDialog').close();
+      load(example(b.dataset.example), true);
+    }),
+);
+$('newBtn').onclick = () => {
+  if (!locked && doc.components.length && !confirm('เริ่มวงจรใหม่แทนงานของฉัน? ควรส่งออกไฟล์เก็บไว้ก่อน'))
+    return;
+  load(emptyDoc());
+};
+$('draftBtn').onclick = () => {
+  $('examplesDialog').close();
+  try {
+    const data = storage.getItem(STORE);
+    load(data ? validateDoc(JSON.parse(data)) : emptyDoc());
+  } catch {
+    status('เปิดงานในเบราว์เซอร์ไม่ได้ กรุณาเปิดไฟล์สำรอง');
+  }
+};
+for (const m of ['select', 'wire', 'pan']) $(m + 'Btn').onclick = () => setMode(m);
+// Branch points with no tube go; with one tube the tube is a dead end that would plug the
+// port at its other end, so both go; with two tubes they are joined back into one tube.
+function cleanNodes() {
+  for (const n of doc.components.filter((c) => c.type === 'tubeNode')) {
+    const ws = doc.wires.filter((w) => w.a[0] === n.id || w.b[0] === n.id);
+    if (ws.length <= 1) {
+      doc.wires = doc.wires.filter((w) => !ws.includes(w));
+      doc.components = doc.components.filter((c) => c !== n);
+    }
+    if (ws.length === 2) {
+      const [w1, w2] = ws.map((w) => (w.b[0] === n.id ? w : flip(w))),
+        // w1 ends at the node, w2 (flipped) also ends at it: join w1 + reversed w2.
+        r1 = route(w1),
+        r2 = route(w2).reverse(),
+        pts = simplifyRoute([...r1, ...r2.slice(1)]).slice(1, -1);
+      if (pts.length > MAX_BENDS) continue;
+      const pair = [key(...w1.a), key(...w2.a)].sort().join('|');
+      if (
+        key(...w1.a) === key(...w2.a) ||
+        doc.wires.some((w) => [key(...w.a), key(...w.b)].sort().join('|') === pair)
+      )
+        continue;
+      w1.b = w2.a;
+      if (pts.length) w1.points = pts;
+      else delete w1.points;
+      doc.wires = doc.wires.filter((w) => w.id !== w2.id);
+      doc.components = doc.components.filter((c) => c !== n);
+    }
+  }
+}
+function remove() {
+  if (!editable() || !selection) return;
+  snapshot();
+  pending = null;
+  tubeBar();
+  doc.components = doc.components.filter((c) => c.id !== selection);
+  doc.wires = doc.wires.filter(
+    (w) => w.id !== selection && w.a[0] !== selection && w.b[0] !== selection,
+  );
+  cleanNodes();
+  selection = null;
+  changed();
+}
+$('deleteBtn').onclick = remove;
+function travel(redo = false) {
+  if (!editable()) return;
+  const from = redo ? future : history,
+    to = redo ? history : future;
+  if (!from.length) return;
+  to.push(JSON.stringify(doc));
+  doc = validateDoc(JSON.parse(from.pop()));
+  selection = null;
+  pending = null;
+  changed();
+}
+$('undoBtn').onclick = () => travel();
+$('redoBtn').onclick = () => travel(true);
+$('projectName').onchange = () => {
+  if (!editable()) return;
+  snapshot();
+  doc.title = $('projectName').value.trim() || 'วงจรนิวเมติกส์';
+  save();
+  controls();
+};
+$('runBtn').onclick = () => {
+  if (running) {
+    stop();
+    controls();
+    render();
+    status('หยุดพัก · แก้ไขวงจรได้');
+    return;
+  }
+  if (!doc.components.length) {
+    status('เพิ่มอุปกรณ์ หรือเลือกวงจรตัวอย่างก่อนเริ่มจำลอง');
+    return;
+  }
+  running = true;
+  placing = null;
+  pending = null;
+  selection = null;
+  last = 0;
+  runLabel();
+  controls();
+  status('กำลังจำลอง · กดปุ่มวาล์วค้าง แล้วปล่อยเพื่อคืนสปริง');
+  render();
+};
+$('resetBtn').onclick = () => {
+  stop();
+  trace = [];
+  sim = initialState(doc);
+  net = solve(doc, sim);
+  controls();
+  render();
+  status('รีเซ็ตการจำลองแล้ว');
+};
+$('zoomIn').onclick = () => zoom(1.2);
+$('zoomOut').onclick = () => zoom(1 / 1.2);
+$('fitBtn').onclick = fit;
+$('helpBtn').onclick = $('quickHelp').onclick = () => $('helpDialog').showModal();
+$('examplesBtn').onclick = () => $('examplesDialog').showModal();
+document
+  .querySelectorAll('dialog [data-close]')
+  .forEach((b) => (b.onclick = () => b.closest('dialog').close()));
+$('pressureBtn').onclick = () => {
+  showPressure = !showPressure;
+  $('pressureBtn').classList.toggle('active', showPressure);
+  $('pressureBtn').setAttribute('aria-pressed', showPressure);
+  render();
+};
+$('gridBtn').onclick = () => {
+  grid = !grid;
+  $('gridBtn').classList.toggle('active', grid);
+  render();
+};
+$('zoomLabel').onclick = () => zoom(1 / view.scale);
+// Panels behave like the electrical page: toggle library / simulation panel, or hide both.
+const ws = $('workspace');
+const narrow = () => matchMedia('(max-width: 900px)').matches;
+function panel(name, show) {
+  // On narrow screens (iPad portrait) only one panel is open at a time.
+  if (show && narrow()) {
+    const other = name === 'library' ? 'inspector' : 'library';
+    ws.classList.add(other + '-hidden');
+    $(other + 'Toggle').setAttribute('aria-expanded', 'false');
+    $(other + 'Toggle').classList.remove('active');
+  }
+  ws.classList.toggle(name + '-hidden', !show);
+  if (name === 'library' && show) requestAnimationFrame(cropPreviews);
+  $(name + 'Toggle').setAttribute('aria-expanded', String(show));
+  $(name + 'Toggle').classList.toggle('active', show);
+  requestAnimationFrame(render);
+}
+$('libraryToggle').onclick = () => panel('library', ws.classList.contains('library-hidden'));
+$('inspectorToggle').onclick = () => panel('inspector', ws.classList.contains('inspector-hidden'));
+$('collapseLibrary').onclick = () => panel('library', false);
+$('collapseInspector').onclick = () => panel('inspector', false);
+// Expand mode (as on the electrical page): hide the top bar, status bar and both panels;
+// pressing it again brings back the panels that were open before.
+let focusMode = false,
+  focusPanels = null;
+$('focusToggle').onclick = () => {
+  focusMode = !focusMode;
+  if (focusMode) {
+    focusPanels = {
+      library: !ws.classList.contains('library-hidden'),
+      inspector: !ws.classList.contains('inspector-hidden'),
+    };
+    panel('library', false);
+    panel('inspector', false);
+  } else {
+    const back = focusPanels || { library: !narrow(), inspector: !narrow() };
+    panel('library', back.library && !(narrow() && back.inspector));
+    panel('inspector', back.inspector);
+  }
+  document.body.classList.toggle('focus-mode', focusMode);
+  focusLabel(focusMode);
+  requestAnimationFrame(render);
+};
+function focusLabel(focus) {
+  const b = $('focusToggle'),
+    t = focus ? 'แสดงแถบ' : 'ขยายพื้นที่';
+  b.setAttribute('aria-pressed', String(focus));
+  b.title = t;
+  b.setAttribute('aria-label', t);
+  b.innerHTML = `<svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-${focus ? 'collapse' : 'expand'}" /></svg><span>${t}</span>`;
+}
+// Re-check the layout when the screen size changes (e.g. rotating an iPad).
+let wasNarrow = null;
+function layout() {
+  const n = narrow();
+  if (n === wasNarrow) return;
+  wasNarrow = n;
+  panel('library', !n);
+  panel('inspector', !n);
+  focusMode = false;
+  document.body.classList.remove('focus-mode');
+  focusLabel(false);
+}
+layout();
+window.addEventListener('resize', layout);
+document.querySelectorAll('#speedButtons [data-speed]').forEach(
+  (b) =>
+    (b.onclick = () => {
+      $('speed').value = b.dataset.speed;
+      $('speed').onchange();
+    }),
+);
+$('speed').onchange = () =>
+  document
+    .querySelectorAll('#speedButtons [data-speed]')
+    .forEach((b) => b.classList.toggle('active', b.dataset.speed === $('speed').value));
+$('moreMenu').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-action]');
+  if (!b) return;
+  $('moreMenu').open = false;
+  $(b.dataset.action).click();
+});
+// Category + search filter, like the electrical library.
+$('categorySelect').innerHTML = ['All', ...GROUPS]
+  .map((g) => `<option value="${esc(g)}">${g === 'All' ? 'All categories' : esc(g)}</option>`)
+  .join('');
+$('search').oninput = () => {
+  const q = $('search').value.trim().toLowerCase(),
+    cat = $('categorySelect').value;
+  let n = 0;
+  document.querySelectorAll('#catalog [data-add]').forEach((b) => {
+    const t = LIB[b.dataset.add],
+      hit =
+        (cat === 'All' || t.group === cat) &&
+        (!q || (t.name + ' ' + t.th + ' ' + t.hint).toLowerCase().includes(q));
+    b.hidden = !hit;
+    n += hit;
+  });
+  $('categoryLabel').textContent = cat === 'All' ? 'All components' : cat;
+  $('catalogCount').textContent = `(${n})`;
+  requestAnimationFrame(cropPreviews);
+};
+$('categorySelect').onchange = $('search').oninput;
+$('search').oninput();
+function download(blob, name) {
+  const u = URL.createObjectURL(blob),
+    a = document.createElement('a');
+  a.href = u;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(u), 30000);
+}
+$('exportBtn').onclick = () => {
+  if (locked) {
+    status('วงจรตัวอย่างส่งออกไม่ได้ · เลือก “My circuit” เพื่อส่งออกงานของคุณ');
+    return;
+  }
+  download(
+    new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' }),
+    'relaylab-pneumatic.json',
+  );
+  status('ส่งออกไฟล์วงจรแล้ว');
+};
+$('openBtn').onclick = () => $('file').click();
+$('file').onchange = async () => {
+  const f = $('file').files[0];
+  if (!f) return;
+  try {
+    if (f.size > 1000000) throw Error('ไฟล์ใหญ่เกิน 1 MB');
+    const d = validateDoc(JSON.parse(await f.text()));
+    if (!locked && doc.components.length && !confirm('เปิดไฟล์นี้แทนงานของฉัน?')) return;
+    load(d);
+    status('เปิดไฟล์วงจรนิวเมติกส์แล้ว');
+  } catch (e) {
+    status('เปิดไฟล์ไม่ได้: ' + e.message, true);
+  } finally {
+    $('file').value = '';
+  }
+};
+$('pngSaveBtn').onclick = async () => {
+  if (!doc.components.length) {
+    status('เพิ่มอุปกรณ์ก่อนส่งออกภาพ');
+    return;
+  }
+  try {
+    const b = bounds(),
+      scale = Math.min(2, 4096 / Math.max(b.w, b.h + 50)),
+      img = new Image(),
+      u = URL.createObjectURL(
+        new Blob(
+          [
+            `<svg xmlns="http://www.w3.org/2000/svg" width="${b.w}" height="${b.h + 50}" viewBox="${b.x} ${b.y - 50} ${b.w} ${b.h + 50}"><rect x="${b.x}" y="${b.y - 50}" width="${b.w}" height="${b.h + 50}" fill="white"/><text x="${b.x + 20}" y="${b.y - 15}" fill="#294856" font-family="Tahoma,sans-serif" font-size="18">${esc(doc.title)} · RelayLab</text>${drawing(true)}</svg>`,
+          ],
+          { type: 'image/svg+xml' },
+        ),
+      );
+    try {
+      await new Promise((resolve, reject) => {
+        img.onload = resolve;
+        img.onerror = reject;
+        img.src = u;
+      });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.ceil(b.w * scale);
+      canvas.height = Math.ceil((b.h + 50) * scale);
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
+      if (!blob) throw Error();
+      download(blob, 'relaylab-pneumatic.png');
+      status('ส่งออกภาพ PNG แล้ว');
+    } finally {
+      URL.revokeObjectURL(u);
+    }
+  } catch {
+    status('ส่งออกภาพไม่สำเร็จ ลองลดขนาดวงจรแล้วส่งออกอีกครั้ง', true);
+  }
+};
+document.addEventListener('keydown', (e) => {
+  if (e.target.matches('input,select,textarea') || document.querySelector('dialog[open]')) return;
+  if (e.key === 'Escape') {
+    pending = null;
+    placing = null;
+    selection = null;
+    status('ยกเลิกการเลือกแล้ว');
+    render();
+  }
+  if (e.key === 'Backspace' && pending?.points.length) {
+    e.preventDefault();
+    pending.points.pop();
+    tubeBar();
+    render();
+    return;
+  }
+  if (e.key === 'Delete' || (e.key === 'Backspace' && !pending)) remove();
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+    e.preventDefault();
+    travel(e.shiftKey);
+  }
+  if (e.key.toLowerCase() === 'f' && !e.ctrlKey && !e.metaKey) fit();
+});
+new ResizeObserver(() => render()).observe(svg);
+function frame(now) {
+  if (running && !document.hidden) {
+    const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
+    net = step(doc, sim, dt * Number($('speed').value));
+    record();
+    if (now - lastPaint > 65) {
+      render();
+      lastPaint = now;
+    }
+  }
+  last = now;
+  requestAnimationFrame(frame);
+}
+function markPlacing() {
+  document
+    .querySelectorAll('#catalog [data-add]')
+    .forEach((b) => b.classList.toggle('selected', b.dataset.add === placing));
+}
+runLabel();
+if (startupWarning) saveState(startupWarning, true);
+controls();
+fit();
+requestAnimationFrame(frame);
