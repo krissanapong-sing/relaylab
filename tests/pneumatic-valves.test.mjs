@@ -153,13 +153,26 @@ test('pilot ports: only on pilot sides, named 14 / 12 / 10 by ISO 5599', () => {
 });
 
 test('impossible configurations are refused', () => {
-  for (const fields of [
-    { leftSpring: true, rightSpring: true },
-    { leftAct: 'none', leftSpring: false },
-  ])
-    assert.throws(() => rig('valve52', fields), /วาล์ว c2/);
-  assert.throws(() => rig('valve53', { leftAct: 'none' }), /วาล์ว c2/);
+  assert.throws(() => rig('valve52', { leftSpring: true, rightSpring: true }), /วาล์ว c2/);
   assert.throws(() => rig('valve52', { leftAct: 'solenoid' }), /leftAct/);
+});
+
+test('a valve from the library comes bare; missing sides are hints, not errors', async () => {
+  const { valveMissing } = await import('../dist/pneumatic-model.js');
+  for (const type of ['valve22', 'valve32', 'valve42', 'valve52', 'valve53']) {
+    const f = defaultsFor(type, true);
+    assert.equal(f.leftAct, 'none');
+    assert.equal(f.rightAct, 'none');
+    assert.equal(f.leftSpring, false);
+    assert.equal(f.rightSpring, false);
+    assert.equal(valveMissing({ type, ...f }).length, 2);
+  }
+  // Still opens and simulates; the warning tells the student what to set.
+  assert.doesNotThrow(() => rig('valve52', { leftAct: 'none', leftSpring: false }));
+  assert.doesNotThrow(() => rig('valve53', { leftAct: 'none' }));
+  // Fields missing from a saved file keep the old meaning (push button, spring return).
+  assert.equal(defaultsFor('valve32').leftAct, 'pushbutton');
+  assert.equal(defaultsFor('valve32').rightSpring, true);
 });
 
 test('files from the first releases still open: actuator field and old 3/2, 5/2 behaviour', () => {

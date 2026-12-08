@@ -5,7 +5,7 @@ import {
   portEnabled,
   portLabel,
   restPosition,
-} from './pneumatic-model.js?v=cc3a8654';
+} from './pneumatic-model.js?v=4a9bbee9';
 export const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -16,7 +16,7 @@ const line = (x1, y1, x2, y2, extra = '') =>
 const arrow = (x1, y1, x2, y2) => line(x1, y1, x2, y2, 'marker-end="url(#airArrow)"');
 // Return spring drawn outward from a valve edge at x (d = -1 left side, +1 right side).
 const spring = (x, y, d = 1) =>
-  `<path d="M${x} ${y}h${4 * d}l${3 * d} -8 ${5 * d} 16 ${5 * d} -16 ${5 * d} 16 ${3 * d} -8 ${3 * d} 0"/>`;
+  `<path d="M${x} ${y}h${3 * d}l${2 * d} -6 ${4 * d} 12 ${4 * d} -12 ${4 * d} 12 ${2 * d} -6 ${3 * d} 0"/>`;
 // Check valve (ball and V seat): free flow left to right, or right to left when reversed.
 function checkSymbol(x1, x2, y, reversed = false) {
   const d = reversed ? -1 : 1,
@@ -34,8 +34,9 @@ function checkSymbol(x1, x2, y, reversed = false) {
 // the operator symbol is drawn outside it.
 function actuatorSymbol(act, x, y, d) {
   if (act === 'none') return '';
-  const f = x + d * 7,
-    field = `<path d="M${x} ${y - 7}H${f}V${y + 7}H${x}"/>`,
+  // Actuators reach about 22 px from the body, like the return spring, so both sides balance.
+  const f = x + d * 8,
+    field = `<path d="M${x} ${y - 8}H${f}V${y + 8}H${x}"/>`,
     stem = (len) => line(f, y, f + d * len, y);
   if (act === 'pilot') return field; // the pilot line from port 12/14 ends on the field
   if (act === 'roller')
@@ -59,7 +60,7 @@ function actuatorSymbol(act, x, y, d) {
     return (
       field +
       stem(7) +
-      `<path d="M${f + d * 7} ${y - 6}A6 6 0 0 ${d > 0 ? 1 : 0} ${f + d * 7} ${y + 6}Z"/>`
+      `<path d="M${f + d * 7} ${y - 7}A7 7 0 0 ${d > 0 ? 1 : 0} ${f + d * 7} ${y + 7}Z"/>`
     );
   // Lever (and lever with detent): stem with a handle ending in a knob.
   return (
