@@ -22,8 +22,8 @@ import {
   LIBRARY,
   MECHANICAL,
   tagOf,
-} from './pneumatic-model.js?v=4a9bbee9';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=fe4315c8';
+} from './pneumatic-model.js?v=8bb17ca8';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=12af4ab6';
 import {
   wireRoute,
   routePath,

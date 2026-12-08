@@ -380,7 +380,7 @@
       </p>
     </dialog>
     <input id="file" type="file" accept=".pneumatic.json,.json" hidden />
-    <script type="module" src="pneumatic-app.js?v=c989de34"></script>
+    <script type="module" src="pneumatic-app.js?v=b197ca2d"></script>
     <script>
       (()=>{const b=document.getElementById('themeBtn');if(!b)return;const sync=()=>{const d=document.documentElement.dataset.theme==='dark';b.setAttribute('aria-pressed',String(d));b.title=b.ariaLabel=d?'Day mode':'Night mode';};sync();b.onclick=()=>{const d=document.documentElement.dataset.theme!=='dark';if(d)document.documentElement.dataset.theme='dark';else delete document.documentElement.dataset.theme;try{localStorage.setItem('relaylab.theme',d?'dark':'light')}catch{}sync();};})();
     </script>

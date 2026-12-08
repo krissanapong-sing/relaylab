@@ -961,6 +961,26 @@ function signal(c, side, state, ports) {
   if (MECHANICAL.includes(act)) return !!state.mech?.[c.id];
   return !!(side === 'left' ? state.active[c.id] : state.activeRight?.[c.id]);
 }
+// What a valve side is doing now, for drawing (no side effects): 'on' when its actuator is
+// operated (button held, lever set, roller pressed, pilot switching), 'air' when pilot air is
+// there but not (yet) switching (time delay running, pressure below the setting).
+export function sideState(c, side, state = {}) {
+  const act = c[side + 'Act'];
+  if (!act || act === 'none') return '';
+  if (act === 'pilot') {
+    const p = TYPES[c.type].ports.findIndex(
+        (q) => q[2] === 'pilot' && q[3] === side[0].toUpperCase(),
+      ),
+      k = key(c.id, p);
+    if (!state.pilot?.[k]) return '';
+    if (c.type === 'timeDelay') return (state.timer?.[c.id] || 0) >= c.delay ? 'on' : 'air';
+    if (c.type === 'pressureSeq')
+      return (state.pressure?.[k] ?? 0) >= c.setting - 1e-9 ? 'on' : 'air';
+    return 'on';
+  }
+  if (MECHANICAL.includes(act)) return state.mech?.[c.id] ? 'on' : '';
+  return (side === 'left' ? state.active?.[c.id] : state.activeRight?.[c.id]) ? 'on' : '';
+}
 // New box index from the two side signals; springs only act when neither side is signalled.
 function nextPosition(c, cur, left, right) {
   const n = boxes(c).length;
