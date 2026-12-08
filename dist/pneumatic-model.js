@@ -272,7 +272,10 @@ export const TYPES = {
     ports: [[0, 0, '']],
     hint: 'จุดแยกท่อ: ท่อทุกเส้นที่ต่อเข้าจุดนี้เชื่อมถึงกัน',
   },
+  // Kept so older circuits open; new branches are made by tapping a tube (a dot), so the
+  // tee is no longer offered in the library.
   junction: {
+    hidden: true,
     group: 'Supply & Service',
     th: 'ข้อต่อสามทาง',
     name: 'Tee Junction',
@@ -1497,6 +1500,9 @@ export const EXAMPLES = {
 // Festo designations: cylinders 1A1/2A1, final control valves 1V1/2V1, signal elements
 // 1S1 (a0), 1S2 (a1), 2S1 (b0), 2S2 (b1), start 0S1, cascade group valve 0V1.
 function sequenceExample(d, type, part, w) {
+  // Laid out as in FluidSIM drawings: cylinders on top, their memory valves below, signal
+  // valves in a row underneath, each signal valve straight under the pilot port it switches,
+  // so signal lines run straight up and no two tubes share a track.
   const v52 = (P) => pi('valve52', P),
     v32 = (P) => pi('valve32', P),
     p14 = pi('valve52', 'pilot', 'L'),
@@ -1506,75 +1512,104 @@ function sequenceExample(d, type, part, w) {
   let n = 0,
     extra = 20;
   const wires = [],
-    tube = (a, b) => wires.push(w('w' + ++n, a, b)),
-    // One supply symbol under each valve that needs air, as FluidSIM drawings do, so the
-    // signal lines stay readable.
+    tube = (a, b, points) => wires.push({ ...w('w' + ++n, a, b), ...(points ? { points } : {}) }),
+    // One supply symbol under each valve that needs air, as FluidSIM drawings do.
     supply = (target, x, y) => {
       const id = 'c' + ++extra;
       d.components.push(part(id, 'source', x, y));
       tube([id, 0], target);
     },
-    tee = (x, y) => {
+    // Branch point (dot) on a group line.
+    dot = (x, y) => {
       const id = 'c' + ++extra;
-      d.components.push(part(id, 'junction', x, y));
-      return id;
+      d.components.push(part(id, 'tubeNode', x, y));
+      return [id, 0];
     };
   const cascade = type === 'cascade';
+  // Pilot ports: 1V1 14 at x 160, 12 at 440; 2V1 14 at 760, 12 at 1040 (y 300).
   d.components = [
     part('c2', 'double', 300, 80, { label: '1A1' }),
     part('c3', 'double', 900, 80, { label: '2A1' }),
-    part('c4', 'valve52', 320, 280, { ...memory, label: '1V1' }),
-    part('c5', 'valve52', 920, 280, { ...memory, label: '2V1' }),
-    part('c6', 'valve32', 40, 520, { label: '0S1' }),
-    part('c7', 'valve32', 380, 520, limit('1S1', '1A1', 'start')),
-    part('c8', 'valve32', 620, 520, limit('1S2', '1A1', 'end')),
-    part('c9', 'valve32', 840, 520, limit('2S1', '2A1', 'start')),
-    part('c10', 'valve32', 1200, 520, limit('2S2', '2A1', 'end')),
+    part('c4', 'valve52', 300, 300, { ...memory, label: '1V1' }),
+    part('c5', 'valve52', 900, 300, { ...memory, label: '2V1' }),
+    part('c8', 'valve32', 780, 560, limit('1S2', '1A1', 'end')),
+    part('c9', 'valve32', 460, 560, limit('2S1', '2A1', 'start')),
   ];
-  // Cylinders on their valves (A extends, B retracts) and air to the main valves.
   tube(['c4', v52('A')], ['c2', 0]);
   tube(['c4', v52('B')], ['c2', 1]);
   tube(['c5', v52('A')], ['c3', 0]);
   tube(['c5', v52('B')], ['c3', 1]);
-  supply(['c4', v52('P')], 320, 385);
-  supply(['c5', v52('P')], 920, 385);
+  supply(['c4', v52('P')], 300, 440);
+  supply(['c5', v52('P')], 900, 440);
   if (!cascade) {
+    // A+ B+ A− B−: start 0S1 in series with 2S1 (b0) → A+; 1S2 (a1) → B+; 2S2 (b1) → A−;
+    // 1S1 (a0) → B−.
+    d.components[5] = part('c9', 'valve32', 180, 560, limit('2S1', '2A1', 'start'));
+    d.components.push(
+      part('c6', 'valve32', 180, 700, { label: '0S1' }),
+      part('c10', 'valve32', 460, 560, limit('2S2', '2A1', 'end')),
+      part('c7', 'valve32', 1060, 560, limit('1S1', '1A1', 'start')),
+    );
+    supply(['c6', v32('P')], 160, 840);
     for (const [id, x] of [
-      ['c6', 20],
-      ['c7', 360],
-      ['c8', 600],
-      ['c10', 1180],
+      ['c10', 440],
+      ['c8', 760],
+      ['c7', 1040],
     ])
-      supply([id, v32('P')], x, 640);
-    tube(['c6', v32('A')], ['c9', v32('P')]); // start AND b0 (2S1) in series → A+
-    tube(['c9', v32('A')], ['c4', p14]);
-    tube(['c8', v32('A')], ['c5', p14]); // a1 (1S2) → B+
-    tube(['c10', v32('A')], ['c4', p12]); // b1 (2S2) → A−
-    tube(['c7', v32('A')], ['c5', p12]); // a0 (1S1) → B−
-  } else {
-    d.components.push(part('c20', 'valve52', 660, 860, { ...memory, label: '0V1' }));
-    supply(['c20', v52('P')], 660, 965);
-    // Group line G1 (0V1 output A, row y 620): A+ directly, then signal valves 1S2 and 2S2.
-    const g1a = tee(180, 620),
-      g1b = tee(600, 620);
-    tube(['c20', v52('A')], [g1a, 0]);
-    tube([g1a, 2], ['c4', p14]);
-    tube([g1a, 1], [g1b, 0]);
-    tube([g1b, 2], ['c8', v32('P')]);
-    tube([g1b, 1], ['c10', v32('P')]);
-    // Group line G2 (0V1 output B, row y 700): 1S1, B− directly, then 2S1.
-    const g2a = tee(360, 700),
-      g2b = tee(1060, 700);
-    tube(['c20', v52('B')], [g2a, 0]);
-    tube([g2a, 2], ['c7', v32('P')]);
-    tube([g2a, 1], [g2b, 0]);
-    tube([g2b, 2], ['c5', p12]);
-    tube([g2b, 1], ['c9', v32('P')]);
+      supply([id, v32('P')], x, 700);
+    tube(['c6', v32('A')], ['c9', v32('P')]); // start AND b0 in series
+    tube(['c9', v32('A')], ['c4', p14]); // → A+
     tube(['c8', v32('A')], ['c5', p14]); // a1 → B+
-    tube(['c10', v32('A')], ['c20', p12]); // b1 → switch to group II
+    tube(['c10', v32('A')], ['c4', p12]); // b1 → A−
+    tube(['c7', v32('A')], ['c5', p12]); // a0 → B−
+  } else {
+    // A+ B+ B− A− with group valve 0V1 (cascade). Group line G1 (y 660) feeds A+ and the
+    // signal valves 1S2, 2S2; G2 (y 700) feeds 1S1, B− and 2S1.
+    d.components.push(
+      part('c20', 'valve52', 600, 860, { ...memory, label: '0V1' }),
+      part('c10', 'valve32', 1300, 560, limit('2S2', '2A1', 'end')),
+      part('c7', 'valve32', -100, 560, limit('1S1', '1A1', 'start')),
+      part('c6', 'valve32', -100, 380, { label: '0S1' }),
+    );
+    supply(['c20', v52('P')], 600, 1000);
+    const g1a = dot(160, 660),
+      g1b = dot(580, 660),
+      g1c = dot(760, 660),
+      g2a = dot(440, 700),
+      g2b = dot(620, 700);
+    tube(['c20', v52('A')], g1b);
+    tube(g1a, g1b);
+    tube(g1b, g1c);
+    tube(g1a, ['c4', p14]); // → A+
+    tube(g1c, ['c8', v32('P')]);
+    tube(g1c, ['c10', v32('P')], [{ x: 1280, y: 660 }]);
+    tube(['c20', v52('B')], g2b);
+    tube(g2a, g2b);
+    tube(g2a, ['c9', v32('P')]);
+    tube(g2a, ['c7', v32('P')], [{ x: -120, y: 700 }]);
+    tube(g2b, ['c5', p12], [{ x: 1040, y: 700 }]); // → B−
+    tube(['c8', v32('A')], ['c5', p14]); // a1 → B+
     tube(['c9', v32('A')], ['c4', p12]); // b0 → A−
-    tube(['c7', v32('A')], ['c6', v32('P')]); // a0 AND start → switch to group I
-    tube(['c6', v32('A')], ['c20', p14]);
+    tube(['c7', v32('A')], ['c6', v32('P')]); // a0 AND start
+    // 0S1 → 0V1 14 (to group I) round the left; 2S2 → 0V1 12 (to group II) round the right.
+    tube(
+      ['c6', v32('A')],
+      ['c20', p14],
+      [
+        { x: -120, y: 320 },
+        { x: -280, y: 320 },
+        { x: -280, y: 860 },
+      ],
+    );
+    tube(
+      ['c10', v32('A')],
+      ['c20', p12],
+      [
+        { x: 1280, y: 480 },
+        { x: 1380, y: 480 },
+        { x: 1380, y: 860 },
+      ],
+    );
   }
   d.wires = wires;
   return d;
@@ -1597,34 +1632,32 @@ export function example(type) {
     return d;
   }
   if (type === 'sequence' || type === 'cascade') return sequenceExample(d, type, part, w);
-  // Indirect / memory: one supply through tees to the main valve P and the signal valves.
+  // Indirect / memory, laid out as in FluidSIM drawings: cylinder on top, main valve below
+  // it, signal valves underneath, a supply symbol under each valve; every tube is straight.
   const memory = type === 'memory';
   d.components = [
-    part('c1', 'source', 440, 720),
-    part('c2', 'junction', 440, 590),
+    part('c1', 'source', 440, 470),
+    part('c2', 'source', 300, 700),
     part('c3', 'valve52', 440, 330, {
       leftAct: 'pilot',
       rightAct: memory ? 'pilot' : 'none',
       rightSpring: !memory,
     }),
-    part('c4', 'double', 420, 140),
-    part('c5', 'valve32', 140, 470),
+    part('c4', 'double', 440, 140),
+    part('c5', 'valve32', 320, 560),
   ];
   d.wires = [
-    w('w1', ['c1', 0], ['c2', 2]),
-    w('w2', ['c2', 1], ['c3', pi('valve52', 'P')]),
-    w('w3', ['c2', 0], ['c5', pi('valve32', 'P')]),
-    w('w4', ['c5', pi('valve32', 'A')], ['c3', pi('valve52', 'pilot', 'L')]),
-    w('w5', ['c3', pi('valve52', 'A')], ['c4', 0]),
-    w('w6', ['c3', pi('valve52', 'B')], ['c4', 1]),
+    w('w1', ['c1', 0], ['c3', pi('valve52', 'P')]),
+    w('w2', ['c2', 0], ['c5', pi('valve32', 'P')]),
+    w('w3', ['c5', pi('valve32', 'A')], ['c3', pi('valve52', 'pilot', 'L')]),
+    w('w4', ['c3', pi('valve52', 'A')], ['c4', 0]),
+    w('w5', ['c3', pi('valve52', 'B')], ['c4', 1]),
   ];
   if (memory) {
-    d.components.push(part('c6', 'junction', 740, 680), part('c7', 'valve32', 740, 470));
-    d.wires[0] = w('w1', ['c1', 0], ['c6', 0]);
+    d.components.push(part('c6', 'source', 580, 700), part('c7', 'valve32', 600, 560));
     d.wires.push(
-      w('w7', ['c6', 2], ['c2', 2]),
-      w('w8', ['c6', 1], ['c7', pi('valve32', 'P')]),
-      w('w9', ['c7', pi('valve32', 'A')], ['c3', pi('valve52', 'pilot', 'R')]),
+      w('w6', ['c6', 0], ['c7', pi('valve32', 'P')]),
+      w('w7', ['c7', pi('valve32', 'A')], ['c3', pi('valve52', 'pilot', 'R')]),
     );
   }
   return d;
