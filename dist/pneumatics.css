@@ -220,9 +220,26 @@ html[data-theme='dark'] .legend {
 #autosave.save-problem {
   color: #ffd0d0;
 }
+.pneu-speed-slider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.pneu-speed-slider input {
+  flex: 1;
+  min-height: 36px; /* easy to drag with a finger */
+  accent-color: #10a488;
+}
+.pneu-speed-slider output {
+  min-width: 52px;
+  text-align: right;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
 .pneu-speed {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 6px;
 }
 .pneu-speed button {
@@ -469,4 +486,25 @@ html[data-theme='dark'] .pneu-tubebar button {
 }
 html[data-theme='dark'] .pneu-sub.warn-note {
   color: #f0b45a;
+}
+/* Air flow in pressurised tubes while simulating (like the current flow on the electrical page). */
+.air-flow {
+  stroke: #9fe0fb;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-dasharray: 3 11;
+  animation: air-flow 0.9s linear infinite;
+}
+.air-flow.rev {
+  animation-direction: reverse;
+}
+@keyframes air-flow {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .air-flow {
+    animation: none;
+  }
 }
