@@ -537,3 +537,15 @@ import { GROUPS } from '../dist/pneumatic-model.js';
 test('every library part belongs to a listed category', () => {
   for (const [type, t] of Object.entries(TYPES)) assert.ok(GROUPS.includes(t.group), type);
 });
+
+test('sideState tells the drawing which actuator is operated', async () => {
+  const { sideState } = await import('../dist/pneumatic-model.js');
+  const v = { id: 'c2', type: 'valve32', ...defaultsFor('valve32') };
+  assert.equal(sideState(v, 'left', {}), '');
+  assert.equal(sideState(v, 'left', { active: { c2: true } }), 'on');
+  assert.equal(sideState(v, 'right', { active: { c2: true } }), '');
+  const t = { id: 'c3', type: 'timeDelay', ...defaultsFor('timeDelay') },
+    k = 'c3:' + TYPES.timeDelay.ports.findIndex((q) => q[2] === 'pilot' && q[3] === 'L');
+  assert.equal(sideState(t, 'left', { pilot: { [k]: true }, timer: { c3: 0 } }), 'air');
+  assert.equal(sideState(t, 'left', { pilot: { [k]: true }, timer: { c3: 99 } }), 'on');
+});
