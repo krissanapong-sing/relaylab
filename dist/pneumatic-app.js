@@ -49,6 +49,8 @@ let doc = emptyDoc(),
   placing = null,
   pending = null,
   selection = null,
+  group = new Set(), // parts chosen together (box select)
+  clipboard = null,
   gesture = null,
   history = [],
   future = [],
@@ -186,13 +188,17 @@ function setMode(m) {
   mode = m;
   placing = null;
   pending = null;
-  for (const id of ['select', 'wire', 'pan']) $(id + 'Btn').classList.toggle('active', id === m);
+  for (const id of ['select', 'wire', 'pan', 'box'])
+    $(id + 'Btn').classList.toggle('active', id === m);
+  if (m === 'wire' || m === 'pan') group.clear();
   status(
-    m === 'wire'
-      ? 'แตะพอร์ตต้นทาง แล้วแตะพอร์ตปลายทาง · Esc ยกเลิก'
-      : m === 'pan'
-        ? 'ลากพื้นที่เพื่อเลื่อนวงจร'
-        : 'ลากอุปกรณ์เพื่อย้าย · แตะพอร์ตเพื่อต่อท่อ',
+    m === 'box'
+      ? 'ลากคลุมเพื่อเลือกหลายชิ้น · แตะอุปกรณ์เพื่อเพิ่ม/เอาออกจากกลุ่ม · ลากกลุ่มเพื่อย้าย'
+      : m === 'wire'
+        ? 'แตะพอร์ตต้นทาง แล้วแตะพอร์ตปลายทาง · Esc ยกเลิก'
+        : m === 'pan'
+          ? 'ลากพื้นที่เพื่อเลื่อนวงจร'
+          : 'ลากอุปกรณ์เพื่อย้าย · แตะพอร์ตเพื่อต่อท่อ',
   );
   render();
 }
@@ -277,7 +283,28 @@ $('properties').addEventListener('click', (e) => {
   }
   changed();
 });
+function groupProperties() {
+  const n = doc.components.filter((c) => group.has(c.id) && c.type !== 'tubeNode').length,
+    k = 'group' + [...group].join() + locked + running;
+  if (k === propsKey) return;
+  propsKey = k;
+  const dis = locked || running ? 'disabled' : '';
+  $('properties').innerHTML =
+    `<h3>Properties · Group</h3><p class="pneu-sub"><b>เลือก ${n} ชิ้น</b><br>ลากชิ้นใดชิ้นหนึ่งเพื่อย้ายทั้งกลุ่ม · ท่อที่อยู่ในกลุ่มย้ายตาม</p>` +
+    `<div class="prop-buttons"><button data-groupact="dup" ${dis}>Duplicate · ทำสำเนา</button><button data-groupact="delete" ${dis}>Delete · ลบทั้งกลุ่ม</button><button data-groupact="clear">Deselect · ยกเลิกการเลือก</button></div>`;
+}
+$('properties').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-groupact]');
+  if (!b) return;
+  if (b.dataset.groupact === 'dup') duplicate();
+  if (b.dataset.groupact === 'delete') remove();
+  if (b.dataset.groupact === 'clear') {
+    group.clear();
+    render();
+  }
+});
 function properties() {
+  if (group.size > 1) return groupProperties();
   const tube = doc.wires.find((w) => w.id === selection);
   if (tube && !running) return tubeProperties(tube);
   const c = doc.components.find((c) => c.id === selection),
@@ -326,7 +353,10 @@ function properties() {
     (valveMissing(c).length
       ? `<p class="pneu-sub warn-note">ยังต้องกำหนด: ${esc(valveMissing(c).join(' · '))}</p>`
       : '') +
-    rows.join('');
+    rows.join('') +
+    (c.type === 'tubeNode'
+      ? ''
+      : `<div class="prop-buttons"><button data-groupact="dup" ${locked ? 'disabled' : ''}>Duplicate · ทำสำเนา</button></div>`);
 }
 $('properties').addEventListener('change', (e) => {
   const plug = e.target.closest('[data-plug]');
@@ -490,7 +520,7 @@ function drawing(exporting = false) {
   const parts = doc.components
     .map(
       (c) =>
-        `<g data-part="${c.id}" class="part" transform="translate(${c.x} ${c.y})">${selection === c.id && !exporting ? (c.type === 'tubeNode' ? '<circle r="11" fill="none" stroke="#10a488" stroke-width="2" pointer-events="none"/>' : '<rect class="sel-box" x="-40" y="-40" width="80" height="80" rx="7" fill="none" stroke="#10a488" stroke-dasharray="5 4" pointer-events="none"/>') : ''}${c.type === 'tubeNode' ? '' : `<text class="part-tag" x="0" y="${(frameCache.get(cfgKey(c))?.y ?? -62) - 8}" text-anchor="middle" font-family="Tahoma,sans-serif" font-size="12" fill="#4a6b76">${esc(tag(c))}</text>`}<g class="sym">${symbol(c, view2)}</g></g>`,
+        `<g data-part="${c.id}" class="part" transform="translate(${c.x} ${c.y})">${(selection === c.id || group.has(c.id)) && !exporting ? (c.type === 'tubeNode' ? '<circle r="11" fill="none" stroke="#10a488" stroke-width="2" pointer-events="none"/>' : '<rect class="sel-box" x="-40" y="-40" width="80" height="80" rx="7" fill="none" stroke="#10a488" stroke-dasharray="5 4" pointer-events="none"/>') : ''}${c.type === 'tubeNode' ? '' : `<text class="part-tag" x="0" y="${(frameCache.get(cfgKey(c))?.y ?? -62) - 8}" text-anchor="middle" font-family="Tahoma,sans-serif" font-size="12" fill="#4a6b76">${esc(tag(c))}</text>`}${c.type === 'tubeNode' ? '' : hitRect(c)}<g class="sym">${symbol(c, view2)}</g></g>`,
     )
     .join('');
   // Distance-rule marks: label each roller valve at the rod-tip position that trips it.
@@ -525,6 +555,10 @@ function drawing(exporting = false) {
     }
   }
   if (!exporting) selected += wireHandles();
+  if (gesture?.type === 'marquee' && !exporting) {
+    const { a, b } = gesture;
+    selected += `<rect x="${Math.min(a.x, b.x)}" y="${Math.min(a.y, b.y)}" width="${Math.abs(a.x - b.x)}" height="${Math.abs(a.y - b.y)}" fill="#10a48814" stroke="#10a488" stroke-width="${1.5 / view.scale}" stroke-dasharray="6 4" pointer-events="none"/>`;
+  }
   // Pressure display (FluidSIM "show pressures"): the bar value next to every working port.
   let pressures = '';
   if (showPressure && (running || sim.time) && !exporting)
@@ -661,6 +695,12 @@ function partBox(c, g) {
   }
   return b;
 }
+// An invisible box over the whole part, under its ports, so a part drawn with thin lines
+// (exhaust, tee, hollow symbols) can be grabbed anywhere on it, not only on a line.
+function hitRect(c) {
+  const b = frameCache.get(cfgKey(c)) || { x: -20, y: -20, w: 40, h: 40 };
+  return `<rect class="hit" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="transparent" stroke="none"/>`;
+}
 function fitPartFrames() {
   for (const el of $('scene').querySelectorAll('[data-part]')) {
     const c = doc.components.find((c) => c.id === el.dataset.part),
@@ -669,6 +709,13 @@ function fitPartFrames() {
     const b = partBox(c, sym);
     if (!b) continue;
     el.querySelector(':scope > .part-tag')?.setAttribute('y', b.y - 8);
+    const hit = el.querySelector(':scope > .hit');
+    if (hit) {
+      hit.setAttribute('x', b.x);
+      hit.setAttribute('y', b.y);
+      hit.setAttribute('width', b.w);
+      hit.setAttribute('height', b.h);
+    }
     const box = el.querySelector(':scope > .sel-box');
     if (box) {
       box.setAttribute('x', b.x - 8);
@@ -759,6 +806,7 @@ function load(d, isExample = false) {
   history = [];
   future = [];
   selection = null;
+  group.clear();
   pending = null;
   placing = null;
   trace = [];
@@ -1004,9 +1052,34 @@ svg.addEventListener('pointerdown', (e) => {
     return;
   }
   if (mode !== 'pan' && part && editable() && !pending) {
-    selection = part.dataset.part;
+    const id = part.dataset.part;
+    if (mode === 'box' && !group.has(id)) {
+      // Box mode: a tap adds a part to the group (and the drag then moves the whole group).
+      if (selection && doc.components.some((c) => c.id === selection)) group.add(selection);
+      group.add(id);
+      selection = null;
+    } else if (!group.has(id)) group.clear();
+    if (group.has(id) && group.size > 1) {
+      startGroupMove(e, p);
+      render();
+      return;
+    }
+    group.clear();
+    selection = id;
     const c = doc.components.find((c) => c.id === selection);
     gesture = { type: 'part', id: e.pointerId, c, px: p.x, py: p.y, x: c.x, y: c.y, moved: false };
+    svg.setPointerCapture(e.pointerId);
+    render();
+    return;
+  }
+  if (mode === 'box' && editable() && !pending && !wire) {
+    gesture = {
+      type: 'marquee',
+      id: e.pointerId,
+      a: p,
+      b: p,
+      add: e.shiftKey ? new Set(group) : null,
+    };
     svg.setPointerCapture(e.pointerId);
     render();
     return;
@@ -1018,6 +1091,7 @@ svg.addEventListener('pointerdown', (e) => {
     return;
   }
   selection = null;
+  group.clear();
   gesture = { type: 'pan', id: e.pointerId, x: e.clientX, y: e.clientY, vx: view.x, vy: view.y };
   svg.setPointerCapture(e.pointerId);
   render();
@@ -1058,6 +1132,26 @@ svg.addEventListener('pointermove', (e) => {
     view.x = gesture.vx - (e.clientX - gesture.x) / view.scale;
     view.y = gesture.vy - (e.clientY - gesture.y) / view.scale;
     render();
+  } else if (gesture.type === 'marquee') {
+    gesture.b = point(e);
+    render();
+  } else if (gesture.type === 'group') {
+    const p = point(e),
+      dx = Math.round((p.x - gesture.px) / 20) * 20,
+      dy = Math.round((p.y - gesture.py) / 20) * 20;
+    if (!gesture.moved && Math.hypot(p.x - gesture.px, p.y - gesture.py) > 4 / view.scale) {
+      snapshot();
+      gesture.moved = true;
+    }
+    if (gesture.moved) {
+      for (const [c, x, y] of gesture.parts) {
+        c.x = x + dx;
+        c.y = y + dy;
+      }
+      for (const [w, pts] of gesture.wires)
+        w.points = pts.map((q) => ({ x: q.x + dx, y: q.y + dy }));
+      render();
+    }
   } else if (gesture.type === 'part') {
     const p = point(e),
       dx = p.x - gesture.px,
@@ -1073,6 +1167,68 @@ svg.addEventListener('pointermove', (e) => {
     }
   }
 });
+// Moving a group: tubes with both ends in the group keep their shape (bend points move too);
+// tubes leaving the group re-route from the moved end.
+function startGroupMove(e, p) {
+  const parts = doc.components.filter((c) => group.has(c.id));
+  gesture = {
+    type: 'group',
+    id: e.pointerId,
+    px: p.x,
+    py: p.y,
+    parts: parts.map((c) => [c, c.x, c.y]),
+    wires: doc.wires
+      .filter((w) => w.points && group.has(w.a[0]) && group.has(w.b[0]))
+      .map((w) => [w, w.points.map((q) => ({ ...q }))]),
+    moved: false,
+  };
+  svg.setPointerCapture(e.pointerId);
+}
+// Copy / duplicate a group: its parts and the tubes inside it, with new ids, offset on the grid.
+function copyGroup() {
+  const ids = group.size ? group : new Set(selection ? [selection] : []),
+    parts = doc.components.filter((c) => ids.has(c.id));
+  if (!parts.length) return null;
+  return {
+    parts: structuredClone(parts),
+    wires: structuredClone(doc.wires.filter((w) => ids.has(w.a[0]) && ids.has(w.b[0]))),
+    shift: 0,
+  };
+}
+function pasteGroup(clip) {
+  if (!clip || !editable()) return;
+  if (doc.components.length + clip.parts.length > 150)
+    return status('วงจรมีอุปกรณ์ได้ไม่เกิน 150 ชิ้น', true);
+  clip.shift += 40;
+  snapshot();
+  const map = new Map();
+  for (const c of clip.parts) {
+    const n = { ...structuredClone(c), id: uid('c'), x: c.x + clip.shift, y: c.y + clip.shift };
+    map.set(c.id, n.id);
+    doc.components.push(n);
+  }
+  for (const w of clip.wires)
+    doc.wires.push({
+      ...structuredClone(w),
+      id: uid('w'),
+      a: [map.get(w.a[0]), w.a[1]],
+      b: [map.get(w.b[0]), w.b[1]],
+      ...(w.points
+        ? { points: w.points.map((q) => ({ x: q.x + clip.shift, y: q.y + clip.shift })) }
+        : {}),
+    });
+  selection = null;
+  group = new Set(map.values());
+  if (group.size === 1) {
+    selection = [...group][0];
+    group.clear();
+  }
+  changed();
+  status(`วางสำเนา ${map.size} ชิ้นแล้ว · ตั้งชื่อใหม่ได้ในแผงคุณสมบัติ (เช่น 2A1, 2V1)`);
+}
+function duplicate() {
+  pasteGroup(copyGroup());
+}
 function endGesture() {
   if (gesture?.type === 'pan' && gesture.bend && pending && !Array.isArray(pending)) {
     if (pending.points.length < MAX_BENDS) pending.points.push(gesture.bend);
@@ -1080,7 +1236,27 @@ function endGesture() {
     tubeBar();
     render();
   }
-  if (['part', 'segment', 'bend'].includes(gesture?.type) && gesture.moved) changed();
+  if (['part', 'segment', 'bend', 'group'].includes(gesture?.type) && gesture.moved) changed();
+  if (gesture?.type === 'marquee') {
+    const { a, b } = gesture,
+      l = Math.min(a.x, b.x),
+      r = Math.max(a.x, b.x),
+      t = Math.min(a.y, b.y),
+      btm = Math.max(a.y, b.y),
+      inside = doc.components.filter((c) => c.x >= l && c.x <= r && c.y >= t && c.y <= btm);
+    group = new Set([...(gesture.add || []), ...inside.map((c) => c.id)]);
+    selection = null;
+    if (group.size === 1) {
+      selection = [...group][0];
+      group.clear();
+    }
+    const n = [...group].filter(
+      (id) => doc.components.find((c) => c.id === id)?.type !== 'tubeNode',
+    ).length;
+    status(n ? `เลือก ${n} ชิ้น · ลากชิ้นใดชิ้นหนึ่งเพื่อย้ายทั้งกลุ่ม` : 'ไม่มีอุปกรณ์ในกรอบ');
+    gesture = null;
+    render();
+  }
   // iPad portrait: a tap (no drag) on a part with settings opens the panel to show them.
   if (
     gesture?.type === 'part' &&
@@ -1283,7 +1459,7 @@ $('draftBtn').onclick = () => {
     status('เปิดงานในเบราว์เซอร์ไม่ได้ กรุณาเปิดไฟล์สำรอง');
   }
 };
-for (const m of ['select', 'wire', 'pan']) $(m + 'Btn').onclick = () => setMode(m);
+for (const m of ['select', 'wire', 'pan', 'box']) $(m + 'Btn').onclick = () => setMode(m);
 // Branch points with no tube go; with one tube the tube is a dead end that would plug the
 // port at its other end, so both go; with two tubes they are joined back into one tube.
 function cleanNodes() {
@@ -1315,16 +1491,16 @@ function cleanNodes() {
   }
 }
 function remove() {
-  if (!editable() || !selection) return;
+  if (!editable() || (!selection && !group.size)) return;
   snapshot();
   pending = null;
   tubeBar();
-  doc.components = doc.components.filter((c) => c.id !== selection);
-  doc.wires = doc.wires.filter(
-    (w) => w.id !== selection && w.a[0] !== selection && w.b[0] !== selection,
-  );
+  const gone = group.size ? new Set(group) : new Set([selection]);
+  doc.components = doc.components.filter((c) => !gone.has(c.id));
+  doc.wires = doc.wires.filter((w) => !gone.has(w.id) && !gone.has(w.a[0]) && !gone.has(w.b[0]));
   cleanNodes();
   selection = null;
+  group.clear();
   changed();
 }
 $('deleteBtn').onclick = remove;
@@ -1336,6 +1512,7 @@ function travel(redo = false) {
   to.push(JSON.stringify(doc));
   doc = validateDoc(JSON.parse(from.pop()));
   selection = null;
+  group.clear();
   pending = null;
   changed();
 }
@@ -1364,6 +1541,7 @@ $('runBtn').onclick = () => {
   placing = null;
   pending = null;
   selection = null;
+  group.clear();
   last = 0;
   runLabel();
   controls();
@@ -1582,6 +1760,7 @@ document.addEventListener('keydown', (e) => {
     pending = null;
     placing = null;
     selection = null;
+    group.clear();
     status('ยกเลิกการเลือกแล้ว');
     render();
   }
@@ -1593,6 +1772,17 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (e.key === 'Delete' || (e.key === 'Backspace' && !pending)) remove();
+  const mod = e.ctrlKey || e.metaKey,
+    k = e.key.toLowerCase();
+  if (mod && k === 'c' && (group.size || selection)) clipboard = copyGroup();
+  if (mod && k === 'v' && clipboard) {
+    e.preventDefault();
+    pasteGroup(clipboard);
+  }
+  if (mod && k === 'd') {
+    e.preventDefault();
+    duplicate();
+  }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
     e.preventDefault();
     travel(e.shiftKey);
