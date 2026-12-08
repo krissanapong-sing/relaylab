@@ -118,7 +118,7 @@ function valve(c, state, mini) {
   for (const [x, y] of ports) out += line(x, y < 0 ? -30 : 30, x, y);
   TYPES[c.type].ports.forEach(([x, , kind, side], p) => {
     if (kind !== 'pilot' || !portEnabled(c, p)) return;
-    const edge = side === 'L' ? left - 7 : right + 7;
+    const edge = side === 'L' ? left - 8 : right + 8;
     out += line(x, 0, edge, 0);
   });
   return out;

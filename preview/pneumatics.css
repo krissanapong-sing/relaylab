@@ -467,3 +467,6 @@ html[data-theme='dark'] .pneu-tubebar button {
   color: #9b5a00;
   font-weight: 600;
 }
+html[data-theme='dark'] .pneu-sub.warn-note {
+  color: #f0b45a;
+}
