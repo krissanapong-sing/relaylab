@@ -6,7 +6,7 @@ import {
   portLabel,
   restPosition,
   sideState,
-} from './pneumatic-model.js?v=bd5c57a0';
+} from './pneumatic-model.js?v=e762bee8';
 export const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -153,15 +153,15 @@ function valve(c, state, mini) {
 export function symbol(c, state = {}, mini = false) {
   let s = '';
   if (c.type === 'source')
-    s = `<path d="M0 -30V-15M0 -15L-19 16H19Z" fill="${state.off?.[c.id] ? '#e5e9ec' : '#d7f3fd'}"/>`;
-  if (c.type === 'exhaust') s = '<path d="M0 -25V-6M-17 -6H17L0 16Z"/>';
+    s = `<path d="M0 -40V-15M0 -15L-19 16H19Z" fill="${state.off?.[c.id] ? '#e5e9ec' : '#d7f3fd'}"/>`;
+  if (c.type === 'exhaust') s = '<path d="M0 -20V-6M-17 -6H17L0 16Z"/>';
   if (c.type === 'tubeNode') s = '<circle r="4.5" fill="#355761"/>';
-  if (c.type === 'junction') s = '<path d="M-30 0H30M0 0V-30"/><circle r="4" fill="#385b66"/>';
+  if (c.type === 'junction') s = '<path d="M-40 0H40M0 0V-40"/><circle r="4" fill="#385b66"/>';
   if (c.type === 'single' || c.type === 'double') {
     const p = mini ? -0.3 : state.position?.[c.id] || 0,
       px = -43 + 78 * Math.max(0, p);
-    s = `<rect x="-60" y="-25" width="120" height="50" fill="#fff"/><rect x="-59" y="-24" width="${Math.max(1, px + 59)}" height="48" fill="${state.chambers?.[c.id + ':0'] ? '#b9e9fb' : '#f3f7f9'}" stroke="none"/><path d="M${px} -24V24M${px} -3H${px + 115}V3H${px}"/><path d="M-50 25V35"/>`;
-    if (c.type === 'double') s += '<path d="M50 25V35"/>';
+    s = `<rect x="-60" y="-25" width="120" height="50" fill="#fff"/><rect x="-59" y="-24" width="${Math.max(1, px + 59)}" height="48" fill="${state.chambers?.[c.id + ':0'] ? '#b9e9fb' : '#f3f7f9'}" stroke="none"/><path d="M${px} -24V24M${px} -3H${px + 115}V3H${px}"/><path d="M-40 25V40"/>`;
+    if (c.type === 'double') s += '<path d="M40 25V40"/>';
     else {
       const dx = (58 - px - 4) / 6;
       s += `<path d="M${px + 4} 12l${dx} -5 ${dx} 10 ${dx} -10 ${dx} 10 ${dx} -10 ${dx} 5"/>`;
@@ -173,7 +173,7 @@ export function symbol(c, state = {}, mini = false) {
     // offset arrow, adjustable spring, dashed control line from its inlet) opens at the set
     // pressure and switches the 3/2 valve. One housing (dashed) round both.
     s =
-      '<rect x="-160" y="-40" width="292" height="76" fill="none" stroke-dasharray="5 4"/>' +
+      '<rect x="-160" y="-36" width="292" height="72" fill="none" stroke-dasharray="5 4"/>' +
       s +
       '<rect x="-148" y="-13" width="26" height="26" fill="#fff"/>' +
       arrow(-143, 6, -127, 6) +
@@ -185,7 +185,7 @@ export function symbol(c, state = {}, mini = false) {
     // valve in parallel empties it at once when the signal goes (immediate reset). The housing
     // covers both valve positions.
     s =
-      '<rect x="-160" y="-40" width="292" height="76" fill="none" stroke-dasharray="5 4"/>' +
+      '<rect x="-160" y="-36" width="292" height="72" fill="none" stroke-dasharray="5 4"/>' +
       s +
       '<path d="M-150 0V14H-128V0"/>' +
       `<g transform="translate(-139 14)">${checkSymbol(-11, 11, 0, true)}</g>` +
@@ -197,8 +197,8 @@ export function symbol(c, state = {}, mini = false) {
   if (c.type === 'serviceUnit')
     // Simplified air service unit (filter, regulator and gauge in one housing).
     s =
-      line(-45, 0, -28, 0) +
-      line(28, 0, 45, 0) +
+      line(-40, 0, -28, 0) +
+      line(28, 0, 40, 0) +
       '<rect x="-28" y="-18" width="56" height="36" rx="3" fill="#fff"/>' +
       '<path d="M-24 0L-14 -10L-4 0L-14 10Z"/>' +
       line(-14, -10, -14, 10, 'stroke-dasharray="2 2"') +
@@ -211,7 +211,7 @@ export function symbol(c, state = {}, mini = false) {
       (p !== undefined
         ? `<text x="22" y="5" font-family="Tahoma,sans-serif" font-size="12" fill="#0b6f8c" stroke="none">${p.toFixed(1)} bar</text>`
         : '') +
-      line(0, 35, 0, 16) +
+      line(0, 40, 0, 16) +
       `<circle cx="0" cy="0" r="16" fill="${on ? '#d7f3fd' : '#fff'}"/>` +
       // needle: down-left at no pressure, up-right with pressure
       arrow(0, 0, on ? 10 : -10, on ? -10 : 10) +
@@ -221,8 +221,8 @@ export function symbol(c, state = {}, mini = false) {
     const r = state.rotation?.[c.id] || 0,
       rad = (r * Math.PI) / 180;
     s =
-      line(-45, 0, -22, 0) +
-      line(22, 0, 45, 0) +
+      line(-40, 0, -22, 0) +
+      line(22, 0, 40, 0) +
       '<circle cx="0" cy="0" r="22" fill="#fff"/>' +
       // Pneumatic motor, both directions: hollow triangles on the A and B lines pointing in
       // (energy flows into the motor); filled would mean hydraulic, outward a pump/compressor.
@@ -236,8 +236,8 @@ export function symbol(c, state = {}, mini = false) {
   if (c.type === 'semiRotary') {
     const a = (mini ? 0.25 : state.position?.[c.id] || 0) * Math.PI;
     s =
-      line(-15, 40, -15, 10) +
-      line(15, 40, 15, 10) +
+      line(-20, 40, -20, 10) +
+      line(20, 40, 20, 10) +
       '<path d="M-28 10A28 28 0 0 1 28 10Z" fill="#fff"/>' +
       `<path d="M-16 -2A18 18 0 0 1 16 -2" marker-end="url(#airArrow)" marker-start="url(#airArrow)"/>` +
       // pointer showing the angle from 0° (left) to 180° (right)
@@ -250,7 +250,7 @@ export function symbol(c, state = {}, mini = false) {
     s =
       '<rect x="-26" y="-13" width="52" height="26" fill="#fff"/>' +
       line(-40, 0, -26, 0) +
-      line(0, -13, 0, -35) +
+      line(0, -13, 0, -40) +
       // Seats: the V points toward each inlet; the ball closes the inlet without air.
       `<path d="M-14 -8L-20 0L-14 8"/>` +
       (c.type === 'shuttle'
@@ -264,7 +264,7 @@ export function symbol(c, state = {}, mini = false) {
     s =
       '<rect x="-26" y="-13" width="52" height="26" fill="#fff"/>' +
       line(-40, 0, 40, 0) +
-      line(0, -13, 0, -35) +
+      line(0, -13, 0, -40) +
       line(-12, -8, -12, 8) +
       line(12, -8, 12, 8);
   if (c.type === 'throttle' || c.type === 'flowControl') {

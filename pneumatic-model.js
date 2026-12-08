@@ -16,7 +16,7 @@ export const TYPES = {
     th: 'แหล่งจ่ายลม',
     name: 'Compressed Air Supply',
     short: 'P',
-    ports: [[0, -30, 'P']],
+    ports: [[0, -40, 'P']],
     hint: 'จ่ายลมเข้าสู่วงจร · เปิด/ปิดได้ขณะจำลอง',
   },
   valve22: {
@@ -27,10 +27,10 @@ export const TYPES = {
     body: '22',
     // Port letters as in the course book (ISO 5599 numbers: P=1, A=2).
     ports: [
-      [0, 45, 'P'],
-      [0, -45, 'A'],
-      [-134, 0, 'pilot', 'L'],
-      [134, 0, 'pilot', 'R'],
+      [0, 40, 'P'],
+      [0, -40, 'A'],
+      [-140, 0, 'pilot', 'L'],
+      [140, 0, 'pilot', 'R'],
     ],
     hint: 'วาล์ว 2/2 · เปิด/ปิดทางลม P→A · ตั้งค่าปกติปิด (NC) หรือปกติเปิด (NO) และตัวขับแต่ละข้างได้',
   },
@@ -43,11 +43,11 @@ export const TYPES = {
     // Port letters as in the course book (ISO 5599 numbers: P=1, A=2, R=3).
     // P sits under A so the working position reads as a straight P→A path (as in FluidSIM).
     ports: [
-      [-12, 45, 'P'],
-      [-12, -45, 'A'],
-      [12, 45, 'R'],
-      [-134, 0, 'pilot', 'L'],
-      [134, 0, 'pilot', 'R'],
+      [-20, 40, 'P'],
+      [-20, -40, 'A'],
+      [20, 40, 'R'],
+      [-140, 0, 'pilot', 'L'],
+      [140, 0, 'pilot', 'R'],
     ],
     hint: 'วาล์ว 3/2 · ปกติปิด (NC): ปกติ A→R ทำงาน P→A · ปกติเปิด (NO): ปกติ P→A ทำงาน A→R',
   },
@@ -59,12 +59,12 @@ export const TYPES = {
     body: '42',
     // Port letters as in the course book (ISO 5599 numbers: P=1, B=2, R=3, A=4).
     ports: [
-      [-15, 45, 'P'],
-      [15, -45, 'B'],
-      [15, 45, 'R'],
-      [-15, -45, 'A'],
-      [-134, 0, 'pilot', 'L'],
-      [134, 0, 'pilot', 'R'],
+      [-20, 40, 'P'],
+      [20, -40, 'B'],
+      [20, 40, 'R'],
+      [-20, -40, 'A'],
+      [-140, 0, 'pilot', 'L'],
+      [140, 0, 'pilot', 'R'],
     ],
     hint: 'วาล์ว 4/2 · ตำแหน่งขวา P→B และ A→R · ตำแหน่งซ้าย P→A และ B→R',
   },
@@ -76,13 +76,13 @@ export const TYPES = {
     body: '52',
     // Port letters as in the course book (ISO 5599 numbers: P=1, B=2, S=3, A=4, R=5).
     ports: [
-      [0, 45, 'P'],
-      [12, -45, 'B'],
-      [24, 45, 'S'],
-      [-12, -45, 'A'],
-      [-24, 45, 'R'],
-      [-134, 0, 'pilot', 'L'],
-      [134, 0, 'pilot', 'R'],
+      [0, 40, 'P'],
+      [20, -40, 'B'],
+      [20, 40, 'S'],
+      [-20, -40, 'A'],
+      [-20, 40, 'R'],
+      [-140, 0, 'pilot', 'L'],
+      [140, 0, 'pilot', 'R'],
     ],
     hint: 'วาล์ว 5/2 · ตำแหน่งขวา P→B และ A→R · ตำแหน่งซ้าย P→A และ B→S',
   },
@@ -93,13 +93,13 @@ export const TYPES = {
     short: 'V',
     body: '53',
     ports: [
-      [0, 45, 'P'],
-      [12, -45, 'B'],
-      [24, 45, 'S'],
-      [-12, -45, 'A'],
-      [-24, 45, 'R'],
-      [-194, 0, 'pilot', 'L'],
-      [194, 0, 'pilot', 'R'],
+      [0, 40, 'P'],
+      [20, -40, 'B'],
+      [20, 40, 'S'],
+      [-20, -40, 'A'],
+      [-20, 40, 'R'],
+      [-200, 0, 'pilot', 'L'],
+      [200, 0, 'pilot', 'R'],
     ],
     hint: 'วาล์ว 5/3 · ซ้าย P→A, B→S · ขวา P→B, A→R · ตำแหน่งกลางเลือกได้: ปิดทุกพอร์ต / ระบาย / จ่ายลม',
   },
@@ -110,11 +110,11 @@ export const TYPES = {
     short: 'V',
     body: '32',
     ports: [
-      [-12, 45, 'P'],
-      [-12, -45, 'A'],
-      [12, 45, 'R'],
-      [-170, 0, 'pilot', 'L'],
-      [134, 0, 'pilot', 'R'],
+      [-20, 40, 'P'],
+      [-20, -40, 'A'],
+      [20, 40, 'R'],
+      [-180, 0, 'pilot', 'L'],
+      [140, 0, 'pilot', 'R'],
     ],
     hint: 'วาล์ว 3/2 ไพลอทที่มีรูหรี่ เช็ควาล์ว และถังลมในตัว · สัญญาณลมที่พอร์ตไพลอท (12 แบบ NC, 10 แบบ NO) ต้องค้างครบเวลาที่ตั้ง วาล์วจึงสลับ · ตัดสัญญาณแล้วลมในถังระบายผ่านเช็ควาล์ว วาล์วคืนทันที',
   },
@@ -125,11 +125,11 @@ export const TYPES = {
     short: 'V',
     body: '32',
     ports: [
-      [-12, 45, 'P'],
-      [-12, -45, 'A'],
-      [12, 45, 'R'],
-      [-170, 0, 'pilot', 'L'],
-      [134, 0, 'pilot', 'R'],
+      [-20, 40, 'P'],
+      [-20, -40, 'A'],
+      [20, 40, 'R'],
+      [-180, 0, 'pilot', 'L'],
+      [140, 0, 'pilot', 'R'],
     ],
     hint: 'วาล์ว 3/2 ที่สลับเมื่อความดันที่พอร์ตไพลอทถึงค่าที่ตั้ง · ใช้สั่งงานถัดไปเมื่อกระบอกสูบดันจนสุดและความดันขึ้นเต็มที่',
   },
@@ -152,7 +152,7 @@ export const TYPES = {
     ports: [
       [-40, 0, 'X'],
       [40, 0, 'Y'],
-      [0, -35, 'A'],
+      [0, -40, 'A'],
     ],
     hint: 'ฟังก์ชัน OR · ลมเข้าทาง X หรือ Y ทางใดทางหนึ่ง ก็ออกที่ A · ลูกบอลปิดทางที่ไม่มีลม',
   },
@@ -164,7 +164,7 @@ export const TYPES = {
     ports: [
       [-40, 0, 'X'],
       [40, 0, 'Y'],
-      [0, -35, 'A'],
+      [0, -40, 'A'],
     ],
     hint: 'ฟังก์ชัน AND · ต้องมีลมทั้ง X และ Y จึงมีลมออกที่ A',
   },
@@ -175,7 +175,7 @@ export const TYPES = {
     short: 'V',
     ports: [
       [-40, 0, 'P'],
-      [0, -35, 'A'],
+      [0, -40, 'A'],
     ],
     hint: 'มีลมที่ P: ลมผ่าน P→A · ไม่มีลมที่ P: ลมจาก A ระบายออกที่ตัววาล์วทันที ไม่ต้องย้อนกลับผ่านวาล์วควบคุม',
   },
@@ -207,8 +207,8 @@ export const TYPES = {
     name: 'Air Service Unit',
     short: 'Z',
     ports: [
-      [-45, 0, '1'],
-      [45, 0, '2'],
+      [-40, 0, '1'],
+      [40, 0, '2'],
     ],
     hint: 'กรองลม ปรับความดัน และแสดงความดันด้วยเกจ · ต่อหลังแหล่งจ่ายลม ก่อนเข้าวงจร',
   },
@@ -217,7 +217,7 @@ export const TYPES = {
     th: 'เกจวัดความดัน มาโนมิเตอร์',
     name: 'Pressure Gauge',
     short: 'G',
-    ports: [[0, 35, 'P']],
+    ports: [[0, 40, 'P']],
     hint: 'แสดงว่ามีแรงดันลมที่จุดที่ต่ออยู่หรือไม่ · ไม่ทำให้ลมรั่ว',
   },
   airMotor: {
@@ -226,8 +226,8 @@ export const TYPES = {
     name: 'Air Motor',
     short: 'M',
     ports: [
-      [-45, 0, 'A'],
-      [45, 0, 'B'],
+      [-40, 0, 'A'],
+      [40, 0, 'B'],
     ],
     hint: 'หมุนได้สองทิศทาง · ลมเข้า A ออก B หมุนทางหนึ่ง · ลมเข้า B ออก A หมุนกลับ',
   },
@@ -237,8 +237,8 @@ export const TYPES = {
     name: 'Semi-Rotary Actuator',
     short: 'A',
     ports: [
-      [-15, 40, 'A'],
-      [15, 40, 'B'],
+      [-20, 40, 'A'],
+      [20, 40, 'B'],
     ],
     hint: 'หมุนกลับไปมาในมุมจำกัด (0–180°) · ลมเข้า A หมุนไป ลมเข้า B หมุนกลับ',
   },
@@ -247,7 +247,7 @@ export const TYPES = {
     th: 'กระบอกสูบทางเดียว',
     name: 'Single-Acting Cylinder',
     short: 'A',
-    ports: [[-50, 35, 'A']],
+    ports: [[-40, 40, 'A']],
     hint: 'ลมดันให้ยืด · ระบายลมแล้วสปริงดึงกลับ',
   },
   double: {
@@ -256,8 +256,8 @@ export const TYPES = {
     name: 'Double-Acting Cylinder',
     short: 'A',
     ports: [
-      [-50, 35, 'A'],
-      [50, 35, 'B'],
+      [-40, 40, 'A'],
+      [40, 40, 'B'],
     ],
     hint: 'จ่าย A / ระบาย B เพื่อยืด · จ่าย B / ระบาย A เพื่อหด',
   },
@@ -278,9 +278,9 @@ export const TYPES = {
     name: 'Tee Junction',
     short: 'T',
     ports: [
-      [-30, 0, '1'],
-      [30, 0, '2'],
-      [0, -30, '3'],
+      [-40, 0, '1'],
+      [40, 0, '2'],
+      [0, -40, '3'],
     ],
     hint: 'ใช้แยกท่อลม · เส้นที่ตัดกันไม่ถือว่าต่อถึงกัน',
   },
@@ -289,7 +289,7 @@ export const TYPES = {
     th: 'ทางระบายลม',
     name: 'Exhaust Port',
     short: 'R',
-    ports: [[0, -25, 'R']],
+    ports: [[0, -20, 'R']],
     hint: 'ระบายออกสู่บรรยากาศ · ใช้ต่อปลายท่อระบาย',
   },
 };
@@ -905,7 +905,30 @@ function connectivity(doc, state) {
     supplyPressure,
     warnings: [...new Set(warnings)],
     wireStates: Object.fromEntries(doc.wires.map((w) => [w.id, ports[key(...w.a)]])),
+    wireFlow: flowDirections(doc, g),
   };
+}
+// Direction air travels along each pressurised tube, for the flow animation: from the end
+// fewer steps from a supply to the other (+1 = a→b, −1 = b→a).
+function flowDirections(doc, g) {
+  const dist = new Map(g.supplies.map((k) => [k, 0])),
+    queue = [...g.supplies];
+  while (queue.length) {
+    const a = queue.shift();
+    for (const [b, f] of g.arcs.get(a) || [])
+      if (f > 0 && !dist.has(b)) {
+        dist.set(b, dist.get(a) + 1);
+        queue.push(b);
+      }
+  }
+  const out = {};
+  for (const w of doc.wires) {
+    const da = dist.get(key(...w.a)),
+      db = dist.get(key(...w.b));
+    if (da !== undefined || db !== undefined)
+      out[w.id] = (db ?? Infinity) >= (da ?? Infinity) ? 1 : -1;
+  }
+  return out;
 }
 // Which input a logic element connects, judged from the air arriving at each input from the
 // rest of the circuit (its own internal path left out, so air cannot loop back into an input).
@@ -1400,6 +1423,15 @@ export function validateDoc(raw) {
         throw Error('ข้อมูลจุดหักมุมของท่อไม่ถูกต้อง');
       return { x: q.x, y: q.y };
     });
+    // Ports now sit on the 20 px grid; bend points drawn when they did not (up to 8 px off)
+    // are pulled onto the port's line so the tube leaves it straight.
+    if (points.length) {
+      const at = (end) => portPoint(map.get(end[0]), end[1]);
+      alignRun(points, at(w.a));
+      points.reverse();
+      alignRun(points, at(w.b));
+      points.reverse();
+    }
     return { id: w.id, a: [...w.a], b: [...w.b], ...(points.length ? { points } : {}) };
   });
   return {
@@ -1413,6 +1445,17 @@ export function validateDoc(raw) {
     components,
     wires,
   };
+}
+function alignRun(points, port) {
+  for (const axis of ['x', 'y']) {
+    const old = points[0][axis],
+      d = port[axis] - old;
+    if (!d || Math.abs(d) > 10) continue;
+    for (const q of points) {
+      if (q[axis] !== old) break;
+      q[axis] = port[axis];
+    }
+  }
 }
 export function emptyDoc() {
   return {
@@ -1497,12 +1540,12 @@ function sequenceExample(d, type, part, w) {
   supply(['c5', v52('P')], 920, 385);
   if (!cascade) {
     for (const [id, x] of [
-      ['c6', 28],
-      ['c7', 368],
-      ['c8', 608],
-      ['c10', 1188],
+      ['c6', 20],
+      ['c7', 360],
+      ['c8', 600],
+      ['c10', 1180],
     ])
-      supply([id, v32('P')], x, 625);
+      supply([id, v32('P')], x, 640);
     tube(['c6', v32('A')], ['c9', v32('P')]); // start AND b0 (2S1) in series → A+
     tube(['c9', v32('A')], ['c4', p14]);
     tube(['c8', v32('A')], ['c5', p14]); // a1 (1S2) → B+
@@ -1512,16 +1555,16 @@ function sequenceExample(d, type, part, w) {
     d.components.push(part('c20', 'valve52', 660, 860, { ...memory, label: '0V1' }));
     supply(['c20', v52('P')], 660, 965);
     // Group line G1 (0V1 output A, row y 620): A+ directly, then signal valves 1S2 and 2S2.
-    const g1a = tee(186, 620),
-      g1b = tee(608, 620);
+    const g1a = tee(180, 620),
+      g1b = tee(600, 620);
     tube(['c20', v52('A')], [g1a, 0]);
     tube([g1a, 2], ['c4', p14]);
     tube([g1a, 1], [g1b, 0]);
     tube([g1b, 2], ['c8', v32('P')]);
     tube([g1b, 1], ['c10', v32('P')]);
     // Group line G2 (0V1 output B, row y 700): 1S1, B− directly, then 2S1.
-    const g2a = tee(368, 700),
-      g2b = tee(1054, 700);
+    const g2a = tee(360, 700),
+      g2b = tee(1060, 700);
     tube(['c20', v52('B')], [g2a, 0]);
     tube([g2a, 2], ['c7', v32('P')]);
     tube([g2a, 1], [g2b, 0]);
@@ -1544,9 +1587,10 @@ export function example(type) {
   if (type === 'single' || type === 'double') {
     const v = type === 'single' ? 'valve32' : 'valve52';
     d.components = [
-      part('c1', 'source', 440, 500),
+      // straight tubes: each port right above the one it feeds
+      part('c1', 'source', type === 'single' ? 420 : 440, 500),
       part('c2', v, 440, 350),
-      part('c3', type, 420, 150),
+      part('c3', type, type === 'single' ? 460 : 420, 150),
     ];
     d.wires = [w('w1', ['c1', 0], ['c2', 0]), w('w2', ['c2', pi(v, 'A')], ['c3', 0])];
     if (type === 'double') d.wires.push(w('w3', ['c2', pi(v, 'B')], ['c3', 1]));
@@ -1575,7 +1619,7 @@ export function example(type) {
     w('w6', ['c3', pi('valve52', 'B')], ['c4', 1]),
   ];
   if (memory) {
-    d.components.push(part('c6', 'junction', 740, 630), part('c7', 'valve32', 740, 470));
+    d.components.push(part('c6', 'junction', 740, 680), part('c7', 'valve32', 740, 470));
     d.wires[0] = w('w1', ['c1', 0], ['c6', 0]);
     d.wires.push(
       w('w7', ['c6', 2], ['c2', 2]),

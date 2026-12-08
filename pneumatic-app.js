@@ -22,8 +22,8 @@ import {
   LIBRARY,
   MECHANICAL,
   tagOf,
-} from './pneumatic-model.js?v=bd5c57a0';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=1fc0eeae';
+} from './pneumatic-model.js?v=e762bee8';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=0efcb86b';
 import {
   wireRoute,
   routePath,
@@ -508,12 +508,21 @@ function wireHandles() {
   );
 }
 function drawing(exporting = false) {
-  const ports = portMap();
+  const ports = portMap(),
+    // The scene is redrawn many times a second: a negative delay keeps the pulses moving on
+    // from where they were instead of restarting.
+    flowPhase = -((performance.now() / 1000) % 0.9).toFixed(3);
   const wires = doc.wires
     .map((w) => {
       const color = running || sim.time ? colors[net.wireStates[w.id]] : '#738f9b',
         d = wirePath(w, ports);
-      return `<g data-wire="${w.id}">${exporting ? '' : `<path d="${d}" fill="none" stroke="transparent" stroke-width="${16 / view.scale}"/>`}<path d="${d}" fill="none" stroke="${selection === w.id && !exporting ? '#0a9a81' : color}" stroke-width="${selection === w.id && !exporting ? 4 : 2.5}" ${net.wireStates[w.id] === 'vent' && (running || sim.time) ? 'stroke-dasharray="6 4"' : ''}/></g>`;
+      return `<g data-wire="${w.id}">${exporting ? '' : `<path d="${d}" fill="none" stroke="transparent" stroke-width="${16 / view.scale}"/>`}<path d="${d}" fill="none" stroke="${selection === w.id && !exporting ? '#0a9a81' : color}" stroke-width="${selection === w.id && !exporting ? 4 : 2.5}" ${net.wireStates[w.id] === 'vent' && (running || sim.time) ? 'stroke-dasharray="6 4"' : ''}/>${
+        // Air on the move (as the current flow on the electrical page): light pulses run along
+        // a pressurised tube from the supply side while the simulation runs.
+        running && !exporting && net.wireStates[w.id] === 'supply' && net.wireFlow?.[w.id]
+          ? `<path class="air-flow${net.wireFlow[w.id] < 0 ? ' rev' : ''}" d="${d}" fill="none" pointer-events="none" style="animation-delay:${flowPhase}s"/>`
+          : ''
+      }</g>`;
     })
     .join('');
   const view2 = { ...sim, ports: net.ports };
@@ -946,6 +955,67 @@ $('tubeCancel').onclick = () => {
   status('ยกเลิกการต่อท่อ');
   render();
 };
+// Two-finger pinch to zoom and pan (iPad), as on the electrical page. These listeners run
+// first (capture) and keep a second finger away from the one-finger gestures below.
+const touches = new Map();
+function pinchInfo() {
+  const [a, b] = [...touches.values()];
+  return {
+    distance: Math.hypot(a.x - b.x, a.y - b.y),
+    center: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+  };
+}
+svg.addEventListener(
+  'pointerdown',
+  (e) => {
+    if (e.pointerType !== 'touch') return;
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.size !== 2) return;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+    // The first finger's gesture stops here: keep a finished move, drop the rest.
+    if (['part', 'segment', 'bend', 'group'].includes(gesture?.type) && gesture.moved) changed();
+    if (gesture?.type === 'hold') release();
+    gesture = { type: 'pinch', ...pinchInfo() };
+    render();
+  },
+  { capture: true },
+);
+svg.addEventListener(
+  'pointermove',
+  (e) => {
+    if (!touches.has(e.pointerId)) return;
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (gesture?.type !== 'pinch' || touches.size !== 2) return;
+    e.stopImmediatePropagation();
+    const { distance, center } = pinchInfo(),
+      box = svg.getBoundingClientRect(),
+      cx = center.x - box.left,
+      cy = center.y - box.top,
+      px = view.x + cx / view.scale,
+      py = view.y + cy / view.scale;
+    view.scale = Math.max(
+      0.15,
+      Math.min(2.5, (view.scale * distance) / Math.max(1, gesture.distance)),
+    );
+    view.x = px - cx / view.scale - (center.x - gesture.center.x) / view.scale;
+    view.y = py - cy / view.scale - (center.y - gesture.center.y) / view.scale;
+    gesture.distance = distance;
+    gesture.center = center;
+    render();
+  },
+  { capture: true },
+);
+for (const type of ['pointerup', 'pointercancel'])
+  // on the window too: a finger can lift off outside the canvas
+  window.addEventListener(
+    type,
+    (e) => {
+      touches.delete(e.pointerId);
+      if (gesture?.type === 'pinch' && touches.size < 2) gesture = null;
+    },
+    { capture: true },
+  );
 svg.addEventListener('pointerdown', (e) => {
   // On narrow screens a tap on the canvas (other than placing a part) closes the library.
   dismissFloatingPanels(
@@ -1702,14 +1772,30 @@ window.addEventListener('resize', syncPanels);
 document.querySelectorAll('#speedButtons [data-speed]').forEach(
   (b) =>
     (b.onclick = () => {
-      $('speed').value = b.dataset.speed;
-      $('speed').onchange();
+      setSpeed(b.dataset.speed);
     }),
 );
-$('speed').onchange = () =>
+// Speed: any value from 0.1× to 5× with the slider (fine steps for slow demonstrations), plus
+// quick buttons; the toolbar list shows the same value (a custom entry when it is not listed).
+function setSpeed(v) {
+  v = Math.round(Math.min(5, Math.max(0.1, Number(v) || 1)) * 100) / 100;
+  const sel = $('speed');
+  let opt = [...sel.options].find((o) => Number(o.value) === v);
+  sel.querySelector('option[data-custom]')?.remove();
+  if (!opt) {
+    opt = new Option(v + '×', String(v));
+    opt.dataset.custom = '';
+    sel.add(opt);
+  }
+  sel.value = opt.value;
+  $('speedRange').value = v;
+  $('speedValue').textContent = v.toFixed(2) + '×';
   document
     .querySelectorAll('#speedButtons [data-speed]')
-    .forEach((b) => b.classList.toggle('active', b.dataset.speed === $('speed').value));
+    .forEach((b) => b.classList.toggle('active', Number(b.dataset.speed) === v));
+}
+$('speed').onchange = () => setSpeed($('speed').value);
+$('speedRange').oninput = () => setSpeed($('speedRange').value);
 $('moreMenu').addEventListener('click', (e) => {
   const b = e.target.closest('[data-action]');
   if (!b) return;
