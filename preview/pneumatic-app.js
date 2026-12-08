@@ -23,7 +23,7 @@ import {
   MECHANICAL,
   tagOf,
 } from './pneumatic-model.js?v=3d769475';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=5d53a4ed';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=b47044f0';
 import {
   wireRoute,
   routePath,
