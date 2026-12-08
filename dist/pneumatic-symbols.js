@@ -42,33 +42,46 @@ function actuatorSymbol(act, x, y, d, st = '') {
   if (act === 'none') return '';
   const look = st === 'on' ? ON : st === 'air' ? AIR : '';
   // Drawn as normal, then tinted: every shape of this actuator takes the state colours.
-  if (look)
-    return `<g ${look}>${actuatorSymbol(act, x, y, d, st === 'on' ? 'pressed' : '').replace(/ fill="#fff"/g, '')}</g>`;
+  if (look) {
+    const shape = actuatorSymbol(act, x, y, d, st === 'on' ? 'pressed' : '').replace(
+      / fill="#fff"/g,
+      '',
+    );
+    // Operated: a soft green halo behind the actuator so it shows when zoomed out too.
+    const halo =
+      st === 'on'
+        ? `<g stroke="#2fd39a" stroke-width="9" stroke-opacity="0.35" fill="#2fd39a" fill-opacity="0.18" stroke-linejoin="round">${shape}</g>`
+        : '';
+    return `${halo}<g ${look}>${shape}</g>`;
+  }
+  const pressed = st === 'pressed';
   // Actuators are drawn at about half the 60 px box height and reach about 32 px from the
   // body, the same as the return spring, so both sides of a valve balance (as in FluidSIM).
   const f = x + d * 12,
     field = `<path d="M${x} ${y - 12}H${f}V${y + 12}H${x}"/>`,
     stem = (len) => line(f, y, f + d * len, y);
   if (act === 'pilot') return field; // the pilot line from port 12/14 ends on the field
-  if (act === 'roller')
+  if (act === 'roller') {
+    const r = pressed ? 2 : 13; // pressed by the cylinder: the roller moves well in
     return (
       field +
-      stem(9) +
-      `<circle cx="${f + d * 17}" cy="${y}" r="8" fill="#fff"/>` +
-      `<circle cx="${f + d * 17}" cy="${y}" r="1.6" fill="#355761"/>`
+      stem(r) +
+      `<circle cx="${f + d * (r + 8)}" cy="${y}" r="8" fill="#fff"/>` +
+      `<circle cx="${f + d * (r + 8)}" cy="${y}" r="1.6" fill="#355761"/>`
     );
+  }
   if (act === 'idleRoller')
     // Idle-return roller: the roller sits on a hinged lever that folds away on the return stroke.
     return (
       field +
-      stem(6) +
-      line(f + d * 6, y, f + d * 18, y - 12) +
-      `<circle cx="${f + d * 22}" cy="${y - 16}" r="6.5" fill="#fff"/>` +
-      `<circle cx="${f + d * 22}" cy="${y - 16}" r="1.6" fill="#355761"/>` +
+      stem(pressed ? 1 : 9) +
+      line(f + d * (pressed ? 1 : 9), y, f + d * (pressed ? 9 : 21), y - 12) +
+      `<circle cx="${f + d * (pressed ? 13 : 25)}" cy="${y - 16}" r="6.5" fill="#fff"/>` +
+      `<circle cx="${f + d * (pressed ? 13 : 25)}" cy="${y - 16}" r="1.6" fill="#355761"/>` +
       `<circle cx="${f + d * 6}" cy="${y}" r="2.2" fill="#355761"/>`
     );
   if (act === 'pushbutton') {
-    const r = st === 'pressed' ? 5 : 10; // a held button sits closer to the valve
+    const r = pressed ? 2 : 13; // a held button is pushed right in
     return (
       field +
       stem(r) +
@@ -78,9 +91,10 @@ function actuatorSymbol(act, x, y, d, st = '') {
   // Lever (and lever with detent): stem with a handle ending in a knob.
   return (
     field +
-    stem(10) +
-    line(f + d * 10, y, f + d * 10, y - 16) +
-    `<circle cx="${f + d * 10}" cy="${y - 19.5}" r="3.5"/>` +
+    stem(pressed ? 3 : 12) +
+    // operated: the stem is pushed in and the handle thrown over
+    line(f + d * (pressed ? 3 : 12), y, f + d * (pressed ? 17 : 12), y - 14) +
+    `<circle cx="${f + d * (pressed ? 19.5 : 12)}" cy="${y - (pressed ? 16.5 : 17.5)}" r="3.5"/>` +
     (act === 'detent'
       ? // detent: notches on the stem hold the lever in position
         `<path d="M${f + d * 1} ${y + 2}l${d * 2} 5 ${d * 2} -5 ${d * 2} 5 ${d * 2} -5"/>`
