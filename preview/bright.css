@@ -1278,3 +1278,19 @@ button:disabled {
     scrollbar-width: none;
   }
 }
+.dev-card {
+  text-align: center;
+  max-width: 440px;
+}
+.dev-card p {
+  margin: 0 0 18px;
+  color: var(--muted);
+}
+.dev-button {
+  display: inline-block;
+  padding: 9px 16px;
+  border-radius: 8px;
+  background: #087caa;
+  color: #fff;
+  text-decoration: none;
+}
