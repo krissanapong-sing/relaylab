@@ -273,3 +273,83 @@ test('a quick tap on S1.2 still switches a double-solenoid valve (no stale solut
   run(d, st, 1.5);
   assert.equal(pos(d, st), 1);
 });
+
+// Phase 3B: signals from the cylinder (limit switches, sensors) and the pressure switch.
+const trace = (d, st, s, dt = 0.02) => {
+  const out = [];
+  for (let i = 0; i < s / dt; i++) {
+    step(d, st, dt);
+    out.push(pos(d, st));
+  }
+  return out;
+};
+
+test('3B examples open without warnings', () => {
+  for (const type of ['epL1', 'epL2', 'epL3', 'epS1', 'epP1']) {
+    const d = validateDoc(example(type)),
+      st = initialState(d);
+    assert.deepEqual(solve(d, st).warnings, [], type);
+  }
+});
+
+test('semi-automatic: one press of S1.2 sends the cylinder out and back (limit, sensor, pressure)', () => {
+  for (const type of ['epL1', 'epL2', 'epS1', 'epP1']) {
+    const d = validateDoc(example(type)),
+      st = initialState(d);
+    const t = trace(d, st, 0.06);
+    assert.equal(Math.max(...t), 0, type); // nothing happens before S1.2
+    const s12 = byLabel(d, 'S1.2').id;
+    st.active[s12] = true;
+    const after = trace(d, st, 0.06);
+    delete st.active[s12];
+    after.push(...trace(d, st, 2));
+    assert.equal(Math.max(...after), 1, type); // reached the end …
+    assert.equal(after.at(-1), 0, type); // … and came back by itself
+  }
+});
+
+test('automatic: S1.2 latched runs the cylinder back and forth; switched off it stops at the start', () => {
+  const d = validateDoc(example('epL3')),
+    st = initialState(d),
+    s12 = byLabel(d, 'S1.2').id;
+  // S1.4 is pressed in the start position (drawn with the arrow, as in the book).
+  assert.ok(st.emech[byLabel(d, 'S1.4').id]);
+  st.active[s12] = true;
+  const t = trace(d, st, 2);
+  const outs = t.filter((p, i) => p === 1 && t[i - 1] !== 1).length;
+  assert.ok(outs >= 3, 'several strokes');
+  delete st.active[s12];
+  trace(d, st, 1);
+  assert.equal(pos(d, st), 0);
+  trace(d, st, 1);
+  assert.equal(pos(d, st), 0);
+});
+
+test('a 3-wire sensor switches its output only while supplied and detecting', () => {
+  const d = validateDoc(example('epS1')),
+    st = initialState(d),
+    s13 = byLabel(d, 'S1.3');
+  solve(d, st);
+  assert.ok(!st.powered[s13.id]);
+  st.emech[s13.id] = true; // piston at the sensor
+  solve(d, st);
+  // solve() recomputes the sensor from the cylinder, so drive the cylinder there instead.
+  st.position[byLabel(d, '1.0').id] = 1;
+  step(d, st, 0.001);
+  assert.ok(st.powered[s13.id]);
+  assert.ok(st.relay.K2);
+});
+
+test('limit switches and sensors warn when their cylinder is missing or misnamed', () => {
+  const d = validateDoc(example('epL1'));
+  d.components.find((c) => c.label === 'S1.3').sensor = '2.0';
+  const st = initialState(d);
+  assert.match(solve(d, st).warnings.join(' '), /2\.0/);
+});
+
+test('a pressure-switch contact needs a pressure switch of the same name', () => {
+  const d = validateDoc(example('epP1'));
+  d.components.find((c) => c.type === 'pressureSwitch').label = 'S9';
+  const st = initialState(d);
+  assert.match(solve(d, st).warnings.join(' '), /สวิตช์ความดัน S1\.3/);
+});
