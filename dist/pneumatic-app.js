@@ -22,8 +22,10 @@ import {
   LIBRARY,
   MECHANICAL,
   tagOf,
-} from './pneumatic-model.js?v=3d769475';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=b47044f0';
+  isElectric,
+  isSwitch,
+} from './pneumatic-model.js?v=54b3b4e9';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=0717f6d7';
 import {
   wireRoute,
   routePath,
@@ -111,6 +113,13 @@ function saveState(text, problem = false) {
 }
 // Label set by the user (e.g. A, 1V1) or the default short tag (A3, V2).
 const tag = tagOf;
+// Branch points: on a tube (air) or on a wire (control circuit).
+const NODE = new Set(['tubeNode', 'wireNode']);
+const partOf = (id) => doc.components.find((c) => c.id === id);
+const electricWire = (w) => isElectric(partOf(w.a[0]));
+const hasSwitches = () => doc.components.some(isSwitch);
+// Potential colours of the control circuit while simulating (+24 V red, 0 V blue).
+const POTENTIAL = { '+': '#cf3b31', 0: '#2a66c0' };
 const LIB = Object.fromEntries(LIBRARY().map((e) => [e.key, e]));
 function save() {
   if (locked || autosaveBlocked) return;
@@ -210,7 +219,7 @@ function controls() {
   $('modeLabel').textContent = running ? 'Simulating' : 'Design mode';
   $('statusDot').classList.toggle('running', running);
   $('counts').textContent =
-    `${doc.components.filter((c) => c.type !== 'tubeNode').length} components · ${doc.wires.length} tubes`;
+    `${doc.components.filter((c) => !NODE.has(c.type)).length} components · ${doc.wires.filter((w) => !electricWire(w)).length} tubes · ${doc.wires.filter(electricWire).length} wires`;
   for (const id of ['undoBtn', 'redoBtn', 'deleteBtn', 'wireBtn'])
     $(id).disabled = locked || running;
   $('undoBtn').disabled = locked || running || !history.length;
@@ -223,7 +232,7 @@ function controls() {
         const btn = (control, text) =>
           `<button data-control="${control}" ${running ? '' : 'disabled'}><b>${esc(tag(c))}</b><span>${text}</span></button>`;
         if (c.type === 'source') return [btn(c.id, sourceLabel(c.id))];
-        if (!isValve(c)) return [];
+        if (!isValve(c) && !isSwitch(c)) return [];
         return manualSides(c).map((side) => btn(c.id + ':' + side, manualLabel(c, side)));
       })
       .join('') || '<p class="pneu-sub">เพิ่มแหล่งจ่ายลมและวาล์ว หรือเปิดวงจรตัวอย่าง</p>';
@@ -246,6 +255,8 @@ const FIELD_LABELS = {
   setting: 'Switching pressure (bar) · ความดันที่ทำให้สลับ',
   delay: 'Delay (s) · เวลาหน่วง',
   sensor: 'Tripped by cylinder · กระบอกสูบที่กดลูกกลิ้ง',
+  leftCoil: 'Left solenoid name · ชื่อโซลินอยด์ซ้าย',
+  rightCoil: 'Right solenoid name · ชื่อโซลินอยด์ขวา',
   sensorAt: 'At · ตำแหน่งที่กด',
   initial: 'Initial position · ตำแหน่งเริ่มต้น',
   startPos: 'Piston start position (mm) · ตำแหน่งลูกสูบเริ่มต้น',
@@ -259,12 +270,17 @@ function tubeProperties(w) {
   propsKey = k;
   const name = (end) => {
       const c = doc.components.find((c) => c.id === end[0]);
-      return c.type === 'tubeNode' ? 'จุดแยกท่อ' : tag(c) + ' ' + portLabel(c, end[1]);
+      if (c.type === 'wireNode') return 'จุดแยกสายไฟ';
+      return NODE.has(c.type) ? 'จุดแยกท่อ' : tag(c) + ' ' + portLabel(c, end[1]);
     },
-    dis = locked || running ? 'disabled' : '';
+    dis = locked || running ? 'disabled' : '',
+    // A control-circuit wire is a wire (สายไฟ), not a tube.
+    el = electricWire(w),
+    [en, th] = el ? ['Wire', 'สายไฟ'] : ['Tube', 'ท่อลม'],
+    thShort = el ? 'สาย' : 'ท่อ';
   $('properties').innerHTML =
-    `<h3>Properties · Tube</h3><p class="pneu-sub"><b>Tube · ท่อลม</b><br>${esc(name(w.a))} → ${esc(name(w.b))}<br>ลากสี่เหลี่ยมบนท่อเพื่อขยับช่วงท่อ · ลากจุดเพื่อย้ายมุม</p>` +
-    `<div class="prop-buttons"><button data-tube="bend" ${dis}>Add bend · เพิ่มจุดหักมุม</button><button data-tube="auto" ${dis}>Auto route · จัดท่ออัตโนมัติ</button><button data-tube="delete" ${dis}>Delete · ลบท่อ</button></div>`;
+    `<h3>Properties · ${en}</h3><p class="pneu-sub"><b>${en} · ${th}</b><br>${esc(name(w.a))} → ${esc(name(w.b))}<br>ลากสี่เหลี่ยมบน${thShort}เพื่อขยับช่วง${thShort} · ลากจุดเพื่อย้ายมุม</p>` +
+    `<div class="prop-buttons"><button data-tube="bend" ${dis}>Add bend · เพิ่มจุดหักมุม</button><button data-tube="auto" ${dis}>Auto route · จัด${thShort}อัตโนมัติ</button><button data-tube="delete" ${dis}>Delete · ลบ${thShort}</button></div>`;
 }
 $('properties').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tube]'),
@@ -284,7 +300,7 @@ $('properties').addEventListener('click', (e) => {
   changed();
 });
 function groupProperties() {
-  const n = doc.components.filter((c) => group.has(c.id) && c.type !== 'tubeNode').length,
+  const n = doc.components.filter((c) => group.has(c.id) && !NODE.has(c.type)).length,
     k = 'group' + [...group].join() + locked + running;
   if (k === propsKey) return;
   propsKey = k;
@@ -319,7 +335,12 @@ function properties() {
     roller = MECHANICAL.includes(c.leftAct) || MECHANICAL.includes(c.rightAct),
     rows = Object.entries(FIELDS[c.type])
       .filter(
-        ([name, f]) => f.kind !== 'fixed' && !f.hidden && (roller || !name.startsWith('sensor')),
+        ([name, f]) =>
+          f.kind !== 'fixed' &&
+          !f.hidden &&
+          (roller || !name.startsWith('sensor')) &&
+          // a solenoid name only on a side driven by a solenoid
+          (!/^(left|right)Coil$/.test(name) || c[name.replace('Coil', 'Act')] === 'solenoid'),
       )
       .map(([name, f]) => {
         const lab = esc(
@@ -354,7 +375,7 @@ function properties() {
       ? `<p class="pneu-sub warn-note">ยังต้องกำหนด: ${esc(valveMissing(c).join(' · '))}</p>`
       : '') +
     rows.join('') +
-    (c.type === 'tubeNode'
+    (NODE.has(c.type)
       ? ''
       : `<div class="prop-buttons"><button data-groupact="dup" ${locked ? 'disabled' : ''}>Duplicate · ทำสำเนา</button></div>`);
 }
@@ -462,7 +483,12 @@ function branchTube(w, p) {
     const q = ports.get(key(...end));
     if (q.x === sp.point.x && q.y === sp.point.y) return end; // tapped right on its end
   }
-  const node = { id: uid('c'), type: 'tubeNode', x: sp.point.x, y: sp.point.y };
+  const node = {
+    id: uid('c'),
+    type: electricWire(w) ? 'wireNode' : 'tubeNode',
+    x: sp.point.x,
+    y: sp.point.y,
+  };
   doc.components.push(node);
   const tail = w.b;
   w.b = [node.id, 0];
@@ -514,8 +540,14 @@ function drawing(exporting = false) {
     flowPhase = -((performance.now() / 1000) % 0.9).toFixed(3);
   const wires = doc.wires
     .map((w) => {
-      const color = running || sim.time ? colors[net.wireStates[w.id]] : '#738f9b',
-        d = wirePath(w, ports);
+      const d = wirePath(w, ports);
+      if (electricWire(w)) {
+        // Control-circuit wire: thin and dark; red at +24 V, blue at 0 V while simulating.
+        const pot = running || sim.time ? sim.wire?.[key(...w.a)] : '',
+          sel = selection === w.id && !exporting;
+        return `<g data-wire="${w.id}">${exporting ? '' : `<path d="${d}" fill="none" stroke="transparent" stroke-width="${16 / view.scale}"/>`}<path d="${d}" fill="none" stroke="${sel ? '#0a9a81' : POTENTIAL[pot] || '#3f4f57'}" stroke-width="${sel ? 3.5 : pot ? 2 : 1.6}"/></g>`;
+      }
+      const color = running || sim.time ? colors[net.wireStates[w.id]] : '#738f9b';
       return `<g data-wire="${w.id}">${exporting ? '' : `<path d="${d}" fill="none" stroke="transparent" stroke-width="${16 / view.scale}"/>`}<path d="${d}" fill="none" stroke="${selection === w.id && !exporting ? '#0a9a81' : color}" stroke-width="${selection === w.id && !exporting ? 4 : 2.5}" ${net.wireStates[w.id] === 'vent' && (running || sim.time) ? 'stroke-dasharray="6 4"' : ''}/>${
         // Air on the move (as the current flow on the electrical page): light pulses run along
         // a pressurised tube from the supply side while the simulation runs.
@@ -529,7 +561,7 @@ function drawing(exporting = false) {
   const parts = doc.components
     .map(
       (c) =>
-        `<g data-part="${c.id}" class="part" transform="translate(${c.x} ${c.y})">${(selection === c.id || group.has(c.id)) && !exporting ? (c.type === 'tubeNode' ? '<circle r="11" fill="none" stroke="#10a488" stroke-width="2" pointer-events="none"/>' : '<rect class="sel-box" x="-40" y="-40" width="80" height="80" rx="7" fill="none" stroke="#10a488" stroke-dasharray="5 4" pointer-events="none"/>') : ''}${c.type === 'tubeNode' ? '' : `<text class="part-tag" x="0" y="${(frameCache.get(cfgKey(c))?.y ?? -62) - 8}" text-anchor="middle" font-family="Tahoma,sans-serif" font-size="12" fill="#4a6b76">${esc(tag(c))}</text>`}${c.type === 'tubeNode' ? '' : hitRect(c)}<g class="sym">${symbol(c, view2)}</g></g>`,
+        `<g data-part="${c.id}" class="part" transform="translate(${c.x} ${c.y})">${(selection === c.id || group.has(c.id)) && !exporting ? (NODE.has(c.type) ? '<circle r="11" fill="none" stroke="#10a488" stroke-width="2" pointer-events="none"/>' : '<rect class="sel-box" x="-40" y="-40" width="80" height="80" rx="7" fill="none" stroke="#10a488" stroke-dasharray="5 4" pointer-events="none"/>') : ''}${NODE.has(c.type) ? '' : partTag(c)}${NODE.has(c.type) ? '' : hitRect(c)}<g class="sym">${symbol(c, view2)}</g></g>`,
     )
     .join('');
   // Distance-rule marks: label each roller valve at the rod-tip position that trips it.
@@ -573,7 +605,7 @@ function drawing(exporting = false) {
   if (showPressure && (running || sim.time) && !exporting)
     for (const c of doc.components)
       TYPES[c.type].ports.forEach((q, i) => {
-        if (['junction', 'tubeNode'].includes(c.type) || !portEnabled(c, i)) return;
+        if (['junction', 'tubeNode', 'wireNode'].includes(c.type) || !portEnabled(c, i)) return;
         const p = sim.pressure?.[key(c.id, i)];
         if (p === undefined) return;
         const pt = portPoint(c, i);
@@ -710,14 +742,22 @@ function hitRect(c) {
   const b = frameCache.get(cfgKey(c)) || { x: -20, y: -20, w: 40, h: 40 };
   return `<rect class="hit" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="transparent" stroke="none"/>`;
 }
+// Name of a part: above it; for control-circuit parts on the left, as in the course book.
+function partTag(c) {
+  const b = frameCache.get(cfgKey(c));
+  return isElectric(c)
+    ? `<text class="part-tag" x="${(b?.x ?? -16) - 6}" y="5" text-anchor="end" font-family="Tahoma,sans-serif" font-size="13" font-weight="bold" fill="#2d4f5a">${esc(tag(c))}</text>`
+    : `<text class="part-tag" x="0" y="${(b?.y ?? -62) - 8}" text-anchor="middle" font-family="Tahoma,sans-serif" font-size="12" fill="#4a6b76">${esc(tag(c))}</text>`;
+}
 function fitPartFrames() {
   for (const el of $('scene').querySelectorAll('[data-part]')) {
     const c = doc.components.find((c) => c.id === el.dataset.part),
       sym = el.querySelector(':scope > .sym');
-    if (!c || !sym || c.type === 'tubeNode') continue;
+    if (!c || !sym || NODE.has(c.type)) continue;
     const b = partBox(c, sym);
     if (!b) continue;
-    el.querySelector(':scope > .part-tag')?.setAttribute('y', b.y - 8);
+    if (isElectric(c)) el.querySelector(':scope > .part-tag')?.setAttribute('x', b.x - 6);
+    else el.querySelector(':scope > .part-tag')?.setAttribute('y', b.y - 8);
     const hit = el.querySelector(':scope > .hit');
     if (hit) {
       hit.setAttribute('x', b.x);
@@ -827,13 +867,13 @@ function load(d, isExample = false) {
   else saveState('Example · not saved · ตัวอย่างไม่ถูกบันทึก');
   status(
     locked
-      ? 'ตัวอย่างอ่านอย่างเดียว · เริ่มจำลอง แล้วกดปุ่มวาล์วค้างเพื่อทดลอง'
+      ? `ตัวอย่างอ่านอย่างเดียว · เริ่มจำลอง แล้ว${hasSwitches() ? 'กดสวิตช์ S1.2 ค้าง' : 'กดปุ่มวาล์วค้าง'}เพื่อทดลอง`
       : 'เลือกอุปกรณ์เพื่อวาง หรือแตะพอร์ตเพื่อต่อท่อ',
   );
 }
 // Releasing lets momentary actuators (push button, plain lever) go; detents stay latched.
 function release() {
-  for (const c of doc.components.filter(isValve))
+  for (const c of doc.components.filter((c) => isValve(c) || isSwitch(c)))
     for (const side of ['L', 'R'])
       if (c[side === 'L' ? 'leftAct' : 'rightAct'] !== 'detent') delete sideSignals(side)[c.id];
   document.querySelectorAll('[data-control]').forEach((b) => {
@@ -848,7 +888,7 @@ function actuate(control, preferSide) {
   let [id, side] = control.split(':');
   const c = doc.components.find((c) => c.id === id);
   if (!c) return;
-  if (isValve(c) && !side) {
+  if ((isValve(c) || isSwitch(c)) && !side) {
     // Tapping the symbol: use the side that was tapped, or the only manual side.
     const sides = manualSides(c);
     side = sides.includes(preferSide) ? preferSide : sides[0];
@@ -882,11 +922,16 @@ function actuate(control, preferSide) {
   net = solve(doc, sim);
   render();
 }
-// Whether a tube from port a to port b would be refused (same port, or already joined).
+// A tube cannot join an electrical terminal, nor a wire an air port.
+const mixed = (a, b) => isElectric(partOf(a[0])) !== isElectric(partOf(b[0]));
+const MIXED = 'ต่อสายไฟกับพอร์ตลมไม่ได้ · ขั้วไฟฟ้าต่อสายไฟ พอร์ตลมต่อท่อ';
+// Whether a tube from port a to port b would be refused (same port, already joined, or
+// an air port and an electrical terminal).
 function refused(a, b) {
   const pair = [key(...a), key(...b)].sort().join('|');
   return (
     key(...a) === key(...b) ||
+    mixed(a, b) ||
     doc.wires.some((w) => [key(...w.a), key(...w.b)].sort().join('|') === pair)
   );
 }
@@ -902,6 +947,13 @@ function connect(p) {
   const start = pending;
   pending = start.from;
   if (key(...p) === key(...pending)) {
+    pending = null;
+    tubeBar();
+    render();
+    return false;
+  }
+  if (mixed(pending, p)) {
+    status(MIXED, true);
     pending = null;
     tubeBar();
     render();
@@ -1060,7 +1112,7 @@ svg.addEventListener('pointerdown', (e) => {
     }
   }
   const nodePort = port && doc.components.find((c) => c.id === port.dataset.port.split(':')[0]);
-  if (nodePort?.type === 'tubeNode' && mode === 'select' && !pending && editable()) {
+  if (NODE.has(nodePort?.type) && mode === 'select' && !pending && editable()) {
     // A branch point: select or drag it; start a tube from it in tube mode.
     selection = nodePort.id;
     gesture = {
@@ -1092,7 +1144,7 @@ svg.addEventListener('pointerdown', (e) => {
       // Nothing to do (or the new tube would be refused): leave the circuit as it was.
       doc = JSON.parse(before);
       history.pop();
-      if (pending) status('พอร์ตคู่นี้มีท่อเชื่อมอยู่แล้ว');
+      if (pending) status(at && mixed(pending.from, at) ? MIXED : 'พอร์ตคู่นี้มีท่อเชื่อมอยู่แล้ว');
       render();
       return;
     }
@@ -1269,8 +1321,8 @@ function copyGroup() {
 }
 function pasteGroup(clip) {
   if (!clip || !editable()) return;
-  if (doc.components.length + clip.parts.length > 150)
-    return status('วงจรมีอุปกรณ์ได้ไม่เกิน 150 ชิ้น', true);
+  if (doc.components.length + clip.parts.length > 300)
+    return status('วงจรมีอุปกรณ์ได้ไม่เกิน 300 ชิ้น', true);
   clip.shift += 40;
   snapshot();
   const map = new Map();
@@ -1323,7 +1375,7 @@ function endGesture() {
       group.clear();
     }
     const n = [...group].filter(
-      (id) => doc.components.find((c) => c.id === id)?.type !== 'tubeNode',
+      (id) => !NODE.has(doc.components.find((c) => c.id === id)?.type),
     ).length;
     status(n ? `เลือก ${n} ชิ้น · ลากชิ้นใดชิ้นหนึ่งเพื่อย้ายทั้งกลุ่ม` : 'ไม่มีอุปกรณ์ในกรอบ');
     gesture = null;
@@ -1535,7 +1587,7 @@ for (const m of ['select', 'wire', 'pan', 'box']) $(m + 'Btn').onclick = () => s
 // Branch points with no tube go; with one tube the tube is a dead end that would plug the
 // port at its other end, so both go; with two tubes they are joined back into one tube.
 function cleanNodes() {
-  for (const n of doc.components.filter((c) => c.type === 'tubeNode')) {
+  for (const n of doc.components.filter((c) => NODE.has(c.type))) {
     const ws = doc.wires.filter((w) => w.a[0] === n.id || w.b[0] === n.id);
     if (ws.length <= 1) {
       doc.wires = doc.wires.filter((w) => !ws.includes(w));
@@ -1630,7 +1682,11 @@ $('runBtn').onclick = () => {
   last = 0;
   runLabel();
   controls();
-  status('กำลังจำลอง · กดปุ่มวาล์วค้าง แล้วปล่อยเพื่อคืนสปริง');
+  status(
+    hasSwitches()
+      ? 'กำลังจำลอง · กดสวิตช์ค้าง (แผงควบคุมหรือแตะที่สัญลักษณ์) · สวิตช์ค้างตำแหน่งแตะครั้งเดียว'
+      : 'กำลังจำลอง · กดปุ่มวาล์วค้าง แล้วปล่อยเพื่อคืนสปริง',
+  );
   render();
 };
 $('resetBtn').onclick = () => {

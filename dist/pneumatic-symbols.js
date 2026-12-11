@@ -6,7 +6,7 @@ import {
   portLabel,
   restPosition,
   sideState,
-} from './pneumatic-model.js?v=3d769475';
+} from './pneumatic-model.js?v=54b3b4e9';
 export const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -38,12 +38,12 @@ function checkSymbol(x1, x2, y, reversed = false) {
 // ISO 1219-1 style actuators at a valve edge (stem pointing outward).
 // Every operator sits on a small actuator field "[" at the valve end (FluidSIM / ISO 1219-1);
 // the operator symbol is drawn outside it.
-function actuatorSymbol(act, x, y, d, st = '') {
+function actuatorSymbol(act, x, y, d, st = '', coil = '') {
   if (act === 'none') return '';
   const look = st === 'on' ? ON : st === 'air' ? AIR : '';
   // Drawn as normal, then tinted: every shape of this actuator takes the state colours.
   if (look) {
-    const shape = actuatorSymbol(act, x, y, d, st === 'on' ? 'pressed' : '').replace(
+    const shape = actuatorSymbol(act, x, y, d, st === 'on' ? 'pressed' : '', coil).replace(
       / fill="#fff"/g,
       '',
     );
@@ -61,6 +61,20 @@ function actuatorSymbol(act, x, y, d, st = '') {
     field = `<path d="M${x} ${y - 12}H${f}V${y + 12}H${x}"/>`,
     stem = (len) => line(f, y, f + d * len, y);
   if (act === 'pilot') return field; // the pilot line from port 12/14 ends on the field
+  if (act === 'solenoid') {
+    // Solenoid (ISO 1219-1): a coil box with a diagonal stroke on the actuator field, named
+    // as in the course book (Y1.2) beside it.
+    const x2 = f + d * 24,
+      lo = Math.min(f, x2);
+    return (
+      field +
+      `<rect x="${lo}" y="${y - 9}" width="24" height="18" fill="#fff"/>` +
+      line(lo + 4, y + 9, lo + 20, y - 9) +
+      (coil
+        ? `<text x="${f + d * 12}" y="${y - 14}" text-anchor="middle" font-family="Tahoma,sans-serif" font-size="11" stroke="none" fill="#2d5560">${esc(coil)}</text>`
+        : '')
+    );
+  }
   if (act === 'roller') {
     const r = pressed ? 2 : 13; // pressed by the cylinder: the roller moves well in
     return (
@@ -144,7 +158,7 @@ function valve(c, state, mini) {
           ? a < (n === 3 ? 1 : n - 1) && (n === 3 || !c.leftSpring)
           : a > (n === 3 ? 1 : 0) && (n === 3 || !c.rightSpring)),
       k = squeezed ? 0.6 : 1;
-    g += actuatorSymbol(act, x, y, d, st);
+    g += actuatorSymbol(act, x, y, d, st, c[side + 'Coil']);
     // With an actuator on the same side the spring goes below it (smaller beside a pilot field).
     if (spr)
       g +=
@@ -295,6 +309,7 @@ export function symbol(c, state = {}, mini = false) {
         `<g transform="translate(0 -14)">${line(-24, 0, -8, 0) + line(8, 0, 24, 0) + restriction}</g>` +
         `<g transform="translate(0 14)">${checkSymbol(-24, 24, 0, true)}</g>`;
   }
+  if (TYPES[c.type].electric) s = electricSymbol(c, state, mini);
   const ports = mini
     ? ''
     : TYPES[c.type].ports
@@ -302,7 +317,7 @@ export function symbol(c, state = {}, mini = false) {
         .filter(([, , , p]) => portEnabled(c, p))
         .map(
           ([x, y, label, p]) =>
-            `<g data-port="${c.id}:${p}"><circle cx="${x}" cy="${y}" r="14" fill="transparent" stroke="none"/>${c.type === 'tubeNode' ? '' : `<circle cx="${x}" cy="${y}" r="5" fill="#fff" stroke="#217b91"/><text x="${x + 9}" y="${y + (y < 0 ? -7 : 16)}" stroke="none" fill="#365c6b" font-size="11">${label}</text>`}</g>`,
+            `<g data-port="${c.id}:${p}"><circle cx="${x}" cy="${y}" r="14" fill="transparent" stroke="none"/>${c.type === 'tubeNode' || c.type === 'wireNode' ? '' : `<circle cx="${x}" cy="${y}" r="5" fill="#fff" stroke="#217b91"/><text x="${x + 9}" y="${y + (y < 0 ? -7 : 16)}" stroke="none" fill="#365c6b" font-size="11">${label}</text>`}</g>`,
         )
         .join('');
   // Plugged ports: a closing bar across the end of the port (FluidSIM terminator).
@@ -317,6 +332,76 @@ export function symbol(c, state = {}, mini = false) {
         : `<path d="M${x - 7} ${y + Math.sign(y) * 7}H${x + 7}" stroke-width="4"/>`;
     }
   return `<g fill="none" stroke="#355761" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${s}</g>${ports}`;
+}
+// Electrical symbols (IEC 60617, upright as in the course book): terminals at y −40 / +40.
+// While simulating, a contact is drawn in its actual position and a load with current is
+// filled (coil green, lamp yellow).
+const LIVE = '#bdeedd';
+function electricSymbol(c, state, mini) {
+  const t = c.type;
+  if (t === 'wireNode') return '<circle r="3.5" fill="#355761"/>';
+  if (t === 'supply24' || t === 'supply0') {
+    const top = t === 'supply24',
+      y = top ? 20 : -20;
+    return (
+      line(0, y, 0, top ? 5 : -5) +
+      `<circle cx="0" cy="0" r="5" fill="#fff"/>` +
+      `<text x="10" y="${top ? -2 : 6}" font-family="Tahoma,sans-serif" font-size="13" font-weight="bold" stroke="none" fill="${top ? '#b8322a' : '#245fae'}">${top ? '+24 V' : '0 V'}</text>`
+    );
+  }
+  const on = !mini && state.powered?.[c.id];
+  if (t === 'relay' || t === 'solenoid' || t === 'lamp' || t === 'buzzer') {
+    let body;
+    if (t === 'lamp')
+      body =
+        `<circle r="12" fill="${on ? '#ffe680' : '#fff'}"/>` +
+        line(-8.5, -8.5, 8.5, 8.5) +
+        line(-8.5, 8.5, 8.5, -8.5) +
+        (on
+          ? '<circle r="19" fill="none" stroke="#f2c230" stroke-width="3" stroke-opacity="0.5"/>'
+          : '');
+    else if (t === 'buzzer')
+      // Buzzer: a dome on a base line (IEC 60617 S00971 style).
+      body = `<path d="M-14 6H14M-11 6A11 11 0 0 1 11 6Z" fill="${on ? '#ffe680' : '#fff'}"/>`;
+    else
+      body =
+        `<rect x="-15" y="-10" width="30" height="20" fill="${on ? LIVE : '#fff'}" ${on ? 'stroke="#0a8f6e" stroke-width="2.4"' : ''}/>` +
+        // valve solenoid: the coil box with a diagonal stroke, as in the course book
+        (t === 'solenoid' ? line(-11, 10, 11, -10) : '');
+    const top = t === 'lamp' ? -12 : t === 'buzzer' ? -5 : -10,
+      bottom = t === 'lamp' ? 12 : t === 'buzzer' ? 6 : 10;
+    return line(0, -40, 0, top) + line(0, 40, 0, bottom) + body;
+  }
+  // Contacts: fixed contact at the top, moving blade from the bottom terminal.
+  const nc = t.endsWith('NC'),
+    operated = mini
+      ? false
+      : t.startsWith('contact')
+        ? !!state.relay?.[(c.label || '').toUpperCase()]
+        : !!state.active?.[c.id],
+    isClosed = nc ? !operated : operated;
+  let g = line(0, -40, 0, -14) + line(0, 40, 0, 14);
+  if (nc) g += line(0, -14, 10, -14);
+  // Blade: open NO leans left; closed NO stands on the top contact; NC rests against its stop.
+  g += nc
+    ? isClosed
+      ? line(0, 14, 13, -18)
+      : line(0, 14, -9, -16)
+    : isClosed
+      ? line(0, 14, 0, -14, `stroke="#0a8f6e" stroke-width="2.6"`)
+      : line(0, 14, -12, -14);
+  // Operator for a switch: dashed link from the blade to a pushbutton ("E") or a detent switch.
+  if (c.type.startsWith('push') || c.type.startsWith('switch')) {
+    const bx = nc ? (isClosed ? 6.5 : -4.5) : isClosed ? 0 : -6,
+      lift = c.type.startsWith('push') && operated ? 4 : 0;
+    g +=
+      line(bx, 0, -26 + lift, 0, 'stroke-dasharray="3 2.5"') +
+      // Push operator as in the course book: a bar on the link ("S1.2 ⊢"); a detent switch
+      // adds the latch notch (it stays where it is put).
+      `<path d="M${-26 + lift} -8V8"/>` +
+      (c.type.startsWith('switch') ? '<path d="M-21 -5l3 5 3 -5"/>' : '');
+  }
+  return g;
 }
 export const defs =
   '<defs><marker id="airArrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L8 4L0 8Z" fill="#355761"/></marker></defs>';
