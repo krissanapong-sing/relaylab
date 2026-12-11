@@ -50,11 +50,7 @@ import { initialRuntime, step, validateDocument } from './engine.js?v=f96d2c78';
 import { symbol, icon, escapeHTML as esc } from './symbols.js?v=176456e9';
 import { contactTerminalTags } from './terminal-numbers.js?v=c4ccdba3';
 import { example, examples as allExamples } from './examples.js?v=51880eca';
-import { subjectOf, subjectGroups, inSubject } from './subjects.js?v=4d84533e';
-// Fundamentals Electrical and Motor Control share this editor; the page's <body data-subject> picks one.
-const subject = subjectOf(document.body.dataset.subject);
-const pageGroups = subjectGroups(subject, categoryOrder);
-const examples = allExamples.filter(([key]) => subject.examples(key));
+import { subjectOf, subjectGroups, inSubject, adoptHouseWiring } from './subjects.js?v=3a3cad8e';
 import {
   wireRoute,
   routePath,
@@ -65,6 +61,10 @@ import {
   snapToGrid,
 } from './wire-routing.js?v=cc7fc65c';
 import { setupEquipment } from './wiring-view-76.js?v=f4ed9d3e';
+// Fundamentals Electrical and Motor Control share this editor; the page's <body data-subject> picks one.
+const subject = subjectOf(document.body.dataset.subject);
+const pageGroups = subjectGroups(subject, categoryOrder);
+const examples = allExamples.filter(([key]) => subject.examples(key));
 const $ = (id) => document.getElementById(id),
   svg = $('canvas'),
   wrap = $('canvasWrap');
@@ -198,6 +198,7 @@ const blank = () => ({
   components: [],
   wires: [],
 });
+adoptHouseWiring(subject, localStorage, catalog);
 try {
   const saved = localStorage.getItem(subject.storageKey);
   doc = saved ? validateDocument(JSON.parse(saved)) : example(subject.startExample);

@@ -1191,3 +1191,9 @@ button:disabled {
     display: block !important;
   }
 }
+@media (max-width: 430px) {
+  /* Three subject tabs need the room on phones; the flask logo still links home. */
+  .topbar .brand > span {
+    display: none;
+  }
+}
