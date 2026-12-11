@@ -1217,3 +1217,77 @@ button:disabled {
     display: none;
   }
 }
+
+/* Tab of a page still in development (Hydraulics): dimmer, with a small note on wide screens. */
+.topbar .mode-switch a.dev-tab {
+  opacity: 0.8;
+}
+.topbar .mode-switch a.dev-tab::after {
+  content: 'กำลังพัฒนา';
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: #ffffff26;
+  font-size: 10px;
+}
+@media (max-width: 1180px) {
+  .topbar .mode-switch a.dev-tab::after {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  .topbar .mode-switch {
+    gap: 2px;
+  }
+  .topbar .mode-switch a {
+    padding: 8px 8px;
+  }
+}
+.dev-page {
+  min-height: 100vh;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+.dev-note {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+.dev-card {
+  max-width: 560px;
+  padding: 28px 32px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  line-height: 1.6;
+}
+[data-theme='dark'] .dev-card {
+  background: #16242f;
+}
+.dev-card h1 {
+  margin: 10px 0 8px;
+  font-size: 24px;
+}
+.dev-pill {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 10px;
+  background: #fff3d6;
+  color: #8a5a00;
+  font-size: 13px;
+  font-weight: 600;
+}
+.dev-links a {
+  color: #087caa;
+}
+@media (max-width: 600px) {
+  /* Four subject tabs on a phone: the row scrolls sideways instead of overflowing. */
+  .topbar .mode-switch {
+    min-width: 0;
+    flex-shrink: 1;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}
