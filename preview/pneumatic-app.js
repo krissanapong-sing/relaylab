@@ -24,8 +24,8 @@ import {
   tagOf,
   isElectric,
   isSwitch,
-} from './pneumatic-model.js?v=c8cdc091';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=c820a521';
+} from './pneumatic-model.js?v=5b030804';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=4c782662';
 import {
   wireRoute,
   routePath,
@@ -254,7 +254,7 @@ const FIELD_LABELS = {
   pressure: 'Operating pressure (bar) · ความดันใช้งาน',
   setting: 'Switching pressure (bar) · ความดันที่ทำให้สลับ',
   delay: 'Delay (s) · เวลาหน่วง',
-  sensor: 'Tripped by cylinder · กระบอกสูบที่กดลูกกลิ้ง',
+  sensor: 'Cylinder · กระบอกสูบที่กด/ตรวจจับ',
   leftCoil: 'Left solenoid name · ชื่อโซลินอยด์ซ้าย',
   rightCoil: 'Right solenoid name · ชื่อโซลินอยด์ขวา',
   sensorAt: 'At · ตำแหน่งที่กด',
@@ -1493,7 +1493,9 @@ function placePart(k, p) {
   status(
     isValve(c) && valveMissing(c).length
       ? 'วางวาล์วแล้ว · กำหนดตัวขับและสปริงในแผงคุณสมบัติ · แตะวงกลมพอร์ตเพื่อต่อท่อ'
-      : 'วางอุปกรณ์แล้ว · แตะวงกลมพอร์ตเพื่อต่อท่อ',
+      : isElectric(c)
+        ? 'วางอุปกรณ์แล้ว · แตะวงกลมที่ขั้วเพื่อต่อสายไฟ'
+        : 'วางอุปกรณ์แล้ว · แตะวงกลมพอร์ตเพื่อต่อท่อ',
   );
 }
 // Drag a card from the library onto the canvas (as on the electrical page). On a touch screen
