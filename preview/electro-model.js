@@ -182,11 +182,8 @@ export function solveElectric(doc, state) {
   for (const w of doc.wires) if (byId.has(w.a[0]) && byId.has(w.b[0])) join(k(...w.a), k(...w.b));
   const wired = new Map(parent);
   const loads = parts.filter((c) => ELECTRIC[c.type].load);
-  let relay = { ...state.relay },
-    result;
-  const seen = new Set();
-  for (let i = 0; i < 24; i++) {
-    // Closed contacts join their two terminals.
+  // One solution of the circuit for given relay positions.
+  const evaluate = (relay) => {
     parent.clear();
     for (const [a, b] of wired) parent.set(a, b);
     for (const c of parts)
@@ -194,28 +191,44 @@ export function solveElectric(doc, state) {
         join(k(c.id, 0), k(c.id, 1));
     const plus = new Set(parts.filter((c) => c.type === 'supply24').map((c) => find(k(c.id, 0)))),
       zero = new Set(parts.filter((c) => c.type === 'supply0').map((c) => find(k(c.id, 0))));
-    if ([...plus].some((r) => zero.has(r))) {
-      warnings.push('ลัดวงจร: +24 V ต่อถึง 0 V โดยไม่ผ่านโหลด (คอยล์ หลอดไฟ) · ตรวจสายและหน้าสัมผัส');
-      result = { relay: {}, powered: {}, short: true, plus, zero };
-      break;
-    }
+    if ([...plus].some((r) => zero.has(r)))
+      return { relay: {}, powered: {}, short: true, plus, zero };
     const powered = {};
     for (const c of loads) {
       const a = find(k(c.id, 0)),
         b = find(k(c.id, 1));
       if ((plus.has(a) && zero.has(b)) || (plus.has(b) && zero.has(a))) powered[c.id] = true;
     }
-    const next = {};
-    for (const c of loads) if (c.type === 'relay' && powered[c.id]) next[name(c)] = true;
-    result = { relay: next, powered, plus, zero };
-    const sig = JSON.stringify(Object.keys(next).sort());
-    if (sig === JSON.stringify(Object.keys(relay).sort())) break;
-    if (seen.has(sig)) {
-      warnings.push('วงจรสั่น: รีเลย์ตัดต่อตัวเองไม่หยุด · ตรวจหน้าสัมผัสที่อยู่ในวงจรคอยล์ของตัวเอง');
+    return { relay, powered, plus, zero };
+  };
+  // Relays pick up or drop out one at a time (in drawing order), as real relays never switch
+  // at exactly the same instant: of two relays interlocked through each other's NC contacts
+  // and started together, the first one wins and locks the other out.
+  const order = [...new Set(loads.filter((c) => c.type === 'relay').map(name))];
+  let relay = { ...state.relay },
+    result;
+  const seen = new Set();
+  for (let i = 0; i < 64; i++) {
+    result = evaluate(relay);
+    if (result.short) {
+      warnings.push('ลัดวงจร: +24 V ต่อถึง 0 V โดยไม่ผ่านโหลด (คอยล์ หลอดไฟ) · ตรวจสายและหน้าสัมผัส');
       break;
     }
-    seen.add(sig);
-    relay = next;
+    const want = new Set(loads.filter((c) => c.type === 'relay' && result.powered[c.id]).map(name));
+    const change = order.find((n) => want.has(n) !== !!relay[n]);
+    if (change === undefined) break;
+    const sig = JSON.stringify(Object.keys(relay).sort());
+    if (seen.has(sig + '|' + change)) {
+      // A relay that switches itself off (its own NC contact in its coil path): keep the
+      // positions it had, and tell the student.
+      warnings.push('วงจรสั่น: รีเลย์ตัดต่อตัวเองไม่หยุด · ตรวจหน้าสัมผัสที่อยู่ในวงจรคอยล์ของตัวเอง');
+      result = evaluate({ ...state.relay });
+      break;
+    }
+    seen.add(sig + '|' + change);
+    relay = { ...relay };
+    if (want.has(change)) relay[change] = true;
+    else delete relay[change];
   }
   state.relay = result.relay;
   state.powered = result.powered;

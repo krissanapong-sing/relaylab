@@ -8,8 +8,8 @@ import {
   isElectric,
   solveElectric,
   solenoidWarnings,
-} from './electro-model.js?v=6801ecb1';
-export { isElectric, isSwitch } from './electro-model.js?v=6801ecb1';
+} from './electro-model.js?v=937b4517';
+export { isElectric, isSwitch } from './electro-model.js?v=937b4517';
 // Library categories, in the order they are listed (as on the electrical page).
 export const GROUPS = [
   'Supply & Service',
@@ -1209,7 +1209,10 @@ export function updateMechanical(doc, state) {
 }
 function solveCached(doc, state) {
   solveElectric(doc, state);
+  // Valve positions too: a memory valve switched by a short pulse (a quick tap, a relay
+  // contact) keeps its new position after the input that switched it is gone.
   const sig = JSON.stringify([
+      state.valve,
       state.coil,
       state.active,
       state.activeRight,
@@ -1560,6 +1563,16 @@ export const EXAMPLES = {
     th: 'นิวแมติกส์ไฟฟ้า · S1.2 สั่งรีเลย์ K1 หน้าสัมผัส K1 จ่ายไฟให้ Y1.2 · กระบอกสูบสองทาง วาล์ว 5/2 โซลินอยด์–สปริง',
     electric: true,
   },
+  ep1t: {
+    title: 'Electro: Detent Switch, Direct',
+    th: 'นิวแมติกส์ไฟฟ้า · สวิตช์ค้างตำแหน่ง (Toggle) S1.2 จ่ายไฟให้ Y1.2 โดยตรง · แตะครั้งหนึ่งกระบอกสูบออกค้าง แตะอีกครั้งตัดไฟ สปริงดันวาล์วกลับ',
+    electric: true,
+  },
+  ep2t: {
+    title: 'Electro: Detent Switch via Relay',
+    th: 'นิวแมติกส์ไฟฟ้า · สวิตช์ค้างตำแหน่ง S1.2 สั่งรีเลย์ K1 หน้าสัมผัส K1 จ่ายไฟให้ Y1.2 · กระบอกสูบสองทาง วาล์ว 5/2 โซลินอยด์–สปริง',
+    electric: true,
+  },
   ep3: {
     title: 'Electro: Latching Circuit',
     th: 'นิวแมติกส์ไฟฟ้า · วงจรค้างตัวเอง (Latching): กด S1.2 รีเลย์ K1 ค้าง กระบอกสูบออกค้าง · กด S1.3 (NC) ตัดวงจร กระบอกสูบเข้า',
@@ -1697,11 +1710,13 @@ function sequenceExample(d, type, part, w) {
   d.wires = wires;
   return d;
 }
-// Electro-pneumatic examples after the course book (ch. 4, circuits 1–5): the power circuit
+// Electro-pneumatic examples after the course book, ch. 4 (pp. 44–50): momentary circuits 1–2
+// (ep1, ep2), holding circuits 1–2 with a detent switch (ep1t, ep2t), and circuits 3–5
+// (latching ep3, double solenoid ep4, ep5). The power circuit
 // (cylinder 1A1, valve 1V1) on the left and the control circuit on the right, drawn as in the
 // book: +24 V rail at the top, 0 V rail at the bottom, one current path per column.
 function electroExample(d, type, part, w) {
-  const single = type === 'ep1',
+  const single = type === 'ep1' || type === 'ep1t',
     twoCoils = type === 'ep4' || type === 'ep5',
     v = single ? 'valve32' : 'valve52',
     side = twoCoils
@@ -1737,6 +1752,22 @@ function electroExample(d, type, part, w) {
     ep2: [
       [
         ['pushNO', 'S1.2'],
+        ['relay', 'K1'],
+      ],
+      [
+        ['contactNO', 'K1'],
+        ['solenoid', 'Y1.2'],
+      ],
+    ],
+    ep1t: [
+      [
+        ['switchNO', 'S1.2'],
+        ['solenoid', 'Y1.2'],
+      ],
+    ],
+    ep2t: [
+      [
+        ['switchNO', 'S1.2'],
         ['relay', 'K1'],
       ],
       [
