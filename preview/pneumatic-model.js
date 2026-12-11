@@ -8,8 +8,8 @@ import {
   isElectric,
   solveElectric,
   solenoidWarnings,
-} from './electro-model.js?v=937b4517';
-export { isElectric, isSwitch } from './electro-model.js?v=937b4517';
+} from './electro-model.js?v=2ae83968';
+export { isElectric, isSwitch } from './electro-model.js?v=2ae83968';
 // Library categories, in the order they are listed (as on the electrical page).
 export const GROUPS = [
   'Supply & Service',
@@ -229,6 +229,16 @@ export const TYPES = {
     short: 'G',
     ports: [[0, 40, 'P']],
     hint: 'แสดงว่ามีแรงดันลมที่จุดที่ต่ออยู่หรือไม่ · ไม่ทำให้ลมรั่ว',
+  },
+  // Pneumatic-electric converter (course book ch. 2: pressure switch): air at X at or
+  // above the setting switches the contacts of the same name on the control circuit.
+  pressureSwitch: {
+    group: 'Signal & Timing',
+    th: 'สวิตช์ความดัน (สวิตช์แรงดัน)',
+    name: 'Pressure Switch',
+    short: 'S',
+    ports: [[0, 40, 'X']],
+    hint: 'สวิตช์ความดัน แปลงสัญญาณลมเป็นสัญญาณไฟฟ้า · ความดันที่ X ถึงค่าที่ตั้ง หน้าสัมผัสชื่อเดียวกันในวงจรควบคุมจะเปลี่ยนสภาวะ',
   },
   airMotor: {
     group: 'Actuators',
@@ -571,6 +581,10 @@ export const FIELDS = {
   nonReturn: { label: LABEL },
   serviceUnit: { label: LABEL, pressure: PRESSURE(6, 'ความดันที่ตั้งไว้ที่ตัวปรับความดัน') },
   gauge: { label: LABEL },
+  pressureSwitch: {
+    label: { ...LABEL, default: 'S1.3', hint: 'ชื่อสวิตช์ความดัน เช่น S1.3 (ตั้งชื่อหน้าสัมผัสให้ตรงกัน)' },
+    setting: PRESSURE(4, 'ความดันที่ทำให้หน้าสัมผัสเปลี่ยนสภาวะ'),
+  },
   airMotor: { label: LABEL },
   semiRotary: {
     label: LABEL,
@@ -604,10 +618,12 @@ for (const [type, t] of Object.entries(ELECTRIC))
         hint: 'ชื่ออุปกรณ์ เช่น S1, K1, Y1.2, H1',
       },
       ...(t.switch ? { leftAct: fixed(t.switch) } : {}),
+      ...(t.mech ? SENSOR : {}),
     };
 for (const [type, fields] of Object.entries(FIELDS)) {
   if (TYPES[type].body) fields.initial = INITIAL;
-  if (!['source', 'gauge', 'exhaust'].includes(type) && !TYPES[type].electric) fields.plugs = PLUGS;
+  if (!['source', 'gauge', 'exhaust', 'pressureSwitch'].includes(type) && !TYPES[type].electric)
+    fields.plugs = PLUGS;
 }
 const ALL_FIELDS = new Set([...Object.values(FIELDS).flatMap(Object.keys), 'actuator']);
 // Copies an unreadable autosave aside. Returns false if it could not be kept, so the caller
@@ -888,7 +904,11 @@ function graph(doc, state, skip) {
       if (
         c.type === 'exhaust' ||
         (c.type === 'source' && state.off[c.id]) ||
-        (!connected.has(k) && port[2] !== 'pilot' && c.type !== 'gauge' && c.plugs?.[p] !== 'plug')
+        (!connected.has(k) &&
+          port[2] !== 'pilot' &&
+          c.type !== 'gauge' &&
+          c.type !== 'pressureSwitch' &&
+          c.plugs?.[p] !== 'plug')
       )
         vents.push(k);
     });
@@ -1092,6 +1112,11 @@ export function solve(doc, state) {
     if (missing.length)
       net.warnings.push(`วาล์ว ${tagOf(c)}: ${missing.join(' · ')} · กำหนดในแผงคุณสมบัติ`);
   }
+  for (const c of doc.components.filter((c) => TYPES[c.type].mech))
+    if (!tags.has((c.sensor || '').toUpperCase()))
+      net.warnings.push(
+        `${TYPES[c.type].th} ${tagOf(c)}: ${c.sensor ? `ไม่พบกระบอกสูบชื่อ ${c.sensor}` : 'ยังไม่ได้ตั้งชื่อกระบอกสูบ (เช่น 1.0)'}`,
+      );
   for (const c of doc.components.filter(isValve))
     if (
       (MECHANICAL.includes(c.leftAct) || MECHANICAL.includes(c.rightAct)) &&
@@ -1206,6 +1231,19 @@ export function updateMechanical(doc, state) {
           ? p >= 0.98 && dir > 0 // only in the last part of the stroke, so the rod reaches the end
           : p <= 0.02 && dir < 0;
   }
+  // Control circuit: limit switches and proximity sensors at a cylinder's start or end
+  // position; pressure switches from the pressure at X (last time step).
+  state.emech = {};
+  for (const c of doc.components) {
+    if (!TYPES[c.type].mech) continue;
+    const cyl = c.sensor && movers.find((m) => tagOf(m).toUpperCase() === c.sensor.toUpperCase());
+    const p = cyl ? state.position?.[cyl.id] || 0 : null;
+    state.emech[c.id] = p !== null && (c.sensorAt === 'end' ? p >= 0.99 : p <= 0.01);
+  }
+  state.pswitch = {};
+  for (const c of doc.components)
+    if (c.type === 'pressureSwitch' && (state.pressure?.[key(c.id, 0)] ?? 0) >= c.setting - 1e-9)
+      state.pswitch[tagOf(c).toUpperCase()] = true;
 }
 function solveCached(doc, state) {
   solveElectric(doc, state);
@@ -1301,7 +1339,11 @@ export function portPressures(doc, state, net) {
       const [id, i] = k.split(':'),
         c = byId.get(id),
         q = c && TYPES[c.type].ports[+i];
-      return !q || q[2] === 'pilot' || ['gauge', 'junction', 'tubeNode'].includes(c.type);
+      return (
+        !q ||
+        q[2] === 'pilot' ||
+        ['gauge', 'pressureSwitch', 'junction', 'tubeNode'].includes(c.type)
+      );
     };
   const pairs = [];
   for (const c of doc.components.filter((c) => PASSIVE.includes(c.type))) {
@@ -1588,6 +1630,31 @@ export const EXAMPLES = {
     th: 'นิวแมติกส์ไฟฟ้า · S1.2 สั่ง K1 → Y1.2 (ออก) · S1.3 สั่ง K2 → Y1.3 (เข้า) · วาล์ว 5/2 โซลินอยด์ 2 ข้าง',
     electric: true,
   },
+  epL1: {
+    title: 'Electro: Limit Switch, Semi-Automatic',
+    th: 'นิวแมติกส์ไฟฟ้า · ลิมิตสวิตช์ S1.3 ที่ปลายช่วงชัก · กด S1.2 กระบอกสูบออก ชน S1.3 แล้ว Y1.3 สั่งกลับเองอัตโนมัติ (วาล์วโซลินอยด์ 2 ข้าง)',
+    electric: true,
+  },
+  epL2: {
+    title: 'Electro: Limit Switch Breaks the Hold',
+    th: 'นิวแมติกส์ไฟฟ้า · กด S1.2 รีเลย์ K1 ค้าง กระบอกสูบออก · ชนลิมิตสวิตช์ S1.3 (NC) ตัดวงจร K1 สปริงดันวาล์วกลับ กระบอกสูบเข้า',
+    electric: true,
+  },
+  epL3: {
+    title: 'Electro: Automatic Back and Forth',
+    th: 'นิวแมติกส์ไฟฟ้า · แบบอัตโนมัติ: โยก S1.2 ค้าง กระบอกสูบเคลื่อนเข้า–ออกเองต่อเนื่อง (S1.4 ที่ตำแหน่งเริ่มต้น, S1.3 ที่ปลายช่วงชัก) · ปลดล็อก S1.2 เพื่อหยุด',
+    electric: true,
+  },
+  epS1: {
+    title: 'Electro: Proximity Sensor',
+    th: 'นิวแมติกส์ไฟฟ้า · เซนเซอร์ S1.3 (3 สาย) ที่ปลายช่วงชัก สั่ง K2 · หน้าสัมผัส K2 (NC) ตัดวงจรค้างของ K1 กระบอกสูบเข้า',
+    electric: true,
+  },
+  epP1: {
+    title: 'Electro: Pressure Switch',
+    th: 'นิวแมติกส์ไฟฟ้า · สวิตช์ความดัน S1.3 ที่สาย A · กระบอกสูบออกสุดแล้วความดันขึ้นถึงค่าที่ตั้ง S1.3 สั่ง Y1.3 กระบอกสูบกลับเอง',
+    electric: true,
+  },
   cascade: {
     title: 'Cascade A+ B+ B− A−',
     th: 'ลำดับนี้มีสัญญาณซ้อน แก้ด้วยวงจรคาสเคด 2 กลุ่ม (วาล์ว 0V1 เลือกสายกลุ่ม G1/G2) · เปลี่ยนปุ่ม 0S1 เป็นคันโยกค้างตำแหน่งเพื่อทำงานต่อเนื่อง',
@@ -1715,9 +1782,111 @@ function sequenceExample(d, type, part, w) {
 // (latching ep3, double solenoid ep4, ep5). The power circuit
 // (cylinder 1.0, valve 1.1) on the left and the control circuit on the right, drawn as in the
 // book: +24 V rail at the top, 0 V rail at the bottom, one current path per column.
+// Control circuits of the electro-pneumatic examples. A column is one current path from the
+// +24 V rail to the 0 V rail: parts in series [type, name, settings]; `hold: j` puts a K1
+// hold-in contact in parallel with parts 0…j (latching); a sensor column has a 3-wire sensor
+// whose output feeds `load`.
+const AT_END = { sensor: '1.0', sensorAt: 'end' },
+  AT_START = { sensor: '1.0', sensorAt: 'start' },
+  path = (...parts) => ({ parts }),
+  HOLD_K1 = (j, ...parts) => ({ parts, hold: j });
+const ELECTRO = {
+  ep1: { cyl: 'single', columns: [path(['pushNO', 'S1.2'], ['solenoid', 'Y1.2'])] },
+  ep2: {
+    columns: [
+      path(['pushNO', 'S1.2'], ['relay', 'K1']),
+      path(['contactNO', 'K1'], ['solenoid', 'Y1.2']),
+    ],
+  },
+  ep1t: { cyl: 'single', columns: [path(['switchNO', 'S1.2'], ['solenoid', 'Y1.2'])] },
+  ep2t: {
+    columns: [
+      path(['switchNO', 'S1.2'], ['relay', 'K1']),
+      path(['contactNO', 'K1'], ['solenoid', 'Y1.2']),
+    ],
+  },
+  ep3: {
+    columns: [
+      HOLD_K1(0, ['pushNO', 'S1.2'], ['pushNC', 'S1.3'], ['relay', 'K1']),
+      path(['contactNO', 'K1'], ['solenoid', 'Y1.2']),
+    ],
+  },
+  ep4: {
+    coils: 2,
+    columns: [
+      path(['pushNO', 'S1.2'], ['solenoid', 'Y1.2']),
+      path(['pushNO', 'S1.3'], ['solenoid', 'Y1.3']),
+    ],
+  },
+  ep5: {
+    coils: 2,
+    columns: [
+      path(['pushNO', 'S1.2'], ['relay', 'K1']),
+      path(['pushNO', 'S1.3'], ['relay', 'K2']),
+      path(['contactNO', 'K1'], ['solenoid', 'Y1.2']),
+      path(['contactNO', 'K2'], ['solenoid', 'Y1.3']),
+    ],
+  },
+  // Ch. 4 p. 51: limit switch S1.3 at the end of the stroke, double-solenoid valve.
+  epL1: {
+    coils: 2,
+    columns: [
+      path(['pushNO', 'S1.2'], ['solenoid', 'Y1.2']),
+      path(['limitNO', 'S1.3', AT_END], ['solenoid', 'Y1.3']),
+    ],
+  },
+  // Ch. 4 p. 55: single solenoid, K1 holds itself in; limit switch S1.3 (NC) at the end
+  // breaks the hold and the spring returns the valve.
+  epL2: {
+    columns: [
+      HOLD_K1(0, ['pushNO', 'S1.2'], ['limitNC', 'S1.3', AT_END], ['relay', 'K1']),
+      path(['contactNO', 'K1'], ['solenoid', 'Y1.2']),
+    ],
+  },
+  // Ch. 4 p. 56: automatic. Detent switch S1.2 in series with S1.4 (pressed at the start),
+  // K1 holding in parallel with both, S1.3 (NC) at the end: runs out and back until S1.2 is
+  // switched off.
+  epL3: {
+    columns: [
+      HOLD_K1(
+        1,
+        ['switchNO', 'S1.2'],
+        ['limitNO', 'S1.4', AT_START],
+        ['limitNC', 'S1.3', AT_END],
+        ['relay', 'K1'],
+      ),
+      path(['contactNO', 'K1'], ['solenoid', 'Y1.2']),
+    ],
+  },
+  // Ch. 4 p. 57: a 3-wire sensor S1.3 at the end of the stroke switches K2, whose NC contact
+  // breaks the K1 hold.
+  epS1: {
+    columns: [
+      HOLD_K1(0, ['pushNO', 'S1.2'], ['contactNC', 'K2'], ['relay', 'K1']),
+      { sensor: ['proxSensor', 'S1.3', AT_END], load: ['relay', 'K2'] },
+      path(['contactNO', 'K1'], ['solenoid', 'Y1.2']),
+    ],
+  },
+  // Ch. 4 p. 59: pressure switch S1.3 on the cylinder's A line; at the end of the stroke the
+  // pressure rises, S1.3 switches Y1.3 and the cylinder returns.
+  epP1: {
+    coils: 2,
+    pressure: true,
+    columns: [
+      path(['pushNO', 'S1.2'], ['solenoid', 'Y1.2']),
+      path(['pressNO', 'S1.3'], ['solenoid', 'Y1.3']),
+    ],
+  },
+};
+// Electro-pneumatic examples after the course book, ch. 4 (pp. 44–60): momentary circuits
+// 1–2, holding circuits 1–2 with a detent switch, circuits 3–5, then limit switches, a sensor
+// and a pressure switch. The power circuit (cylinder 1.0, valve 1.1) is on the left and the
+// control circuit on the right, drawn as in the book: +24 V rail at the top, 0 V rail at the
+// bottom, one current path per column.
 function electroExample(d, type, part, w) {
-  const single = type === 'ep1' || type === 'ep1t',
-    twoCoils = type === 'ep4' || type === 'ep5',
+  const spec = ELECTRO[type],
+    single = spec.cyl === 'single',
+    twoCoils = spec.coils === 2,
     v = single ? 'valve32' : 'valve52',
     side = twoCoils
       ? { leftAct: 'solenoid', leftCoil: 'Y1.2', rightAct: 'solenoid', rightCoil: 'Y1.3' }
@@ -1729,135 +1898,92 @@ function electroExample(d, type, part, w) {
     part('c2', v, 440, 350, { ...side, rightSpring: !twoCoils, label: '1.1' }),
     part('c3', single ? 'single' : 'double', single ? 460 : 420, 150, { label: '1.0' }),
   ];
-  d.wires = [w('w1', ['c1', 0], ['c2', 0]), w('w2', ['c2', pi(v, 'A')], ['c3', 0])];
-  if (!single) d.wires.push(w('w3', ['c2', pi(v, 'B')], ['c3', 1]));
+  d.wires = [w('w1', ['c1', 0], ['c2', 0])];
   let n = 3,
-    m = 3;
-  const TOP = 80,
-    BOTTOM = 560,
-    add = (t, x, y, f = {}) => {
+    m = 1;
+  const add = (t, x, y, f = {}) => {
       const id = 'c' + ++n;
       d.components.push(part(id, t, x, y, f));
       return id;
     },
-    wire = (a, b, points) => d.wires.push({ ...w('w' + ++m, a, b), ...(points ? { points } : {}) }),
-    top = (id) => [id, 0],
-    bottom = (id) => [id, 1];
-  // Current paths: each is a column of parts in series from the top rail to the bottom rail.
-  const columns = {
-    ep1: [
-      [
-        ['pushNO', 'S1.2'],
-        ['solenoid', 'Y1.2'],
-      ],
-    ],
-    ep2: [
-      [
-        ['pushNO', 'S1.2'],
-        ['relay', 'K1'],
-      ],
-      [
-        ['contactNO', 'K1'],
-        ['solenoid', 'Y1.2'],
-      ],
-    ],
-    ep1t: [
-      [
-        ['switchNO', 'S1.2'],
-        ['solenoid', 'Y1.2'],
-      ],
-    ],
-    ep2t: [
-      [
-        ['switchNO', 'S1.2'],
-        ['relay', 'K1'],
-      ],
-      [
-        ['contactNO', 'K1'],
-        ['solenoid', 'Y1.2'],
-      ],
-    ],
-    ep3: [
-      [
-        ['pushNO', 'S1.2'],
-        ['pushNC', 'S1.3'],
-        ['relay', 'K1'],
-      ],
-      [
-        ['contactNO', 'K1'],
-        ['solenoid', 'Y1.2'],
-      ],
-    ],
-    ep4: [
-      [
-        ['pushNO', 'S1.2'],
-        ['solenoid', 'Y1.2'],
-      ],
-      [
-        ['pushNO', 'S1.3'],
-        ['solenoid', 'Y1.3'],
-      ],
-    ],
-    ep5: [
-      [
-        ['pushNO', 'S1.2'],
-        ['relay', 'K1'],
-      ],
-      [
-        ['pushNO', 'S1.3'],
-        ['relay', 'K2'],
-      ],
-      [
-        ['contactNO', 'K1'],
-        ['solenoid', 'Y1.2'],
-      ],
-      [
-        ['contactNO', 'K2'],
-        ['solenoid', 'Y1.3'],
-      ],
-    ],
-  }[type];
+    wire = (a, b, points) => d.wires.push({ ...w('w' + ++m, a, b), ...(points ? { points } : {}) });
+  if (spec.pressure) {
+    // Pressure switch S1.3 branched off the A line (the line that drives the cylinder out).
+    const a = portPoint(d.components[1], pi(v, 'A')),
+      node = add('tubeNode', a.x, 250),
+      ps = add('pressureSwitch', a.x - 120, 210, { label: 'S1.3' });
+    wire(['c2', pi(v, 'A')], [node, 0]);
+    wire([node, 0], ['c3', 0]);
+    wire([node, 0], [ps, 0]);
+  } else wire(['c2', pi(v, 'A')], ['c3', 0]);
+  if (!single) wire(['c2', pi(v, 'B')], ['c3', 1]);
+  // Rows are 120 apart; the last part of a path (the coil) sits on the bottom row, as in the
+  // book.
+  const rows = Math.max(...spec.columns.map((c) => (c.parts || [0, 0]).length)),
+    TOP = 80,
+    BOTTOM = TOP + 120 * (rows + 1),
+    rowY = (j, len) => TOP + 120 * (j === len - 1 ? rows : j + 1);
   const X0 = 720,
-    GAP = type === 'ep3' ? 160 : 140,
-    xs = columns.map((_, i) => X0 + 60 + i * GAP);
-  // ep3: the K1 hold-in contact sits beside S1.2 (in parallel), so the next column moves over.
-  if (type === 'ep3') xs[1] += 100;
+    xs = [];
+  let x = X0 + 60;
+  for (const col of spec.columns) {
+    xs.push(x);
+    x += col.hold !== undefined ? 240 : col.sensor ? 200 : 140;
+  }
   const plus = add('supply24', X0, TOP - 20),
     zero = add('supply0', X0, BOTTOM + 20);
   let prevTop = [plus, 0],
     prevBottom = [zero, 0];
-  columns.forEach((col, i) => {
+  // Junction on a rail at x (or the rail's end on the last path).
+  const rail = (at, x, last, isTop) => {
+    const y = isTop ? TOP : BOTTOM;
+    if (last) return { end: true, x, y };
+    const node = add('wireNode', x, y);
+    wire(isTop ? prevTop : prevBottom, [node, 0]);
+    if (isTop) prevTop = [node, 0];
+    else prevBottom = [node, 0];
+    return { node, x, y };
+  };
+  const toRail = (r, port, isTop) =>
+    r.end
+      ? isTop
+        ? wire(prevTop, port, [{ x: r.x, y: r.y }])
+        : wire(port, prevBottom, [{ x: r.x, y: r.y }])
+      : isTop
+        ? wire([r.node, 0], port)
+        : wire(port, [r.node, 0]);
+  spec.columns.forEach((col, i) => {
     const x = xs[i],
-      last = i === columns.length - 1,
-      ys = col.map((_, j) => TOP + ((BOTTOM - TOP) * (j + 1)) / (col.length + 1)),
-      ids = col.map(([t, label], j) => add(t, x, Math.round(ys[j] / 20) * 20, { label }));
-    // Rails: a junction on each rail per path, except the last path, which the rail ends on.
-    const railTop = last ? null : add('wireNode', x, TOP),
-      railBottom = last ? null : add('wireNode', x, BOTTOM);
-    if (railTop) {
-      wire(prevTop, [railTop, 0]);
-      wire([railTop, 0], top(ids[0]));
-      prevTop = [railTop, 0];
-    } else wire(prevTop, top(ids[0]), [{ x, y: TOP }]);
-    for (let j = 1; j < ids.length; j++) wire(bottom(ids[j - 1]), top(ids[j]));
-    if (railBottom) {
-      wire(prevBottom, [railBottom, 0]);
-      wire(bottom(ids.at(-1)), [railBottom, 0]);
-      prevBottom = [railBottom, 0];
-    } else wire(bottom(ids.at(-1)), prevBottom, [{ x, y: BOTTOM }]);
-    // Latching: K1 contact in parallel with S1.2, from the top rail to below S1.2.
-    if (type === 'ep3' && i === 0) {
-      const k = add('contactNO', x + 100, 200, { label: 'K1' }),
-        join = add('wireNode', x, 260);
-      // S1.2 bottom → junction → S1.3 top (replaces the direct wire), K1 bottom → junction.
-      d.wires = d.wires.filter(
-        (q) => !(q.a[0] === ids[0] && q.a[1] === 1 && q.b[0] === ids[1] && q.b[1] === 0),
-      );
-      wire(bottom(ids[0]), [join, 0]);
-      wire([join, 0], top(ids[1]));
-      wire(bottom(k), [join, 0], [{ x: x + 100, y: 260 }]);
-      wire([railTop, 0], top(k), [{ x: x + 100, y: TOP }]);
+      last = i === spec.columns.length - 1;
+    if (col.sensor) {
+      const [t, label, f] = col.sensor,
+        y = TOP + 120,
+        s = add(t, x, y, { label, ...f }),
+        load = add(col.load[0], x + 60, rowY(1, 2), { label: col.load[1] });
+      toRail(rail('top', x, false, true), [s, 0], true);
+      toRail(rail('bottom', x, false, false), [s, 1], false);
+      wire([s, 2], [load, 0], [{ x: x + 60, y }]);
+      toRail(rail('bottom', x + 60, last, false), [load, 1], false);
+      return;
     }
+    const len = col.parts.length,
+      ids = col.parts.map(([t, label, f = {}], j) => add(t, x, rowY(j, len), { label, ...f })),
+      top = rail('top', x, last, true);
+    toRail(top, [ids[0], 0], true);
+    for (let j = 1; j < len; j++) {
+      if (col.hold === j - 1) {
+        // Hold-in: K1 beside the first part, from the top rail to a junction below part j−1.
+        const jy = (rowY(j - 1, len) + 40 + rowY(j, len) - 40) / 2,
+          join = add('wireNode', x, jy),
+          k = add('contactNO', x + 100, rowY(0, len), { label: 'K1' });
+        wire([ids[j - 1], 1], [join, 0]);
+        wire([join, 0], [ids[j], 0]);
+        wire([k, 1], [join, 0], [{ x: x + 100, y: jy }]);
+        if (top.end) wire(prevTop, [k, 0], [{ x: x + 100, y: TOP }]);
+        else wire([top.node, 0], [k, 0], [{ x: x + 100, y: TOP }]);
+      } else wire([ids[j - 1], 1], [ids[j], 0]);
+    }
+    toRail(rail('bottom', x, last, false), [ids[len - 1], 1], false);
   });
   return d;
 }

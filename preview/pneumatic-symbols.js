@@ -6,7 +6,7 @@ import {
   portLabel,
   restPosition,
   sideState,
-} from './pneumatic-model.js?v=54b3b4e9';
+} from './pneumatic-model.js?v=c8cdc091';
 export const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -196,6 +196,17 @@ export function symbol(c, state = {}, mini = false) {
     }
   }
   if (isValve(c)) s = valve(c, state, mini);
+  if (c.type === 'pressureSwitch') {
+    // Pneumatic-electric converter: air at X (below) acts on the switch; drawn as the book's
+    // "P" box with the electrical output marked by a contact stroke. Green while switched.
+    const on = !mini && state.pswitch?.[(c.label || '').toUpperCase()];
+    s =
+      line(0, 40, 0, 14) +
+      `<rect x="-16" y="-14" width="32" height="28" fill="${on ? LIVE : '#fff'}" ${on ? 'stroke="#0a8f6e" stroke-width="2.4"' : ''}/>` +
+      '<text x="0" y="6" text-anchor="middle" font-family="Tahoma,sans-serif" font-size="16" font-weight="bold" stroke="none" fill="#355761">P</text>' +
+      line(16, 0, 26, 0) +
+      line(26, -6, 34, 6);
+  }
   if (c.type === 'pressureSeq')
     // FluidSIM pressure sequence valve: on the pilot line an adjustable pressure valve (square,
     // offset arrow, adjustable spring, dashed control line from its inlet) opens at the set
@@ -349,6 +360,7 @@ function electricSymbol(c, state, mini) {
       `<text x="10" y="${top ? -2 : 6}" font-family="Tahoma,sans-serif" font-size="13" font-weight="bold" stroke="none" fill="${top ? '#b8322a' : '#245fae'}">${top ? '+24 V' : '0 V'}</text>`
     );
   }
+  if (TYPES[t].sensor) return sensorSymbol(c, state, mini);
   const on = !mini && state.powered?.[c.id];
   if (t === 'relay' || t === 'solenoid' || t === 'lamp' || t === 'buzzer') {
     let body;
@@ -378,7 +390,11 @@ function electricSymbol(c, state, mini) {
       ? false
       : t.startsWith('contact')
         ? !!state.relay?.[(c.label || '').toUpperCase()]
-        : !!state.active?.[c.id],
+        : t.startsWith('press')
+          ? !!state.pswitch?.[(c.label || '').toUpperCase()]
+          : t.startsWith('limit')
+            ? !!state.emech?.[c.id]
+            : !!state.active?.[c.id],
     isClosed = nc ? !operated : operated;
   let g = line(0, -40, 0, -14) + line(0, 40, 0, 14);
   if (nc) g += line(0, -14, 10, -14);
@@ -401,7 +417,46 @@ function electricSymbol(c, state, mini) {
       `<path d="M${-26 + lift} -8V8"/>` +
       (c.type.startsWith('switch') ? '<path d="M-21 -5l3 5 3 -5"/>' : '');
   }
+  const bx = nc ? (isClosed ? 6.5 : -4.5) : isClosed ? 0 : -6;
+  if (t.startsWith('limit'))
+    // Limit switch: roller operator (course book "S1.3 ⊙"). A switch that the cylinder holds
+    // pressed in the start position is marked with an arrow (book: S1.4 ▲).
+    g +=
+      line(bx, 0, -22, 0, 'stroke-dasharray="3 2.5"') +
+      '<circle cx="-28" cy="0" r="6" fill="#fff"/><circle cx="-28" cy="0" r="1.6" fill="#355761"/>' +
+      (c.sensorAt === 'start' ? '<path d="M-28 -19L-32 -11H-24Z" fill="#355761"/>' : '');
+  if (t.startsWith('press'))
+    // Pressure switch contact: pressure operator, a "P" in a box (course book "S1.3 P").
+    g +=
+      line(bx, 0, -22, 0, 'stroke-dasharray="3 2.5"') +
+      '<rect x="-38" y="-8" width="16" height="16" fill="#fff"/>' +
+      '<text x="-30" y="5" text-anchor="middle" font-family="Tahoma,sans-serif" font-size="12" font-weight="bold" stroke="none" fill="#355761">P</text>';
   return g;
+}
+// 3-wire proximity sensor (course book ch. 2 and 4): a square with the diamond of a
+// proximity switch, + at the top, − at the bottom, switched output on the right; the type is
+// shown under the diamond. Detecting with supply: the square fills green.
+function sensorSymbol(c, state, mini) {
+  const on = !mini && state.powered?.[c.id],
+    kind = TYPES[c.type].sensor;
+  const mark = {
+    generic: '',
+    magnetic:
+      '<rect x="-6" y="5" width="12" height="5" fill="#355761"/><rect x="0" y="5" width="6" height="5" fill="#fff"/>',
+    inductive: '<rect x="-6" y="6" width="12" height="4" fill="#355761"/>',
+    capacitive: line(-7, 8, -2, 8) + line(-2, 4, -2, 12) + line(2, 4, 2, 12) + line(2, 8, 7, 8),
+    optical:
+      '<path d="M-6 11L-1 5M1 11L6 5"/><path d="M-1 5l-3 0.5 1.5 2.5ZM6 5l-3 0.5 1.5 2.5Z" fill="#355761"/>',
+  }[kind];
+  return (
+    line(0, -40, 0, -16) +
+    line(0, 40, 0, 16) +
+    line(16, 0, 40, 0) +
+    `<rect x="-16" y="-16" width="32" height="32" fill="${on ? LIVE : '#fff'}" ${on ? 'stroke="#0a8f6e" stroke-width="2.4"' : ''}/>` +
+    '<path d="M0 -13L7 -6L0 1L-7 -6Z"/>' +
+    line(-4, -6, 4, -6) +
+    mark
+  );
 }
 export const defs =
   '<defs><marker id="airArrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L8 4L0 8Z" fill="#355761"/></marker></defs>';
