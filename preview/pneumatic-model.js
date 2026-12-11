@@ -1,6 +1,15 @@
 // Teaching model: connectivity, supply/exhaust and trapped chambers, with a simple physical
 // layer (pressure in bar, load force, stroke, areas) calibrated against FluidSIM-P 3.6 speeds.
 // Not a compressible-flow or sizing calculation.
+import {
+  ELECTRIC,
+  ELECTRIC_GROUPS,
+  ELECTRIC_LABELS,
+  isElectric,
+  solveElectric,
+  solenoidWarnings,
+} from './electro-model.js?v=6801ecb1';
+export { isElectric, isSwitch } from './electro-model.js?v=6801ecb1';
 // Library categories, in the order they are listed (as on the electrical page).
 export const GROUPS = [
   'Supply & Service',
@@ -9,6 +18,7 @@ export const GROUPS = [
   'Flow Control',
   'Signal & Timing',
   'Actuators',
+  ...ELECTRIC_GROUPS,
 ];
 export const TYPES = {
   source: {
@@ -296,6 +306,7 @@ export const TYPES = {
     hint: 'ระบายออกสู่บรรยากาศ · ใช้ต่อปลายท่อระบาย',
   },
 };
+Object.assign(TYPES, ELECTRIC);
 // Library entries: every part type, plus ready-set versions of a configurable valve that
 // students look for by name (as FluidSIM lists a roller valve under signal elements).
 export const PRESETS = {
@@ -332,7 +343,8 @@ const LABEL = {
   hint: 'ชื่ออุปกรณ์ เช่น A, B, 1V1',
 };
 // Each side of a way valve has an actuator and may have a return spring (as in FluidSIM's
-// valve dialog). Solenoids and rollers come in later phases.
+// valve dialog). A solenoid side is switched by the valve solenoid of the same name (Y1.2)
+// on the control circuit.
 export const ACTUATORS = {
   none: 'None',
   pushbutton: 'Push button',
@@ -341,6 +353,7 @@ export const ACTUATORS = {
   pilot: 'Pneumatic pilot',
   roller: 'Roller (limit valve)',
   idleRoller: 'Idle-return roller (one way)',
+  solenoid: 'Solenoid (electrical)',
 };
 export const MECHANICAL = ['roller', 'idleRoller'];
 // `default` fills a field missing from a saved file (older files relied on it); `fresh` is
@@ -372,11 +385,24 @@ const SENSOR = {
     hint: 'ตำแหน่งที่กระบอกสูบกดลูกกลิ้ง',
   },
 };
+// Name of the solenoid on a side (course book: Y1.2 extends, Y1.3 retracts cylinder 1A1).
+const COIL = (hint) => ({
+  kind: 'text',
+  default: '',
+  max: 12,
+  pattern: /^[A-Za-z0-9+\-\u2212./]*$/,
+  hint,
+});
+const COILS = {
+  leftCoil: COIL('ชื่อโซลินอยด์ด้านซ้าย เช่น Y1.2'),
+  rightCoil: COIL('ชื่อโซลินอยด์ด้านขวา เช่น Y1.3'),
+};
 const SIDES = {
   leftAct: actuator('pushbutton', 'ตัวขับด้านซ้าย'),
   leftSpring: spring(false, 'สปริงด้านซ้าย'),
   rightAct: actuator('none', 'ตัวขับด้านขวา'),
   rightSpring: spring(true, 'สปริงด้านขวา'),
+  ...COILS,
   ...SENSOR,
 };
 // Valve position when the simulation starts ("rest" = the spring side / centre).
@@ -500,6 +526,7 @@ export const FIELDS = {
     leftSpring: spring(true, 'สปริงด้านซ้าย'),
     rightAct: actuator('lever', 'ตัวขับด้านขวา'),
     rightSpring: spring(true, 'สปริงด้านขวา'),
+    ...COILS,
     ...SENSOR,
   },
   pressureSeq: {
@@ -562,10 +589,25 @@ export const FIELDS = {
   quickExhaust: { label: LABEL },
   throttle: { label: LABEL, opening: OPENING },
   flowControl: { label: LABEL, opening: OPENING },
+  supply24: {},
+  supply0: {},
+  wireNode: {},
 };
+// Electrical parts: a name (S1, K1, Y1.2, H1); switches carry their fixed operator so the
+// page treats them like a valve's manual side (hold a pushbutton, toggle a detent switch).
+for (const [type, t] of Object.entries(ELECTRIC))
+  if (!FIELDS[type])
+    FIELDS[type] = {
+      label: {
+        ...LABEL,
+        default: ELECTRIC_LABELS[type] || '',
+        hint: 'ชื่ออุปกรณ์ เช่น S1, K1, Y1.2, H1',
+      },
+      ...(t.switch ? { leftAct: fixed(t.switch) } : {}),
+    };
 for (const [type, fields] of Object.entries(FIELDS)) {
   if (TYPES[type].body) fields.initial = INITIAL;
-  if (!['source', 'gauge', 'exhaust'].includes(type)) fields.plugs = PLUGS;
+  if (!['source', 'gauge', 'exhaust'].includes(type) && !TYPES[type].electric) fields.plugs = PLUGS;
 }
 const ALL_FIELDS = new Set([...Object.values(FIELDS).flatMap(Object.keys), 'actuator']);
 // Copies an unreadable autosave aside. Returns false if it could not be kept, so the caller
@@ -616,7 +658,8 @@ export function portPoint(c, p) {
 }
 export const isValve = (c) => !!TYPES[c.type]?.body;
 // Name shown on the circuit: the label set by the user, otherwise a short tag like V2 or A3.
-export const tagOf = (c) => c.label || TYPES[c.type].short + c.id.slice(1);
+export const tagOf = (c) =>
+  c.label || (TYPES[c.type].short === '' ? '' : TYPES[c.type].short + c.id.slice(1));
 const portIndex = (type, letter) => TYPES[type].ports.findIndex((p) => p[2] === letter);
 // Passages in each position box of a way valve, left box first. Each entry is
 // [from, to] in flow direction (used for arrows); listed ports not in any pair are blocked.
@@ -785,15 +828,19 @@ function graph(doc, state, skip) {
     arc(a, b, f);
     arc(b, a, f);
   };
-  for (const c of doc.components) TYPES[c.type].ports.forEach((_, p) => node(key(c.id, p)));
+  // The electrical control circuit is solved separately (electro-model.js).
+  const air = doc.components.filter((c) => !isElectric(c)),
+    electricIds = new Set(doc.components.filter(isElectric).map((c) => c.id));
+  for (const c of air) TYPES[c.type].ports.forEach((_, p) => node(key(c.id, p)));
   for (const w of doc.wires) {
+    if (electricIds.has(w.a[0]) || electricIds.has(w.b[0])) continue;
     const a = key(...w.a),
       b = key(...w.b);
     both(a, b);
     connected.add(a);
     connected.add(b);
   }
-  for (const c of doc.components) {
+  for (const c of air) {
     const k = (p) => key(c.id, typeof p === 'number' ? p : portIndex(c.type, p));
     if (c.type === 'junction') {
       both(k(0), k(1));
@@ -829,7 +876,7 @@ function graph(doc, state, skip) {
       }
     }
   }
-  for (const c of doc.components)
+  for (const c of air)
     TYPES[c.type].ports.forEach((port, p) => {
       const k = key(c.id, p);
       if (c.type === 'source' && !state.off[c.id]) {
@@ -984,9 +1031,13 @@ function signal(c, side, state, ports) {
     return !!state.pilot[k];
   }
   if (act === 'none') return false;
+  if (act === 'solenoid') return solenoidOn(c, side, state);
   if (MECHANICAL.includes(act)) return !!state.mech?.[c.id];
   return !!(side === 'left' ? state.active[c.id] : state.activeRight?.[c.id]);
 }
+// A solenoid side moves the valve while the valve solenoid of that name has current.
+const solenoidOn = (c, side, state) =>
+  !!(c[side + 'Coil'] && state.coil?.[c[side + 'Coil'].toUpperCase()]);
 // What a valve side is doing now, for drawing (no side effects): 'on' when its actuator is
 // operated (button held, lever set, roller pressed, pilot switching), 'air' when pilot air is
 // there but not (yet) switching (time delay running, pressure below the setting).
@@ -1004,6 +1055,7 @@ export function sideState(c, side, state = {}) {
       return (state.pressure?.[k] ?? 0) >= c.setting - 1e-9 ? 'on' : 'air';
     return 'on';
   }
+  if (act === 'solenoid') return solenoidOn(c, side, state) ? 'on' : '';
   if (MECHANICAL.includes(act)) return state.mech?.[c.id] ? 'on' : '';
   return (side === 'left' ? state.active?.[c.id] : state.activeRight?.[c.id]) ? 'on' : '';
 }
@@ -1025,7 +1077,9 @@ function nextPosition(c, cur, left, right) {
 // Valves switch from manual inputs and pilot air; the circuit is re-solved until every
 // valve position is stable (pilot signals can switch further valves).
 export function solve(doc, state) {
+  const electric = solveElectric(doc, state);
   const net = solveInner(doc, state);
+  net.warnings.push(...electric, ...solenoidWarnings(doc));
   // Roller valves must name a cylinder that is on the circuit.
   const names = doc.components
       .filter((c) => MOVERS.includes(c.type))
@@ -1154,7 +1208,9 @@ export function updateMechanical(doc, state) {
   }
 }
 function solveCached(doc, state) {
+  solveElectric(doc, state);
   const sig = JSON.stringify([
+      state.coil,
       state.active,
       state.activeRight,
       state.off,
@@ -1354,8 +1410,8 @@ export function validateDoc(raw) {
     raw.version !== 1 ||
     !Array.isArray(raw.components) ||
     !Array.isArray(raw.wires) ||
-    raw.components.length > 150 ||
-    raw.wires.length > 500
+    raw.components.length > 300 ||
+    raw.wires.length > 800
   )
     throw Error('รูปแบบไฟล์นิวเมติกส์ไม่ถูกต้อง หรือวงจรใหญ่เกินกำหนด');
   const ids = new Set();
@@ -1415,6 +1471,8 @@ export function validateDoc(raw) {
         !portEnabled(map.get(p[0]), p[1])
       )
         throw Error('ท่อต่อกับพอร์ตที่ไม่มีอยู่');
+    if (isElectric(map.get(w.a[0])) !== isElectric(map.get(w.b[0])))
+      throw Error('สายไฟต่อกับพอร์ตลมไม่ได้ (และท่อลมต่อกับขั้วไฟฟ้าไม่ได้)');
     const pair = [key(...w.a), key(...w.b)].sort().join('|');
     if (key(...w.a) === key(...w.b) || pairs.has(pair)) throw Error('มีท่อซ้ำหรือต่อกลับพอร์ตเดิม');
     pairs.add(pair);
@@ -1491,6 +1549,31 @@ export const EXAMPLES = {
   sequence: {
     title: 'Sequence A+ B+ A− B−',
     th: 'สองกระบอกสูบ ลิมิตวาล์วลูกกลิ้ง 1S1/1S2/2S1/2S2 · ไม่มีสัญญาณซ้อน · เปลี่ยนปุ่ม 0S1 เป็นคันโยกค้างตำแหน่งเพื่อทำงานต่อเนื่อง',
+  },
+  ep1: {
+    title: 'Electro: Direct Solenoid Control',
+    th: 'นิวแมติกส์ไฟฟ้า · กดปุ่ม S1.2 ไฟเข้าโซลินอยด์ Y1.2 โดยตรง วาล์ว 3/2 เลื่อน กระบอกสูบทางเดียวออก · ปล่อยปุ่มสปริงดันกลับ',
+    electric: true,
+  },
+  ep2: {
+    title: 'Electro: Control via Relay',
+    th: 'นิวแมติกส์ไฟฟ้า · S1.2 สั่งรีเลย์ K1 หน้าสัมผัส K1 จ่ายไฟให้ Y1.2 · กระบอกสูบสองทาง วาล์ว 5/2 โซลินอยด์–สปริง',
+    electric: true,
+  },
+  ep3: {
+    title: 'Electro: Latching Circuit',
+    th: 'นิวแมติกส์ไฟฟ้า · วงจรค้างตัวเอง (Latching): กด S1.2 รีเลย์ K1 ค้าง กระบอกสูบออกค้าง · กด S1.3 (NC) ตัดวงจร กระบอกสูบเข้า',
+    electric: true,
+  },
+  ep4: {
+    title: 'Electro: Double-Solenoid Valve',
+    th: 'นิวแมติกส์ไฟฟ้า · วาล์ว 5/2 โซลินอยด์ 2 ข้าง (จำตำแหน่ง): กด S1.2 ไฟเข้า Y1.2 กระบอกสูบออก · กด S1.3 ไฟเข้า Y1.3 กระบอกสูบเข้า',
+    electric: true,
+  },
+  ep5: {
+    title: 'Electro: Double-Solenoid via Relays',
+    th: 'นิวแมติกส์ไฟฟ้า · S1.2 สั่ง K1 → Y1.2 (ออก) · S1.3 สั่ง K2 → Y1.3 (เข้า) · วาล์ว 5/2 โซลินอยด์ 2 ข้าง',
+    electric: true,
   },
   cascade: {
     title: 'Cascade A+ B+ B− A−',
@@ -1614,11 +1697,143 @@ function sequenceExample(d, type, part, w) {
   d.wires = wires;
   return d;
 }
+// Electro-pneumatic examples after the course book (ch. 4, circuits 1–5): the power circuit
+// (cylinder 1A1, valve 1V1) on the left and the control circuit on the right, drawn as in the
+// book: +24 V rail at the top, 0 V rail at the bottom, one current path per column.
+function electroExample(d, type, part, w) {
+  const single = type === 'ep1',
+    twoCoils = type === 'ep4' || type === 'ep5',
+    v = single ? 'valve32' : 'valve52',
+    side = twoCoils
+      ? { leftAct: 'solenoid', leftCoil: 'Y1.2', rightAct: 'solenoid', rightCoil: 'Y1.3' }
+      : { leftAct: 'solenoid', leftCoil: 'Y1.2', rightSpring: true };
+  d.components = [
+    part('c1', 'source', single ? 420 : 440, 500),
+    part('c2', v, 440, 350, { ...side, rightSpring: !twoCoils, label: '1V1' }),
+    part('c3', single ? 'single' : 'double', single ? 460 : 420, 150, { label: '1A1' }),
+  ];
+  d.wires = [w('w1', ['c1', 0], ['c2', 0]), w('w2', ['c2', pi(v, 'A')], ['c3', 0])];
+  if (!single) d.wires.push(w('w3', ['c2', pi(v, 'B')], ['c3', 1]));
+  let n = 3,
+    m = 3;
+  const TOP = 80,
+    BOTTOM = 560,
+    add = (t, x, y, f = {}) => {
+      const id = 'c' + ++n;
+      d.components.push(part(id, t, x, y, f));
+      return id;
+    },
+    wire = (a, b, points) => d.wires.push({ ...w('w' + ++m, a, b), ...(points ? { points } : {}) }),
+    top = (id) => [id, 0],
+    bottom = (id) => [id, 1];
+  // Current paths: each is a column of parts in series from the top rail to the bottom rail.
+  const columns = {
+    ep1: [
+      [
+        ['pushNO', 'S1.2'],
+        ['solenoid', 'Y1.2'],
+      ],
+    ],
+    ep2: [
+      [
+        ['pushNO', 'S1.2'],
+        ['relay', 'K1'],
+      ],
+      [
+        ['contactNO', 'K1'],
+        ['solenoid', 'Y1.2'],
+      ],
+    ],
+    ep3: [
+      [
+        ['pushNO', 'S1.2'],
+        ['pushNC', 'S1.3'],
+        ['relay', 'K1'],
+      ],
+      [
+        ['contactNO', 'K1'],
+        ['solenoid', 'Y1.2'],
+      ],
+    ],
+    ep4: [
+      [
+        ['pushNO', 'S1.2'],
+        ['solenoid', 'Y1.2'],
+      ],
+      [
+        ['pushNO', 'S1.3'],
+        ['solenoid', 'Y1.3'],
+      ],
+    ],
+    ep5: [
+      [
+        ['pushNO', 'S1.2'],
+        ['relay', 'K1'],
+      ],
+      [
+        ['pushNO', 'S1.3'],
+        ['relay', 'K2'],
+      ],
+      [
+        ['contactNO', 'K1'],
+        ['solenoid', 'Y1.2'],
+      ],
+      [
+        ['contactNO', 'K2'],
+        ['solenoid', 'Y1.3'],
+      ],
+    ],
+  }[type];
+  const X0 = 720,
+    GAP = type === 'ep3' ? 160 : 140,
+    xs = columns.map((_, i) => X0 + 60 + i * GAP);
+  // ep3: the K1 hold-in contact sits beside S1.2 (in parallel), so the next column moves over.
+  if (type === 'ep3') xs[1] += 100;
+  const plus = add('supply24', X0, TOP - 20),
+    zero = add('supply0', X0, BOTTOM + 20);
+  let prevTop = [plus, 0],
+    prevBottom = [zero, 0];
+  columns.forEach((col, i) => {
+    const x = xs[i],
+      last = i === columns.length - 1,
+      ys = col.map((_, j) => TOP + ((BOTTOM - TOP) * (j + 1)) / (col.length + 1)),
+      ids = col.map(([t, label], j) => add(t, x, Math.round(ys[j] / 20) * 20, { label }));
+    // Rails: a junction on each rail per path, except the last path, which the rail ends on.
+    const railTop = last ? null : add('wireNode', x, TOP),
+      railBottom = last ? null : add('wireNode', x, BOTTOM);
+    if (railTop) {
+      wire(prevTop, [railTop, 0]);
+      wire([railTop, 0], top(ids[0]));
+      prevTop = [railTop, 0];
+    } else wire(prevTop, top(ids[0]), [{ x, y: TOP }]);
+    for (let j = 1; j < ids.length; j++) wire(bottom(ids[j - 1]), top(ids[j]));
+    if (railBottom) {
+      wire(prevBottom, [railBottom, 0]);
+      wire(bottom(ids.at(-1)), [railBottom, 0]);
+      prevBottom = [railBottom, 0];
+    } else wire(bottom(ids.at(-1)), prevBottom, [{ x, y: BOTTOM }]);
+    // Latching: K1 contact in parallel with S1.2, from the top rail to below S1.2.
+    if (type === 'ep3' && i === 0) {
+      const k = add('contactNO', x + 100, 200, { label: 'K1' }),
+        join = add('wireNode', x, 260);
+      // S1.2 bottom → junction → S1.3 top (replaces the direct wire), K1 bottom → junction.
+      d.wires = d.wires.filter(
+        (q) => !(q.a[0] === ids[0] && q.a[1] === 1 && q.b[0] === ids[1] && q.b[1] === 0),
+      );
+      wire(bottom(ids[0]), [join, 0]);
+      wire([join, 0], top(ids[1]));
+      wire(bottom(k), [join, 0], [{ x: x + 100, y: 260 }]);
+      wire([railTop, 0], top(k), [{ x: x + 100, y: TOP }]);
+    }
+  });
+  return d;
+}
 export function example(type) {
   const d = emptyDoc();
   d.title = EXAMPLES[type].title;
   const part = (id, t, x, y, f = {}) => ({ id, type: t, x, y, ...defaultsFor(t), ...f });
   const w = (id, a, b) => ({ id, a, b });
+  if (EXAMPLES[type].electric) return electroExample(d, type, part, w);
   if (type === 'single' || type === 'double') {
     const v = type === 'single' ? 'valve32' : 'valve52';
     d.components = [
