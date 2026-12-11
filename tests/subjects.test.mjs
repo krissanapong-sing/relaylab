@@ -136,5 +136,5 @@ test('fundamentals takes a one-time copy of an old house-wiring autosave, not a 
 test('the Hydraulics tab is marked as in development and its page says so', () => {
   for (const f of ['index.html', 'fundamentals.html', 'pneumatics.html', 'hydraulics.html'])
     assert.match(page(f), /class="dev-tab" title="อยู่ระหว่างพัฒนา"/, f);
-  assert.match(page('hydraulics.html'), /อยู่ระหว่างพัฒนา/);
+  assert.match(page('hydraulics.html'), /In development/);
 });

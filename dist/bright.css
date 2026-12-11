@@ -1218,22 +1218,9 @@ button:disabled {
   }
 }
 
-/* Tab of a page still in development (Hydraulics): dimmer, with a small note on wide screens. */
+/* Tab of a page still in development (Hydraulics): a little dimmer. */
 .topbar .mode-switch a.dev-tab {
   opacity: 0.8;
-}
-.topbar .mode-switch a.dev-tab::after {
-  content: 'กำลังพัฒนา';
-  margin-left: 6px;
-  padding: 1px 6px;
-  border-radius: 8px;
-  background: #ffffff26;
-  font-size: 10px;
-}
-@media (max-width: 1180px) {
-  .topbar .mode-switch a.dev-tab::after {
-    display: none;
-  }
 }
 @media (max-width: 900px) {
   .topbar .mode-switch {
