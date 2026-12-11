@@ -1,8 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { subjects, subjectOf, subjectGroups, inSubject } from '../dist/subjects.js';
-import { categoryOrder, listedCatalog } from '../dist/catalog.js';
+import {
+  subjects,
+  subjectOf,
+  subjectGroups,
+  inSubject,
+  adoptHouseWiring,
+} from '../dist/subjects.js';
+import { catalog, categoryOrder, listedCatalog } from '../dist/catalog.js';
 import { examples, example } from '../dist/examples.js';
 
 const page = (name) => readFileSync(new URL('../dist/' + name, import.meta.url), 'utf8');
@@ -77,4 +83,36 @@ test('fundamentals has house wiring and no motor-control devices; motor control 
   for (const g of ['Contactors', 'Coils, Relays & Timers', 'Motors', 'Motor Protection'])
     assert.ok(!f.includes(g) && m.includes(g), g);
   for (const g of f) assert.ok(categoryOrder.includes(g), g);
+});
+
+test('"All" on fundamentals includes every device shown under Building Wiring', () => {
+  const f = subjectGroups(subjects.fundamentals, categoryOrder);
+  for (const d of listedCatalog().filter((d) => d.building)) assert.ok(inSubject(f, d), d.type);
+});
+
+const memoryStorage = (init = {}) => {
+  const m = new Map(Object.entries(init));
+  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, v), m };
+};
+
+test('fundamentals takes a one-time copy of an old house-wiring autosave, not a motor circuit', () => {
+  const house = JSON.stringify(example('homeTwoWay'));
+  const motor = JSON.stringify(example('hold'));
+  const s1 = memoryStorage({ 'relaylab.current': house });
+  assert.equal(adoptHouseWiring(subjects.fundamentals, s1, catalog), true);
+  assert.equal(s1.getItem(subjects.fundamentals.storageKey), house);
+  assert.equal(s1.getItem('relaylab.current'), house);
+  // Never overwrites existing fundamentals work, never runs on Motor Control.
+  assert.equal(adoptHouseWiring(subjects.fundamentals, s1, catalog), false);
+  assert.equal(
+    adoptHouseWiring(subjects.motor, memoryStorage({ 'relaylab.current': house }), catalog),
+    false,
+  );
+  const s2 = memoryStorage({ 'relaylab.current': motor });
+  assert.equal(adoptHouseWiring(subjects.fundamentals, s2, catalog), false);
+  assert.equal(s2.getItem(subjects.fundamentals.storageKey), null);
+  assert.equal(
+    adoptHouseWiring(subjects.fundamentals, memoryStorage({ 'relaylab.current': '{bad' }), catalog),
+    false,
+  );
 });
