@@ -71,7 +71,7 @@ function actuatorSymbol(act, x, y, d, st = '', coil = '') {
       `<rect x="${lo}" y="${y - 9}" width="24" height="18" fill="#fff"/>` +
       line(lo + 4, y + 9, lo + 20, y - 9) +
       (coil
-        ? `<text x="${f + d * 12}" y="${y - 14}" text-anchor="middle" font-family="Tahoma,sans-serif" font-size="11" stroke="none" fill="#2d5560">${esc(coil)}</text>`
+        ? `<text x="${f + d * 12}" y="${y - 14}" text-anchor="middle" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="11" stroke="none" fill="#2d5560">${esc(coil)}</text>`
         : '')
     );
   }
@@ -213,7 +213,7 @@ export function symbol(c, state = {}, mini = false) {
     s =
       line(0, 40, 0, 14) +
       `<rect x="-16" y="-14" width="32" height="28" fill="${on ? LIVE : '#fff'}" ${on ? 'stroke="#0a8f6e" stroke-width="2.4"' : ''}/>` +
-      '<text x="0" y="6" text-anchor="middle" font-family="Tahoma,sans-serif" font-size="16" font-weight="bold" stroke="none" fill="#355761">P</text>' +
+      '<text x="0" y="6" text-anchor="middle" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="16" font-weight="600" stroke="none" fill="#355761">P</text>' +
       line(16, 0, 26, 0) +
       line(26, -6, 34, 6);
   }
@@ -258,7 +258,7 @@ export function symbol(c, state = {}, mini = false) {
       on = p !== undefined ? p > 0 : state.ports?.[c.id + ':0'] === 'supply';
     s =
       (p !== undefined
-        ? `<text x="22" y="5" font-family="Tahoma,sans-serif" font-size="12" fill="#0b6f8c" stroke="none">${p.toFixed(1)} bar</text>`
+        ? `<text x="22" y="5" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="12" fill="#0b6f8c" stroke="none">${p.toFixed(1)} bar</text>`
         : '') +
       line(0, 40, 0, 16) +
       `<circle cx="0" cy="0" r="16" fill="${on ? '#d7f3fd' : '#fff'}"/>` +
@@ -377,7 +377,7 @@ function electricSymbol(c, state, mini) {
     return (
       line(0, y, 0, top ? 5 : -5) +
       `<circle cx="0" cy="0" r="5" fill="#fff"/>` +
-      `<text x="10" y="${top ? -2 : 6}" font-family="Tahoma,sans-serif" font-size="13" font-weight="bold" stroke="none" fill="${top ? '#b8322a' : '#245fae'}">${top ? '+24 V' : '0 V'}</text>`
+      `<text x="10" y="${top ? -2 : 6}" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="13" font-weight="bold" stroke="none" fill="${top ? '#b8322a' : '#245fae'}">${top ? '+24 V' : '0 V'}</text>`
     );
   }
   if (TYPES[t].sensor) return sensorSymbol(c, state, mini);
@@ -450,7 +450,7 @@ function electricSymbol(c, state, mini) {
     g +=
       line(bx, 0, -22, 0, 'stroke-dasharray="3 2.5"') +
       '<rect x="-38" y="-8" width="16" height="16" fill="#fff"/>' +
-      '<text x="-30" y="5" text-anchor="middle" font-family="Tahoma,sans-serif" font-size="12" font-weight="bold" stroke="none" fill="#355761">P</text>';
+      '<text x="-30" y="5" text-anchor="middle" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="12" font-weight="bold" stroke="none" fill="#355761">P</text>';
   return g;
 }
 // 3-wire proximity sensor (course book ch. 2 and 4): a square with the diamond of a

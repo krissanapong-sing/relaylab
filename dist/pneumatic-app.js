@@ -25,7 +25,7 @@ import {
   isElectric,
   isSwitch,
 } from './pneumatic-model.js?v=5b030804';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=1c594269';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=80ad1e53';
 import {
   wireRoute,
   routePath,
@@ -577,7 +577,7 @@ function drawing(exporting = false) {
     if (!cyl) continue;
     const x = cyl.x + (v.sensorAt === 'end' ? 150 : 72),
       on = TYPES[v.type].mech ? sim.emech?.[v.id] : sim.mech?.[v.id];
-    marks += `<g pointer-events="none"><line x1="${x}" y1="${cyl.y - 4}" x2="${x}" y2="${cyl.y - 30}" stroke="${on ? '#0a9a81' : '#7c97a1'}" stroke-width="${on ? 2.5 : 1.5}" stroke-dasharray="3 2"/><text x="${x}" y="${cyl.y - 34}" text-anchor="middle" font-family="Tahoma,sans-serif" font-size="11" fill="${on ? '#0a9a81' : '#4a6b76'}">${esc(tag(v))}</text></g>`;
+    marks += `<g pointer-events="none"><line x1="${x}" y1="${cyl.y - 4}" x2="${x}" y2="${cyl.y - 30}" stroke="${on ? '#0a9a81' : '#7c97a1'}" stroke-width="${on ? 2.5 : 1.5}" stroke-dasharray="3 2"/><text x="${x}" y="${cyl.y - 34}" text-anchor="middle" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="11" fill="${on ? '#0a9a81' : '#4a6b76'}">${esc(tag(v))}</text></g>`;
   }
   let selected = '';
   if (pending && !exporting) {
@@ -611,7 +611,7 @@ function drawing(exporting = false) {
         const p = sim.pressure?.[key(c.id, i)];
         if (p === undefined) return;
         const pt = portPoint(c, i);
-        pressures += `<text x="${pt.x + 6}" y="${pt.y - 5}" font-family="Tahoma,sans-serif" font-size="10" font-weight="bold" fill="${p > 0 ? '#0b6f8c' : '#7c97a1'}" stroke="#fff" stroke-width="3" paint-order="stroke" pointer-events="none">${p.toFixed(1)}</text>`;
+        pressures += `<text x="${pt.x + 6}" y="${pt.y - 5}" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="10" font-weight="bold" fill="${p > 0 ? '#0b6f8c' : '#7c97a1'}" stroke="#fff" stroke-width="3" paint-order="stroke" pointer-events="none">${p.toFixed(1)}</text>`;
       });
   return defs + wires + parts + marks + pressures + selected;
 }
@@ -748,8 +748,8 @@ function hitRect(c) {
 function partTag(c) {
   const b = frameCache.get(cfgKey(c));
   return isElectric(c)
-    ? `<text class="part-tag" x="${(b?.x ?? -16) - 6}" y="5" text-anchor="end" font-family="Tahoma,sans-serif" font-size="13" font-weight="bold" fill="#2d4f5a">${esc(tag(c))}</text>`
-    : `<text class="part-tag" x="0" y="${(b?.y ?? -62) - 8}" text-anchor="middle" font-family="Tahoma,sans-serif" font-size="12" fill="#4a6b76">${esc(tag(c))}</text>`;
+    ? `<text class="part-tag" x="${(b?.x ?? -16) - 6}" y="5" text-anchor="end" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="14" font-weight="600" fill="#2d4f5a">${esc(tag(c))}</text>`
+    : `<text class="part-tag" x="0" y="${(b?.y ?? -62) - 8}" text-anchor="middle" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="12" fill="#4a6b76">${esc(tag(c))}</text>`;
 }
 function fitPartFrames() {
   for (const el of $('scene').querySelectorAll('[data-part]')) {
@@ -1931,7 +1931,7 @@ $('pngSaveBtn').onclick = async () => {
       u = URL.createObjectURL(
         new Blob(
           [
-            `<svg xmlns="http://www.w3.org/2000/svg" width="${b.w}" height="${b.h + 50}" viewBox="${b.x} ${b.y - 50} ${b.w} ${b.h + 50}"><rect x="${b.x}" y="${b.y - 50}" width="${b.w}" height="${b.h + 50}" fill="white"/><text x="${b.x + 20}" y="${b.y - 15}" fill="#294856" font-family="Tahoma,sans-serif" font-size="18">${esc(doc.title)} · RelayLab</text>${drawing(true)}</svg>`,
+            `<svg xmlns="http://www.w3.org/2000/svg" width="${b.w}" height="${b.h + 50}" viewBox="${b.x} ${b.y - 50} ${b.w} ${b.h + 50}"><rect x="${b.x}" y="${b.y - 50}" width="${b.w}" height="${b.h + 50}" fill="white"/><text x="${b.x + 20}" y="${b.y - 15}" fill="#294856" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="18">${esc(doc.title)} · RelayLab</text>${drawing(true)}</svg>`,
           ],
           { type: 'image/svg+xml' },
         ),
