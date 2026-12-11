@@ -154,7 +154,7 @@ test('pilot ports: only on pilot sides, named 14 / 12 / 10 by ISO 5599', () => {
 
 test('impossible configurations are refused', () => {
   assert.throws(() => rig('valve52', { leftSpring: true, rightSpring: true }), /วาล์ว c2/);
-  assert.throws(() => rig('valve52', { leftAct: 'solenoid' }), /leftAct/);
+  assert.throws(() => rig('valve52', { leftAct: 'magnet' }), /leftAct/);
 });
 
 test('a valve from the library comes bare; missing sides are hints, not errors', async () => {
