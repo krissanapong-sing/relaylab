@@ -6,6 +6,7 @@ import {
   subjectOf,
   subjectGroups,
   inSubject,
+  pageGroup,
   adoptHouseWiring,
 } from '../dist/subjects.js';
 import { catalog, categoryOrder, listedCatalog } from '../dist/catalog.js';
@@ -68,31 +69,45 @@ test('every example and every listed device is reachable from at least one subje
       Object.values(subjects).some((s) => s.examples(key)),
       key,
     );
-  const groupsOf = Object.values(subjects).map((s) => subjectGroups(s, categoryOrder));
   for (const d of listedCatalog())
     assert.ok(
-      groupsOf.some((g) => inSubject(g, d)),
+      Object.values(subjects).some((s) => inSubject(s, subjectGroups(s, categoryOrder), d)),
       d.type,
     );
 });
 
-test('fundamentals has house wiring and no motor-control devices; motor control has no house wiring', () => {
-  const f = subjectGroups(subjects.fundamentals, categoryOrder);
+test('fundamentals splits house wiring into small categories; motor control has no house wiring', () => {
+  const f = subjects.fundamentals;
+  const fg = subjectGroups(f, categoryOrder);
   const m = subjectGroups(subjects.motor, categoryOrder);
-  assert.ok(f.includes('Building Wiring') && !m.includes('Building Wiring'));
+  assert.ok(!fg.includes('Building Wiring') && !m.includes('Building Wiring'));
   for (const g of ['Contactors', 'Coils, Relays & Timers', 'Motors', 'Motor Protection'])
-    assert.ok(!f.includes(g) && m.includes(g), g);
-  for (const g of f) assert.ok(categoryOrder.includes(g), g);
+    assert.ok(!fg.includes(g) && m.includes(g), g);
+  for (const d of listedCatalog().filter((d) => d.group === 'Building Wiring'))
+    assert.ok(fg.includes(pageGroup(f, d)), d.type);
+  for (const [type, g] of Object.entries(f.regroup))
+    assert.ok(catalog[type]?.listed && fg.includes(g), type);
+  for (const g of fg)
+    assert.ok(
+      listedCatalog().some((d) => pageGroup(f, d) === g),
+      g,
+    );
+  assert.equal(pageGroup(subjects.motor, catalog.socketOutlet), 'Building Wiring');
 });
 
-test('"All" on fundamentals includes every device shown under Building Wiring', () => {
-  const f = subjectGroups(subjects.fundamentals, categoryOrder);
-  for (const d of listedCatalog().filter((d) => d.building)) assert.ok(inSubject(f, d), d.type);
+test("each page's examples use only devices from that page's library", () => {
+  for (const s of Object.values(subjects)) {
+    const groups = subjectGroups(s, categoryOrder);
+    for (const [key] of examples.filter(([k]) => s.examples(k)))
+      for (const c of example(key).components)
+        if (catalog[c.type]?.listed)
+          assert.ok(inSubject(s, groups, catalog[c.type]), `${s.title}: ${key} uses ${c.type}`);
+  }
 });
 
 const memoryStorage = (init = {}) => {
   const m = new Map(Object.entries(init));
-  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, v), m };
+  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, v) };
 };
 
 test('fundamentals takes a one-time copy of an old house-wiring autosave, not a motor circuit', () => {
