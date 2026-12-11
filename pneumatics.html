@@ -371,6 +371,9 @@
             ><span><i style="background:#d54444"></i>Leak · ลมรั่ว</span>
             <span><i style="background:#2fd39a"></i>Green actuator · ตัวขับถูกกด/สั่งงาน (ยุบเข้า)</span
             ><span><i style="background:#9fe0fb"></i>Blue pilot · มีลมที่ไพลอท ยังไม่สลับ</span>
+            <span><i style="background:#cf3b31"></i>Wire at +24 V · สายไฟที่มีศักย์ +24 V</span
+            ><span><i style="background:#2a66c0"></i>Wire at 0 V · สายไฟที่ต่อถึง 0 V</span
+            ><span><i style="background:#bdeedd"></i>Green coil · คอยล์/โซลินอยด์มีไฟ</span>
           </div>
           <p class="model-note">
             แบบจำลองเพื่อเรียนรู้ลำดับการทำงาน ความเร็วเป็นค่าประกอบการสาธิต ไม่คำนวณแรง โหลด หรืออัตราการไหลจริง
@@ -413,6 +416,22 @@
         พอร์ตที่ไม่ได้ต่อท่อถือว่าเปิดสู่บรรยากาศ ถ้าลมจ่ายไหลถึงทางเปิดโดยตรงจะแสดงสีแดงและหยุดการขับกระบอกสูบในสายนั้น
         พอร์ตที่ถูกวาล์วปิดถือว่ากักลม กระบอกสูบสองทางต้องมีทั้งทางจ่ายและทางระบายจึงเคลื่อนที่
       </p>
+      <h2>นิวแมติกส์ไฟฟ้า (วงจรควบคุม 24 V DC)</h2>
+      <ol>
+        <li>
+          วางแหล่งจ่าย +24 V ไว้ด้านบนและ 0 V ไว้ด้านล่าง แล้วต่อสายไฟผ่านสวิตช์ หน้าสัมผัส และคอยล์ทีละเส้นทาง
+          (เส้นทางกระแสจากบนลงล่าง) ขั้วไฟฟ้าต่อได้เฉพาะสายไฟ พอร์ตลมต่อได้เฉพาะท่อ
+        </li>
+        <li>
+          โซลินอยด์วาล์ว: เลือกตัวขับด้านของวาล์วเป็น Solenoid แล้วตั้งชื่อ เช่น Y1.2
+          ให้ตรงกับขดลวดโซลินอยด์ในวงจรควบคุม เมื่อขดลวดมีไฟ วาล์วจะเลื่อนไปทางด้านนั้น
+        </li>
+        <li>รีเลย์: ตั้งชื่อหน้าสัมผัสให้ตรงกับคอยล์รีเลย์ (เช่น K1) หน้าสัมผัสทุกตัวที่ชื่อเดียวกันเปลี่ยนสภาวะพร้อมกัน</li>
+        <li>
+          ขณะจำลอง สายที่มีศักย์ +24 V เป็นสีแดง สายที่ต่อถึง 0 V เป็นสีน้ำเงิน คอยล์ที่มีไฟเป็นสีเขียว ·
+          แบบจำลองตรรกะรีเลย์ ไม่คำนวณกระแสหรือแรงดันตก โหลดสองตัวต่ออนุกรมจะไม่ทำงาน
+        </li>
+      </ol>
       <p>งานของฉันบันทึกในเบราว์เซอร์อัตโนมัติ ใช้ส่งออกเพื่อเก็บไฟล์ไว้ และเปิดไฟล์เพื่อนำกลับมา</p>
       <p>
         ใช้แนวทางการอ่านสัญลักษณ์แบบ FluidSIM-P โดยวาดสัญลักษณ์ใหม่สำหรับเว็บนี้ ·
@@ -425,7 +444,7 @@
       </p>
     </dialog>
     <input id="file" type="file" accept=".pneumatic.json,.json" hidden />
-    <script type="module" src="pneumatic-app.js?v=621bcf27"></script>
+    <script type="module" src="pneumatic-app.js?v=416f96fa"></script>
     <script>
       (()=>{const b=document.getElementById('themeBtn');if(!b)return;const sync=()=>{const d=document.documentElement.dataset.theme==='dark';b.setAttribute('aria-pressed',String(d));b.title=b.ariaLabel=d?'Day mode':'Night mode';};sync();b.onclick=()=>{const d=document.documentElement.dataset.theme!=='dark';if(d)document.documentElement.dataset.theme='dark';else delete document.documentElement.dataset.theme;try{localStorage.setItem('relaylab.theme',d?'dark':'light')}catch{}sync();};})();
     </script>
