@@ -1713,7 +1713,7 @@ function sequenceExample(d, type, part, w) {
 // Electro-pneumatic examples after the course book, ch. 4 (pp. 44–50): momentary circuits 1–2
 // (ep1, ep2), holding circuits 1–2 with a detent switch (ep1t, ep2t), and circuits 3–5
 // (latching ep3, double solenoid ep4, ep5). The power circuit
-// (cylinder 1A1, valve 1V1) on the left and the control circuit on the right, drawn as in the
+// (cylinder 1.0, valve 1.1) on the left and the control circuit on the right, drawn as in the
 // book: +24 V rail at the top, 0 V rail at the bottom, one current path per column.
 function electroExample(d, type, part, w) {
   const single = type === 'ep1' || type === 'ep1t',
@@ -1724,8 +1724,10 @@ function electroExample(d, type, part, w) {
       : { leftAct: 'solenoid', leftCoil: 'Y1.2', rightSpring: true };
   d.components = [
     part('c1', 'source', single ? 420 : 440, 500),
-    part('c2', v, 440, 350, { ...side, rightSpring: !twoCoils, label: '1V1' }),
-    part('c3', single ? 'single' : 'double', single ? 460 : 420, 150, { label: '1A1' }),
+    // Numbering as in the course book (ch. 4): cylinder 1.0, its valve 1.1, signal parts 1.2,
+    // 1.3 … (S1.2, Y1.2).
+    part('c2', v, 440, 350, { ...side, rightSpring: !twoCoils, label: '1.1' }),
+    part('c3', single ? 'single' : 'double', single ? 460 : 420, 150, { label: '1.0' }),
   ];
   d.wires = [w('w1', ['c1', 0], ['c2', 0]), w('w2', ['c2', pi(v, 'A')], ['c3', 0])];
   if (!single) d.wires.push(w('w3', ['c2', pi(v, 'B')], ['c3', 1]));

@@ -25,7 +25,7 @@ const press = (d, st, label, s = 1) => {
   delete st.active[byLabel(d, label).id];
   return run(d, st, 0.5);
 };
-const pos = (d, st) => st.position[byLabel(d, '1A1').id];
+const pos = (d, st) => st.position[byLabel(d, '1.0').id];
 
 test('every electro-pneumatic example opens, has no warnings and follows the course book', () => {
   for (const type of ['ep1', 'ep2', 'ep1t', 'ep2t', 'ep3', 'ep4', 'ep5']) {
