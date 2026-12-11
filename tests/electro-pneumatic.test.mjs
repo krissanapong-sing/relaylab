@@ -28,7 +28,7 @@ const press = (d, st, label, s = 1) => {
 const pos = (d, st) => st.position[byLabel(d, '1A1').id];
 
 test('every electro-pneumatic example opens, has no warnings and follows the course book', () => {
-  for (const type of ['ep1', 'ep2', 'ep3', 'ep4', 'ep5']) {
+  for (const type of ['ep1', 'ep2', 'ep1t', 'ep2t', 'ep3', 'ep4', 'ep5']) {
     const d = validateDoc(example(type)),
       st = initialState(d),
       net = solve(d, st);
@@ -196,4 +196,80 @@ test('electrical parts are in the library under their own categories, with cours
       example(k).components.some((c) => c.type === 'supply24'),
       k,
     );
+});
+
+test('detent switch: one tap keeps the cylinder out, a second tap lets it return', () => {
+  for (const type of ['ep1t', 'ep2t']) {
+    const d = validateDoc(example(type)),
+      st = initialState(d),
+      s12 = byLabel(d, 'S1.2').id;
+    st.active[s12] = true; // latched by the page until tapped again
+    run(d, st, 2);
+    assert.equal(pos(d, st), 1, type);
+    delete st.active[s12];
+    run(d, st, 2);
+    assert.equal(pos(d, st), 0, type);
+  }
+});
+
+test('relays interlocked through NC contacts and started together: the first one wins', () => {
+  // +24 V → S1 → K2 NC → K1 coil → 0 V and +24 V → S2 → K1 NC → K2 coil → 0 V.
+  const part = (id, type, label, x, y) => ({ id, type, x, y, ...defaultsFor(type), label });
+  const d = validateDoc({
+      format: 'relaylab-pneumatic',
+      version: 1,
+      components: [
+        { id: 'c1', type: 'supply24', x: 0, y: 0 },
+        { id: 'c2', type: 'supply0', x: 0, y: 600 },
+        part('c3', 'pushNO', 'S1', 0, 100),
+        part('c4', 'contactNC', 'K2', 0, 200),
+        part('c5', 'relay', 'K1', 0, 300),
+        part('c6', 'pushNO', 'S2', 200, 100),
+        part('c7', 'contactNC', 'K1', 200, 200),
+        part('c8', 'relay', 'K2', 200, 300),
+      ],
+      wires: [
+        ['c1', 0, 'c3', 0],
+        ['c3', 1, 'c4', 0],
+        ['c4', 1, 'c5', 0],
+        ['c5', 1, 'c2', 0],
+        ['c1', 0, 'c6', 0],
+        ['c6', 1, 'c7', 0],
+        ['c7', 1, 'c8', 0],
+        ['c8', 1, 'c2', 0],
+      ].map(([a, p, b, q], i) => ({ id: 'w' + (i + 1), a: [a, p], b: [b, q] })),
+    }),
+    st = initialState(d);
+  st.active.c3 = st.active.c6 = true;
+  const net = solve(d, st);
+  assert.deepEqual(st.relay, { K1: true });
+  assert.ok(!net.warnings.some((w) => /วงจรสั่น/.test(w)));
+  // Solving again keeps the same answer.
+  solve(d, st);
+  assert.deepEqual(st.relay, { K1: true });
+});
+
+test('a self-interrupting relay keeps a steady drawing (no flicker between solves)', () => {
+  const d = circuit([
+      ['contactNC', 'K1'],
+      ['relay', 'K1'],
+    ]),
+    st = initialState(d);
+  solve(d, st);
+  const first = JSON.stringify(st.relay);
+  solve(d, st);
+  assert.equal(JSON.stringify(st.relay), first);
+});
+
+test('a quick tap on S1.2 still switches a double-solenoid valve (no stale solution)', () => {
+  const d = validateDoc(example('ep4')),
+    st = initialState(d),
+    s12 = byLabel(d, 'S1.2').id;
+  run(d, st, 0.5); // the solution without input is cached
+  st.active[s12] = true;
+  solve(d, st); // pressed and released between two animation frames
+  delete st.active[s12];
+  solve(d, st);
+  run(d, st, 1.5);
+  assert.equal(pos(d, st), 1);
 });

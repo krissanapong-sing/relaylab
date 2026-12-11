@@ -24,8 +24,8 @@ import {
   tagOf,
   isElectric,
   isSwitch,
-} from './pneumatic-model.js?v=3cc2ac27';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=df27b405';
+} from './pneumatic-model.js?v=b319938d';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=fd44c2d0';
 import {
   wireRoute,
   routePath,
@@ -117,6 +117,7 @@ const tag = tagOf;
 const NODE = new Set(['tubeNode', 'wireNode']);
 const partOf = (id) => doc.components.find((c) => c.id === id);
 const electricWire = (w) => isElectric(partOf(w.a[0]));
+const hasSwitches = () => doc.components.some(isSwitch);
 // Potential colours of the control circuit while simulating (+24 V red, 0 V blue).
 const POTENTIAL = { '+': '#cf3b31', 0: '#2a66c0' };
 const LIB = Object.fromEntries(LIBRARY().map((e) => [e.key, e]));
@@ -269,12 +270,17 @@ function tubeProperties(w) {
   propsKey = k;
   const name = (end) => {
       const c = doc.components.find((c) => c.id === end[0]);
+      if (c.type === 'wireNode') return 'จุดแยกสายไฟ';
       return NODE.has(c.type) ? 'จุดแยกท่อ' : tag(c) + ' ' + portLabel(c, end[1]);
     },
-    dis = locked || running ? 'disabled' : '';
+    dis = locked || running ? 'disabled' : '',
+    // A control-circuit wire is a wire (สายไฟ), not a tube.
+    el = electricWire(w),
+    [en, th] = el ? ['Wire', 'สายไฟ'] : ['Tube', 'ท่อลม'],
+    thShort = el ? 'สาย' : 'ท่อ';
   $('properties').innerHTML =
-    `<h3>Properties · Tube</h3><p class="pneu-sub"><b>Tube · ท่อลม</b><br>${esc(name(w.a))} → ${esc(name(w.b))}<br>ลากสี่เหลี่ยมบนท่อเพื่อขยับช่วงท่อ · ลากจุดเพื่อย้ายมุม</p>` +
-    `<div class="prop-buttons"><button data-tube="bend" ${dis}>Add bend · เพิ่มจุดหักมุม</button><button data-tube="auto" ${dis}>Auto route · จัดท่ออัตโนมัติ</button><button data-tube="delete" ${dis}>Delete · ลบท่อ</button></div>`;
+    `<h3>Properties · ${en}</h3><p class="pneu-sub"><b>${en} · ${th}</b><br>${esc(name(w.a))} → ${esc(name(w.b))}<br>ลากสี่เหลี่ยมบน${thShort}เพื่อขยับช่วง${thShort} · ลากจุดเพื่อย้ายมุม</p>` +
+    `<div class="prop-buttons"><button data-tube="bend" ${dis}>Add bend · เพิ่มจุดหักมุม</button><button data-tube="auto" ${dis}>Auto route · จัด${thShort}อัตโนมัติ</button><button data-tube="delete" ${dis}>Delete · ลบ${thShort}</button></div>`;
 }
 $('properties').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tube]'),
@@ -861,7 +867,7 @@ function load(d, isExample = false) {
   else saveState('Example · not saved · ตัวอย่างไม่ถูกบันทึก');
   status(
     locked
-      ? 'ตัวอย่างอ่านอย่างเดียว · เริ่มจำลอง แล้วกดปุ่มวาล์วค้างเพื่อทดลอง'
+      ? `ตัวอย่างอ่านอย่างเดียว · เริ่มจำลอง แล้ว${hasSwitches() ? 'กดสวิตช์ S1.2 ค้าง' : 'กดปุ่มวาล์วค้าง'}เพื่อทดลอง`
       : 'เลือกอุปกรณ์เพื่อวาง หรือแตะพอร์ตเพื่อต่อท่อ',
   );
 }
@@ -1138,7 +1144,7 @@ svg.addEventListener('pointerdown', (e) => {
       // Nothing to do (or the new tube would be refused): leave the circuit as it was.
       doc = JSON.parse(before);
       history.pop();
-      if (pending) status(mixed(pending.from, at) ? MIXED : 'พอร์ตคู่นี้มีท่อเชื่อมอยู่แล้ว');
+      if (pending) status(at && mixed(pending.from, at) ? MIXED : 'พอร์ตคู่นี้มีท่อเชื่อมอยู่แล้ว');
       render();
       return;
     }
@@ -1315,8 +1321,8 @@ function copyGroup() {
 }
 function pasteGroup(clip) {
   if (!clip || !editable()) return;
-  if (doc.components.length + clip.parts.length > 150)
-    return status('วงจรมีอุปกรณ์ได้ไม่เกิน 150 ชิ้น', true);
+  if (doc.components.length + clip.parts.length > 300)
+    return status('วงจรมีอุปกรณ์ได้ไม่เกิน 300 ชิ้น', true);
   clip.shift += 40;
   snapshot();
   const map = new Map();
@@ -1676,7 +1682,11 @@ $('runBtn').onclick = () => {
   last = 0;
   runLabel();
   controls();
-  status('กำลังจำลอง · กดปุ่มวาล์วค้าง แล้วปล่อยเพื่อคืนสปริง');
+  status(
+    hasSwitches()
+      ? 'กำลังจำลอง · กดสวิตช์ค้าง (แผงควบคุมหรือแตะที่สัญลักษณ์) · สวิตช์ค้างตำแหน่งแตะครั้งเดียว'
+      : 'กำลังจำลอง · กดปุ่มวาล์วค้าง แล้วปล่อยเพื่อคืนสปริง',
+  );
   render();
 };
 $('resetBtn').onclick = () => {
