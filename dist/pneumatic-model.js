@@ -8,8 +8,8 @@ import {
   isElectric,
   solveElectric,
   solenoidWarnings,
-} from './electro-model.js?v=2ae83968';
-export { isElectric, isSwitch } from './electro-model.js?v=2ae83968';
+} from './electro-model.js?v=59cb3b8c';
+export { isElectric, isSwitch } from './electro-model.js?v=59cb3b8c';
 // Library categories, in the order they are listed (as on the electrical page).
 export const GROUPS = [
   'Supply & Service',
@@ -385,7 +385,7 @@ const SENSOR = {
     default: '',
     max: 12,
     pattern: /^[A-Za-z0-9+\-\u2212./]*$/,
-    hint: 'ชื่อกระบอกสูบที่กดลูกกลิ้ง เช่น 1A1',
+    hint: 'ชื่อกระบอกสูบที่กดลูกกลิ้งหรือที่เซนเซอร์ตรวจจับ เช่น 1.0 หรือ 1A1',
   },
   sensorAt: {
     kind: 'enum',
@@ -583,7 +583,7 @@ export const FIELDS = {
   gauge: { label: LABEL },
   pressureSwitch: {
     label: { ...LABEL, default: 'S1.3', hint: 'ชื่อสวิตช์ความดัน เช่น S1.3 (ตั้งชื่อหน้าสัมผัสให้ตรงกัน)' },
-    setting: PRESSURE(4, 'ความดันที่ทำให้หน้าสัมผัสเปลี่ยนสภาวะ'),
+    setting: { ...PRESSURE(4, 'ความดันที่ทำให้หน้าสัมผัสเปลี่ยนสภาวะ'), min: 0.5 },
   },
   airMotor: { label: LABEL },
   semiRotary: {
@@ -1106,12 +1106,17 @@ export function solve(doc, state) {
       .map((c) => tagOf(c).toUpperCase()),
     tags = new Set(names);
   for (const n of new Set(names.filter((n, i) => names.indexOf(n) !== i)))
-    net.warnings.push(`มีกระบอกสูบชื่อ ${n} ซ้ำกัน: ลิมิตวาล์วจะอ่านเฉพาะตัวแรก ตั้งชื่อให้ไม่ซ้ำ`);
+    net.warnings.push(
+      `มีกระบอกสูบชื่อ ${n} ซ้ำกัน: ลิมิตวาล์ว ลิมิตสวิตช์ และเซนเซอร์จะอ่านเฉพาะตัวแรก ตั้งชื่อให้ไม่ซ้ำ`,
+    );
   for (const c of doc.components.filter(isValve)) {
     const missing = valveMissing(c);
     if (missing.length)
       net.warnings.push(`วาล์ว ${tagOf(c)}: ${missing.join(' · ')} · กำหนดในแผงคุณสมบัติ`);
   }
+  for (const c of doc.components.filter((c) => c.type === 'pressureSwitch'))
+    if (!doc.wires.some((w) => key(...w.a) === key(c.id, 0) || key(...w.b) === key(c.id, 0)))
+      net.warnings.push(`สวิตช์ความดัน ${tagOf(c)}: ยังไม่ได้ต่อท่อเข้าพอร์ต X`);
   for (const c of doc.components.filter((c) => TYPES[c.type].mech))
     if (!tags.has((c.sensor || '').toUpperCase()))
       net.warnings.push(
@@ -1631,22 +1636,22 @@ export const EXAMPLES = {
     electric: true,
   },
   epL1: {
-    title: 'Electro: Limit Switch, Semi-Automatic',
+    title: 'Electro: Limit Switch',
     th: 'นิวแมติกส์ไฟฟ้า · ลิมิตสวิตช์ S1.3 ที่ปลายช่วงชัก · กด S1.2 กระบอกสูบออก ชน S1.3 แล้ว Y1.3 สั่งกลับเองอัตโนมัติ (วาล์วโซลินอยด์ 2 ข้าง)',
     electric: true,
   },
   epL2: {
-    title: 'Electro: Limit Switch Breaks the Hold',
+    title: 'Electro: Limit Switch Stop',
     th: 'นิวแมติกส์ไฟฟ้า · กด S1.2 รีเลย์ K1 ค้าง กระบอกสูบออก · ชนลิมิตสวิตช์ S1.3 (NC) ตัดวงจร K1 สปริงดันวาล์วกลับ กระบอกสูบเข้า',
     electric: true,
   },
   epL3: {
-    title: 'Electro: Automatic Back and Forth',
+    title: 'Electro: Automatic Cycle',
     th: 'นิวแมติกส์ไฟฟ้า · แบบอัตโนมัติ: โยก S1.2 ค้าง กระบอกสูบเคลื่อนเข้า–ออกเองต่อเนื่อง (S1.4 ที่ตำแหน่งเริ่มต้น, S1.3 ที่ปลายช่วงชัก) · ปลดล็อก S1.2 เพื่อหยุด',
     electric: true,
   },
   epS1: {
-    title: 'Electro: Proximity Sensor',
+    title: 'Electro: Sensor',
     th: 'นิวแมติกส์ไฟฟ้า · เซนเซอร์ S1.3 (3 สาย) ที่ปลายช่วงชัก สั่ง K2 · หน้าสัมผัส K2 (NC) ตัดวงจรค้างของ K1 กระบอกสูบเข้า',
     electric: true,
   },
@@ -1919,16 +1924,21 @@ function electroExample(d, type, part, w) {
   if (!single) wire(['c2', pi(v, 'B')], ['c3', 1]);
   // Rows are 120 apart; the last part of a path (the coil) sits on the bottom row, as in the
   // book.
+  // Paths of up to three parts are spread evenly between rails 480 apart (as approved for the
+  // first examples); longer paths get rows 120 apart with the coil on the bottom row.
   const rows = Math.max(...spec.columns.map((c) => (c.parts || [0, 0]).length)),
     TOP = 80,
-    BOTTOM = TOP + 120 * (rows + 1),
-    rowY = (j, len) => TOP + 120 * (j === len - 1 ? rows : j + 1);
+    BOTTOM = rows <= 3 ? 560 : TOP + 120 * (rows + 1),
+    rowY = (j, len) =>
+      rows <= 3
+        ? Math.round((TOP + ((BOTTOM - TOP) * (j + 1)) / (len + 1)) / 20) * 20
+        : TOP + 120 * (j === len - 1 ? rows : j + 1);
   const X0 = 720,
     xs = [];
   let x = X0 + 60;
   for (const col of spec.columns) {
     xs.push(x);
-    x += col.hold !== undefined ? 240 : col.sensor ? 200 : 140;
+    x += col.hold !== undefined ? 260 : col.sensor ? 200 : 140;
   }
   const plus = add('supply24', X0, TOP - 20),
     zero = add('supply0', X0, BOTTOM + 20);

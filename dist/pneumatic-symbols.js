@@ -6,7 +6,7 @@ import {
   portLabel,
   restPosition,
   sideState,
-} from './pneumatic-model.js?v=c8cdc091';
+} from './pneumatic-model.js?v=5b030804';
 export const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -439,23 +439,36 @@ function electricSymbol(c, state, mini) {
 function sensorSymbol(c, state, mini) {
   const on = !mini && state.powered?.[c.id],
     kind = TYPES[c.type].sensor;
+  // Type mark beside the diamond (course book ch. 2 Fig. 2.20–2.24).
   const mark = {
     generic: '',
-    magnetic:
-      '<rect x="-6" y="5" width="12" height="5" fill="#355761"/><rect x="0" y="5" width="6" height="5" fill="#fff"/>',
-    inductive: '<rect x="-6" y="6" width="12" height="4" fill="#355761"/>',
-    capacitive: line(-7, 8, -2, 8) + line(-2, 4, -2, 12) + line(2, 4, 2, 12) + line(2, 8, 7, 8),
+    // reed (magnetic): a filled U, the magnet
+    magnetic: '<path d="M5 -14V-3H13V-14H10.5V-6H7.5V-14Z" fill="#355761" stroke-width="1"/>',
+    // inductive: a filled core on a line
+    inductive: line(4, -8, 8, -8) + '<rect x="8" y="-11" width="7" height="6" fill="#355761"/>',
+    // capacitive: the plates of a capacitor
+    capacitive:
+      line(4, -8, 8, -8) + line(8, -13, 8, -3) + line(11, -13, 11, -3) + line(11, -8, 15, -8),
+    // optical: an LED (diode with two arrows)
     optical:
-      '<path d="M-6 11L-1 5M1 11L6 5"/><path d="M-1 5l-3 0.5 1.5 2.5ZM6 5l-3 0.5 1.5 2.5Z" fill="#355761"/>',
+      '<path d="M6 -13L6 -5L12 -9Z" fill="#fff"/>' +
+      line(12, -13, 12, -5) +
+      '<path d="M10 -14l4 -4M13 -12l4 -4" stroke-width="1.2"/>',
   }[kind];
   return (
-    line(0, -40, 0, -16) +
-    line(0, 40, 0, 16) +
-    line(16, 0, 40, 0) +
-    `<rect x="-16" y="-16" width="32" height="32" fill="${on ? LIVE : '#fff'}" ${on ? 'stroke="#0a8f6e" stroke-width="2.4"' : ''}/>` +
-    '<path d="M0 -13L7 -6L0 1L-7 -6Z"/>' +
-    line(-4, -6, 4, -6) +
-    mark
+    line(0, -40, 0, -18) +
+    line(0, 40, 0, 18) +
+    line(18, -9, 40, -9) +
+    line(40, -9, 40, 0) +
+    `<rect x="-18" y="-18" width="36" height="36" fill="${on ? LIVE : '#fff'}" ${on ? 'stroke="#0a8f6e" stroke-width="2.4"' : ''}/>` +
+    // proximity diamond with its vertical stroke (as drawn in the book)
+    `<path d="M${kind === 'generic' ? 0 : -6} -15L${kind === 'generic' ? 6 : 0} -9L${kind === 'generic' ? 0 : -6} -3L${kind === 'generic' ? -6 : -12} -9Z"/>` +
+    line(kind === 'generic' ? 0 : -6, -14, kind === 'generic' ? 0 : -6, -4) +
+    mark +
+    // NO output contact in the lower half: open, or closed while detecting
+    line(-13, 9, -7, 9) +
+    line(7, 9, 13, 9) +
+    (on ? line(-7, 9, 7, 9, 'stroke="#0a8f6e" stroke-width="2.4"') : line(-7, 9, 6, 3))
   );
 }
 export const defs =

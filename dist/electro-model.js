@@ -131,7 +131,7 @@ export const ELECTRIC = {
     name: 'Limit Switch NO',
     short: 'S',
     mech: true,
-    ports: upright('13', '14'),
+    ports: upright('1', '4'),
     hint: 'ลิมิตสวิตช์ (ลูกกลิ้ง) หน้าสัมผัสปกติเปิด · ตั้งชื่อกระบอกสูบ (เช่น 1.0) และตำแหน่งต้น/ปลายช่วงชักที่ก้านสูบกด',
   },
   limitNC: {
@@ -140,7 +140,7 @@ export const ELECTRIC = {
     name: 'Limit Switch NC',
     short: 'S',
     mech: true,
-    ports: upright('11', '12'),
+    ports: upright('1', '2'),
     hint: 'ลิมิตสวิตช์ (ลูกกลิ้ง) หน้าสัมผัสปกติปิด · ก้านสูบกดแล้วหน้าสัมผัสแยก',
   },
   proxSensor: {
