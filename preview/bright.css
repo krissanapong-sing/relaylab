@@ -241,6 +241,26 @@
   --card-accent: #8394aa;
   --card-tint: #f3f6fa;
 }
+.component-card[data-group='Distribution & Earthing'] {
+  --card-accent: #7d8f4a;
+  --card-tint: #f6f8ec;
+}
+.component-card[data-group='Wiring Switches'] {
+  --card-accent: #2f93a8;
+  --card-tint: #ebf9fc;
+}
+.component-card[data-group='Automatic Switches'] {
+  --card-accent: #4f9f7a;
+  --card-tint: #eef9f3;
+}
+.component-card[data-group='Lighting'] {
+  --card-accent: #e0a531;
+  --card-tint: #fff8e6;
+}
+.component-card[data-group='Outlets & Appliances'] {
+  --card-accent: #c97ea8;
+  --card-tint: #fdf0f7;
+}
 .component-card small {
   color: #60758b;
 }

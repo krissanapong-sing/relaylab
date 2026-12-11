@@ -50,7 +50,13 @@ import { initialRuntime, step, validateDocument } from './engine.js?v=f96d2c78';
 import { symbol, icon, escapeHTML as esc } from './symbols.js?v=176456e9';
 import { contactTerminalTags } from './terminal-numbers.js?v=c4ccdba3';
 import { example, examples as allExamples } from './examples.js?v=51880eca';
-import { subjectOf, subjectGroups, inSubject, adoptHouseWiring } from './subjects.js?v=3a3cad8e';
+import {
+  subjectOf,
+  subjectGroups,
+  inSubject,
+  pageGroup,
+  adoptHouseWiring,
+} from './subjects.js?v=12e4e743';
 import {
   wireRoute,
   routePath,
@@ -473,19 +479,27 @@ function library() {
   $('categories').innerHTML =
     `<select id="categorySelect" aria-label="หมวดอุปกรณ์">${['All', ...pageGroups].map((g) => `<option value="${g}" ${category === g ? 'selected' : ''}>${g === 'All' ? 'All categories' : g}</option>`).join('')}</select>`;
   $('categoryLabel').textContent = category === 'All' ? 'All components' : category;
-  const items = listedCatalog().filter(
-    (d) =>
-      (category === 'All'
-        ? inSubject(pageGroups, d)
-        : d.group === category || (category === 'Building Wiring' && d.building)) &&
-      matchesCatalogSearch(d, q),
-  );
+  // Listed in this page's category order (house devices are regrouped on Fundamentals Electrical).
+  const items = listedCatalog()
+    .filter(
+      (d) =>
+        (category === 'All'
+          ? inSubject(subject, pageGroups, d)
+          : pageGroup(subject, d) === category) && matchesCatalogSearch(d, q),
+    )
+    .map((d, i) => [d, i])
+    .sort(
+      ([a, i], [b, j]) =>
+        pageGroups.indexOf(pageGroup(subject, a)) - pageGroups.indexOf(pageGroup(subject, b)) ||
+        i - j,
+    )
+    .map(([d]) => d);
   $('catalogCount').textContent = items.length;
   $('componentList').innerHTML =
     items
       .map(
         (d) =>
-          `<button class="component-card ${placing === d.type ? 'selected' : ''}" draggable="true" data-group="${esc(d.group)}" data-type="${d.type}" title="${esc(d.name)}"><small>＋</small>${icon(d.type)}<span>${d.name}</span></button>`,
+          `<button class="component-card ${placing === d.type ? 'selected' : ''}" draggable="true" data-group="${esc(pageGroup(subject, d))}" data-type="${d.type}" title="${esc(d.name)}"><small>＋</small>${icon(d.type)}<span>${d.name}</span></button>`,
       )
       .join('') ||
     (q && category !== 'All'

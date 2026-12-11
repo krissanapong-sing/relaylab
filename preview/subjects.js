@@ -8,13 +8,44 @@ export const subjects = {
     startExample: 'basic',
     groups: [
       'Sources',
+      'Distribution & Earthing',
       'Circuit Protection',
+      'Wiring Switches',
+      'Automatic Switches',
       'Switches & Pushbuttons',
+      'Lighting',
       'Lamps & Signals',
+      'Outlets & Appliances',
       'Metering',
-      'Building Wiring',
       'Wiring & Annotation',
     ],
+    // House-wiring devices get smaller categories on this page instead of one long Building Wiring list.
+    regroup: {
+      consumerUnit: 'Distribution & Earthing',
+      consumerUnit6: 'Distribution & Earthing',
+      energyMeter: 'Distribution & Earthing',
+      neutralBar: 'Distribution & Earthing',
+      earthBar: 'Distribution & Earthing',
+      surgeProtector: 'Distribution & Earthing',
+      earthRod: 'Distribution & Earthing',
+      oneWaySwitch: 'Wiring Switches',
+      twoWaySwitch: 'Wiring Switches',
+      intermediateSwitch: 'Wiring Switches',
+      twoGangSwitch: 'Wiring Switches',
+      dimmerSwitch: 'Wiring Switches',
+      timeSwitch: 'Automatic Switches',
+      photoSwitch: 'Automatic Switches',
+      pirSwitch: 'Automatic Switches',
+      incandescentLamp: 'Lighting',
+      fluorescentTube: 'Lighting',
+      magneticBallast: 'Lighting',
+      glowStarter: 'Lighting',
+      ledLampAC: 'Lighting',
+      emergencyLamp: 'Lighting',
+      socketOutlet: 'Outlets & Appliances',
+      ceilingFan: 'Outlets & Appliances',
+      ventFan: 'Outlets & Appliances',
+    },
     examples: (key) => key === 'basic' || key.startsWith('home'),
   },
   motor: {
@@ -34,10 +65,14 @@ export function subjectGroups(subject, categoryOrder) {
   return subject.groups ?? categoryOrder.filter((g) => g !== 'Building Wiring');
 }
 
-// A device belongs to a page when its category is on that page; building devices kept in
-// other categories (breakers, sources) also show under Building Wiring on the fundamentals page.
-export function inSubject(groups, device) {
-  return groups.includes(device.group) || (groups.includes('Building Wiring') && !!device.building);
+// The library category a device is listed under on this page.
+export function pageGroup(subject, device) {
+  return subject.regroup?.[device.type] ?? device.group;
+}
+
+// A device belongs to a page when its category on that page is one of the page's categories.
+export function inSubject(subject, groups, device) {
+  return groups.includes(pageGroup(subject, device));
 }
 
 // Before the split, house wiring was drawn on the one electrical page (now Motor Control).
@@ -53,7 +88,8 @@ export function adoptHouseWiring(subject, storage, catalog) {
     const parts = (JSON.parse(old).components || []).map((c) => catalog[c.type]).filter(Boolean);
     const groups = subjectGroups(subject, []);
     const house =
-      parts.some((d) => d.group === 'Building Wiring') && parts.every((d) => inSubject(groups, d));
+      parts.some((d) => d.group === 'Building Wiring') &&
+      parts.every((d) => inSubject(subject, groups, d));
     if (!house) return false;
     storage.setItem(subject.storageKey, old);
     return true;
