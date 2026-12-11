@@ -178,6 +178,16 @@ function valve(c, state, mini) {
   });
   return out;
 }
+// Port name beside its circle, on the outer side so it never sits on the symbol: above a
+// side port (left of a left port, right of a right port), beside a top or bottom port.
+function portText(x, y, label) {
+  if (!label) return '';
+  const side = Math.abs(x) > Math.abs(y);
+  const [tx, ty, anchor] = side
+    ? [x + (x < 0 ? -4 : 4), y - 9, x < 0 ? 'end' : 'start']
+    : [x + 9, y + (y < 0 ? -7 : 16), 'start'];
+  return `<text x="${tx}" y="${ty}" text-anchor="${anchor}" stroke="none" fill="#365c6b" font-size="11">${label}</text>`;
+}
 export function symbol(c, state = {}, mini = false) {
   let s = '';
   if (c.type === 'source')
@@ -238,11 +248,11 @@ export function symbol(c, state = {}, mini = false) {
     s =
       line(-40, 0, -28, 0) +
       line(28, 0, 40, 0) +
-      '<rect x="-28" y="-18" width="56" height="36" rx="3" fill="#fff"/>' +
-      '<path d="M-24 0L-14 -10L-4 0L-14 10Z"/>' +
-      line(-14, -10, -14, 10, 'stroke-dasharray="2 2"') +
-      '<circle cx="13" cy="0" r="9" fill="#fff"/>' +
-      line(13, 0, 18, -6);
+      // Festo simplified symbol: housing with the filter's dashed line and a gauge.
+      '<rect x="-28" y="-16" width="56" height="32" fill="#fff"/>' +
+      line(-16, -16, -16, 16, 'stroke-dasharray="3 2.5"') +
+      '<circle cx="6" cy="0" r="10" fill="#fff"/>' +
+      arrow(0, 7, 12, -7);
   if (c.type === 'gauge') {
     const p = state.pressure?.[c.id + ':0'],
       on = p !== undefined ? p > 0 : state.ports?.[c.id + ':0'] === 'supply';
@@ -283,29 +293,39 @@ export function symbol(c, state = {}, mini = false) {
       line(0, 10, -22 * Math.cos(a), 10 - 22 * Math.sin(a), 'stroke="#0a9a81" stroke-width="2.4"');
   }
   if (c.type === 'shuttle' || c.type === 'quickExhaust') {
-    // Housing, ball on the seat of the input without air, output from the centre.
+    // As in the course book (Festo "Non-return valves"): the line runs through the housing
+    // between two seats; the ball closes the inlet without air; the outlet A comes down into
+    // the housing to the centre. The quick exhaust valve exhausts on the right (open
+    // triangle) and has the dashed control line from A.
     const st = state.logic?.[c.id],
       bx = c.type === 'quickExhaust' ? (st === 'R' ? -9 : 9) : st === 'Y' ? -9 : 9;
     s =
       '<rect x="-26" y="-13" width="52" height="26" fill="#fff"/>' +
-      line(-40, 0, -26, 0) +
-      line(0, -13, 0, -40) +
-      // Seats: the V points toward each inlet; the ball closes the inlet without air.
-      `<path d="M-14 -8L-20 0L-14 8"/>` +
+      line(-40, 0, -18, 0) +
+      line(0, -40, 0, 0) +
+      `<path d="M-15 -6L-21 0L-15 6"/>` +
+      `<path d="M15 -6L21 0L15 6"/>` +
       (c.type === 'shuttle'
-        ? line(26, 0, 40, 0) + `<path d="M14 -8L20 0L14 8"/>`
-        : // quick exhaust: built-in exhaust (triangle) on the right
-          `<path d="M14 -8L20 0L14 8"/>` + line(26, 0, 32, 0) + '<path d="M32 -6L40 0L32 6Z"/>') +
-      `<circle cx="${bx}" cy="0" r="5" fill="#fff"/>` +
-      '<circle cx="0" cy="0" r="2.2" fill="#355761"/>';
+        ? line(18, 0, 40, 0)
+        : line(18, 0, 26, 0) +
+          '<path d="M26 -6L34 0L26 6"/>' +
+          '<path d="M0 -21H38V-10H26" stroke-dasharray="3 2.5"/>') +
+      `<circle cx="${bx}" cy="0" r="4.5" fill="#fff"/>` +
+      '<circle cx="0" cy="0" r="2" fill="#355761"/>';
   }
   if (c.type === 'twoPressure')
+    // Two-pressure valve (AND), course book: a double piston (bar between two plates) in the
+    // housing, seats under the plates, outlet A down to the middle.
     s =
       '<rect x="-26" y="-13" width="52" height="26" fill="#fff"/>' +
-      line(-40, 0, 40, 0) +
-      line(0, -13, 0, -40) +
-      line(-12, -8, -12, 8) +
-      line(12, -8, 12, 8);
+      line(-40, 0, -14, 0) +
+      line(14, 0, 40, 0) +
+      line(-14, 0, 14, 0) +
+      line(-14, -8, -14, 8) +
+      line(14, -8, 14, 8) +
+      line(-20, 4, -20, 13) +
+      line(20, 4, 20, 13) +
+      line(0, -40, 0, 0);
   if (c.type === 'throttle' || c.type === 'flowControl') {
     // Restriction ")(" with the adjustable arrow; the one-way version adds a parallel check valve.
     const restriction = '<path d="M-8 -9Q-2 0 -8 9M8 -9Q2 0 8 9"/>' + arrow(-12, 12, 12, -12);
@@ -328,7 +348,7 @@ export function symbol(c, state = {}, mini = false) {
         .filter(([, , , p]) => portEnabled(c, p))
         .map(
           ([x, y, label, p]) =>
-            `<g data-port="${c.id}:${p}"><circle cx="${x}" cy="${y}" r="14" fill="transparent" stroke="none"/>${c.type === 'tubeNode' || c.type === 'wireNode' ? '' : `<circle cx="${x}" cy="${y}" r="5" fill="#fff" stroke="#217b91"/><text x="${x + 9}" y="${y + (y < 0 ? -7 : 16)}" stroke="none" fill="#365c6b" font-size="11">${label}</text>`}</g>`,
+            `<g data-port="${c.id}:${p}"><circle cx="${x}" cy="${y}" r="14" fill="transparent" stroke="none"/>${c.type === 'tubeNode' || c.type === 'wireNode' ? '' : `<circle cx="${x}" cy="${y}" r="5" fill="#fff" stroke="#217b91"/>${portText(x, y, label)}`}</g>`,
         )
         .join('');
   // Plugged ports: a closing bar across the end of the port (FluidSIM terminator).
