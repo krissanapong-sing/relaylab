@@ -30,7 +30,7 @@ import {
 import { targetOptions, equipment, sensorType } from './plant-model.js?v=a4237a3a';
 import {
   catalog,
-  groups,
+  categoryOrder,
   component,
   terminals,
   interactive,
@@ -49,7 +49,12 @@ import {
 import { initialRuntime, step, validateDocument } from './engine.js?v=f96d2c78';
 import { symbol, icon, escapeHTML as esc } from './symbols.js?v=176456e9';
 import { contactTerminalTags } from './terminal-numbers.js?v=c4ccdba3';
-import { example, examples } from './examples.js?v=51880eca';
+import { example, examples as allExamples } from './examples.js?v=51880eca';
+import { subjectOf, subjectGroups, inSubject } from './subjects.js?v=4d84533e';
+// Fundamentals Electrical and Motor Control share this editor; the page's <body data-subject> picks one.
+const subject = subjectOf(document.body.dataset.subject);
+const pageGroups = subjectGroups(subject, categoryOrder);
+const examples = allExamples.filter(([key]) => subject.examples(key));
 import {
   wireRoute,
   routePath,
@@ -194,10 +199,10 @@ const blank = () => ({
   wires: [],
 });
 try {
-  const saved = localStorage.getItem('relaylab.current');
-  doc = saved ? validateDocument(JSON.parse(saved)) : example('hold');
+  const saved = localStorage.getItem(subject.storageKey);
+  doc = saved ? validateDocument(JSON.parse(saved)) : example(subject.startExample);
 } catch {
-  doc = example('hold');
+  doc = example(subject.startExample);
 }
 doc = upgradeDocument(doc);
 const snapshot = () => JSON.stringify(doc);
@@ -377,7 +382,7 @@ function flushPersistence() {
   clearTimeout(saveTimer);
   saveTimer = null;
   try {
-    localStorage.setItem('relaylab.current', snapshot());
+    localStorage.setItem(subject.storageKey, snapshot());
     $('saveStatus').textContent = 'Saved in this browser';
   } catch {
     $('saveStatus').textContent = 'Save failed · download a file to keep your work';
@@ -465,13 +470,13 @@ function help() {
 function library() {
   const q = $('search').value.toLowerCase().trim();
   $('categories').innerHTML =
-    `<select id="categorySelect" aria-label="หมวดอุปกรณ์">${groups.map((g) => `<option value="${g}" ${category === g ? 'selected' : ''}>${g === 'All' ? 'All categories' : g}</option>`).join('')}</select>`;
+    `<select id="categorySelect" aria-label="หมวดอุปกรณ์">${['All', ...pageGroups].map((g) => `<option value="${g}" ${category === g ? 'selected' : ''}>${g === 'All' ? 'All categories' : g}</option>`).join('')}</select>`;
   $('categoryLabel').textContent = category === 'All' ? 'All components' : category;
   const items = listedCatalog().filter(
     (d) =>
-      (category === 'All' ||
-        d.group === category ||
-        (category === 'Building Wiring' && d.building)) &&
+      (category === 'All'
+        ? inSubject(pageGroups, d)
+        : d.group === category || (category === 'Building Wiring' && d.building)) &&
       matchesCatalogSearch(d, q),
   );
   $('catalogCount').textContent = items.length;
@@ -970,7 +975,7 @@ function properties() {
 }
 function exampleGuide() {
   const s = doc.sourceExample || {},
-    kind = s.kind || examples.find((e) => e[2] === s.title)?.[0];
+    kind = s.kind || allExamples.find((e) => e[2] === s.title)?.[0];
   let html = exampleGuideCard(kind, s.title);
   try {
     if (localStorage.getItem('relaylab.exampleGuideOpen') === 'false')

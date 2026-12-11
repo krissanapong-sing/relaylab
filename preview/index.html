@@ -18,7 +18,7 @@
       try{if(localStorage.getItem('relaylab.theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}
     </script>
   </head>
-  <body>
+  <body data-subject="motor">
     <svg width="0" height="0" style="position:absolute" aria-hidden="true">
       <defs>
         <g id="ui-new"><path d="M14 3H6v18h12V7z M14 3v4h4 M12 11v6 M9 14h6" /></g>
@@ -99,8 +99,9 @@
           >Auto-saved in this browser</span
         >
       </div>
-      <nav class="mode-switch" aria-label="ประเภทวงจร">
-        <a href="./" aria-current="page">Electrical</a><a href="pneumatics.html">Pneumatics</a>
+      <nav class="mode-switch" aria-label="วิชา">
+        <a href="fundamentals.html">Fundamentals Electrical</a
+        ><a href="./" aria-current="page">Motor Control</a><a href="pneumatics.html">Pneumatics</a>
       </nav>
       <button
         id="themeBtn"
@@ -480,7 +481,7 @@
     </dialog>
     <div id="toast" role="status" aria-live="polite"></div>
     <input id="fileInput" type="file" accept=".json,.relaylab,application/json" hidden />
-    <script type="module" src="app.js?v=299f3ad6"></script>
+    <script type="module" src="app.js?v=705a6548"></script>
     <script>
       (()=>{const b=document.getElementById('themeBtn');if(!b)return;const sync=()=>{const d=document.documentElement.dataset.theme==='dark';b.setAttribute('aria-pressed',String(d));b.title=b.ariaLabel=d?'Day mode':'Night mode';};sync();b.onclick=()=>{const d=document.documentElement.dataset.theme!=='dark';if(d)document.documentElement.dataset.theme='dark';else delete document.documentElement.dataset.theme;try{localStorage.setItem('relaylab.theme',d?'dark':'light')}catch{}sync();};})();
     </script>
