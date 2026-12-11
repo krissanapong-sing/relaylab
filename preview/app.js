@@ -66,7 +66,7 @@ import {
   addDogleg,
   snapToGrid,
 } from './wire-routing.js?v=cc7fc65c';
-import { setupEquipment } from './wiring-view-76.js?v=f4ed9d3e';
+import { setupEquipment } from './wiring-view-76.js?v=adb70d7f';
 // Fundamentals Electrical and Motor Control share this editor; the page's <body data-subject> picks one.
 const subject = subjectOf(document.body.dataset.subject);
 const pageGroups = subjectGroups(subject, categoryOrder);
@@ -1953,7 +1953,7 @@ function exportSVG(opts = {}) {
   clone.prepend(bg);
   const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
   style.textContent =
-    '.symbol{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;color:#365849}.symbol text{stroke:none;fill:currentColor}.symbol-letter{text-anchor:middle;font:13px sans-serif}.component-tag{font:600 13px sans-serif}.tiny{font:10px sans-serif}.wire-path{stroke:#67867a;stroke-width:1.8;fill:none}.native-terminal-label{font:7px sans-serif}.native-symbol .component-tag{font-size:11px}.annotation{font-family:sans-serif;stroke:none}.energized{color:#0ba67e}.bridge-clearance{fill:none;stroke:white;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}.wire-path{vector-effect:non-scaling-stroke}.terminal-junction,.wire-junction .symbol>circle{fill:#111;stroke:white;stroke-width:1;vector-effect:non-scaling-stroke}';
+    '.symbol{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;color:#365849}.symbol text{stroke:none;fill:currentColor}.symbol-letter{text-anchor:middle;font:13px Inter,sans-serif}.component-tag{font:600 13px Inter,sans-serif}.tiny{font:10px Inter,sans-serif}.wire-path{stroke:#67867a;stroke-width:1.8;fill:none}.native-terminal-label{font:7px Inter,sans-serif}.native-symbol .component-tag{font-size:11px}.annotation{font-family:Inter,sans-serif;stroke:none}.energized{color:#0ba67e}.bridge-clearance{fill:none;stroke:white;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}.wire-path{vector-effect:non-scaling-stroke}.terminal-junction,.wire-junction .symbol>circle{fill:#111;stroke:white;stroke-width:1;vector-effect:non-scaling-stroke}';
   style.textContent +=
     '.wire-path,.bridge-clearance,.terminal-junction,.wire-junction .symbol>circle{vector-effect:none}.wire.live .wire-path{stroke:#09846b}.wire.fault .wire-path{stroke:#d95353}';
   style.textContent += conductorCSS + '.pe-stripe{vector-effect:none}';

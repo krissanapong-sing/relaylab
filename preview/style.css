@@ -2965,7 +2965,8 @@ body {
   font-weight: 500;
 }
 .guide-formula {
-  font-family: ui-monospace, monospace;
+  font-family: Inter, 'IBM Plex Sans Thai', sans-serif;
+  font-variant-numeric: tabular-nums;
   background: #eef4f2;
   border-radius: 6px;
   padding: 4px 8px;
