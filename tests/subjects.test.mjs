@@ -21,11 +21,12 @@ const nav = (html) =>
   ].map(([, href, attrs, text]) => ({ href, text, current: attrs.includes('aria-current') }));
 
 test('every page shows the same subject tabs, with its own tab marked current', () => {
-  const tabs = ['Fundamentals Electrical', 'Motor Control', 'Pneumatics'];
+  const tabs = ['Fundamentals Electrical', 'Motor Control', 'Pneumatics', 'Hydraulics'];
   for (const [file, current] of [
     ['fundamentals.html', 'Fundamentals Electrical'],
     ['index.html', 'Motor Control'],
     ['pneumatics.html', 'Pneumatics'],
+    ['hydraulics.html', 'Hydraulics'],
   ]) {
     const links = nav(page(file));
     assert.deepEqual(
@@ -130,4 +131,10 @@ test('fundamentals takes a one-time copy of an old house-wiring autosave, not a 
     adoptHouseWiring(subjects.fundamentals, memoryStorage({ 'relaylab.current': '{bad' }), catalog),
     false,
   );
+});
+
+test('the Hydraulics tab is marked as in development and its page says so', () => {
+  for (const f of ['index.html', 'fundamentals.html', 'pneumatics.html', 'hydraulics.html'])
+    assert.match(page(f), /class="dev-tab" title="อยู่ระหว่างพัฒนา"/, f);
+  assert.match(page('hydraulics.html'), /In development/);
 });
