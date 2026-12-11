@@ -24,8 +24,8 @@ import {
   tagOf,
   isElectric,
   isSwitch,
-} from './pneumatic-model.js?v=54b3b4e9';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=0717f6d7';
+} from './pneumatic-model.js?v=5b030804';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=4c782662';
 import {
   wireRoute,
   routePath,
@@ -254,7 +254,7 @@ const FIELD_LABELS = {
   pressure: 'Operating pressure (bar) · ความดันใช้งาน',
   setting: 'Switching pressure (bar) · ความดันที่ทำให้สลับ',
   delay: 'Delay (s) · เวลาหน่วง',
-  sensor: 'Tripped by cylinder · กระบอกสูบที่กดลูกกลิ้ง',
+  sensor: 'Cylinder · กระบอกสูบที่กด/ตรวจจับ',
   leftCoil: 'Left solenoid name · ชื่อโซลินอยด์ซ้าย',
   rightCoil: 'Right solenoid name · ชื่อโซลินอยด์ขวา',
   sensorAt: 'At · ตำแหน่งที่กด',
@@ -332,7 +332,7 @@ function properties() {
     return;
   }
   const t = TYPES[c.type],
-    roller = MECHANICAL.includes(c.leftAct) || MECHANICAL.includes(c.rightAct),
+    roller = MECHANICAL.includes(c.leftAct) || MECHANICAL.includes(c.rightAct) || !!t.mech,
     rows = Object.entries(FIELDS[c.type])
       .filter(
         ([name, f]) =>
@@ -566,15 +566,17 @@ function drawing(exporting = false) {
     .join('');
   // Distance-rule marks: label each roller valve at the rod-tip position that trips it.
   let marks = '';
-  for (const v of doc.components.filter((c) => isValve(c) && c.sensor)) {
-    if (!MECHANICAL.includes(v.leftAct) && !MECHANICAL.includes(v.rightAct)) continue;
+  // Limit switches and sensors on the control circuit are marked the same way (S1.3 at the end).
+  for (const v of doc.components.filter((c) => (isValve(c) || TYPES[c.type].mech) && c.sensor)) {
+    if (!TYPES[v.type].mech && !MECHANICAL.includes(v.leftAct) && !MECHANICAL.includes(v.rightAct))
+      continue;
     const cyl = doc.components.find(
       (c) =>
         ['single', 'double'].includes(c.type) && tag(c).toUpperCase() === v.sensor.toUpperCase(),
     );
     if (!cyl) continue;
     const x = cyl.x + (v.sensorAt === 'end' ? 150 : 72),
-      on = sim.mech?.[v.id];
+      on = TYPES[v.type].mech ? sim.emech?.[v.id] : sim.mech?.[v.id];
     marks += `<g pointer-events="none"><line x1="${x}" y1="${cyl.y - 4}" x2="${x}" y2="${cyl.y - 30}" stroke="${on ? '#0a9a81' : '#7c97a1'}" stroke-width="${on ? 2.5 : 1.5}" stroke-dasharray="3 2"/><text x="${x}" y="${cyl.y - 34}" text-anchor="middle" font-family="Tahoma,sans-serif" font-size="11" fill="${on ? '#0a9a81' : '#4a6b76'}">${esc(tag(v))}</text></g>`;
   }
   let selected = '';
@@ -1491,7 +1493,9 @@ function placePart(k, p) {
   status(
     isValve(c) && valveMissing(c).length
       ? 'วางวาล์วแล้ว · กำหนดตัวขับและสปริงในแผงคุณสมบัติ · แตะวงกลมพอร์ตเพื่อต่อท่อ'
-      : 'วางอุปกรณ์แล้ว · แตะวงกลมพอร์ตเพื่อต่อท่อ',
+      : isElectric(c)
+        ? 'วางอุปกรณ์แล้ว · แตะวงกลมที่ขั้วเพื่อต่อสายไฟ'
+        : 'วางอุปกรณ์แล้ว · แตะวงกลมพอร์ตเพื่อต่อท่อ',
   );
 }
 // Drag a card from the library onto the canvas (as on the electrical page). On a touch screen

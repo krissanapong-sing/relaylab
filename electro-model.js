@@ -10,6 +10,12 @@ const upright = (a, b) => [
   [0, -40, a],
   [0, 40, b],
 ];
+// 3-wire sensor: + (brown) at the top, − (blue) at the bottom, switched output on the right.
+const SENSOR_PORTS = [
+  [0, -40, '+'],
+  [0, 40, '−'],
+  [40, 0, 'Out'],
+];
 export const ELECTRIC = {
   supply24: {
     group: 'Electrical Supply & Switches',
@@ -115,6 +121,94 @@ export const ELECTRIC = {
     ports: upright('1', '2'),
     hint: 'ออดสัญญาณ · ดังเมื่อมีไฟครบวงจร',
   },
+  // Phase 3B: signals from the machine. Limit switches and proximity sensors are tripped by
+  // a cylinder (named by its label, e.g. 1.0) at its start or end position, like the marks
+  // drawn beside the cylinder in the course book (S1.3 at the end, S1.4 at the start). A
+  // pressure-switch contact follows the pressure switch of the same name on the air circuit.
+  limitNO: {
+    group: 'Electrical Sensors',
+    th: 'ลิมิตสวิตช์ ปกติเปิด',
+    name: 'Limit Switch NO',
+    short: 'S',
+    mech: true,
+    ports: upright('1', '4'),
+    hint: 'ลิมิตสวิตช์ (ลูกกลิ้ง) หน้าสัมผัสปกติเปิด · ตั้งชื่อกระบอกสูบ (เช่น 1.0) และตำแหน่งต้น/ปลายช่วงชักที่ก้านสูบกด',
+  },
+  limitNC: {
+    group: 'Electrical Sensors',
+    th: 'ลิมิตสวิตช์ ปกติปิด',
+    name: 'Limit Switch NC',
+    short: 'S',
+    mech: true,
+    ports: upright('1', '2'),
+    hint: 'ลิมิตสวิตช์ (ลูกกลิ้ง) หน้าสัมผัสปกติปิด · ก้านสูบกดแล้วหน้าสัมผัสแยก',
+  },
+  proxSensor: {
+    group: 'Electrical Sensors',
+    th: 'เซนเซอร์ตรวจจับ',
+    name: 'Proximity Sensor',
+    short: 'S',
+    mech: true,
+    sensor: 'generic',
+    ports: SENSOR_PORTS,
+    hint: 'เซนเซอร์ 3 สาย หน้าสัมผัสปกติเปิด (NO) · ต่อ + กับ 24 V และ − กับ 0 V · เมื่อตรวจจับได้ ขา Out จ่าย +24 V',
+  },
+  proxMagnetic: {
+    group: 'Electrical Sensors',
+    th: 'รีดสวิตช์ (สวิตช์แม่เหล็ก)',
+    name: 'Reed Switch Sensor',
+    short: 'S',
+    mech: true,
+    sensor: 'magnetic',
+    ports: SENSOR_PORTS,
+    hint: 'รีดสวิตช์ ทำงานด้วยแม่เหล็กถาวรที่ติดในลูกสูบ · ติดบนตัวกระบอกสูบ ตรวจตำแหน่งลูกสูบโดยไม่สัมผัส',
+  },
+  proxInductive: {
+    group: 'Electrical Sensors',
+    th: 'อินดัคทีฟเซนเซอร์',
+    name: 'Inductive Sensor',
+    short: 'S',
+    mech: true,
+    sensor: 'inductive',
+    ports: SENSOR_PORTS,
+    hint: 'อินดัคทีฟเซนเซอร์ ตรวจจับโลหะจากการเปลี่ยนแปลงค่าความเหนี่ยวนำ · ในวงจรนี้ตรวจปลายก้านสูบที่ตำแหน่งที่ตั้ง',
+  },
+  proxCapacitive: {
+    group: 'Electrical Sensors',
+    th: 'คาปาซิทีฟเซนเซอร์',
+    name: 'Capacitive Sensor',
+    short: 'S',
+    mech: true,
+    sensor: 'capacitive',
+    ports: SENSOR_PORTS,
+    hint: 'คาปาซิทีฟเซนเซอร์ ตรวจจับได้ทั้งโลหะและอโลหะจากการเปลี่ยนแปลงค่าความจุ · ในวงจรนี้ตรวจปลายก้านสูบที่ตำแหน่งที่ตั้ง',
+  },
+  proxOptical: {
+    group: 'Electrical Sensors',
+    th: 'ออปติคอลเซนเซอร์',
+    name: 'Optical Sensor',
+    short: 'S',
+    mech: true,
+    sensor: 'optical',
+    ports: SENSOR_PORTS,
+    hint: 'ออปติคอลเซนเซอร์ ใช้แสงจาก LED และตัวรับแสง (โฟโตไดโอด/โฟโตทรานซิสเตอร์) · ในวงจรนี้ตรวจปลายก้านสูบที่ตำแหน่งที่ตั้ง',
+  },
+  pressNO: {
+    group: 'Electrical Sensors',
+    th: 'หน้าสัมผัสสวิตช์ความดัน ปกติเปิด',
+    name: 'Pressure Switch Contact NO',
+    short: 'S',
+    ports: upright('1', '4'),
+    hint: 'หน้าสัมผัสของสวิตช์ความดัน (สวิตช์แรงดัน) · ตั้งชื่อให้ตรงกับสวิตช์ความดันในวงจรลม (เช่น S1.3) · ต่อเมื่อความดันที่ X ถึงค่าที่ตั้ง',
+  },
+  pressNC: {
+    group: 'Electrical Sensors',
+    th: 'หน้าสัมผัสสวิตช์ความดัน ปกติปิด',
+    name: 'Pressure Switch Contact NC',
+    short: 'S',
+    ports: upright('1', '2'),
+    hint: 'หน้าสัมผัสปกติปิดของสวิตช์ความดัน · แยกเมื่อความดันที่ X ถึงค่าที่ตั้ง',
+  },
   wireNode: {
     group: 'Electrical Supply & Switches',
     hidden: true,
@@ -126,7 +220,11 @@ export const ELECTRIC = {
   },
 };
 for (const t of Object.values(ELECTRIC)) t.electric = true;
-export const ELECTRIC_GROUPS = ['Electrical Supply & Switches', 'Relays & Coils'];
+export const ELECTRIC_GROUPS = [
+  'Electrical Supply & Switches',
+  'Relays & Coils',
+  'Electrical Sensors',
+];
 // Default names, as in the course book: switches S1, relays K1, solenoids Y1, lamps H1.
 export const ELECTRIC_LABELS = {
   pushNO: 'S1',
@@ -139,14 +237,30 @@ export const ELECTRIC_LABELS = {
   solenoid: 'Y1',
   lamp: 'H1',
   buzzer: 'H2',
+  limitNO: 'S1.3',
+  limitNC: 'S1.3',
+  proxSensor: 'S1.3',
+  proxMagnetic: 'S1.3',
+  proxInductive: 'S1.3',
+  proxCapacitive: 'S1.3',
+  proxOptical: 'S1.3',
+  pressNO: 'S1.3',
+  pressNC: 'S1.3',
 };
+export const isSensor = (c) => !!ELECTRIC[c?.type]?.sensor;
 export const isElectric = (c) => !!ELECTRIC[c?.type];
 export const isSwitch = (c) => !!ELECTRIC[c?.type]?.switch;
 const name = (c) => (c.label || '').toUpperCase();
 // Contact state: switches from the student's input, relay contacts from their coil.
 function closed(c, state, relay) {
   const operated =
-    c.type === 'contactNO' || c.type === 'contactNC' ? !!relay[name(c)] : !!state.active?.[c.id];
+    c.type === 'contactNO' || c.type === 'contactNC'
+      ? !!relay[name(c)]
+      : c.type === 'pressNO' || c.type === 'pressNC'
+        ? !!state.pswitch?.[name(c)]
+        : ELECTRIC[c.type].mech
+          ? !!state.emech?.[c.id]
+          : !!state.active?.[c.id];
   return c.type.endsWith('NC') ? !operated : operated;
 }
 // Solve the control circuit. Writes into state:
@@ -181,7 +295,8 @@ export function solveElectric(doc, state) {
     ELECTRIC[c.type].ports.forEach((_, p) => parent.set(k(c.id, p), k(c.id, p)));
   for (const w of doc.wires) if (byId.has(w.a[0]) && byId.has(w.b[0])) join(k(...w.a), k(...w.b));
   const wired = new Map(parent);
-  const loads = parts.filter((c) => ELECTRIC[c.type].load);
+  const loads = parts.filter((c) => ELECTRIC[c.type].load),
+    sensors = parts.filter(isSensor);
   // One solution of the circuit for given relay positions.
   const evaluate = (relay) => {
     parent.clear();
@@ -189,11 +304,33 @@ export function solveElectric(doc, state) {
     for (const c of parts)
       if (ELECTRIC[c.type].ports.length === 2 && !ELECTRIC[c.type].load && closed(c, state, relay))
         join(k(c.id, 0), k(c.id, 1));
-    const plus = new Set(parts.filter((c) => c.type === 'supply24').map((c) => find(k(c.id, 0)))),
+    let plus, zero;
+    const rails = () => {
+      plus = new Set(parts.filter((c) => c.type === 'supply24').map((c) => find(k(c.id, 0))));
       zero = new Set(parts.filter((c) => c.type === 'supply0').map((c) => find(k(c.id, 0))));
+    };
+    rails();
+    // A 3-wire sensor switches +24 V to its output while it is supplied (+ and −) and
+    // detects; a sensor fed through another sensor's output is found on the next round.
+    const sensing = {};
+    for (let round = 0; round < 4; round++) {
+      let more = false;
+      for (const c of sensors)
+        if (
+          !sensing[c.id] &&
+          state.emech?.[c.id] &&
+          plus.has(find(k(c.id, 0))) &&
+          zero.has(find(k(c.id, 1)))
+        ) {
+          sensing[c.id] = more = true;
+          join(k(c.id, 0), k(c.id, 2));
+        }
+      if (!more) break;
+      rails();
+    }
     if ([...plus].some((r) => zero.has(r)))
       return { relay: {}, powered: {}, short: true, plus, zero };
-    const powered = {};
+    const powered = { ...sensing };
     for (const c of loads) {
       const a = find(k(c.id, 0)),
         b = find(k(c.id, 1));
@@ -259,6 +396,12 @@ export function solveElectric(doc, state) {
   for (const c of parts)
     if (c.type === 'solenoid' && !sides.has(name(c)))
       warnings.push(`ขดลวด ${c.label || 'โซลินอยด์'}: ไม่มีวาล์วที่ตั้งโซลินอยด์ชื่อนี้ · ตั้งชื่อที่ด้านของวาล์วให้ตรงกัน`);
+  const pswitches = new Set(
+    doc.components.filter((c) => c.type === 'pressureSwitch').map((c) => name(c)),
+  );
+  for (const c of parts)
+    if ((c.type === 'pressNO' || c.type === 'pressNC') && !pswitches.has(name(c)))
+      warnings.push(`หน้าสัมผัสสวิตช์ความดัน ${c.label}: ไม่พบสวิตช์ความดันชื่อนี้ในวงจรลม`);
   if (parts.some((c) => ELECTRIC[c.type].load)) {
     if (!parts.some((c) => c.type === 'supply24')) warnings.push('วงจรควบคุมยังไม่มีแหล่งจ่าย +24 V');
     if (!parts.some((c) => c.type === 'supply0')) warnings.push('วงจรควบคุมยังไม่มีแหล่งจ่าย 0 V');
