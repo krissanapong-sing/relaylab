@@ -227,10 +227,10 @@ export function createBench(host, options) {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       let size = canvas.height * 0.62;
-      ctx.font = `700 ${size}px system-ui, sans-serif`;
+      ctx.font = `700 ${size}px Inter, 'IBM Plex Sans Thai', sans-serif`;
       while (ctx.measureText(text).width > canvas.width * 0.88 && size > 8) {
         size -= 2;
-        ctx.font = `700 ${size}px system-ui, sans-serif`;
+        ctx.font = `700 ${size}px Inter, 'IBM Plex Sans Thai', sans-serif`;
       }
       ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 1);
       const texture = new T.CanvasTexture(canvas);
