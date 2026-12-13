@@ -24,8 +24,8 @@ import {
   tagOf,
   isElectric,
   isSwitch,
-} from './pneumatic-model.js?v=900647ca';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=c6264dd3';
+} from './pneumatic-model.js?v=a84b6113';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=06d5457e';
 import {
   wireRoute,
   routePath,
@@ -254,6 +254,7 @@ const FIELD_LABELS = {
   pressure: 'Operating pressure (bar) · ความดันใช้งาน',
   setting: 'Switching pressure (bar) · ความดันที่ทำให้สลับ',
   delay: 'Delay (s) · เวลาหน่วง',
+  preset: 'Preset (counts) · จำนวนนับที่ตั้ง',
   sensor: 'Cylinder · กระบอกสูบที่กด/ตรวจจับ',
   leftCoil: 'Left solenoid name · ชื่อโซลินอยด์ซ้าย',
   rightCoil: 'Right solenoid name · ชื่อโซลินอยด์ขวา',
