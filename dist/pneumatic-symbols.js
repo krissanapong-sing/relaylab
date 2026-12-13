@@ -6,7 +6,7 @@ import {
   portLabel,
   restPosition,
   sideState,
-} from './pneumatic-model.js?v=900647ca';
+} from './pneumatic-model.js?v=cd2cc2a0';
 export const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -392,6 +392,7 @@ function electricSymbol(c, state, mini) {
   }
   if (TYPES[t].sensor) return sensorSymbol(c, state, mini);
   const on = !mini && state.powered?.[c.id];
+  if (TYPES[t].timer || TYPES[t].counter) return timerCounterSymbol(c, state, mini, on);
   if (t === 'relay' || t === 'solenoid' || t === 'lamp' || t === 'buzzer') {
     let body;
     if (t === 'lamp')
@@ -448,6 +449,16 @@ function electricSymbol(c, state, mini) {
       (c.type.startsWith('switch') ? '<path d="M-21 -5l3 5 3 -5"/>' : '');
   }
   const bx = nc ? (isClosed ? 6.5 : -4.5) : isClosed ? 0 : -6;
+  const delay = TYPES[t].timerContact;
+  if (delay)
+    // Delayed contact (IEC 60617 S00243–S00246): a double link from the blade with the delay
+    // arc — on-delay "(" crossed by the link, off-delay ")" at its end.
+    g +=
+      line(bx, -1.7, -30, -1.7) +
+      line(bx, 1.7, -30, 1.7) +
+      (delay === 'on'
+        ? '<path d="M-24 -6.3A6.3 6.3 0 0 0 -24 6.3"/>'
+        : '<path d="M-30 -6.3A6.3 6.3 0 0 1 -30 6.3"/>');
   if (t.startsWith('limit'))
     // Limit switch: roller operator (course book "S1.3 ⊙"). A switch that the cylinder holds
     // pressed in the start position is marked with an arrow (book: S1.4 ▲).
@@ -461,6 +472,32 @@ function electricSymbol(c, state, mini) {
       line(bx, 0, -22, 0, 'stroke-dasharray="3 2.5"') +
       '<rect x="-38" y="-8" width="16" height="16" fill="#fff"/>' +
       '<text x="-30" y="5" text-anchor="middle" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="12" font-weight="bold" stroke="none" fill="#355761">P</text>';
+  return g;
+}
+// Timer relay coil (IEC: relay coil with a delay section — crossed for on-delay, filled for
+// off-delay) with the set time beside it, and the time run while timing; counter coil (CTR)
+// with its count / preset beside it; counter reset coil marked R.
+function timerCounterSymbol(c, state, mini, on) {
+  const t = c.type,
+    n = (c.label || '').toUpperCase(),
+    box = `<rect x="-15" y="-10" width="30" height="20" fill="${on ? LIVE : '#fff'}" ${on ? 'stroke="#0a8f6e" stroke-width="2.4"' : ''}/>`,
+    text = (x, y, v, anchor = 'start', size = 11) =>
+      `<text x="${x}" y="${y}" text-anchor="${anchor}" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="${size}" stroke="none" fill="#355761">${v}</text>`;
+  let g = line(0, -40, 0, -10) + line(0, 40, 0, 10) + box;
+  if (TYPES[t].timer) {
+    g +=
+      line(-7, -10, -7, 10) +
+      (TYPES[t].timer === 'on'
+        ? line(-15, -10, -7, 10) + line(-15, 10, -7, -10)
+        : '<rect x="-15" y="-10" width="8" height="20" fill="#355761"/>');
+    const set = Number(c.delay) || 0,
+      run = mini ? 0 : state.tacc?.[n] || 0,
+      shown = run > 0 && run < set ? `${run.toFixed(1)} / ${set} s` : `${set} s`;
+    g += text(20, 4, shown);
+  } else if (t === 'counter') {
+    const count = mini ? 0 : state.count?.[n] || 0;
+    g += text(0, 3.5, 'CTR', 'middle', 9) + text(20, 4, `${count} / ${Number(c.preset) || 1}`);
+  } else g += text(0, 4, 'R', 'middle', 11);
   return g;
 }
 // 3-wire proximity sensor (course book ch. 2 and 4): a square with the diamond of a

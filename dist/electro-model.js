@@ -209,6 +209,103 @@ export const ELECTRIC = {
     ports: upright('1', '2'),
     hint: 'หน้าสัมผัสปกติปิดของสวิตช์ความดัน · แยกเมื่อความดันที่ X ถึงค่าที่ตั้ง',
   },
+  // Phase 3C: timer relays (course book ch. 2: K1T, contacts 15–16–18) and counters. A
+  // timer's contacts are separate parts named like its coil (K1T); the contact type carries
+  // the IEC delay mark, so an on-delay contact belongs with an on-delay coil.
+  timerOn: {
+    group: 'Timers & Counters',
+    th: 'คอยล์ไทม์เมอร์ หน่วงเวลาเปิด (On-delay)',
+    name: 'On-Delay Timer Coil',
+    short: 'K',
+    load: true,
+    timer: 'on',
+    ports: upright('A1', 'A2'),
+    hint: 'ไทม์เมอร์หน่วงเวลาเปิด · คอยล์มีไฟครบเวลาที่ตั้ง หน้าสัมผัส K1T จึงเปลี่ยนสภาวะ · ตัดไฟแล้วกลับทันที',
+  },
+  timerOff: {
+    group: 'Timers & Counters',
+    th: 'คอยล์ไทม์เมอร์ หน่วงเวลาปิด (Off-delay)',
+    name: 'Off-Delay Timer Coil',
+    short: 'K',
+    load: true,
+    timer: 'off',
+    ports: upright('A1', 'A2'),
+    hint: 'ไทม์เมอร์หน่วงเวลาปิด · คอยล์มีไฟ หน้าสัมผัสเปลี่ยนทันที · ตัดไฟแล้วค้างอยู่จนครบเวลาที่ตั้งจึงกลับ',
+  },
+  contactOnNO: {
+    group: 'Timers & Counters',
+    th: 'หน้าสัมผัสไทม์เมอร์ หน่วงเปิด ปกติเปิด',
+    name: 'On-Delay Contact NO',
+    short: 'K',
+    timerContact: 'on',
+    ports: upright('15', '18'),
+    hint: 'หน้าสัมผัส NO ของไทม์เมอร์หน่วงเวลาเปิด · ตั้งชื่อให้ตรงกับคอยล์ไทม์เมอร์ (เช่น K1T) · ต่อเมื่อคอยล์มีไฟครบเวลา',
+  },
+  contactOnNC: {
+    group: 'Timers & Counters',
+    th: 'หน้าสัมผัสไทม์เมอร์ หน่วงเปิด ปกติปิด',
+    name: 'On-Delay Contact NC',
+    short: 'K',
+    timerContact: 'on',
+    ports: upright('15', '16'),
+    hint: 'หน้าสัมผัส NC ของไทม์เมอร์หน่วงเวลาเปิด · แยกเมื่อคอยล์มีไฟครบเวลา',
+  },
+  contactOffNO: {
+    group: 'Timers & Counters',
+    th: 'หน้าสัมผัสไทม์เมอร์ หน่วงปิด ปกติเปิด',
+    name: 'Off-Delay Contact NO',
+    short: 'K',
+    timerContact: 'off',
+    ports: upright('15', '18'),
+    hint: 'หน้าสัมผัส NO ของไทม์เมอร์หน่วงเวลาปิด · ต่อทันทีเมื่อคอยล์มีไฟ · ตัดไฟแล้วต่อค้างจนครบเวลา',
+  },
+  contactOffNC: {
+    group: 'Timers & Counters',
+    th: 'หน้าสัมผัสไทม์เมอร์ หน่วงปิด ปกติปิด',
+    name: 'Off-Delay Contact NC',
+    short: 'K',
+    timerContact: 'off',
+    ports: upright('15', '16'),
+    hint: 'หน้าสัมผัส NC ของไทม์เมอร์หน่วงเวลาปิด · แยกทันทีเมื่อคอยล์มีไฟ · ตัดไฟแล้วแยกค้างจนครบเวลา',
+  },
+  counter: {
+    group: 'Timers & Counters',
+    th: 'คอยล์นับจำนวน (เคาน์เตอร์)',
+    name: 'Counter Coil',
+    short: 'C',
+    load: true,
+    counter: 'count',
+    ports: upright('A1', 'A2'),
+    hint: 'เคาน์เตอร์ · นับ 1 ครั้งทุกครั้งที่คอยล์ได้รับไฟ · นับครบค่าที่ตั้ง หน้าสัมผัสที่ชื่อเดียวกันเปลี่ยนสภาวะ',
+  },
+  counterReset: {
+    group: 'Timers & Counters',
+    th: 'คอยล์รีเซ็ตเคาน์เตอร์',
+    name: 'Counter Reset Coil',
+    short: 'C',
+    load: true,
+    counter: 'reset',
+    ports: upright('R1', 'R2'),
+    hint: 'รีเซ็ตเคาน์เตอร์ชื่อเดียวกัน (เช่น C1) · มีไฟแล้วค่านับกลับเป็น 0 และหน้าสัมผัสกลับสภาวะปกติ',
+  },
+  contactCtNO: {
+    group: 'Timers & Counters',
+    th: 'หน้าสัมผัสเคาน์เตอร์ ปกติเปิด',
+    name: 'Counter Contact NO',
+    short: 'C',
+    counterContact: true,
+    ports: upright('13', '14'),
+    hint: 'หน้าสัมผัส NO ของเคาน์เตอร์ · ตั้งชื่อให้ตรงกับคอยล์เคาน์เตอร์ (เช่น C1) · ต่อเมื่อนับครบ',
+  },
+  contactCtNC: {
+    group: 'Timers & Counters',
+    th: 'หน้าสัมผัสเคาน์เตอร์ ปกติปิด',
+    name: 'Counter Contact NC',
+    short: 'C',
+    counterContact: true,
+    ports: upright('11', '12'),
+    hint: 'หน้าสัมผัส NC ของเคาน์เตอร์ · แยกเมื่อนับครบ',
+  },
   wireNode: {
     group: 'Electrical Supply & Switches',
     hidden: true,
@@ -224,6 +321,7 @@ export const ELECTRIC_GROUPS = [
   'Electrical Supply & Switches',
   'Relays & Coils',
   'Electrical Sensors',
+  'Timers & Counters',
 ];
 // Default names, as in the course book: switches S1, relays K1, solenoids Y1, lamps H1.
 export const ELECTRIC_LABELS = {
@@ -246,6 +344,16 @@ export const ELECTRIC_LABELS = {
   proxOptical: 'S1.3',
   pressNO: 'S1.3',
   pressNC: 'S1.3',
+  timerOn: 'K1T',
+  timerOff: 'K1T',
+  contactOnNO: 'K1T',
+  contactOnNC: 'K1T',
+  contactOffNO: 'K1T',
+  contactOffNC: 'K1T',
+  counter: 'C1',
+  counterReset: 'C1',
+  contactCtNO: 'C1',
+  contactCtNC: 'C1',
 };
 export const isSensor = (c) => !!ELECTRIC[c?.type]?.sensor;
 export const isElectric = (c) => !!ELECTRIC[c?.type];
@@ -253,14 +361,13 @@ export const isSwitch = (c) => !!ELECTRIC[c?.type]?.switch;
 const name = (c) => (c.label || '').toUpperCase();
 // Contact state: switches from the student's input, relay contacts from their coil.
 function closed(c, state, relay) {
-  const operated =
-    c.type === 'contactNO' || c.type === 'contactNC'
-      ? !!relay[name(c)]
-      : c.type === 'pressNO' || c.type === 'pressNC'
-        ? !!state.pswitch?.[name(c)]
-        : ELECTRIC[c.type].mech
-          ? !!state.emech?.[c.id]
-          : !!state.active?.[c.id];
+  const operated = c.type.startsWith('contact') // relay, timer and counter contacts
+    ? !!relay[name(c)]
+    : c.type === 'pressNO' || c.type === 'pressNC'
+      ? !!state.pswitch?.[name(c)]
+      : ELECTRIC[c.type].mech
+        ? !!state.emech?.[c.id]
+        : !!state.active?.[c.id];
   return c.type.endsWith('NC') ? !operated : operated;
 }
 // Solve the control circuit. Writes into state:
@@ -341,7 +448,55 @@ export function solveElectric(doc, state) {
   // Relays pick up or drop out one at a time (in drawing order), as real relays never switch
   // at exactly the same instant: of two relays interlocked through each other's NC contacts
   // and started together, the first one wins and locks the other out.
-  const order = [...new Set(loads.filter((c) => c.type === 'relay').map(name))];
+  // Timers and counters switch their contacts like relays, by name (K1T, C1): an on-delay
+  // timer once its coil has had current for the set time (counted by advanceElectric), an
+  // off-delay timer at once and until the set time after its coil loses current; a counter
+  // once it has counted to its preset, unless its reset coil has current.
+  const timers = new Map(),
+    counters = new Map();
+  for (const c of loads) {
+    const n = name(c),
+      kind = ELECTRIC[c.type].timer;
+    if (kind) {
+      if (!timers.has(n)) timers.set(n, { kind, delay: Number(c.delay) || 0, coils: [] });
+      timers.get(n).coils.push(c);
+    } else if (ELECTRIC[c.type].counter) {
+      if (!counters.has(n)) counters.set(n, { preset: 0, counts: [], resets: [] });
+      const k = counters.get(n);
+      if (c.type === 'counter') {
+        if (!k.counts.length) k.preset = Number(c.preset) || 1;
+        k.counts.push(c);
+      } else k.resets.push(c);
+    }
+  }
+  const elapsed = (n) => state.tacc?.[n] || 0;
+  const wanted = (result, relay) => {
+    const want = new Set(loads.filter((c) => c.type === 'relay' && result.powered[c.id]).map(name));
+    for (const [n, t] of timers) {
+      const on = t.coils.some((c) => result.powered[c.id]);
+      if (
+        t.kind === 'on'
+          ? on && elapsed(n) >= t.delay - 1e-9
+          : on || (!!relay[n] && elapsed(n) < t.delay - 1e-9)
+      )
+        want.add(n);
+    }
+    for (const [n, k] of counters)
+      if (
+        k.counts.length &&
+        !k.resets.some((c) => result.powered[c.id]) &&
+        (state.count?.[n] || 0) >= k.preset
+      )
+        want.add(n);
+    return want;
+  };
+  const order = [
+    ...new Set(
+      loads
+        .filter((c) => c.type === 'relay' || ELECTRIC[c.type].timer || c.type === 'counter')
+        .map(name),
+    ),
+  ];
   let relay = { ...state.relay },
     result;
   const seen = new Set();
@@ -351,7 +506,7 @@ export function solveElectric(doc, state) {
       warnings.push('ลัดวงจร: +24 V ต่อถึง 0 V โดยไม่ผ่านโหลด (คอยล์ หลอดไฟ) · ตรวจสายและหน้าสัมผัส');
       break;
     }
-    const want = new Set(loads.filter((c) => c.type === 'relay' && result.powered[c.id]).map(name));
+    const want = wanted(result, relay);
     const change = order.find((n) => want.has(n) !== !!relay[n]);
     if (change === undefined) break;
     const sig = JSON.stringify(Object.keys(relay).sort());
@@ -381,11 +536,36 @@ export function solveElectric(doc, state) {
   const relays = parts.filter((c) => c.type === 'relay').map(name);
   for (const n of new Set(relays.filter((n, i) => n && relays.indexOf(n) !== i)))
     warnings.push(`มีคอยล์รีเลย์ชื่อ ${n} ซ้ำกัน · ตั้งชื่อรีเลย์ให้ไม่ซ้ำ`);
-  for (const c of parts)
-    if ((c.type === 'contactNO' || c.type === 'contactNC') && !relays.includes(name(c)))
-      warnings.push(
-        c.label ? `หน้าสัมผัส ${c.label}: ไม่พบคอยล์รีเลย์ชื่อ ${c.label}` : 'มีหน้าสัมผัสรีเลย์ที่ยังไม่ได้ตั้งชื่อรีเลย์',
-      );
+  // A name belongs to one kind of coil: a relay, one timer, or one counter (count + reset).
+  const owners = [...new Set(relays)].map((n) => [n, 'relay']);
+  for (const n of timers.keys()) owners.push([n, 'timer']);
+  for (const n of counters.keys()) owners.push([n, 'counter']);
+  const ownerNames = owners.map(([n]) => n);
+  for (const n of new Set(ownerNames.filter((n, i) => n && ownerNames.indexOf(n) !== i)))
+    warnings.push(`ชื่อ ${n} ใช้กับคอยล์ต่างชนิดกัน (รีเลย์ ไทม์เมอร์ เคาน์เตอร์) · ตั้งชื่อให้ไม่ซ้ำ`);
+  for (const [n, t] of timers)
+    if (t.coils.length > 1) warnings.push(`มีคอยล์ไทม์เมอร์ชื่อ ${n} ซ้ำกัน · ตั้งชื่อไทม์เมอร์ให้ไม่ซ้ำ`);
+  for (const [n, k] of counters) {
+    if (k.counts.length > 1) warnings.push(`มีคอยล์เคาน์เตอร์ชื่อ ${n} ซ้ำกัน · ตั้งชื่อให้ไม่ซ้ำ`);
+    if (!k.counts.length) warnings.push(`คอยล์รีเซ็ต ${n}: ไม่พบคอยล์เคาน์เตอร์ชื่อนี้`);
+  }
+  for (const c of parts) {
+    if (c.type === 'contactNO' || c.type === 'contactNC') {
+      if (!relays.includes(name(c)))
+        warnings.push(
+          c.label ? `หน้าสัมผัส ${c.label}: ไม่พบคอยล์รีเลย์ชื่อ ${c.label}` : 'มีหน้าสัมผัสรีเลย์ที่ยังไม่ได้ตั้งชื่อรีเลย์',
+        );
+    } else if (ELECTRIC[c.type].timerContact) {
+      const t = timers.get(name(c)),
+        kind = ELECTRIC[c.type].timerContact;
+      if (!t) warnings.push(`หน้าสัมผัสไทม์เมอร์ ${c.label}: ไม่พบคอยล์ไทม์เมอร์ชื่อนี้`);
+      else if (t.kind !== kind)
+        warnings.push(
+          `หน้าสัมผัส ${c.label}: เป็นหน้าสัมผัสหน่วงเวลา${kind === 'on' ? 'เปิด' : 'ปิด'} แต่คอยล์ ${c.label} เป็นไทม์เมอร์หน่วงเวลา${t.kind === 'on' ? 'เปิด' : 'ปิด'}`,
+        );
+    } else if (ELECTRIC[c.type].counterContact && !counters.get(name(c))?.counts.length)
+      warnings.push(`หน้าสัมผัสเคาน์เตอร์ ${c.label}: ไม่พบคอยล์เคาน์เตอร์ชื่อนี้`);
+  }
   const sides = new Set(
     doc.components.flatMap((c) =>
       ['left', 'right']
@@ -424,4 +604,29 @@ export function solenoidWarnings(doc) {
           out.push(`วาล์ว ${c.label || c.id}: ไม่พบขดลวด ${n} ในวงจรควบคุม`);
       }
   return out;
+}
+// Time for timers and counters, once per simulation step, from the last solution: an on-delay
+// timer counts while its coil has current, an off-delay timer while its contacts are still
+// held after the coil lost current; a counter counts each time its coil gets current and
+// goes back to 0 while its reset coil has current.
+export function advanceElectric(doc, state, dt) {
+  state.tacc ??= {};
+  state.count ??= {};
+  state.cin ??= {};
+  const powered = state.powered || {},
+    by = (pred) => {
+      const m = new Map();
+      for (const c of doc.components)
+        if (pred(c)) m.set(name(c), !!m.get(name(c)) || !!powered[c.id]);
+      return m;
+    };
+  for (const [n, on] of by((c) => ELECTRIC[c.type]?.timer === 'on'))
+    state.tacc[n] = on ? (state.tacc[n] || 0) + dt : 0;
+  for (const [n, on] of by((c) => ELECTRIC[c.type]?.timer === 'off'))
+    state.tacc[n] = on ? 0 : state.relay?.[n] ? (state.tacc[n] || 0) + dt : 0;
+  for (const [n, on] of by((c) => c.type === 'counter')) {
+    if (on && !state.cin[n]) state.count[n] = Math.min(9999, (state.count[n] || 0) + 1);
+    state.cin[n] = on;
+  }
+  for (const [n, on] of by((c) => c.type === 'counterReset')) if (on) state.count[n] = 0;
 }

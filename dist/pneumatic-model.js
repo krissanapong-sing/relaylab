@@ -7,9 +7,10 @@ import {
   ELECTRIC_LABELS,
   isElectric,
   solveElectric,
+  advanceElectric,
   solenoidWarnings,
-} from './electro-model.js?v=59cb3b8c';
-export { isElectric, isSwitch } from './electro-model.js?v=59cb3b8c';
+} from './electro-model.js?v=c0368da1';
+export { isElectric, isSwitch } from './electro-model.js?v=c0368da1';
 // Library categories, in the order they are listed (as on the electrical page).
 export const GROUPS = [
   'Supply & Service',
@@ -527,6 +528,25 @@ const PRESSURE = (def, hint) => ({
   unit: 'bar',
   hint,
 });
+// Timer relay delay (seconds) and counter preset (counts), as set on the device.
+const DELAY = {
+  kind: 'number',
+  default: 3,
+  min: 0.1,
+  max: 600,
+  step: 0.1,
+  unit: 's',
+  hint: 'เวลาที่ตั้ง (วินาที)',
+};
+const PRESET = {
+  kind: 'number',
+  default: 3,
+  min: 1,
+  max: 999,
+  step: 1,
+  unit: '',
+  hint: 'จำนวนครั้งที่ตั้ง (นับครบแล้วหน้าสัมผัสเปลี่ยนสภาวะ)',
+};
 export const FIELDS = {
   source: { label: LABEL, pressure: PRESSURE(6, 'ความดันใช้งานของแหล่งจ่าย') },
   valve22: { label: LABEL, normal: NORMAL, ...SIDES },
@@ -623,6 +643,8 @@ for (const [type, t] of Object.entries(ELECTRIC))
       },
       ...(t.switch ? { leftAct: fixed(t.switch) } : {}),
       ...(t.mech ? SENSOR : {}),
+      ...(t.timer ? { delay: DELAY } : {}),
+      ...(t.counter === 'count' ? { preset: PRESET } : {}),
     };
 for (const [type, fields] of Object.entries(FIELDS)) {
   if (TYPES[type].body) fields.initial = INITIAL;
@@ -1382,6 +1404,7 @@ export function step(doc, state, dt) {
     );
     state.timer[c.id] = state.pilot?.[k] ? (state.timer[c.id] || 0) + dt : 0;
   }
+  advanceElectric(doc, state, dt); // timer relays and counters (control circuit)
   updateMechanical(doc, state);
   const net = solveCached(doc, state);
   state.time += dt;
@@ -1664,6 +1687,16 @@ export const EXAMPLES = {
     th: 'นิวแมติกส์ไฟฟ้า · สวิตช์ความดัน S1.3 ที่สาย A · กระบอกสูบออกสุดแล้วความดันขึ้นถึงค่าที่ตั้ง S1.3 สั่ง Y1.3 กระบอกสูบกลับเอง',
     electric: true,
   },
+  epT1: {
+    title: 'Electro: On-Delay Timer',
+    th: 'นิวแมติกส์ไฟฟ้า · ไทม์เมอร์หน่วงเวลาเปิด K1T: กด S1.2 รีเลย์ K1 ค้าง กระบอกสูบออก · ชนลิมิตสวิตช์ S1.3 ไทม์เมอร์เริ่มนับ ครบ 3 วินาที หน้าสัมผัส K1T (NC) ตัด K1 กระบอกสูบเข้า',
+    electric: true,
+  },
+  epC1: {
+    title: 'Electro: Counter, Automatic Cycle',
+    th: 'นิวแมติกส์ไฟฟ้า · เคาน์เตอร์ C1: โยก S1.2 ค้าง กระบอกสูบเข้า–ออกเอง ทุกครั้งที่ชน S1.3 นับ 1 · ครบ 3 ครั้ง หน้าสัมผัส C1 (NC) ตัดวงจร หยุดที่ตำแหน่งเริ่มต้น · กด S2 รีเซ็ต',
+    electric: true,
+  },
   cascade: {
     title: 'Cascade A+ B+ B− A−',
     th: 'ลำดับนี้มีสัญญาณซ้อน แก้ด้วยวงจรคาสเคด 2 กลุ่ม (วาล์ว 0V1 เลือกสายกลุ่ม G1/G2) · เปลี่ยนปุ่ม 0S1 เป็นคันโยกค้างตำแหน่งเพื่อทำงานต่อเนื่อง',
@@ -1873,6 +1906,32 @@ const ELECTRO = {
     columns: [
       HOLD_K1(0, ['pushNO', 'S1.2'], ['contactNC', 'K2'], ['relay', 'K1']),
       { sensor: ['proxSensor', 'S1.3', AT_END], load: ['relay', 'K2'] },
+      path(['contactNO', 'K1'], ['solenoid', 'Y1.2']),
+    ],
+  },
+  // Phase 3C, on-delay timer: the cylinder dwells at the end of the stroke. S1.3 at the end
+  // starts K1T; after the set time its NC contact 15–16 breaks the K1 hold.
+  epT1: {
+    columns: [
+      HOLD_K1(0, ['pushNO', 'S1.2'], ['contactOnNC', 'K1T'], ['relay', 'K1']),
+      path(['limitNO', 'S1.3', AT_END], ['timerOn', 'K1T']),
+      path(['contactNO', 'K1'], ['solenoid', 'Y1.2']),
+    ],
+  },
+  // Phase 3C, counter: the automatic cycle of ch. 4 p. 56 (epL3) stops after C1 has counted
+  // three strokes at S1.3; S2 resets the counter.
+  epC1: {
+    columns: [
+      HOLD_K1(
+        1,
+        ['switchNO', 'S1.2'],
+        ['limitNO', 'S1.4', AT_START],
+        ['contactCtNC', 'C1'],
+        ['limitNC', 'S1.3', AT_END],
+        ['relay', 'K1'],
+      ),
+      path(['limitNO', 'S1.3', AT_END], ['counter', 'C1']),
+      path(['pushNO', 'S2'], ['counterReset', 'C1']),
       path(['contactNO', 'K1'], ['solenoid', 'Y1.2']),
     ],
   },
