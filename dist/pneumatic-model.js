@@ -428,9 +428,13 @@ const INITIAL = {
   },
   hint: 'ตำแหน่งเริ่มต้นของวาล์ว',
 };
-// Port terminators (FluidSIM "Terminator"): an unconnected working port is open to atmosphere
-// unless it is plugged. Map of port index → 'plug'.
-const PLUGS = { kind: 'plugs', default: {}, hint: 'ปิดปลายพอร์ตที่ไม่ได้ต่อท่อ' };
+// Port terminators (FluidSIM "Terminator"), per unconnected working port: 'plug' closes it; 'exhaust' marks it as an exhaust to
+// atmosphere (ISO 1219 triangle), which behaves like an open port. No entry = open.
+const PLUGS = {
+  kind: 'plugs',
+  default: {},
+  hint: 'อุดปิดปลายพอร์ตที่ไม่ได้ต่อท่อ หรือกำหนดเป็นทางระบายลม (▽)',
+};
 // Settings a part type always has (shown nowhere, but kept in files for the solver).
 const fixed = (value) => ({ kind: 'fixed', default: value });
 const NORMAL = {
@@ -659,7 +663,7 @@ function readField(f, value) {
     if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined;
     const out = {};
     for (const [k, v] of Object.entries(value)) {
-      if (!/^[0-9]+$/.test(k) || v !== 'plug') return undefined;
+      if (!/^[0-9]+$/.test(k) || (v !== 'plug' && v !== 'exhaust')) return undefined;
       out[k] = v;
     }
     return out;

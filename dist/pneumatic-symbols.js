@@ -6,7 +6,7 @@ import {
   portLabel,
   restPosition,
   sideState,
-} from './pneumatic-model.js?v=5b030804';
+} from './pneumatic-model.js?v=900647ca';
 export const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -352,15 +352,25 @@ export function symbol(c, state = {}, mini = false) {
         )
         .join('');
   // Plugged ports: a closing bar across the end of the port (FluidSIM terminator).
+  // Exhaust ports: a short stub and an open triangle pointing away from the valve
+  // (ISO 1219-1 exhaust without connection), as on the Exhaust Port part.
   if (!mini && c.plugs)
-    for (const k of Object.keys(c.plugs)) {
+    for (const [k, kind] of Object.entries(c.plugs)) {
       const q = TYPES[c.type].ports[k];
       if (!q) continue;
       const [x, y] = q,
-        vertical = Math.abs(x) > Math.abs(y);
-      s += vertical
-        ? `<path d="M${x + Math.sign(x) * 7} ${y - 7}V${y + 7}" stroke-width="4"/>`
-        : `<path d="M${x - 7} ${y + Math.sign(y) * 7}H${x + 7}" stroke-width="4"/>`;
+        side = Math.abs(x) > Math.abs(y),
+        d = side ? Math.sign(x) : Math.sign(y) || 1;
+      if (kind === 'exhaust') {
+        // Along the port direction: stub 5→19, base at 19 (half-width 7), tip at 31 — past the
+        // port names, so a name never touches the next port's triangle (5/2: R P S 20 apart).
+        const at = (along, across) =>
+          side ? `${x + d * along} ${y + across}` : `${x + across} ${y + d * along}`;
+        s += `<path class="port-exhaust" d="M${at(5, 0)}L${at(19, 0)}M${at(19, -7)}L${at(19, 7)}L${at(31, 0)}Z"/>`;
+      } else
+        s += side
+          ? `<path d="M${x + d * 7} ${y - 7}V${y + 7}" stroke-width="4"/>`
+          : `<path d="M${x - 7} ${y + d * 7}H${x + 7}" stroke-width="4"/>`;
     }
   return `<g fill="none" stroke="#355761" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${s}</g>${ports}`;
 }

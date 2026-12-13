@@ -24,8 +24,8 @@ import {
   tagOf,
   isElectric,
   isSwitch,
-} from './pneumatic-model.js?v=5b030804';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=80ad1e53';
+} from './pneumatic-model.js?v=900647ca';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=c6264dd3';
 import {
   wireRoute,
   routePath,
@@ -350,14 +350,15 @@ function properties() {
           ),
           dis = locked ? 'disabled' : '';
         if (f.kind === 'plugs') {
-          // One row per working port: open to atmosphere or plugged (only when no tube is on it).
+          // One row per working port: open to atmosphere, plugged or marked as an exhaust (only
+          // when no tube is on it).
           const ports = TYPES[c.type].ports.map((q, i) => [q, i]).filter(([q]) => q[2] !== 'pilot');
           return `<div class="prop"><span>${lab}</span><div class="plug-grid">${ports
             .map(([q, i]) => {
               const tubed = doc.wires.some(
                 (w) => key(...w.a) === key(c.id, i) || key(...w.b) === key(c.id, i),
               );
-              return `<label><b>${esc(q[2])}</b><select data-plug="${i}" ${dis || (tubed ? 'disabled' : '')}><option value="">${tubed ? 'Tube connected · ต่อท่อแล้ว' : 'Open · เปิดสู่บรรยากาศ'}</option><option value="plug" ${c.plugs?.[i] === 'plug' && !tubed ? 'selected' : ''}>Plug · อุดปิด</option></select></label>`;
+              return `<label><b>${esc(q[2])}</b><select data-plug="${i}" ${dis || (tubed ? 'disabled' : '')}><option value="">${tubed ? 'Tube connected · ต่อท่อแล้ว' : 'Open · เปิดสู่บรรยากาศ'}</option><option value="plug" ${c.plugs?.[i] === 'plug' && !tubed ? 'selected' : ''}>Plug · อุดปิด</option><option value="exhaust" ${c.plugs?.[i] === 'exhaust' && !tubed ? 'selected' : ''}>Exhaust · ทางระบายลม ▽</option></select></label>`;
             })
             .join('')}</div></div>`;
         }
@@ -387,7 +388,7 @@ $('properties').addEventListener('change', (e) => {
   let next;
   if (plug) {
     const plugs = { ...c.plugs };
-    if (plug.value === 'plug') plugs[plug.dataset.plug] = 'plug';
+    if (plug.value === 'plug' || plug.value === 'exhaust') plugs[plug.dataset.plug] = plug.value;
     else delete plugs[plug.dataset.plug];
     next = { ...c, plugs };
   } else {
