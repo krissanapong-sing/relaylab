@@ -469,11 +469,16 @@ export function solveElectric(doc, state) {
       } else k.resets.push(c);
     }
   }
-  const elapsed = (n) => state.tacc?.[n] || 0;
+  // An on-delay timer whose coil loses current starts again from 0 at once, also within this
+  // solution (a timer switched off through its own or another timer's contact, as in a
+  // flasher, must not come straight back on with its old time).
+  const restarted = new Set(),
+    elapsed = (n) => (restarted.has(n) ? 0 : state.tacc?.[n] || 0);
   const wanted = (result, relay) => {
     const want = new Set(loads.filter((c) => c.type === 'relay' && result.powered[c.id]).map(name));
     for (const [n, t] of timers) {
       const on = t.coils.some((c) => result.powered[c.id]);
+      if (t.kind === 'on' && !on) restarted.add(n);
       if (
         t.kind === 'on'
           ? on && elapsed(n) >= t.delay - 1e-9
@@ -524,6 +529,10 @@ export function solveElectric(doc, state) {
   }
   state.relay = result.relay;
   state.powered = result.powered;
+  if (restarted.size) {
+    state.tacc ??= {};
+    for (const n of restarted) state.tacc[n] = 0;
+  }
   state.coil = {};
   for (const c of loads)
     if (c.type === 'solenoid' && result.powered[c.id]) state.coil[name(c)] = true;

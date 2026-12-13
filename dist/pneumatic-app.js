@@ -24,8 +24,8 @@ import {
   tagOf,
   isElectric,
   isSwitch,
-} from './pneumatic-model.js?v=cd2cc2a0';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=616abe3f';
+} from './pneumatic-model.js?v=a84b6113';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=06d5457e';
 import {
   wireRoute,
   routePath,

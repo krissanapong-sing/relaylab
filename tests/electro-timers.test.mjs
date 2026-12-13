@@ -297,3 +297,50 @@ test('example epC1: runs three cycles, stops at the start; S2 resets and it runs
   run(d, st, 2);
   assert.ok(st.count.C1 >= 1, 'counting again');
 });
+
+test('timers that switch each other (flasher) run without an oscillation warning', () => {
+  // K1T through K2T's NC, K2T through K1T's NO: H1 flashes 1 s off / 1 s on.
+  const d = circuit(
+    [
+      ['switchNO', 'S1'],
+      ['contactOnNC', 'K2T'],
+      ['timerOn', 'K1T', { delay: 1 }],
+    ],
+    [
+      ['contactOnNO', 'K1T'],
+      ['timerOn', 'K2T', { delay: 1 }],
+    ],
+    [
+      ['contactOnNO', 'K1T'],
+      ['lamp', 'H1'],
+    ],
+  );
+  const st = initialState(d),
+    lamp = id(d, 'lamp');
+  st.active[id(d, 'switchNO')] = true;
+  const seen = [];
+  for (let i = 0; i < 100; i++) {
+    const net = step(d, st, 0.05);
+    assert.deepEqual(net.warnings, [], 'no warning at ' + i);
+    seen.push(!!st.powered[lamp]);
+  }
+  const changes = seen.filter((v, i) => i && v !== seen[i - 1]).length;
+  assert.ok(changes >= 3, 'flashes: ' + changes);
+  // One timer through its own NC contact does not lock up either.
+  const self = circuit([
+      ['contactOnNC', 'K1T'],
+      ['timerOn', 'K1T', { delay: 1 }],
+    ]),
+    s2 = initialState(self);
+  for (let i = 0; i < 60; i++) assert.deepEqual(step(self, s2, 0.05).warnings, []);
+});
+
+test('counter preset must be a whole number', () => {
+  const d = circuit([
+    ['pushNO', 'S1'],
+    ['counter', 'C1'],
+  ]);
+  const raw = structuredClone(d);
+  raw.components.find((c) => c.type === 'counter').preset = 2.5;
+  assert.throws(() => validateDoc(raw));
+});

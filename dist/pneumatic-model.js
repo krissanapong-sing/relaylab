@@ -9,8 +9,8 @@ import {
   solveElectric,
   advanceElectric,
   solenoidWarnings,
-} from './electro-model.js?v=c0368da1';
-export { isElectric, isSwitch } from './electro-model.js?v=c0368da1';
+} from './electro-model.js?v=e19255a4';
+export { isElectric, isSwitch } from './electro-model.js?v=e19255a4';
 // Library categories, in the order they are listed (as on the electrical page).
 export const GROUPS = [
   'Supply & Service',
@@ -544,6 +544,7 @@ const PRESET = {
   min: 1,
   max: 999,
   step: 1,
+  integer: true,
   unit: '',
   hint: 'จำนวนครั้งที่ตั้ง (นับครบแล้วหน้าสัมผัสเปลี่ยนสภาวะ)',
 };
@@ -691,7 +692,12 @@ function readField(f, value) {
     return out;
   }
   if (f.kind === 'number')
-    return Number.isFinite(value) && value >= f.min && value <= f.max ? value : undefined;
+    return Number.isFinite(value) &&
+      value >= f.min &&
+      value <= f.max &&
+      (!f.integer || Number.isInteger(value))
+      ? value
+      : undefined;
 }
 export const key = (id, p) => `${id}:${p}`;
 export function portPoint(c, p) {
