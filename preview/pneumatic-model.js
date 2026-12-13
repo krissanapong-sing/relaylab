@@ -428,9 +428,7 @@ const INITIAL = {
   },
   hint: 'ตำแหน่งเริ่มต้นของวาล์ว',
 };
-// Port terminators (FluidSIM "Terminator"): an unconnected working port is open to atmosphere
-// unless it is plugged. Map of port index → 'plug'.
-// Per unconnected working port: 'plug' closes it; 'exhaust' marks it as an exhaust to
+// Port terminators (FluidSIM "Terminator"), per unconnected working port: 'plug' closes it; 'exhaust' marks it as an exhaust to
 // atmosphere (ISO 1219 triangle), which behaves like an open port. No entry = open.
 const PLUGS = {
   kind: 'plugs',
