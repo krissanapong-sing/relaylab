@@ -413,3 +413,51 @@ test('a tube may have up to 200 bend points in a file', () => {
   d.wires[0].points = pts(201);
   assert.throws(() => validateDoc(d));
 });
+
+test('a port marked as exhaust vents like an open port and draws the exhaust triangle', async () => {
+  const { symbol } = await import('../dist/pneumatic-symbols.js');
+  // 3/2 NC push-button valve feeding a single-acting cylinder; R marked as an exhaust.
+  const R = T('valve32', 'R');
+  const d = emptyDoc();
+  d.components = [
+    part('c1', 'source'),
+    part('c2', 'valve32', { plugs: { [R]: 'exhaust' } }),
+    part('c3', 'single'),
+  ];
+  d.wires = [
+    { id: 'w1', a: ['c1', 0], b: ['c2', T('valve32', 'P')] },
+    { id: 'w2', a: ['c2', T('valve32', 'A')], b: ['c3', 0] },
+  ];
+  const doc = validateDoc(d),
+    s = initialState(doc);
+  assert.equal(doc.components[1].plugs[R], 'exhaust', 'kept by validation');
+  s.active.c2 = true;
+  run(doc, s, 3);
+  assert.equal(s.position.c3, 1, 'extends when pressed');
+  s.active.c2 = false;
+  run(doc, s, 3);
+  assert.equal(s.position.c3, 0, 'returns: A exhausts through R');
+  // Plugging R instead traps the air, so the spring cannot return the piston.
+  const plugged = validateDoc({
+    ...d,
+    components: [
+      d.components[0],
+      part('c2', 'valve32', { plugs: { [R]: 'plug' } }),
+      d.components[2],
+    ],
+  });
+  const p = initialState(plugged);
+  p.active.c2 = true;
+  run(plugged, p, 3);
+  p.active.c2 = false;
+  run(plugged, p, 3);
+  assert.equal(p.position.c3, 1, 'stays out with R plugged');
+  // Drawing: a triangle at R, not a plug bar.
+  const svg = symbol(doc.components[1]);
+  assert.match(svg, /class="port-exhaust"/);
+  assert.doesNotMatch(symbol(plugged.components[1]), /port-exhaust/);
+  // Other values are refused.
+  const bad = structuredClone(d);
+  bad.components[1].plugs = { [R]: 'vent' };
+  assert.throws(() => validateDoc(bad), /plugs/);
+});
