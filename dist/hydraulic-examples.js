@@ -4,7 +4,7 @@ import {
   emptyDoc,
   validateDoc,
   saveDraft,
-} from './hydraulic-model.js?v=04496b6c';
+} from './hydraulic-model.js?v=ba5ccdd8';
 
 export const EXAMPLES = {
   power: {
@@ -141,7 +141,7 @@ function drive({ add, pipe, tee }, name) {
   if (inline) {
     const control = holding
       ? add('pilotCheck', '1V2', 180, 320, { mirrored: true })
-      : add('oneWay', '1V2', 180, 320);
+      : add('oneWay', '1V2', 180, 320, { opening: 10 });
     pipe(v, 'A', control, 'A', [260, 420], [180, 420]);
     pipe(control, 'B', actuator, 'A', [180, 220], [240, 220]);
     if (holding) {
@@ -158,7 +158,7 @@ function drive({ add, pipe, tee }, name) {
     if (name !== 'single') pipe(v, 'B', actuator, 'B');
   }
   if (constant) {
-    const control = add('flowControl', '1V2', 180, 580);
+    const control = add('flowControl', '1V2', 180, 580, { flow: 5 });
     pipe(unit, 'P', control, 'A', [240, 700], [180, 700]);
     pipe(control, 'B', v, 'P', [180, 460], [260, 460]);
   } else pipe(unit, 'P', v, 'P');
