@@ -13,6 +13,11 @@ const pressure = number('Pressure (bar) · แรงดันที่ตั้�
 const flow = number('Flow (L/min) · อัตราการไหล', 10, 0.1, 1000);
 const opening = number('Opening (%) · ระยะเปิด', 50, 0, 100);
 const stroke = number('Stroke (mm) · ระยะชัก', 200, 1, 5000);
+// H2 simulation settings (defaults sized so a 10 L/min unit gives a visible 1–2 s stroke).
+const bore = number('Piston Ø (mm) · เส้นผ่านศูนย์กลางลูกสูบ', 40, 5, 500);
+const rod = number('Rod Ø (mm) · เส้นผ่านศูนย์กลางก้านสูบ', 25, 3, 400);
+const load = (value) =>
+  number('Load (N) · แรงภาระ (+ ต้านการยืดออก, − ดึงออก)', value, -100000, 100000);
 const centreLabels = {
   Closed: 'Closed (P, A, B, T)',
   'Pump recirculation': 'Pump recirculation (P-T; A, B closed)',
@@ -188,7 +193,12 @@ export const TYPES = {
     'ลูกสูบเคลื่อนที่ออกด้วยแรงดันน้ำมันที่ช่อง A และเคลื่อนที่กลับด้วยแรงภายนอก เช่น น้ำหนักของภาระ (หรือสปริง ถ้าเลือกแบบสปริง)',
     '1A',
     [[-40, 60, 'A']],
-    { stroke, return: choice('Return · การเคลื่อนที่กลับ', ['External force', 'Spring']) },
+    {
+      stroke,
+      return: choice('Return · การเคลื่อนที่กลับ', ['External force', 'Spring']),
+      bore,
+      load: load(500),
+    },
   ),
   double: part(
     4,
@@ -199,7 +209,7 @@ export const TYPES = {
       [-40, 60, 'A'],
       [40, 60, 'B'],
     ],
-    { stroke },
+    { stroke, bore, rod, load: load(0) },
   ),
   motor: part(
     4,
@@ -207,11 +217,23 @@ export const TYPES = {
     'เปลี่ยนพลังงานของน้ำมันเป็นแรงบิด รุ่นสองทิศทางกลับทางหมุนได้เมื่อสลับการไหล',
     '1A',
     ab,
-    { direction: choice('Direction · ทิศทางหมุน', ['One direction', 'Two directions']) },
+    {
+      direction: choice('Direction · ทิศทางหมุน', ['One direction', 'Two directions']),
+      displacement: number('Displacement (cm³/rev) · ปริมาตรต่อรอบ', 8, 0.1, 1000),
+      torque: number('Load torque (N·m) · แรงบิดภาระ', 0, 0, 10000),
+    },
   ),
-  accumulator: part(5, 'Accumulator', 'เก็บพลังงานโดยใช้น้ำมันอัดก๊าซและจ่ายน้ำมันคืนเมื่อแรงดันลดลง', '0Z', [
-    [0, 60, 'P'],
-  ]),
+  accumulator: part(
+    5,
+    'Accumulator',
+    'เก็บพลังงานโดยใช้น้ำมันอัดก๊าซและจ่ายน้ำมันคืนเมื่อแรงดันลดลง',
+    '0Z',
+    [[0, 60, 'P']],
+    {
+      precharge: number('Gas pre-charge (bar) · แรงดันก๊าซที่อัดไว้', 20, 1, 300),
+      volume: number('Volume (L) · ความจุ', 0.32, 0.05, 100),
+    },
+  ),
   junction: part(5, 'Pipe T-junction', 'เชื่อมท่อสามทางเพื่อแยกหรือรวมการไหลของน้ำมัน', '1Z', [
     [-40, 0, 'A'],
     [40, 0, 'B'],
@@ -311,6 +333,7 @@ function migrateValve(c) {
   )
     c.leftSpring = c.rightSpring = c.leftSpring || c.rightSpring;
 }
+const H2_FIELDS = ['bore', 'rod', 'load', 'displacement', 'torque', 'precharge', 'volume'];
 export const key = (id, n) => id + ':' + n;
 export const portLabel = (c, i) => TYPES[c.type].ports[i][2];
 export function portEnabled(c, i) {
@@ -382,6 +405,8 @@ export function validateDoc(d) {
     checkId(c.id);
     if (FIELDS[c.type].leftAct) migrateValve(c);
     if (c.type === 'single' && !('return' in c)) c.return = FIELDS.single.return.default;
+    // H2 added simulation settings: older files get the defaults.
+    for (const k of H2_FIELDS) if (FIELDS[c.type][k] && !(k in c)) c[k] = FIELDS[c.type][k].default;
     for (const [k, f] of Object.entries(FIELDS[c.type])) {
       const v = c[k];
       if (typeof f.default === 'boolean') {
