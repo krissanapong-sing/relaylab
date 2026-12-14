@@ -232,6 +232,19 @@ html[data-theme='dark'] .hyd-tubebar button {
 .hydraulics-page .prop {
   grid-template-columns: minmax(0, 1fr);
 }
+.hydraulics-page .prop.check {
+  grid-template-columns: 22px 1fr;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+.hydraulics-page .prop.check input {
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+  accent-color: #087caa;
+}
 .hydraulics-page #runBtn:disabled {
   opacity: 0.55;
   cursor: not-allowed;

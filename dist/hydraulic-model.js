@@ -13,18 +13,14 @@ const pressure = number('Pressure (bar) · แรงดันที่ตั้�
 const flow = number('Flow (L/min) · อัตราการไหล', 10, 0.1, 1000);
 const opening = number('Opening (%) · ระยะเปิด', 50, 0, 100);
 const stroke = number('Stroke (mm) · ระยะชัก', 200, 1, 5000);
-const actuators = [
-  'Lever',
-  'Pushbutton',
-  'Spring',
-  'Solenoid',
-  'Hydraulic pilot',
-  'Detent',
-  'None',
-];
+const actuators = ['Lever', 'Pushbutton', 'Solenoid', 'Hydraulic pilot', 'Detent', 'None'];
 const sides = {
   leftAct: choice('Left · ตัวขับด้านซ้าย', actuators),
-  rightAct: choice('Right · ตัวขับด้านขวา', actuators, 'Spring'),
+  leftCoil: { title: 'Left coil · ชื่อขดลวดซ้าย', default: 'Y1', maxLength: 8 },
+  leftSpring: { title: 'Left spring · สปริงซ้าย', default: false },
+  rightAct: choice('Right · ตัวขับด้านขวา', actuators, 'None'),
+  rightCoil: { title: 'Right coil · ชื่อขดลวดขวา', default: 'Y2', maxLength: 8 },
+  rightSpring: { title: 'Right spring · สปริงขวา', default: true },
 };
 const pt = [
   [-40, -80, 'P'],
@@ -111,7 +107,11 @@ export const TYPES = {
     'สลับทางไหลได้สองทิศทาง เลือกการเชื่อมต่อเมื่อลิ้นอยู่ตำแหน่งกลางได้',
     '1V',
     pilots(four, -160, 160),
-    { ...sides, centre: choice('Centre · ตำแหน่งกลาง', ['closed', 'tandem', 'float', 'open']) },
+    {
+      ...sides,
+      leftSpring: { ...sides.leftSpring, default: true },
+      centre: choice('Centre · ตำแหน่งกลาง', ['closed', 'tandem', 'float', 'open']),
+    },
   ),
   check: part(2, 'Check valve', 'ยอมให้น้ำมันไหลจาก A ไป B และปิดกั้นการไหลย้อนกลับ', '1V', ab, {
     spring: choice('Spring · สปริงปิดวาล์ว', ['Without', 'With']),
@@ -238,6 +238,34 @@ export function nextLabel(type, components) {
 export function createPart(type, id, x, y, components = []) {
   return { id, type, x, y, rotation: 0, ...defaultsFor(type), label: nextLabel(type, components) };
 }
+export function withProperty(c, name, value) {
+  const next = { ...c, [name]: value };
+  if (c.type === 'valve43' && (name === 'leftSpring' || name === 'rightSpring'))
+    next.leftSpring = next.rightSpring = value;
+  return next;
+}
+
+// Early H1 files used the actuator slot for a spring. Preserve the other actuator
+// and keep the original port indices so existing pilot pipes still connect.
+function migrateValve(c) {
+  for (const side of ['left', 'right']) {
+    const act = side + 'Act',
+      spring = side + 'Spring',
+      coil = side + 'Coil';
+    if (c[act] === 'Spring') {
+      c[act] = 'None';
+      c[spring] = true;
+    }
+    if (!(spring in c)) c[spring] = false;
+    if (!(coil in c)) c[coil] = sides[coil].default;
+  }
+  if (
+    c.type === 'valve43' &&
+    typeof c.leftSpring === 'boolean' &&
+    typeof c.rightSpring === 'boolean'
+  )
+    c.leftSpring = c.rightSpring = c.leftSpring || c.rightSpring;
+}
 export const key = (id, n) => id + ':' + n;
 export const portLabel = (c, i) => TYPES[c.type].ports[i][2];
 export function portEnabled(c, i) {
@@ -292,8 +320,13 @@ export function validateDoc(d) {
     )
       invalid();
     checkId(c.id);
+    if (FIELDS[c.type].leftAct) migrateValve(c);
     for (const [k, f] of Object.entries(FIELDS[c.type])) {
       const v = c[k];
+      if (typeof f.default === 'boolean') {
+        if (typeof v !== 'boolean') invalid();
+        continue;
+      }
       if (
         f.values
           ? !f.values.includes(v)

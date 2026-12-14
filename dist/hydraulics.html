@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="bright.css?v=8dd54cf8" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="dark.css?v=26b0b988" />
-    <link rel="stylesheet" href="hydraulics.css?v=40a1fd83" />
+    <link rel="stylesheet" href="hydraulics.css?v=e8dc0eed" />
     <script>
       try{if(localStorage.getItem('relaylab.theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}
     </script>
@@ -340,7 +340,7 @@
       <p>In development · ขณะนี้ออกแบบวงจรได้ การจำลองกำลังพัฒนา</p>
     </dialog>
     <input id="file" type="file" accept=".hydraulic.json,.json" hidden />
-    <script type="module" src="hydraulic-app.js?v=d200b3c8"></script>
+    <script type="module" src="hydraulic-app.js?v=2418f762"></script>
     <script>
       (()=>{const b=document.getElementById('themeBtn');if(!b)return;const sync=()=>{const d=document.documentElement.dataset.theme==='dark';b.setAttribute('aria-pressed',String(d));b.title=b.ariaLabel=d?'Day mode':'Night mode';};sync();b.onclick=()=>{const d=document.documentElement.dataset.theme!=='dark';if(d)document.documentElement.dataset.theme='dark';else delete document.documentElement.dataset.theme;try{localStorage.setItem('relaylab.theme',d?'dark':'light')}catch{}sync();};})();
     </script>

@@ -4,6 +4,7 @@ import {
   GROUPS,
   LIBRARY,
   createPart,
+  withProperty,
   nextLabel,
   STORE,
   saveDraft,
@@ -13,8 +14,8 @@ import {
   portEnabled,
   portLabel,
   key,
-} from './hydraulic-model.js?v=ddcc2004';
-import { symbol, targets, esc } from './hydraulic-symbols.js?v=4cfe4273';
+} from './hydraulic-model.js?v=1ebd81fc';
+import { symbol, targets, esc } from './hydraulic-symbols.js?v=8da6eb5e';
 import {
   wireRoute,
   routePath,
@@ -217,7 +218,10 @@ function properties() {
   }
   const t = TYPES[c.type];
   const rows = Object.entries(FIELDS[c.type])
+    .filter(([name]) => !name.endsWith('Coil') || c[name.replace('Coil', 'Act')] === 'Solenoid')
     .map(([name, f]) => {
+      if (typeof f.default === 'boolean')
+        return `<label class="prop check"><input type="checkbox" data-field="${name}" ${c[name] ? 'checked' : ''}><span>${f.title}</span></label>`;
       const control = f.values
         ? `<select data-field="${name}">${f.values.map((v) => `<option value="${v}" ${c[name] === v ? 'selected' : ''}>${v}</option>`).join('')}</select>`
         : `<input data-field="${name}" value="${esc(c[name])}" ${f.maxLength ? `maxlength="${f.maxLength}"` : `type="number" min="${f.min}" max="${f.max}" step="any"`}>`;
@@ -231,18 +235,19 @@ $('properties').addEventListener('change', (e) => {
     name = el.dataset.field,
     c = doc.components.find((c) => c.id === selection);
   if (!name || !c) return;
-  const value = el.type === 'number' ? el.valueAsNumber : el.value;
+  const value =
+    el.type === 'checkbox' ? el.checked : el.type === 'number' ? el.valueAsNumber : el.value;
   if (!el.checkValidity() || (el.type === 'number' && !Number.isFinite(value))) {
     el.value = c[name];
     return status('กรุณาระบุค่าตั้งแต่ ' + el.min + ' ถึง ' + el.max);
   }
-  const next = { ...c, [name]: value };
+  const next = withProperty(c, name, value);
   if (doc.wires.some((w) => [w.a, w.b].some(([id, i]) => id === c.id && !portEnabled(next, i)))) {
     el.value = c[name];
     return status('ถอดท่อที่พอร์ตไพลอตก่อนเปลี่ยนตัวขับ');
   }
   snapshot();
-  c[name] = value;
+  Object.assign(c, next);
   changed();
 });
 function rotate() {

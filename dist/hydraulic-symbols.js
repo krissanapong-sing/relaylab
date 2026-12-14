@@ -1,4 +1,4 @@
-import { TYPES, portEnabled, key } from './hydraulic-model.js?v=ddcc2004';
+import { TYPES, portEnabled, key } from './hydraulic-model.js?v=1ebd81fc';
 export const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -30,8 +30,6 @@ function drive(kind) {
       return path('M0 0H12L24 -23M6 -4L12 0L6 4') + circle(25, -26, 4);
     case 'Pushbutton':
       return path('M0 0H23M23 -13V13M23 -13H28M23 13H28');
-    case 'Spring':
-      return spring;
     case 'Solenoid':
       return box(0, -13, 28, 26) + path('M0 13L28 -13');
     case 'Hydraulic pilot':
@@ -41,6 +39,23 @@ function drive(kind) {
     default:
       return '';
   }
+}
+function valveSide(c, side, x) {
+  const kind = c[side + 'Act'],
+    direction = side === 'left' ? -1 : 1;
+  let drawing = drive(kind);
+  if (c[side + 'Spring']) {
+    // Keep the pilot connection and manual controls clear of the spring.
+    if (kind === 'Solenoid') drawing += at(28, 0, spring);
+    else if (kind === 'None') drawing += spring;
+    else drawing += at(0, 24, spring);
+  }
+  const coil = kind === 'Solenoid' ? c[side + 'Coil'] : '';
+  // Mirror only the hardware, never its identifier.
+  return (
+    at(x, 0, group('scale(' + direction + ' 1)', drawing)) +
+    (coil ? text(x + direction * 16, coil.length > 4 ? -48 : -21, coil) : '')
+  );
 }
 const blocked = (x, y) => path(`M${x} ${y}v${y > 0 ? -14 : 14}h-7h14`);
 function centre(mode) {
@@ -71,8 +86,8 @@ function directional(c) {
     cell(-80, straight) +
     (three ? cell(0, centre(c.centre)) : '') +
     cell(three ? 80 : 0, cross) +
-    at(-120, 0, group('scale(-1 1)', drive(c.leftAct))) +
-    at(three ? 120 : 40, 0, drive(c.rightAct)) +
+    valveSide(c, 'left', -120) +
+    valveSide(c, 'right', three ? 120 : 40) +
     TYPES[c.type].ports
       .filter(([, y]) => y)
       .map(([x, y]) => path(`M${x} ${y}V${Math.sign(y) * 40}`))

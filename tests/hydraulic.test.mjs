@@ -7,6 +7,7 @@ import {
   TYPES,
   FIELDS,
   createPart,
+  withProperty,
   emptyDoc,
   validateDoc,
   saveDraft,
@@ -107,6 +108,63 @@ test('each directional valve draws each side independently and only exposes sele
       ports[type] + 'XY',
     );
   }
+});
+test('each directional valve can draw a solenoid and an outer spring on either side', () => {
+  for (const type of ['valve22', 'valve32', 'valve42', 'valve43']) {
+    for (const side of ['left', 'right']) {
+      assert.ok(!FIELDS[type][side + 'Act'].values.includes('Spring'));
+      const c = withProperty(make(type), side + 'Act', 'Solenoid');
+      const without = symbol(withProperty(c, side + 'Spring', false));
+      const both = symbol(withProperty(c, side + 'Spring', true));
+      assert.match(without, /M0 13L28 -13/);
+      assert.doesNotMatch(without, /translate\(28 0\)/);
+      assert.match(both, /M0 13L28 -13/);
+      assert.match(both, /translate\(28 0\)"><path d="M0 0H4L7 -8/);
+      assert.ok(both.includes('>' + c[side + 'Coil'] + '</text>'));
+    }
+  }
+});
+test('either 4/3 spring checkbox sets both springs, while two-position springs are independent', () => {
+  for (const field of ['leftSpring', 'rightSpring']) {
+    let c = make('valve43');
+    for (const checked of [false, true]) {
+      c = withProperty(c, field, checked);
+      assert.deepEqual([c.leftSpring, c.rightSpring], [checked, checked]);
+    }
+  }
+  const v = withProperty(make('valve42'), 'rightSpring', false);
+  assert.equal(withProperty(v, 'leftSpring', true).rightSpring, false);
+  assert.throws(() => validateDoc({ ...emptyDoc(), components: [{ ...v, leftSpring: 'false' }] }));
+});
+test('legacy Spring actuators migrate without replacing the opposite control or adding unrequested springs', () => {
+  for (const [type, leftAct, rightAct, expected] of [
+    ['valve22', 'Spring', 'Pushbutton', ['None', true, 'Pushbutton', false]],
+    ['valve32', 'Lever', 'Spring', ['Lever', false, 'None', true]],
+    ['valve43', 'Solenoid', 'Spring', ['Solenoid', true, 'None', true]],
+    ['valve43', 'Lever', 'Detent', ['Lever', false, 'Detent', false]],
+  ]) {
+    const legacy = { ...make(type), leftAct, rightAct };
+    for (const name of ['leftSpring', 'rightSpring', 'leftCoil', 'rightCoil']) delete legacy[name];
+    const doc = validateDoc({ ...emptyDoc(), components: [legacy] });
+    const [v] = doc.components;
+    assert.deepEqual([v.leftAct, v.leftSpring, v.rightAct, v.rightSpring], expected);
+    assert.deepEqual(validateDoc(JSON.parse(JSON.stringify(doc))), doc);
+  }
+});
+test('Double-acting cylinder opens intact with a tandem centre and two spring-return solenoids', () => {
+  const file = new URL(
+    '../docs/hydraulics-h1/double-acting-cylinder.hydraulic.json',
+    import.meta.url,
+  );
+  const raw = readFileSync(file, 'utf8');
+  const d = validateDoc(JSON.parse(raw));
+  assert.deepEqual(d, JSON.parse(raw));
+  const v = d.components.find((c) => c.type === 'valve43');
+  assert.equal(v.centre, 'tandem');
+  assert.deepEqual([v.leftAct, v.leftCoil, v.leftSpring], ['Solenoid', 'Y1', true]);
+  assert.deepEqual([v.rightAct, v.rightCoil, v.rightSpring], ['Solenoid', 'Y2', true]);
+  assert.equal((symbol(v).match(/translate\(28 0\)/g) || []).length, 2);
+  assert.equal(d.wires.length, 4);
 });
 test('motor direction and check spring change the symbol', () => {
   for (const [type, option] of [
