@@ -313,3 +313,74 @@ html[data-theme='dark'] .hydraulics-page #scene .part-tag {
   min-height: 44px;
   padding-block: 0;
 }
+.hydraulics-page fieldset#properties {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.hydraulics-page #properties:disabled .prop-buttons {
+  display: none;
+}
+.hydraulics-page #properties:disabled :is(input, select) {
+  opacity: 1;
+  -webkit-text-fill-color: currentColor;
+}
+.hyd-examples {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+.hyd-examples button,
+#backToDraft {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid #e0e9e5;
+  border-radius: 10px;
+  background: #fff;
+  color: #294856;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.hyd-examples span,
+#exampleHint {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: #536d77;
+}
+#exampleBadge:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: #fff9e9;
+  border-bottom: 1px solid #ead9b8;
+  color: #754e16;
+  padding: 8px 14px;
+  font-size: 14px;
+}
+#backToDraft {
+  flex: none;
+}
+html[data-theme='dark'] :is(.hyd-examples button, #backToDraft, #exampleBadge:not([hidden])) {
+  background: #1d303b;
+  color: #ecf6fb;
+  border-color: #426070;
+}
+html[data-theme='dark'] :is(.hyd-examples span, #exampleHint) {
+  color: #c1d5de;
+}
+.hydraulics-page .hyd-examples button:hover,
+.hydraulics-page #backToDraft:hover {
+  border-color: #51ac8d;
+}
+.hydraulics-page #exampleBadge:not([hidden]) + .canvas-wrap .part {
+  cursor: pointer;
+}
