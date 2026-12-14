@@ -86,8 +86,9 @@ test('pressure thresholds, relief selection, return circulation and idle gauge b
   assert.equal(limit, 100);
   assert.equal(pipeColour(90, false, limit), colours.high);
   assert.equal(pipeColour(89, true, limit), colours.pressure);
-  assert.equal(pipeColour(2, true, limit), colours.return);
-  assert.equal(pipeColour(2, false, limit), colours.idle);
+  assert.equal(pipeColour(1.9, true, limit), colours.pressure); // unloaded cylinder supply
+  assert.equal(pipeColour(1, true, limit), colours.return);
+  assert.equal(pipeColour(1, false, limit), colours.idle);
   assert.equal(pipeColour(3, false, 0), colours.pressure);
   for (const [name, count] of [
     ['motor', 2],

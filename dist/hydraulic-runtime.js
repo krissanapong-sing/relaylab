@@ -11,7 +11,9 @@ export function reliefSetting(doc) {
 }
 export function pipeColour(bar, flowing, relief) {
   if (relief && bar >= 0.9 * relief) return colours.high;
-  if (bar > 2) return colours.pressure;
+  // 1 bar: an unloaded cylinder supply line (~1.5–2 bar) must still read as "Pressure", while
+  // return lines through open passages stay below it.
+  if (bar > 1) return colours.pressure;
   return flowing ? colours.return : colours.idle;
 }
 

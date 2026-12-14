@@ -18,7 +18,7 @@ import {
   portLabel,
   key,
 } from './hydraulic-model.js?v=ba5ccdd8';
-import { symbol, targets, esc } from './hydraulic-symbols.js?v=7027bded';
+import { symbol, targets, esc } from './hydraulic-symbols.js?v=308d0cfe';
 import {
   wireRoute,
   routePath,
@@ -36,7 +36,7 @@ import {
   flowingPipes,
   colours,
   pipeColour,
-} from './hydraulic-runtime.js?v=0c6ebb52';
+} from './hydraulic-runtime.js?v=4d71e588';
 const examples = exampleSession();
 const $ = (id) => document.getElementById(id),
   svg = $('canvas');
