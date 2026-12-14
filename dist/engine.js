@@ -1,6 +1,7 @@
 import { commercialState, commercialEdges } from './commercial-devices.js?v=e792efde';
-import { buildingEdges, solveBuilding } from './building-engine.js?v=5da8026d';
+import { buildingEdges, solveBuilding } from './building-engine.js?v=83dbd406';
 import { catalog, coilTypes, kind } from './catalog.js?v=c9c56505';
+import { checkProtection } from './protection-checks.js?v=5dae8bf4';
 import { advancePlant, plantContacts, solvePlant, equipment } from './plant-model.js?v=a4237a3a';
 const sourceNames = {
   positive: 'DC+',
@@ -238,7 +239,9 @@ function graph(doc, rt, tags, instrumentOutputs) {
           ((x === 'DC+' && y === 'DC-') ||
             (x === 'DC-' && y === 'DC+') ||
             (['L1', 'L2', 'L3', 'N', 'PE'].includes(x) &&
-              ['L1', 'L2', 'L3', 'N', 'PE'].includes(y)))
+              ['L1', 'L2', 'L3', 'N', 'PE'].includes(y) &&
+              // TN-C-S: N and PE are bonded at the main board, so there is no voltage between them.
+              !(['N', 'PE'].includes(x) && ['N', 'PE'].includes(y))))
         )
           return true;
     return false;
@@ -483,6 +486,8 @@ function graph(doc, rt, tags, instrumentOutputs) {
     timedDevices,
     sourceSeeds,
   });
+  // After solveBuilding: building loads set powered[] there.
+  checkProtection(doc, { adj, potentials, powered, faults, kind, sourceSeeds });
   return {
     buildingStates,
     plantDrive,
