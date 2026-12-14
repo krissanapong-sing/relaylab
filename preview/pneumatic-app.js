@@ -2019,7 +2019,7 @@ $('boardBtn').onclick = async () => {
   $('boardLabels').setAttribute('aria-pressed', 'true');
   $('boardRun').disabled = !doc.components.length;
   try {
-    const { openBoard } = await import('./pneumatic-board3d.js?v=8d7226d0');
+    const { openBoard } = await import('./pneumatic-board3d.js?v=fb6b2a7b');
     if (generation !== boardGeneration || !boardDialog.open) return;
     board = openBoard($('boardHost'), {
       doc,

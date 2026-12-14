@@ -118,7 +118,7 @@ export function createKit() {
     },
   };
 }
-function indicator(p, x, y, z, light = 0x54ff9a, r = 4) {
+export function indicator(p, x, y, z, light = 0x54ff9a, r = 4) {
   const m = p.round(p.root, rubber, x, y, z, r, 3);
   return (on) => p.set(m, 'material', p.paint(on ? light : 0x384852, !!on));
 }
@@ -182,6 +182,8 @@ function silencer(p) {
   p.round(p.root, brass, 0, -4, 18, 13, 44, 'y');
   for (let i = 0; i < 5; i++) p.round(p.root, dark, 0, -22 + i * 6, 18, 13.5, 2, 'y');
 }
+export const rodTip = (extension) => 89 + 96 * extension;
+export const flagRadius = 35;
 function cylinder(p) {
   const { root, box, round, c } = p;
   round(root, steel, 0, 0, 23, 20, 120, 'x', 20);
@@ -195,11 +197,16 @@ function cylinder(p) {
   root.add(rod);
   rod.position.set(74, 0, 23);
   const shaft = round(rod, white, 6, 0, 0, 6, 12, 'x');
-  const tip = round(rod, brass, 14, 0, 0, 9, 9, 'x', 6);
-  const pin = round(rod, steel, 22, 0, 0, 4, 10, 'x');
+  const tip = round(rod, brass, 15, 0, 0, 9, 9, 'x', 6);
+  const pin = round(rod, steel, 23, 0, 0, 4, 10, 'x');
+  p.carriage = new T.Group();
+  root.add(p.carriage);
+  p.carriage.position.set(rodTip(0), 0, 34);
   p.rod = tip;
   p.live.push((s) => {
-    const length = 12 + 96 * (s.position?.[c.id] ?? 0);
+    const x = rodTip(s.position?.[c.id] ?? 0);
+    p.set(p.carriage.position, 'x', x);
+    const length = x - rod.position.x - 3;
     p.set(shaft.scale, 'y', length);
     p.set(shaft.position, 'x', length / 2);
     p.set(tip.position, 'x', length + 3);
@@ -215,7 +222,7 @@ function rotary(p) {
   root.add(arm);
   arm.position.z = 40;
   box(arm, dark, 17, 0, 0, 44, 10, 6);
-  round(arm, brass, 35, 0, 4, 5, 8);
+  p.flag = round(arm, brass, flagRadius, 0, 4, 5, 8);
   round(root, steel, 0, 0, 45, 7, 5, 'z', 6);
   p.live.push((s) =>
     p.set(
@@ -367,15 +374,15 @@ const builders = {
 
 // All connections terminate on front-facing push-in collars in one clearance plane.
 export const FRONT = 56;
-function fitting(p, i, x, y, electric) {
+export function fitting(p, i, x, y, electric, base = 25) {
   const { root, round } = p,
     r = electric ? 5 : 8;
-  round(root, electric ? dark : steel, x, y, 38, r, 26, 'z', 8);
+  round(root, electric ? dark : steel, x, y, (base + 51) / 2, r, 51 - base, 'z', 8);
   round(root, electric ? (i ? rubber : red) : blue, x, y, 52, r + 1, 5);
   round(root, rubber, x, y, 55, r * 0.65, 2);
   p.ports[i] = V(x, y, FRONT);
 }
-export function buildPart(c, kit, mounted = false) {
+export function buildPart(c, kit, mounted = false, mountDevice) {
   const root = new T.Group(),
     electric = isElectric(c);
   root.name = c.id;
@@ -405,6 +412,10 @@ export function buildPart(c, kit, mounted = false) {
       return dirty;
     },
   };
+  if (mountDevice) {
+    mountDevice(p);
+    return p;
+  }
   const node = c.type === 'tubeNode' || c.type === 'wireNode';
   if (!mounted && !node) {
     const wide = isValve(c) || ['single', 'double'].includes(c.type);
