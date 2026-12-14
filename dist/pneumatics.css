@@ -562,3 +562,108 @@ html[data-theme='dark'] #canvas [fill='#245fae'] {
 html[data-theme='dark'] #canvas [fill='#0b6f8c'] {
   fill: #5fc8ea;
 }
+.toolbar #boardBtn {
+  color: #08799b;
+  background: #e2f4fa;
+  min-width: 44px !important;
+  min-height: 44px !important;
+}
+#boardDialog {
+  --panel: #fff;
+  --ink: #214452;
+  --edge: #cedee5;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--panel);
+  color: var(--ink);
+}
+html[data-theme='dark'] #boardDialog {
+  --panel: #13212b;
+  --ink: #deedf3;
+  --edge: #395160;
+}
+#boardDialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+#boardDialog :is(header, footer),
+.board-key {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+#boardDialog :is(header, footer) {
+  padding: 12px 20px;
+  font-size: 14px;
+  justify-content: space-between;
+}
+#boardDialog header > div {
+  display: grid;
+  flex: 1;
+  min-width: 120px;
+}
+#boardHeading {
+  font-size: 18px;
+}
+#boardTitle {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  opacity: 0.8;
+}
+#boardDialog button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 15px;
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  background: var(--panel);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+#boardDialog #boardRun {
+  background: #087e70;
+  color: white;
+  border-color: transparent;
+  min-width: 84px;
+}
+#boardDialog button[aria-pressed='true'] {
+  background: #d8effa;
+  color: #055b80;
+  border-color: #80bfd6;
+}
+#boardDialog button:disabled {
+  opacity: 0.5;
+}
+#boardHost {
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+#boardHost canvas {
+  display: block;
+  touch-action: none;
+}
+.board-key {
+  font-size: 12px;
+  gap: 14px;
+}
+.board-key span::before {
+  content: '';
+  width: 11px;
+  height: 11px;
+  background: var(--pipe);
+  border-radius: 50%;
+  display: inline-block;
+  margin-right: 5px;
+}

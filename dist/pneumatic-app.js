@@ -42,6 +42,7 @@ const $ = (id) => document.getElementById(id),
   STORE = 'relaylab-pneumatic-v1',
   colors = { supply: '#007fb6', vent: '#c27b20', trapped: '#8c6bb1', leak: '#d54444' };
 let showPressure = false,
+  board = null,
   branching = false;
 let doc = emptyDoc(),
   locked = false,
@@ -187,6 +188,7 @@ function valveMid(c) {
 }
 const sourceLabel = (id) => (sim.off[id] ? 'Turn air on · เปิดลม' : 'Turn air off · ปิดลม');
 function runLabel() {
+  $('boardRun').textContent = running ? 'Pause' : 'Run';
   const b = $('runBtn'),
     t = running ? 'หยุดพัก' : 'เริ่มจำลอง';
   b.innerHTML = `<svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-${running ? 'pause' : 'play'}" /></svg><span>${t}</span>`;
@@ -783,6 +785,7 @@ function fitPartFrames() {
   }
 }
 function render() {
+  if (board) return;
   tubeBar();
   markPlacing();
   plot();
@@ -2005,6 +2008,58 @@ document.addEventListener('keydown', (e) => {
   }
 });
 new ResizeObserver(() => render()).observe(svg);
+const boardDialog = $('boardDialog');
+let boardGeneration = 0;
+$('boardBtn').onclick = async () => {
+  const generation = ++boardGeneration;
+  boardDialog.showModal();
+  $('boardBtn').setAttribute('aria-expanded', 'true');
+  $('boardTitle').textContent = doc.title;
+  $('boardHint').textContent = 'กำลังเตรียมแผงฝึก…';
+  $('boardLabels').setAttribute('aria-pressed', 'true');
+  $('boardRun').disabled = !doc.components.length;
+  try {
+    const { openBoard } = await import('./pneumatic-board3d.js?v=fb6b2a7b');
+    if (generation !== boardGeneration || !boardDialog.open) return;
+    board = openBoard($('boardHost'), {
+      doc,
+      press: actuate,
+      release,
+      read: () => ({
+        sim,
+        net,
+        running,
+        colors,
+        potential: POTENTIAL,
+        darkMode: document.documentElement.dataset.theme === 'dark',
+      }),
+    });
+    $('boardHint').textContent = doc.components.length
+      ? 'กด Run แล้วกดปุ่มค้าง · ลากเพื่อหมุน ใช้สองนิ้วเลื่อนและซูม'
+      : 'กลับไปวางอุปกรณ์ในวงจร 2D หรือเปิดตัวอย่างก่อน';
+  } catch (err) {
+    if (generation !== boardGeneration) return;
+    console.error(err);
+    $('boardHint').textContent = 'เปิดแผงฝึกไม่ได้ โปรดตรวจสอบการเชื่อมต่อและการรองรับ WebGL';
+  }
+};
+$('boardRun').onclick = () => $('runBtn').click();
+$('boardReset').onclick = () => $('resetBtn').click();
+$('boardLabels').onclick = () => {
+  if (!board) return;
+  const on = $('boardLabels').getAttribute('aria-pressed') !== 'true';
+  $('boardLabels').setAttribute('aria-pressed', String(on));
+  board.labels(on);
+};
+$('boardView').onclick = () => board?.reset();
+$('boardClose').onclick = () => boardDialog.close();
+boardDialog.addEventListener('close', () => {
+  boardGeneration++;
+  board?.dispose();
+  board = null;
+  $('boardBtn').setAttribute('aria-expanded', 'false');
+  render();
+});
 function frame(now) {
   if (running && !document.hidden) {
     const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
@@ -2016,6 +2071,7 @@ function frame(now) {
     }
   }
   last = now;
+  board?.frame();
   requestAnimationFrame(frame);
 }
 function markPlacing() {
