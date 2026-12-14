@@ -1,4 +1,5 @@
 import { TYPES, portEnabled, key, localPorts, isMirrored } from './hydraulic-model.js?v=ba5ccdd8';
+import { manual } from './hydraulic-runtime.js?v=4d71e588';
 export const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -46,7 +47,7 @@ function drive(kind) {
       return '';
   }
 }
-function valveSide(c, side, x) {
+function valveSide(c, side, x, live) {
   const kind = c[side + 'Act'],
     direction = side === 'left' ? -1 : 1;
   let drawing = drive(kind);
@@ -57,6 +58,16 @@ function valveSide(c, side, x) {
     else drawing += at(0, 24, spring);
   }
   const coil = kind === 'Solenoid' ? c[side + 'Coil'] : '';
+  if (live && manual(kind)) {
+    const key = c.id + ':' + side,
+      on = !!live.pressed[key],
+      latched = live.latched.has(key);
+    const size = Math.max(36, 45 / live.scale);
+    drawing +=
+      `<rect data-act="${side}" aria-pressed="${on}" x="${14 - size / 2}" y="${-size / 2}" width="${size}" height="${size}" fill="transparent" stroke="none" style="cursor:pointer"/>` +
+      `<rect x="-3" y="-17" width="34" height="34" rx="5" fill="#12b696" fill-opacity="${on ? 0.48 : 0.12}" stroke="#0caf94" stroke-width="${on ? 3 : 1}" pointer-events="none"/>`;
+    if (latched) drawing += path('M10 23h10v8H10ZM12 23v-2a3 3 0 0 1 6 0v2');
+  }
   // Mirror only the hardware, never its identifier.
   return (
     at(x, 0, group('scale(' + direction + ' 1)', drawing)) +
@@ -79,7 +90,7 @@ function centre(mode) {
       return [-20, 20].map((x) => blocked(x, -40) + blocked(x, 40)).join('');
   }
 }
-function directional(c) {
+function directional(c, live) {
   const three = c.type === 'valve43',
     two = c.type === 'valve22',
     single = c.type === 'valve32';
@@ -90,12 +101,24 @@ function directional(c) {
     ? blocked(0, -40) + blocked(0, 40)
     : arrow(-20, -40, 20, 40) + (single ? blocked(-20, 40) : arrow(-20, 40, 20, -40));
   const cell = (x, inside) => at(x, 0, box(-40, -40, 80, 80) + inside);
+  const active = live?.state.cell[c.id];
+  const shift = active === 'L' ? 80 : three && active === 'R' ? -80 : 0;
   return (
+    (live ? `<g data-cell="${active}" transform="translate(${shift} 0)">` : '<g>') +
     cell(-80, straight) +
     (three ? cell(0, centre(c.centre)) : '') +
     cell(three ? 80 : 0, cross) +
-    valveSide(c, 'left', -120) +
-    valveSide(c, 'right', three ? 120 : 40) +
+    valveSide(c, 'left', -120, live) +
+    valveSide(c, 'right', three ? 120 : 40, live) +
+    '</g>' +
+    (live
+      ? '<rect x="-38" y="-38" width="76" height="76" stroke="#0caf94" stroke-width="3" pointer-events="none"/>'
+      : '') +
+    (shift
+      ? TYPES[c.type].ports
+          .map(([x, y], i) => (!y && portEnabled(c, i) ? pilot(`M${x} 0v-48h${shift}v48`) : ''))
+          .join('')
+      : '') +
     TYPES[c.type].ports
       .filter(([, y]) => y)
       .map(([x, y]) => path(`M${x} ${y}V${Math.sign(y) * 40}`))
@@ -133,8 +156,9 @@ function unit(c) {
 }
 const check = path('M-13 -5L0 8L13 -5') + circle(0, -4, 8);
 const restriction = path('M-15 -12Q-1 0 -15 12M15 -12Q1 0 15 12') + arrow(-20, 20, 20, -20);
-function body(c) {
-  if (c.type.startsWith('valve')) return directional(c);
+function body(c, live) {
+  if (c.type.startsWith('valve')) return directional(c, live);
+  const s = live?.state;
   switch (c.type) {
     case 'powerUnit':
       return unit(c);
@@ -145,6 +169,16 @@ function body(c) {
     case 'tank':
       return tank;
     case 'gauge':
+      if (s) {
+        const bar = s.pressure?.[c.id + ':0'] || 0;
+        const deg = -135 + 270 * Math.min(1, bar / (live.relief * 1.25 || 100));
+        return (
+          path('M0 26V60') +
+          circle(0, 0, 26) +
+          group('rotate(' + deg + ')', arrow(0, 0, 0, -21)) +
+          circle(0, 0, 2, ink)
+        );
+      }
       return path('M0 26V60') + circle(0, 0, 26) + arrow(-13, 13, 14, -14);
     case 'filter':
       return path('M0 -60V-28M0 28V60M0 -28L28 0L0 28L-28 0Z') + path('M-28 0H28', '5 4');
@@ -179,21 +213,31 @@ function body(c) {
     case 'reducing':
       return pressureValve(c.type);
     case 'single':
-    case 'double':
+    case 'double': {
+      const x = s ? -54 + 102 * Math.min(1, s.x[c.id] / c.stroke) : -25;
       return (
         box(-60, -24, 120, 48) +
         path('M-40 24V60' + (c.type === 'double' ? 'M40 24V60' : '')) +
-        box(-25, -24, 6, 48) +
-        box(-19, -5, 111, 10) +
+        box(x, -24, 6, 48) +
+        box(x + 6, -5, s ? 120 : 111, 10) +
         (c.type === 'single' && c.return === 'Spring'
-          ? at(-19, 0, group('scale(2.08 1.9)', spring))
+          ? at(x + 6, 0, group('scale(' + (54 - x) / 38 + ' 1.9)', spring))
           : '')
       );
+    }
     case 'motor':
       return (
         path('M0 -60V60M26 -3H40M26 3H40') +
         circle(0, 0, 26) +
-        solid('M0 8L-9 24H9Z' + (c.direction === 'Two directions' ? 'M0 -8L-9 -24H9Z' : ''))
+        solid('M0 8L-9 24H9Z' + (c.direction === 'Two directions' ? 'M0 -8L-9 -24H9Z' : '')) +
+        (s
+          ? at(
+              50,
+              0,
+              circle(0, 0, 10) +
+                group('rotate(' + s.angle[c.id] + ')', path('M0 0V-8') + circle(0, -7, 2, ink)),
+            )
+          : '')
       );
     case 'accumulator':
       return path('M0 60V34M-20 -14A20 20 0 0 1 20 -14V14A20 20 0 0 1 -20 14ZM-20 0H20');
@@ -206,7 +250,7 @@ function body(c) {
   }
 }
 // Letter centres are offset from the connection stubs. Counter-rotate the text only.
-export function symbol(c) {
+export function symbol(c, live) {
   const letters = localPorts(c)
     .map(([x, y, name], i) => {
       if (!name || !portEnabled(c, i)) return '';
@@ -216,7 +260,7 @@ export function symbol(c) {
       return at(x + dx, y + dy, group('rotate(' + -c.rotation + ')', text(0, 4, name)));
     })
     .join('');
-  const drawing = isMirrored(c) ? group('scale(-1 1)', body(c)) : body(c);
+  const drawing = isMirrored(c) ? group('scale(-1 1)', body(c, live)) : body(c, live);
   return `<g transform="rotate(${c.rotation})" fill="none" stroke="${ink}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${drawing}${letters}</g>`;
 }
 export function targets(c, scale) {
