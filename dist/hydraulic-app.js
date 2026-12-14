@@ -5,6 +5,10 @@ import {
   LIBRARY,
   createPart,
   withProperty,
+  mirrorPart,
+  isMirrored,
+  pipeDash,
+  coilConflicts,
   nextLabel,
   STORE,
   emptyDoc,
@@ -13,8 +17,8 @@ import {
   portEnabled,
   portLabel,
   key,
-} from './hydraulic-model.js?v=a9046380';
-import { symbol, targets, esc } from './hydraulic-symbols.js?v=30c76094';
+} from './hydraulic-model.js?v=04496b6c';
+import { symbol, targets, esc } from './hydraulic-symbols.js?v=cb5d44c8';
 import {
   wireRoute,
   routePath,
@@ -25,7 +29,7 @@ import {
   simplifyRoute,
   snapToGrid,
 } from './wire-routing.js?v=cc7fc65c';
-import { EXAMPLES, exampleSession } from './hydraulic-examples.js?v=4fd98f18';
+import { EXAMPLES, exampleSession } from './hydraulic-examples.js?v=9ba89de2';
 const examples = exampleSession();
 const $ = (id) => document.getElementById(id),
   svg = $('canvas');
@@ -145,6 +149,23 @@ function setMode(m) {
   );
   render();
 }
+let conflicts = [];
+const coilOwner = ({ part }) => tag(part) || part.id;
+const duplicateCoil = (entry) => 'ชื่อโซลินอยด์ซ้ำกับ ' + coilOwner(entry);
+function updateWarnings() {
+  conflicts = coilConflicts(doc.components);
+  const log = $('coilLog');
+  log.hidden = conflicts.length === 0;
+  if (log.hidden) return;
+  const messages = conflicts.flatMap(({ name, entries }) =>
+    entries
+      .slice(1)
+      .map((entry) => coilOwner(entry) + ' (' + name + ') · ' + duplicateCoil(entries[0])),
+  );
+  $('logPreview').textContent =
+    '· ' + messages[0] + (messages.length > 1 ? ' (+' + (messages.length - 1) + ')' : '');
+  $('coilMessages').textContent = messages.join('\n');
+}
 function controls() {
   const locked = examples.locked;
   $('docLabel').textContent = locked ? 'Example · read-only' : 'My circuit';
@@ -172,6 +193,7 @@ function controls() {
     ' pipes';
   $('undoBtn').disabled = locked || !history.length;
   $('redoBtn').disabled = locked || !future.length;
+  updateWarnings();
   properties();
 }
 let propsKey = '';
@@ -234,7 +256,13 @@ function properties() {
   const w = doc.wires.find((w) => w.id === selection);
   if (w) return tubeProperties(w);
   const c = doc.components.find((c) => c.id === selection);
-  const k = JSON.stringify(c) || 'empty';
+  const warnings = [];
+  if (c)
+    for (const { name, entries } of conflicts) {
+      const mine = entries.find((e) => e.part.id === c.id);
+      if (mine) warnings.push(name + ' · ' + duplicateCoil(entries.find((e) => e !== mine)));
+    }
+  const k = JSON.stringify([c, warnings]);
   if (k === propsKey) return;
   propsKey = k;
   const panel = $('properties');
@@ -254,7 +282,8 @@ function properties() {
       return `<label class="prop"><span>${f.title}</span>${control}</label>`;
     })
     .join('');
-  panel.innerHTML = `<h3>${esc(t.name)}</h3><p class="hyd-sub">${esc(t.hint)}</p>${rows}<div class="prop-buttons"><button data-rotate>Rotate · หมุน 90°</button><button data-groupact="dup">Duplicate · ทำสำเนา</button></div>`;
+  const notice = warnings.map((w) => `<p class="coil-warning" role="alert">${esc(w)}</p>`).join('');
+  panel.innerHTML = `<h3>${esc(t.name)}</h3><p class="hyd-sub">${esc(t.hint)}</p>${notice}${rows}<div class="prop-buttons"><button data-rotate>Rotate · หมุน 90°</button><button data-mirror aria-pressed="${isMirrored(c)}">Mirror · กลับซ้ายขวา</button><button data-groupact="dup">Duplicate · ทำสำเนา</button></div>`;
 }
 $('properties').addEventListener('change', (e) => {
   const el = e.target,
@@ -267,7 +296,7 @@ $('properties').addEventListener('change', (e) => {
     el.value = c[name];
     return status('กรุณาระบุค่าตั้งแต่ ' + el.min + ' ถึง ' + el.max);
   }
-  const next = withProperty(c, name, value);
+  const next = withProperty(c, name, value, doc.components);
   if (doc.wires.some((w) => [w.a, w.b].some(([id, i]) => id === c.id && !portEnabled(next, i)))) {
     el.value = c[name];
     return status('ถอดท่อที่พอร์ตไพลอตก่อนเปลี่ยนตัวขับ');
@@ -287,6 +316,13 @@ function rotate() {
 $('rotateBtn').onclick = rotate;
 $('properties').addEventListener('click', (e) => {
   if (e.target.closest('[data-rotate]')) rotate();
+  if (!examples.locked && e.target.closest('[data-mirror]')) {
+    const c = doc.components.find((c) => c.id === selection);
+    if (!c) return;
+    snapshot();
+    Object.assign(c, mirrorPart(c));
+    changed();
+  }
 });
 function size() {
   return { w: Math.max(1, svg.clientWidth), h: Math.max(1, svg.clientHeight) };
@@ -393,25 +429,16 @@ function wireHandles() {
       .join('')
   );
 }
-function exampleLineStyle(w) {
-  if (!examples.locked) return '';
-  for (const [id, i] of [w.a, w.b]) {
-    const letter = portLabel(
-      doc.components.find((c) => c.id === id),
-      i,
-    );
-    if (letter === 'X' || letter === 'Y') return ' stroke-dasharray="8 5"';
-    if (letter === 'L') return ' stroke-dasharray="3 3"';
-  }
-  return '';
-}
 function drawing(exporting = false) {
   const ports = portMap();
+  const partsById = new Map(doc.components.map((c) => [c.id, c]));
+  const letter = ([id, i]) => portLabel(partsById.get(id), i);
   const wires = doc.wires
     .map((w) => {
       const d = wirePath(w, ports);
+      const dash = pipeDash(letter(w.a), letter(w.b));
       const sel = selection === w.id && !exporting;
-      return `<g data-wire="${w.id}">${exporting ? '' : `<path d="${d}" fill="none" stroke="transparent" stroke-width="${44 / view.scale}"/>`}<path d="${d}" fill="none" stroke="${sel ? '#0a9a81' : '#738f9b'}" stroke-width="${sel ? 4 : 2.5}"${exampleLineStyle(w)}/></g>`;
+      return `<g data-wire="${w.id}">${exporting ? '' : `<path d="${d}" fill="none" stroke="transparent" stroke-width="${44 / view.scale}"/>`}<path d="${d}" fill="none" stroke="${sel ? '#0a9a81' : '#738f9b'}" stroke-width="${sel ? 4 : 2.5}"${dash ? ` stroke-dasharray="${dash}"` : ''}/></g>`;
     })
     .join('');
   const parts = doc.components

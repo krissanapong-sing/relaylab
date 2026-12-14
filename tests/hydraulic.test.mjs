@@ -8,6 +8,9 @@ import {
   FIELDS,
   createPart,
   withProperty,
+  coilConflicts,
+  mirrorPart,
+  pipeDash,
   emptyDoc,
   validateDoc,
   saveDraft,
@@ -232,6 +235,92 @@ test('motor direction and check spring change the symbol', () => {
     const c = make(type);
     assert.notEqual(symbol(c), symbol({ ...c, ...option }));
   }
+});
+test('hydraulic pipes use the connected port letters in either drawing order', () => {
+  for (const [a, b, dash] of [
+    ['X', 'P', '8 5'],
+    ['A', 'Y', '8 5'],
+    ['L', 'T', '3 3'],
+    ['X', 'L', '8 5'],
+    ['A', 'B', ''],
+  ]) {
+    assert.equal(pipeDash(a, b), dash);
+    assert.equal(pipeDash(b, a), dash);
+  }
+});
+
+test('Mirror reflects ports horizontally on the sheet for every part and rotation', () => {
+  for (const { type } of LIBRARY()) {
+    const part = make(type);
+    if (type.startsWith('valve')) part.leftAct = part.rightAct = 'Hydraulic pilot';
+    for (const rotation of [0, 90, 180, 270]) {
+      const c = { ...part, rotation },
+        reflected = mirrorPart(c),
+        restored = mirrorPart(reflected);
+      TYPES[type].ports.forEach((_, i) => {
+        const { x, y } = portPoint(c, i);
+        assert.deepEqual(portPoint(reflected, i), { x: 2 * c.x - x, y }, type);
+        assert.deepEqual(portPoint(restored, i), { x, y }, type);
+      });
+      assert.equal(symbol(restored), symbol(c));
+    }
+  }
+});
+
+test('mirrored check keeps A below B and moves X, its label and its target through save and import', () => {
+  const c = mirrorPart(make('pilotCheck'));
+  const doc = {
+    ...emptyDoc(),
+    components: [c, createPart('junction', 'c2', 300, 200)],
+    wires: [{ id: 'w1', a: ['c1', 2], b: ['c2', 0] }],
+  };
+  const data = new Map();
+  saveDraft({ setItem: (k, v) => data.set(k, v) }, doc);
+  for (const json of [data.get(STORE), JSON.stringify(doc)]) {
+    const restored = validateDoc(JSON.parse(json));
+    assert.deepEqual(restored, doc);
+    const check = restored.components[0];
+    assert.ok(portPoint(check, 0).y > portPoint(check, 1).y);
+    assert.deepEqual(portPoint(check, restored.wires[0].a[1]), { x: 160, y: 200 });
+    assert.match(symbol(check), /translate\(60 -14\).*?>X<\/text>/);
+    assert.match(targets(check, 1), /translate\(60 0\).*?data-port="c1:2"/);
+  }
+  assert.equal(symbol({ ...make('pilotCheck'), pilotOnRight: true }), symbol(c));
+  assert.throws(() =>
+    validateDoc({ ...doc, components: [{ ...c, mirrored: 'false' }, doc.components[1]] }),
+  );
+});
+
+test('solenoids use the first free Y number across active sides without rewriting shared names', () => {
+  const a = make('valve43'),
+    b = createPart('valve42', 'c2', 0, 0, [a]);
+  const parts = [a, b];
+  const set = (c, k, v) => Object.assign(c, withProperty(c, k, v, parts));
+  set(a, 'rightAct', 'Solenoid');
+  set(a, 'leftAct', 'Solenoid');
+  set(b, 'leftAct', 'Solenoid');
+  assert.deepEqual([a.rightCoil, a.leftCoil, b.leftCoil], ['Y1', 'Y2', 'Y3']);
+  set(a, 'leftAct', 'Lever');
+  set(b, 'rightAct', 'Solenoid');
+  assert.equal(b.rightCoil, 'Y2');
+  assert.deepEqual(coilConflicts(parts), []);
+  set(b, 'leftCoil', ' y1 ');
+  const warnings = coilConflicts(parts);
+  assert.equal(warnings.length, 1);
+  assert.deepEqual(
+    warnings[0].entries.map((e) => [e.part.label, e.side]),
+    [
+      ['1V1', 'right'],
+      ['1V2', 'left'],
+    ],
+  );
+  const doc = validateDoc(JSON.parse(JSON.stringify({ ...emptyDoc(), components: parts })));
+  assert.equal(doc.components[1].leftCoil, ' y1 ');
+  assert.equal(coilConflicts(doc.components).length, 1);
+  set(b, 'leftCoil', 'Y2');
+  assert.equal(coilConflicts(parts).length, 1);
+  set(b, 'leftCoil', 'Y5');
+  assert.deepEqual(coilConflicts(parts), []);
 });
 test('rotated parts and pipe bends round-trip, invalid and disconnected pilot references fail', () => {
   const c = make('valve43');

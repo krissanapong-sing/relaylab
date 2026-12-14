@@ -369,6 +369,50 @@ html[data-theme='dark'] .hydraulics-page #scene .part-tag {
 #backToDraft {
   flex: none;
 }
+@media (min-width: 901px) {
+  .workspace.inspector-floating:not(.inspector-hidden) #exampleBadge {
+    padding-right: calc(var(--inspector-size) + 14px);
+  }
+}
+@media (min-width: 601px) and (max-width: 900px) {
+  .workspace:not(.inspector-hidden) #exampleBadge:not([hidden]) {
+    padding-right: 324px;
+  }
+}
+.coil-warning,
+#coilLog {
+  background: #fff4dc;
+  color: #84410a;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.coil-warning {
+  padding: 8px;
+  border-radius: 6px;
+}
+#coilLog {
+  flex: none;
+  max-height: 25vh;
+  overflow: auto;
+}
+#coilLog #logToggle {
+  cursor: pointer;
+  padding: 12px;
+  font-size: inherit;
+  color: inherit;
+  white-space: normal;
+}
+#coilMessages {
+  white-space: pre-line;
+  padding: 0 12px 10px;
+}
+#coilLog[open] #logPreview {
+  display: none;
+}
+html[data-theme='dark'] :is(.coil-warning, #coilLog) {
+  background: #492f16;
+  color: #ffe3a9;
+}
 html[data-theme='dark'] :is(.hyd-examples button, #backToDraft, #exampleBadge:not([hidden])) {
   background: #1d303b;
   color: #ecf6fb;
