@@ -1,11 +1,16 @@
 const key = (c, i) => c.id + ':' + i;
 export const voltPositions = ['0', 'L1-N', 'L2-N', 'L3-N', 'L1-L2', 'L2-L3', 'L3-L1'];
 const voltPairs = [null, [0, 3], [1, 3], [2, 3], [0, 1], [1, 2], [2, 0]];
-// Ideal panel-meter reading for the two potentials at its terminals.
+// Ideal panel-meter reading for the two potentials at its terminals. TN-C-S (EIT/วสท.): N and PE are
+// bonded at the main board, so PE sits at N potential: L–PE reads 230 V and N–PE reads 0 V.
+// null = no single potential at a terminal (not connected to a source, or shorted): not a measured 0 V.
 export const acReading = (a, b) => {
-  const mains = (p) => /^L[123]$/.test(p || '') || p === 'N';
-  if (!mains(a) || !mains(b) || a === b) return 0;
-  return a === 'N' || b === 'N' ? 230 : 400;
+  if (!a || !b) return null;
+  const phase = (p) => /^L[123]$/.test(p),
+    earthy = (p) => p === 'N' || p === 'PE';
+  if (!(phase(a) || earthy(a)) || !(phase(b) || earthy(b))) return 0;
+  if (a === b || (earthy(a) && earthy(b))) return 0;
+  return phase(a) && phase(b) ? 400 : 230;
 };
 export function buildingEdges(c, rt, edge) {
   const v = Number(rt.manual[c.id] ?? c.initial ?? 0);
@@ -145,7 +150,9 @@ export function solveBuilding(
         : ln(at(c, 0), at(c, 1))
           ? 'สลับขั้ว L / N · ตรวจการต่อสาย'
           : 'ยังไม่มี L–N ที่ถูกต้อง';
-      if (at(c, 2) && at(c, 2) !== 'PE') states[c.id] += ' · ขั้ว PE ต่อผิด';
+      if (phase(at(c, 2)))
+        states[c.id] = 'อันตราย: ขั้ว PE มีไฟ ' + at(c, 2) + ' · ตัวถังเครื่องใช้ไฟฟ้าจะมีไฟ';
+      else if (at(c, 2) && at(c, 2) !== 'PE') states[c.id] += ' · ขั้ว PE ต่อผิด';
     }
     if (c.type === 'intermediateSwitch') {
       frames[c.id] = v;
@@ -191,10 +198,18 @@ export function solveBuilding(
           : 'ยังไม่มีไฟเข้า H1–H2 ระหว่างเฟส';
     }
     if (c.type === 'panelVoltmeter') {
-      const r = acReading(at(c, 0), at(c, 1));
+      const r = acReading(at(c, 0), at(c, 1)),
+        open = [0, 1].filter((i) => !potentials[key(c, i)]?.size).map((i) => 'V' + (i + 1));
       powered[c.id] = r > 0;
-      frames[c.id] = r;
-      states[c.id] = r ? `${r} V AC` : '0 V · ไม่มีแรงดันระหว่าง V1–V2';
+      frames[c.id] = r || 0;
+      states[c.id] =
+        r === null
+          ? open.length
+            ? `วัดไม่ได้ · ${open.join(', ')} ยังไม่ได้ต่อถึงแหล่งจ่าย (ไม่ใช่ 0 V)`
+            : 'วัดไม่ได้ · ขั้วมิเตอร์อยู่บนจุดที่ลัดวงจร'
+          : r
+            ? `${r} V AC`
+            : '0 V · ไม่มีแรงดันระหว่าง V1–V2 (วัดได้จริง)';
     }
     if (c.type === 'voltSelector') {
       frames[c.id] = v % 7;

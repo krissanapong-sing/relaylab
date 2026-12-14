@@ -6,7 +6,7 @@ import {
   tagOf,
   portEnabled,
   sideState,
-} from './pneumatic-model.js?v=a84b6113';
+} from './pneumatic-model.js?v=a9d51e6d';
 import {
   V,
   steel,
@@ -20,7 +20,7 @@ import {
   fitting,
   indicator,
   FRONT,
-} from './pneumatic-parts3d.js?v=550bac7c';
+} from './pneumatic-parts3d.js?v=b856a451';
 
 const warning = 'ยังไม่ได้เลือกกระบอกสูบ / ไม่พบกระบอกสูบ';
 const lanePitch = 112;
@@ -164,7 +164,8 @@ function reedClamp(p, m) {
   else box(root, steel, 0, -11, 41, 5, 22, 4);
   box(root, blue, 0, 0, 45, 40, 15, 6);
   const led = indicator(p, 0, 6, 49, 0x58ff8a, 2);
-  p.live.push((s) => led(s.emech?.[p.c.id]));
+  // Output LED = the switched electrical output (needs + and − supply), not just the magnet position.
+  p.live.push((s) => led(s.powered?.[p.c.id]));
 }
 
 export function mountDevice(p, m, target) {
@@ -189,7 +190,8 @@ export function mountDevice(p, m, target) {
       round(root, c.type === 'proxCapacitive' ? white : brass, 0, -d * 30, z, 7, 24, 'y');
       round(root, c.type === 'proxOptical' ? 0xff5434 : dark, 0, -d * 43, z, 6, 3, 'y');
       const led = indicator(p, 14, -d * 15, 33);
-      p.live.push((s) => led(s.emech?.[c.id]));
+      // Output LED follows the switched output: an unpowered sensor stays dark.
+      p.live.push((s) => led(s.powered?.[c.id]));
     }
     if (side) {
       const other = side === 'left' ? 'right' : 'left',

@@ -1,4 +1,4 @@
-import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=b5c45aff';
+import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=f433409e';
 import {
   TYPES,
   key,
@@ -25,8 +25,8 @@ import {
   tagOf,
   isElectric,
   isSwitch,
-} from './pneumatic-model.js?v=a84b6113';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=06d5457e';
+} from './pneumatic-model.js?v=a9d51e6d';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=96627769';
 import {
   wireRoute,
   routePath,
@@ -2019,7 +2019,7 @@ $('boardBtn').onclick = async () => {
   $('boardLabels').setAttribute('aria-pressed', 'true');
   $('boardRun').disabled = !doc.components.length;
   try {
-    const { openBoard } = await import('./pneumatic-board3d.js?v=fb6b2a7b');
+    const { openBoard } = await import('./pneumatic-board3d.js?v=7d7c7d0a');
     if (generation !== boardGeneration || !boardDialog.open) return;
     board = openBoard($('boardHost'), {
       doc,
