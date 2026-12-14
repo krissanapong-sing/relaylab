@@ -14,8 +14,8 @@ import {
   portEnabled,
   portLabel,
   key,
-} from './hydraulic-model.js?v=1ebd81fc';
-import { symbol, targets, esc } from './hydraulic-symbols.js?v=8da6eb5e';
+} from './hydraulic-model.js?v=766984da';
+import { symbol, targets, esc } from './hydraulic-symbols.js?v=a3476907';
 import {
   wireRoute,
   routePath,
@@ -223,7 +223,7 @@ function properties() {
       if (typeof f.default === 'boolean')
         return `<label class="prop check"><input type="checkbox" data-field="${name}" ${c[name] ? 'checked' : ''}><span>${f.title}</span></label>`;
       const control = f.values
-        ? `<select data-field="${name}">${f.values.map((v) => `<option value="${v}" ${c[name] === v ? 'selected' : ''}>${v}</option>`).join('')}</select>`
+        ? `<select data-field="${name}">${f.values.map((v) => `<option value="${esc(v)}" ${c[name] === v ? 'selected' : ''}>${esc(f.labels?.[v] ?? v)}</option>`).join('')}</select>`
         : `<input data-field="${name}" value="${esc(c[name])}" ${f.maxLength ? `maxlength="${f.maxLength}"` : `type="number" min="${f.min}" max="${f.max}" step="any"`}>`;
       return `<label class="prop"><span>${f.title}</span>${control}</label>`;
     })

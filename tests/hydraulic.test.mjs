@@ -34,8 +34,8 @@ const ports = {
   oneWay: 'AB',
   flowControl: 'AB',
   relief: 'PT',
-  reducing: 'PAY',
-  sequence: 'PAY',
+  reducing: 'PAL',
+  sequence: 'PAL',
   single: 'A',
   double: 'AB',
   motor: 'AB',
@@ -83,14 +83,74 @@ test('default tags count by function and labels remain editable free text', () =
 });
 test('4/3 centre paths differ and connect the specified ports', () => {
   const c = make('valve43');
-  const modes = ['closed', 'tandem', 'float', 'open'];
+  const modes = FIELDS.valve43.centre.values;
+  assert.deepEqual(
+    modes.map((mode) => FIELDS.valve43.centre.labels[mode]),
+    [
+      'Closed (P, A, B, T)',
+      'Pump recirculation (P-T; A, B closed)',
+      'H (P-A-B-T)',
+      'Power lines exhausted (P closed; A-B-T)',
+      'By-pass (P-A-B; T closed)',
+    ],
+  );
   const drawings = modes.map((centre) => symbol({ ...c, centre }));
-  assert.equal(new Set(drawings).size, 4);
+  assert.equal(new Set(drawings).size, 5);
   assert.doesNotMatch(drawings[0], /M-20 -40V0H20|M-20 40V0H20/);
   assert.match(drawings[1], /M-20 40V0H20/);
   assert.match(drawings[2], /M-20 -40V0H20V-40/);
-  assert.doesNotMatch(drawings[2], /M-20 40V0"/);
-  assert.match(drawings[3], /M-20 40V0"/);
+  assert.match(drawings[2], /M-20 40V0"/);
+  assert.match(drawings[3], /M-20 -40V0H20V-40/);
+  assert.doesNotMatch(drawings[3], /M-20 40V0"/);
+});
+test('By-pass connects P to A and B and blocks T', () => {
+  const svg = symbol({ ...make('valve43'), centre: 'By-pass' });
+  assert.match(svg, /M-20 -40V0H20V-40/);
+  assert.match(svg, /M-20 40L-20 0/);
+  assert.match(svg, /M20 40v-14h-7h14/);
+  assert.doesNotMatch(svg, /M20 0L20 40/);
+});
+test('legacy centres reopen under their course-book names and survive export', () => {
+  for (const [old, current] of [
+    ['closed', 'Closed'],
+    ['tandem', 'Pump recirculation'],
+    ['open', 'H'],
+    ['float', 'Power lines exhausted'],
+  ]) {
+    const d = validateDoc({ ...emptyDoc(), components: [{ ...make('valve43'), centre: old }] });
+    assert.equal(d.components[0].centre, current);
+    assert.deepEqual(validateDoc(JSON.parse(JSON.stringify(d))), d);
+  }
+});
+test('single-acting cylinders default to external force and draw a spring only when selected', () => {
+  const c = make('single');
+  assert.equal(c.return, 'External force');
+  assert.doesNotMatch(symbol(c), /M0 0H4L7 -8/);
+  const sprung = withProperty(c, 'return', 'Spring');
+  assert.match(symbol(sprung), /M0 0H4L7 -8/);
+  assert.equal(validateDoc({ ...emptyDoc(), components: [sprung] }).components[0].return, 'Spring');
+  delete c.return;
+  assert.equal(
+    validateDoc({ ...emptyDoc(), components: [c] }).components[0].return,
+    'External force',
+  );
+});
+test('pilot paths have long dashes and L drains have short dashes', () => {
+  for (const type of ['reducing', 'sequence']) {
+    const svg = symbol(make(type));
+    assert.match(svg, /M0 -?40H-38V0H-24" stroke-dasharray="8 5"/);
+    assert.match(svg, /M24 14H32V20H80" stroke-dasharray="3 3"/);
+    assert.match(svg, />L<\/text>/);
+  }
+  for (const c of [
+    make('relief'),
+    make('pilotCheck'),
+    make('powerUnit'),
+    { ...make('valve43'), leftAct: 'Hydraulic pilot' },
+  ]) {
+    assert.match(symbol(c), /stroke-dasharray="8 5"/);
+    assert.doesNotMatch(symbol(c), /stroke-dasharray="3 3"/);
+  }
 });
 test('each directional valve draws each side independently and only exposes selected pilots', () => {
   for (const type of ['valve22', 'valve32', 'valve42', 'valve43']) {
@@ -151,7 +211,7 @@ test('legacy Spring actuators migrate without replacing the opposite control or 
     assert.deepEqual(validateDoc(JSON.parse(JSON.stringify(doc))), doc);
   }
 });
-test('Double-acting cylinder opens intact with a tandem centre and two spring-return solenoids', () => {
+test('Double-acting cylinder opens intact with a closed centre and two spring-return solenoids', () => {
   const file = new URL(
     '../docs/hydraulics-h1/double-acting-cylinder.hydraulic.json',
     import.meta.url,
@@ -160,7 +220,8 @@ test('Double-acting cylinder opens intact with a tandem centre and two spring-re
   const d = validateDoc(JSON.parse(raw));
   assert.deepEqual(d, JSON.parse(raw));
   const v = d.components.find((c) => c.type === 'valve43');
-  assert.equal(v.centre, 'tandem');
+  assert.equal(v.centre, 'Closed');
+  assert.doesNotMatch(symbol(v), /M-20 -40V0H20|M-20 40V0H20/);
   assert.deepEqual([v.leftAct, v.leftCoil, v.leftSpring], ['Solenoid', 'Y1', true]);
   assert.deepEqual([v.rightAct, v.rightCoil, v.rightSpring], ['Solenoid', 'Y2', true]);
   assert.equal((symbol(v).match(/translate\(28 0\)/g) || []).length, 2);
@@ -212,13 +273,13 @@ test('symbol audit: letters clear their connection stubs, labels stay outside th
       if (type !== 'text') assert.ok(!svg.includes(c.label));
       const letters = [
         ...svg.matchAll(
-          /translate\((-?\d+) (-?\d+)\)"><g transform="rotate\((-?\d+)\)"><text [^>]*>([PTABXY])<\/text>/g,
+          /translate\((-?\d+) (-?\d+)\)"><g transform="rotate\((-?\d+)\)"><text [^>]*>([PTABXYL])<\/text>/g,
         ),
       ];
       assert.equal(letters.map((m) => m[4]).join(''), active(c), type);
       for (const [, x, y, r, name] of letters) {
         const [px, py] = TYPES[type].ports.find((p) => p[2] === name);
-        const horizontal = py === 0 || name === 'Y';
+        const horizontal = py === 0 || name === 'L';
         if (type.startsWith('valve') && horizontal) assert.equal(Number(x), px);
         assert.ok(Math.abs(horizontal ? py - y : px - x) >= 12, type + ' ' + name);
         assert.equal(Number(r) + rotation, 0);

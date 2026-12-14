@@ -25,7 +25,7 @@
       "rightAct": "Solenoid",
       "rightCoil": "Y2",
       "rightSpring": true,
-      "centre": "tandem"
+      "centre": "Closed"
     },
     {
       "id": "c3",

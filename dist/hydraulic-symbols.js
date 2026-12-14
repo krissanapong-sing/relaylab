@@ -1,11 +1,13 @@
-import { TYPES, portEnabled, key } from './hydraulic-model.js?v=1ebd81fc';
+import { TYPES, portEnabled, key } from './hydraulic-model.js?v=766984da';
 export const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
     (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch],
   );
 const ink = '#213e4b';
-const path = (d, dashed = false) => `<path d="${d}"${dashed ? ' stroke-dasharray="5 4"' : ''}/>`;
+const path = (d, dash) => `<path d="${d}"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`;
+const pilot = (d) => path(d, '8 5');
+const drain = (d) => path(d, '3 3');
 const circle = (x, y, r, fill = 'white') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/>`;
 const box = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="white"/>`;
 const group = (transform, s) => `<g transform="${transform}">${s}</g>`;
@@ -33,7 +35,7 @@ function drive(kind) {
     case 'Solenoid':
       return box(0, -13, 28, 26) + path('M0 13L28 -13');
     case 'Hydraulic pilot':
-      return box(0, -13, 26, 26) + solid('M0 0L17 -9V9Z') + path('M26 0H40', true);
+      return box(0, -13, 26, 26) + solid('M0 0L17 -9V9Z') + pilot('M26 0H40');
     case 'Detent':
       return path('M0 0H10L16 6L22 0L28 6L34 0H38M16 1V-12M11 -12H21') + circle(16, 1, 3);
     default:
@@ -61,12 +63,14 @@ const blocked = (x, y) => path(`M${x} ${y}v${y > 0 ? -14 : 14}h-7h14`);
 function centre(mode) {
   const common = path('M-20 -40V0H20V-40');
   switch (mode) {
-    case 'tandem':
+    case 'Pump recirculation':
       return blocked(-20, -40) + blocked(20, -40) + path('M-20 40V0H20V31') + arrow(20, 30, 20, 40);
-    case 'float':
+    case 'Power lines exhausted':
       return common + blocked(-20, 40) + arrow(20, 0, 20, 40);
-    case 'open':
+    case 'H':
       return common + path('M-20 40V0') + arrow(20, 0, 20, 40);
+    case 'By-pass':
+      return common + arrow(-20, 40, -20, 0) + blocked(20, 40);
     default:
       return [-20, 20].map((x) => blocked(x, -40) + blocked(x, 40)).join('');
   }
@@ -101,16 +105,16 @@ function pressureValve(type) {
     path('M0 -60V60') +
     box(-24, -24, 48, 48) +
     arrow(open ? 0 : 13, 24, open ? 0 : 13, -24) +
-    path(`M0 ${sense}H-38V0H-24`, true) +
+    pilot(`M0 ${sense}H-38V0H-24`) +
     circle(0, sense, 2, ink) +
     at(24, 0, spring) +
     arrow(27, 17, 58, -17) +
-    (type === 'relief' ? '' : path('M24 14H32V20H80', true))
+    (type === 'relief' ? '' : drain('M24 14H32V20H80'))
   );
 }
 function unit() {
   return (
-    path('M-112 -60H98V68H-112Z', true) +
+    path('M-112 -60H98V68H-112Z', '5 4') +
     path('M-40 -80V42M40 -80V42M-40 -46H0V42M-56 30V54H56V30M-78 -3H-59M-78 3H-59') +
     circle(-40, -46, 2, ink) +
     circle(0, -30, 1.5, ink) +
@@ -118,7 +122,7 @@ function unit() {
     at(-91, 0, group('scale(.62)', electric)) +
     box(-14, -14, 28, 28) +
     arrow(-7, -14, -7, 14) +
-    path('M0 -30H-19V-7H-14', true) +
+    pilot('M0 -30H-19V-7H-14') +
     at(14, 0, group('scale(.57)', spring)) +
     arrow(16, 10, 34, -10)
   );
@@ -139,7 +143,7 @@ function body(c) {
     case 'gauge':
       return path('M0 26V60') + circle(0, 0, 26) + arrow(-13, 13, 14, -14);
     case 'filter':
-      return path('M0 -60V-28M0 28V60M0 -28L28 0L0 28L-28 0Z') + path('M-28 0H28', true);
+      return path('M0 -60V-28M0 28V60M0 -28L28 0L0 28L-28 0Z') + path('M-28 0H28', '5 4');
     case 'check':
     case 'pilotCheck':
       return (
@@ -148,7 +152,7 @@ function body(c) {
         (c.spring === 'With' || c.type === 'pilotCheck'
           ? group('translate(0 -12) rotate(-90) scale(.78)', spring)
           : '') +
-        (c.type === 'pilotCheck' ? path('M-60 0H-26V19H0', true) + arrow(0, 19, 0, 5) : '')
+        (c.type === 'pilotCheck' ? pilot('M-60 0H-26V19H0') + arrow(0, 19, 0, 5) : '')
       );
     case 'throttle':
       return path('M0 -60V60') + restriction;
@@ -177,7 +181,9 @@ function body(c) {
         path('M-40 24V60' + (c.type === 'double' ? 'M40 24V60' : '')) +
         box(-25, -24, 6, 48) +
         box(-19, -5, 111, 10) +
-        (c.type === 'single' ? at(-19, 0, group('scale(2.08 1.9)', spring)) : '')
+        (c.type === 'single' && c.return === 'Spring'
+          ? at(-19, 0, group('scale(2.08 1.9)', spring))
+          : '')
       );
     case 'motor':
       return (
@@ -200,13 +206,9 @@ export function symbol(c) {
   const letters = TYPES[c.type].ports
     .map(([x, y, name], i) => {
       if (!name || !portEnabled(c, i)) return '';
-      const horizontal = y === 0 || name === 'Y';
+      const horizontal = y === 0 || name === 'L';
       const dx = horizontal ? 0 : 13,
-        dy = horizontal
-          ? c.type === 'sequence' || c.type === 'reducing'
-            ? 14
-            : -14
-          : -Math.sign(y) * 6;
+        dy = horizontal ? (name === 'L' ? 14 : -14) : -Math.sign(y) * 6;
       return at(x + dx, y + dy, group('rotate(' + -c.rotation + ')', text(0, 4, name)));
     })
     .join('');

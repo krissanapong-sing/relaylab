@@ -13,6 +13,19 @@ const pressure = number('Pressure (bar) · แรงดันที่ตั้�
 const flow = number('Flow (L/min) · อัตราการไหล', 10, 0.1, 1000);
 const opening = number('Opening (%) · ระยะเปิด', 50, 0, 100);
 const stroke = number('Stroke (mm) · ระยะชัก', 200, 1, 5000);
+const centreLabels = {
+  Closed: 'Closed (P, A, B, T)',
+  'Pump recirculation': 'Pump recirculation (P-T; A, B closed)',
+  H: 'H (P-A-B-T)',
+  'Power lines exhausted': 'Power lines exhausted (P closed; A-B-T)',
+  'By-pass': 'By-pass (P-A-B; T closed)',
+};
+const legacyCentres = {
+  closed: 'Closed',
+  tandem: 'Pump recirculation',
+  open: 'H',
+  float: 'Power lines exhausted',
+};
 const actuators = ['Lever', 'Pushbutton', 'Solenoid', 'Hydraulic pilot', 'Detent', 'None'];
 const sides = {
   leftAct: choice('Left · ตัวขับด้านซ้าย', actuators),
@@ -108,9 +121,9 @@ export const TYPES = {
     '1V',
     pilots(four, -160, 160),
     {
+      centre: { ...choice('Centre · ตำแหน่งกลาง', Object.keys(centreLabels)), labels: centreLabels },
       ...sides,
       leftSpring: { ...sides.leftSpring, default: true },
-      centre: choice('Centre · ตำแหน่งกลาง', ['closed', 'tandem', 'float', 'open']),
     },
   ),
   check: part(2, 'Check valve', 'ยอมให้น้ำมันไหลจาก A ไป B และปิดกั้นการไหลย้อนกลับ', '1V', ab, {
@@ -158,7 +171,7 @@ export const TYPES = {
     'Pressure reducing valve',
     'ตรวจแรงดันด้านออกแล้วหรี่ทางไหลเพื่อคุมแรงดันที่ A ให้ต่ำกว่าด้านจ่าย',
     '1V',
-    [...pa, [80, 20, 'Y']],
+    [...pa, [80, 20, 'L']],
     { pressure },
   ),
   sequence: part(
@@ -166,16 +179,16 @@ export const TYPES = {
     'Sequence valve',
     'เปิดทางไปวงจรถัดไปเมื่อแรงดันด้านเข้าถึงค่าที่ตั้งไว้',
     '1V',
-    [...pa, [80, 20, 'Y']],
+    [...pa, [80, 20, 'L']],
     { pressure },
   ),
   single: part(
     4,
     'Single-acting cylinder',
-    'แรงดันน้ำมันผลักลูกสูบออกและสปริงดันกลับเมื่อระบายน้ำมัน',
+    'ลูกสูบเคลื่อนที่ออกด้วยแรงดันน้ำมันที่ช่อง A และเคลื่อนที่กลับด้วยแรงภายนอก เช่น น้ำหนักของภาระ (หรือสปริง ถ้าเลือกแบบสปริง)',
     '1A',
     [[-40, 60, 'A']],
-    { stroke },
+    { stroke, return: choice('Return · การเคลื่อนที่กลับ', ['External force', 'Spring']) },
   ),
   double: part(
     4,
@@ -248,6 +261,12 @@ export function withProperty(c, name, value) {
 // Early H1 files used the actuator slot for a spring. Preserve the other actuator
 // and keep the original port indices so existing pilot pipes still connect.
 function migrateValve(c) {
+  if (
+    c.type === 'valve43' &&
+    typeof c.centre === 'string' &&
+    Object.hasOwn(legacyCentres, c.centre)
+  )
+    c.centre = legacyCentres[c.centre];
   for (const side of ['left', 'right']) {
     const act = side + 'Act',
       spring = side + 'Spring',
@@ -321,6 +340,7 @@ export function validateDoc(d) {
       invalid();
     checkId(c.id);
     if (FIELDS[c.type].leftAct) migrateValve(c);
+    if (c.type === 'single' && !('return' in c)) c.return = FIELDS.single.return.default;
     for (const [k, f] of Object.entries(FIELDS[c.type])) {
       const v = c[k];
       if (typeof f.default === 'boolean') {
