@@ -18,7 +18,7 @@ import {
   portLabel,
   key,
 } from './hydraulic-model.js?v=ba5ccdd8';
-import { symbol, targets, esc } from './hydraulic-symbols.js?v=f3adb3a5';
+import { symbol, targets, esc } from './hydraulic-symbols.js?v=7027bded';
 import {
   wireRoute,
   routePath,
@@ -30,10 +30,215 @@ import {
   snapToGrid,
 } from './wire-routing.js?v=cc7fc65c';
 import { EXAMPLES, exampleSession } from './hydraulic-examples.js?v=dfef02b6';
+import {
+  simulation,
+  reliefSetting,
+  flowingPipes,
+  colours,
+  pipeColour,
+} from './hydraulic-runtime.js?v=0c6ebb52';
 const examples = exampleSession();
 const $ = (id) => document.getElementById(id),
   svg = $('canvas');
 let branching = false;
+let sim = null,
+  frame,
+  previous,
+  probe,
+  lastPlot,
+  lastWarnings = '';
+const holds = new Map();
+for (const el of document.querySelectorAll('[data-colour]'))
+  el.style.setProperty('--colour', colours[el.dataset.colour]);
+
+function simulationControls() {
+  const running = sim?.running;
+  const label = running ? 'Pause' : 'Run';
+  const button = $('runBtn');
+  button.title = label;
+  button.setAttribute('aria-label', label);
+  button.querySelector('span').textContent = label;
+  button.querySelector('use').setAttribute('href', running ? '#ui-pause' : '#ui-play');
+  $('legend').hidden = !sim;
+  $('resetBtn').disabled = !sim;
+  document.body.classList.toggle('simulating', !!sim);
+}
+function resetSimulation() {
+  cancelAnimationFrame(frame);
+  sim = null;
+  holds.clear();
+  probe = null;
+  lastPlot = null;
+  lastWarnings = '';
+  status('');
+  simulationControls();
+  plot();
+}
+$('resetBtn').onclick = () => {
+  resetSimulation();
+  controls();
+  render();
+};
+$('runBtn').onclick = () => {
+  if (sim?.running) {
+    sim.pause();
+    holds.clear();
+    cancelAnimationFrame(frame);
+  } else {
+    if (!sim) {
+      group.clear();
+      if (!doc.components.some((c) => c.id === selection)) selection = null;
+      setMode('select');
+      status('');
+      sim = simulation(doc);
+    }
+    sim.run();
+    previous = performance.now();
+    frame = requestAnimationFrame(tick);
+  }
+  controls();
+  render();
+};
+function tick(now) {
+  const dt = (now - previous) / 1000;
+  previous = now;
+  sim.advance(dt, Number($('speed').value));
+  paintSimulation();
+  frame = requestAnimationFrame(tick);
+}
+function paintSimulation() {
+  const s = sim.state;
+  const live = {
+    state: s,
+    pressed: sim.pressed,
+    latched: sim.latched,
+    scale: view.scale,
+    relief: reliefSetting(doc),
+  };
+  const flowing = s.flow ? flowingPipes(doc, s) : new Set();
+  // Leave the canvas, hit areas and inspector intact during animation.
+  const wires = $('scene').querySelectorAll('[data-wire]');
+  doc.wires.forEach((w, i) => {
+    const stroke = pipeColour(s.pressure?.[key(...w.a)] || 0, flowing.has(w), live.relief);
+    const path = wires[i].lastElementChild;
+    if (path.getAttribute('stroke') !== stroke) path.setAttribute('stroke', stroke);
+  });
+  const parts = $('scene').querySelectorAll('[data-part]');
+  doc.components.forEach((c, i) => {
+    const id = c.id;
+    if (!s.cell[id] && !(id in s.x) && c.type !== 'gauge' && c.type !== 'motor') return;
+    const el = parts[i];
+    const reading =
+      c.type === 'gauge'
+        ? (s.pressure?.[key(id, 0)] || 0).toFixed(1) + ' bar'
+        : c.type === 'motor'
+          ? Math.round(s.n[id] || 0) + ' rpm'
+          : id in s.x
+            ? s.x[id].toFixed(1) + ' mm'
+            : '';
+    const stamp = [
+      reading,
+      s.angle[id],
+      s.cell[id],
+      live.pressed[id + ':left'],
+      live.pressed[id + ':right'],
+    ].join('/');
+    if (el.dataset.live === stamp) return;
+    el.dataset.live = stamp;
+    el.querySelector('.sym').innerHTML = symbol(c, live);
+    if (reading) {
+      const label = el.querySelector('.part-tag');
+      label.textContent = tag(c) + ' · ' + reading;
+      if (c.type === 'motor' || c.type === 'gauge') label.setAttribute('x', -58);
+    }
+  });
+  $('clock').textContent = s.t.toFixed(2) + ' s';
+  if (probe && !$('status').hidden)
+    $('status').textContent =
+      probe.label + ' · ' + (s.pressure?.[probe.port] || 0).toFixed(2) + ' bar';
+  const warnings = (s.warnings || []).join('\n');
+  if (warnings !== lastWarnings) {
+    lastWarnings = warnings;
+    updateWarnings();
+  }
+  if (!$('diagram').hidden && lastPlot !== sim.samples.at(-1)) plot();
+}
+function plot() {
+  if ($('diagram').hidden) return;
+  const samples = sim?.samples || [];
+  lastPlot = samples.at(-1);
+  const end = Math.max(20, lastPlot?.t || 0),
+    start = end - 20;
+  const width = Math.max(300, $('diagramPlot').clientWidth - 24);
+  const X = (t) => 56 + ((t - start) * (width - 90)) / 20;
+  $('diagramPlot').innerHTML =
+    doc.components
+      .filter((c) => ['single', 'double'].includes(c.type))
+      .map((c) => {
+        const y = (x) => 64 - (52 * x) / c.stroke;
+        const points = samples
+          .map((p) => X(p.t).toFixed(1) + ',' + y(p.x[c.id]).toFixed(1))
+          .join(' ');
+        return `<div><b>${esc(tag(c))}</b> · ${(lastPlot?.x[c.id] || 0).toFixed(1)} mm</div>
+      <svg width="100%" height="86" viewBox="0 0 ${width} 86" fill="currentColor">
+      <text x="46" y="16" text-anchor="end">${c.stroke}</text><text x="46" y="68" text-anchor="end">0</text>
+      <path d="M56 12H${X(end)}M56 64H${X(end)}" stroke="currentColor" opacity=".35"/>
+      ${Array.from({ length: 5 }, (_, i) => {
+        const t = start + i * 5;
+        return `<path d="M${X(t)} 12v52" stroke="currentColor" opacity=".2"/><text x="${X(t)}" y="81" text-anchor="middle">${t.toFixed(1)} s</text>`;
+      }).join('')}
+      <polyline points="${points}" fill="none" stroke="#0baa95" stroke-width="2.5"/></svg>`;
+      })
+      .join('') || 'เพิ่มกระบอกสูบเพื่อดูกราฟระยะเคลื่อนที่';
+}
+$('diagramBtn').onclick = $('diagramClose').onclick = () => {
+  $('diagram').hidden = !$('diagram').hidden;
+  $('diagramBtn').setAttribute('aria-pressed', !$('diagram').hidden);
+  plot();
+};
+
+function release(e) {
+  holds.delete(e.pointerId);
+  sim?.release(e.pointerId);
+}
+for (const event of ['pointerup', 'pointercancel', 'lostpointercapture', 'pointerleave'])
+  svg.addEventListener(event, release);
+svg.addEventListener('pointermove', (e) => {
+  // Capture survives a spool shift. Release if the finger leaves its original pad.
+  const b = holds.get(e.pointerId);
+  if (b && (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom))
+    release(e);
+});
+function operate(e) {
+  if (!sim || mode === 'pan' || e.button !== 0) return false;
+  const act = e.target.closest('[data-act]'),
+    port = e.target.closest('[data-port]');
+  if (!act && !port) return false;
+  e.preventDefault();
+  const c = doc.components.find((c) => c.id === e.target.closest('[data-part]').dataset.part);
+  if (port) {
+    // Neighbouring 44px touch circles can overlap at fit zoom.
+    const p = point(e);
+    let nearest = Infinity;
+    for (const part of doc.components) {
+      TYPES[part.type].ports.forEach((_, i) => {
+        if (!portEnabled(part, i)) return;
+        const pt = portPoint(part, i),
+          distance = Math.hypot(pt.x - p.x, pt.y - p.y);
+        if (distance >= nearest) return;
+        nearest = distance;
+        probe = { port: key(part.id, i), label: tag(part) + ' ' + portLabel(part, i) };
+      });
+    }
+    status(probe.label);
+    paintSimulation();
+  } else if (sim.running) {
+    if (e.isTrusted) svg.setPointerCapture(e.pointerId);
+    holds.set(e.pointerId, act.getBoundingClientRect());
+    sim.press(c, act.dataset.act, e.pointerId);
+  }
+  return true;
+}
 let doc = emptyDoc(),
   mode = 'select',
   placing = null,
@@ -126,6 +331,7 @@ function changed() {
   save();
   controls();
   render();
+  plot();
 }
 function setMode(m) {
   mode = m;
@@ -155,21 +361,30 @@ const duplicateCoil = (entry) => 'ชื่อโซลินอยด์ซ้�
 function updateWarnings() {
   conflicts = coilConflicts(doc.components);
   const log = $('coilLog');
-  log.hidden = conflicts.length === 0;
+  const warnings = sim?.state.warnings || [];
+  log.hidden = conflicts.length === 0 && warnings.length === 0;
   if (log.hidden) return;
   const messages = conflicts.flatMap(({ name, entries }) =>
     entries
       .slice(1)
       .map((entry) => coilOwner(entry) + ' (' + name + ') · ' + duplicateCoil(entries[0])),
   );
+  messages.push(...warnings);
   $('logPreview').textContent =
     '· ' + messages[0] + (messages.length > 1 ? ' (+' + (messages.length - 1) + ')' : '');
   $('coilMessages').textContent = messages.join('\n');
 }
 function controls() {
+  simulationControls();
   const locked = examples.locked;
   $('docLabel').textContent = locked ? 'Example · read-only' : 'My circuit';
-  $('modeLabel').textContent = locked ? 'Read-only' : 'Design mode';
+  $('modeLabel').textContent = sim
+    ? sim.running
+      ? 'Running'
+      : 'Paused'
+    : locked
+      ? 'Read-only'
+      : 'Design mode';
   $('exampleBadge').hidden = !locked;
   for (const id of [
     'projectName',
@@ -181,18 +396,18 @@ function controls() {
     'deleteBtn',
     'exportBtn',
   ])
-    $(id).disabled = locked;
+    $(id).disabled = locked || (!!sim && !['properties', 'projectName', 'exportBtn'].includes(id));
   document
     .querySelectorAll('[data-add],[data-action="exportBtn"]')
-    .forEach((b) => (b.disabled = locked));
+    .forEach((b) => (b.disabled = locked || (!!sim && b.hasAttribute('data-add'))));
   $('projectName').value = doc.title;
   $('counts').textContent =
     doc.components.filter((c) => !NODE.has(c.type)).length +
     ' components · ' +
     doc.wires.length +
     ' pipes';
-  $('undoBtn').disabled = locked || !history.length;
-  $('redoBtn').disabled = locked || !future.length;
+  $('undoBtn').disabled = locked || !!sim || !history.length;
+  $('redoBtn').disabled = locked || !!sim || !future.length;
   updateWarnings();
   properties();
 }
@@ -302,6 +517,10 @@ $('properties').addEventListener('change', (e) => {
     return status('ถอดท่อที่พอร์ตไพลอตก่อนเปลี่ยนตัวขับ');
   }
   snapshot();
+  if (sim && name.endsWith('Act')) {
+    for (const side of ['left', 'right']) sim.latched.delete(c.id + ':' + side);
+    for (const [pointer, k] of sim.held) if (k.startsWith(c.id + ':')) sim.held.delete(pointer);
+  }
   Object.assign(c, next);
   changed();
 });
@@ -407,7 +626,7 @@ function flip(w) {
   return f;
 }
 function wireHandles() {
-  if (examples.locked || pending) return '';
+  if (sim || examples.locked || pending) return '';
   const w = doc.wires.find((w) => w.id === selection);
   if (!w) return '';
   const r = route(w),
@@ -550,6 +769,7 @@ function render() {
     `<rect x="${view.x}" y="${view.y}" width="${w / view.scale}" height="${h / view.scale}" fill="${grid ? 'url(#dots)' : 'none'}"/>` +
     drawing();
   fitPartFrames();
+  if (sim) paintSimulation();
   $('zoomLabel').textContent = Math.round(view.scale * 100) + '%';
 }
 function fit() {
@@ -589,6 +809,7 @@ function bounds() {
 function load(d, { name, restored } = {}) {
   if (!name && !restored) examples.restore();
   doc = d;
+  resetSimulation();
   history = restored?.history ?? [];
   future = restored?.future ?? [];
   gesture = null;
@@ -694,6 +915,10 @@ function pinchInfo() {
 svg.addEventListener(
   'pointerdown',
   (e) => {
+    if (operate(e)) {
+      e.stopImmediatePropagation();
+      return;
+    }
     if (e.pointerType !== 'touch') return;
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (touches.size !== 2) return;
@@ -753,8 +978,13 @@ svg.addEventListener('pointerdown', (e) => {
     port = e.target.closest('[data-port]'),
     part = e.target.closest('[data-part]'),
     wire = e.target.closest('[data-wire]');
-  if (examples.locked) {
-    selection = mode === 'pan' ? null : (part?.dataset.part ?? wire?.dataset.wire ?? null);
+  if (examples.locked || sim) {
+    if (probe) {
+      probe = null;
+      status('');
+    }
+    selection =
+      mode === 'pan' ? null : (part?.dataset.part ?? (sim ? null : wire?.dataset.wire) ?? null);
     if (selection && !panels.inspector) togglePanel('inspector', true);
     gesture = { type: 'pan', id: e.pointerId, x: e.clientX, y: e.clientY, vx: view.x, vy: view.y };
     svg.setPointerCapture(e.pointerId);
@@ -1094,6 +1324,8 @@ svg.addEventListener(
   { passive: false },
 );
 window.addEventListener('blur', () => {
+  holds.clear();
+  sim?.held.clear();
   endGesture();
   render();
 });
@@ -1138,7 +1370,7 @@ let libDrag = null,
   skipClick = false;
 $('catalog').addEventListener('pointerdown', (e) => {
   const b = e.target.closest('[data-add]');
-  if (examples.locked || !b || e.button !== 0 || !e.isPrimary || libDrag) return;
+  if (sim || examples.locked || !b || e.button !== 0 || !e.isPrimary || libDrag) return;
   libDrag = {
     b,
     id: e.pointerId,
@@ -1189,7 +1421,7 @@ window.addEventListener('pointerup', (e) => endLibDrag(e, true));
 window.addEventListener('pointercancel', (e) => endLibDrag(e, false));
 $('catalog').addEventListener('click', (e) => {
   const b = e.target.closest('[data-add]');
-  if (examples.locked || skipClick) return;
+  if (sim || examples.locked || skipClick) return;
   if (!b) return;
   setMode('select');
   placing = b.dataset.add;
@@ -1535,7 +1767,7 @@ document.addEventListener('keydown', (e) => {
     render();
     return;
   }
-  if (examples.locked) {
+  if (examples.locked || sim) {
     if (e.key.toLowerCase() === 'f' && !e.ctrlKey && !e.metaKey) fit();
     return;
   }
@@ -1564,7 +1796,10 @@ document.addEventListener('keydown', (e) => {
     $('search').focus();
   }
 });
-new ResizeObserver(() => (examples.locked ? fit() : render())).observe(svg);
+new ResizeObserver(() => {
+  examples.locked ? fit() : render();
+  plot();
+}).observe(svg);
 function markPlacing() {
   document
     .querySelectorAll('#catalog [data-add]')

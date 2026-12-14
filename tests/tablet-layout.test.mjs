@@ -62,6 +62,17 @@ async function measure() {
       }
       if (name !== 'pneumatics') size(get('logToggle'));
       if (name === 'hydraulics') {
+        for (const id of [
+          'speed',
+          'runBtn',
+          'resetBtn',
+          'focusToggle',
+          'inspectorToggle',
+          'diagramBtn',
+        ]) {
+          size(get(id));
+          check(box(get(id)).right <= width, id + ' clipped');
+        }
         check(
           get('coilMessages').textContent.includes('ชื่อโซลินอยด์ซ้ำกับ 1V1'),
           'duplicate missing from log',
@@ -127,12 +138,101 @@ async function measure() {
       results.push(name + ' ' + width);
       frame.remove();
     }
+  await runExamples();
   return results;
 }
 
+async function runExamples() {
+  const { EXAMPLES } = await import('./hydraulic-examples.js');
+  const { STORE } = await import('./hydraulic-model.js');
+  const frame = document.createElement('iframe');
+  frame.width = 810;
+  frame.height = 1080;
+  frame.src = 'hydraulics.html';
+  await new Promise((resolve) => {
+    frame.onload = resolve;
+    document.body.append(frame);
+  });
+  const win = frame.contentWindow,
+    doc = frame.contentDocument;
+  const saved = localStorage.getItem(STORE);
+  const errors = [];
+  win.addEventListener('error', (e) => errors.push(e.message));
+  win.addEventListener('unhandledrejection', (e) => errors.push(String(e.reason)));
+  win.console.error = (...args) => errors.push(args.join(' '));
+  const get = (id) => doc.getElementById(id);
+  const click = (id) => get(id).click();
+  const check = (ok, msg) => {
+    if (!ok) throw Error(msg);
+  };
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  for (const name of Object.keys(EXAMPLES)) {
+    click('examplesBtn');
+    doc.querySelector('[data-example="' + name + '"]').click();
+    click('runBtn');
+    check(get('runBtn').title === 'Pause', name + ' Run');
+    if (name === 'closed') {
+      click('diagramBtn');
+      const cell = () => doc.querySelector('#scene [data-cell]').dataset.cell;
+      const pointer = (type) =>
+        new win.PointerEvent(type, { pointerId: 7, pointerType: 'touch', bubbles: true });
+      const nextFrame = () => new Promise((resolve) => win.requestAnimationFrame(resolve));
+      // Let ResizeObserver refit after opening the diagram.
+      await nextFrame();
+      await nextFrame();
+      for (const release of ['pointerup', 'pointercancel', 'pointerleave']) {
+        const pad = doc.querySelector('#scene [data-act="left"]');
+        const b = pad.getBoundingClientRect();
+        check(b.width >= 44 && b.height >= 44, 'small actuator ' + b.width + 'x' + b.height);
+        pad.dispatchEvent(pointer('pointerdown'));
+        await nextFrame();
+        await nextFrame();
+        check(cell() === 'L', 'left press');
+        get('canvas').dispatchEvent(pointer(release));
+        await nextFrame();
+        check(cell() === 'C', release);
+      }
+      const port = doc.querySelector('#scene [data-port]');
+      const b = port.getBoundingClientRect();
+      port.dispatchEvent(
+        new win.PointerEvent('pointerdown', {
+          bubbles: true,
+          clientX: b.x + b.width / 2,
+          clientY: b.y + b.height / 2,
+        }),
+      );
+      check(get('status').textContent.includes('bar'), 'port probe');
+    }
+    const start = performance.now();
+    while (
+      parseFloat(get('clock').textContent) < 3 &&
+      performance.now() - start < 6000 &&
+      !errors.length
+    )
+      await wait(50);
+    check(!errors.length, name + ' ' + errors.join('\n'));
+    const elapsed = get('clock').textContent;
+    check(parseFloat(elapsed) >= 3, name + ' stalled ' + elapsed);
+    click('runBtn');
+    await wait(60);
+    check(get('clock').textContent === elapsed && get('runBtn').title === 'Run', name + ' Pause');
+    if (name === 'closed') {
+      check(doc.querySelector('#diagramPlot polyline').points.length > 40, 'diagram samples');
+      click('diagramClose');
+    }
+    click('resetBtn');
+    check(
+      get('legend').hidden && get('resetBtn').disabled && !doc.querySelector('[data-act]'),
+      name + ' Reset',
+    );
+    check(localStorage.getItem(STORE) === saved, name + ' changed autosave');
+  }
+  frame.remove();
+}
+
 test(
-  'tablet targets and example return controls in portrait and landscape',
-  { skip: !browser && 'Set CHROME_BIN to run layout tests', timeout: 60000 },
+  'tablet controls in both orientations and three seconds of each running hydraulic example',
+  { skip: !browser && 'Set CHROME_BIN to run layout tests', timeout: 90000 },
   async (t) => {
     const profile = mkdtempSync(join(tmpdir(), 'relaylab-layout-'));
     const { promise, resolve, reject } = Promise.withResolvers();
@@ -141,7 +241,9 @@ test(
       if (path === '/') {
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
         return res.end(
-          '<!doctype html><body><script>(' +
+          '<!doctype html><body><script>' +
+            runExamples.toString() +
+            ';(' +
             measure.toString() +
             ')().catch(String).then(result=>fetch("/result",{method:"POST",body:JSON.stringify(result)}))</script>',
         );

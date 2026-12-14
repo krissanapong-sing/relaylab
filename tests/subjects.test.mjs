@@ -133,8 +133,8 @@ test('fundamentals takes a one-time copy of an old house-wiring autosave, not a 
   );
 });
 
-test('the Hydraulics tab is marked as in development and its page says so', () => {
+test('Hydraulics is available on all subject tabs', () => {
   for (const f of ['index.html', 'fundamentals.html', 'pneumatics.html', 'hydraulics.html'])
-    assert.match(page(f), /class="dev-tab" title="อยู่ระหว่างพัฒนา"/, f);
-  assert.match(page('hydraulics.html'), /In development/);
+    assert.doesNotMatch(page(f), /class="dev-tab"/, f);
+  assert.doesNotMatch(page('hydraulics.html'), /In development|Simulation coming soon/);
 });
