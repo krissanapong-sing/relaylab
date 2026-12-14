@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="bright.css?v=8dd54cf8" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="dark.css?v=26b0b988" />
-    <link rel="stylesheet" href="hydraulics.css?v=9f1933a3" />
+    <link rel="stylesheet" href="hydraulics.css?v=b584fb3a" />
     <script>
       try{if(localStorage.getItem('relaylab.theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}
     </script>
@@ -111,6 +111,7 @@
         ><svg class="moon" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z" />
         </svg></button
+      ><button id="examplesBtn" class="top-button">Examples</button
       ><button id="helpBtn" class="top-button">? <span>Help</span></button>
     </header>
     <div class="toolbar">
@@ -122,10 +123,12 @@
           ><a href="pneumatics.html" class="hyd-menu-link">Pneumatics ↗</a
           ><button data-action="libraryToggle">▦ Component Library</button
           ><button data-action="inspectorToggle">☰ Properties</button
+          ><button data-action="draftBtn">↺ My circuit</button
           ><button data-action="newBtn">＋ New circuit</button
           ><button data-action="openBtn">↥ Open file</button
           ><button data-action="pngSaveBtn">↓ Save PNG</button
           ><button data-action="exportBtn">⇱ Export</button
+          ><button data-action="examplesBtn">Examples</button
           ><button data-action="helpBtn">? Help</button
           ><button data-action="themeBtn">◐ Day / night mode</button>
         </div>
@@ -265,6 +268,10 @@
         <div id="catalog" class="component-list"></div>
       </aside>
       <section class="editor">
+        <div id="exampleBadge" hidden>
+          <div><strong id="exampleTitle"></strong><span id="exampleHint"></span></div>
+          <button id="backToDraft">My circuit</button>
+        </div>
         <div id="canvasWrap" class="canvas-wrap">
           <svg id="canvas" role="application" tabindex="0" aria-label="พื้นที่วงจรไฮดรอลิกส์">
             <defs>
@@ -318,7 +325,7 @@
           </div>
         </div>
         <div class="hyd-panel">
-          <div id="properties"></div>
+          <fieldset id="properties"></fieldset>
         </div>
         <div class="inspector-bottom compact">
           <button id="quickHelp" type="button">? Help</button
@@ -326,6 +333,15 @@
         </div>
       </aside>
     </main>
+    <dialog id="examplesDialog" class="hyd-dialog" aria-labelledby="examplesHeading">
+      <button class="close" data-close aria-label="Close">×</button>
+      <h2 id="examplesHeading">Examples</h2>
+      <p class="hyd-sub">วงจรตัวอย่างอ่านอย่างเดียว ไม่แทนที่งานของฉัน แตะอุปกรณ์เพื่อดูการตั้งค่า</p>
+      <div id="exampleList" class="hyd-examples"></div>
+      <div class="hyd-examples">
+        <button id="draftBtn">My circuit<span>กลับไปงานของฉัน</span></button>
+      </div>
+    </dialog>
     <dialog id="helpDialog" class="hyd-dialog">
       <button class="close" data-close aria-label="ปิด">×</button>
       <h2>Hydraulics · เริ่มต้นออกแบบวงจร</h2>
@@ -340,7 +356,7 @@
       <p>In development · ขณะนี้ออกแบบวงจรได้ การจำลองกำลังพัฒนา</p>
     </dialog>
     <input id="file" type="file" accept=".hydraulic.json,.json" hidden />
-    <script type="module" src="hydraulic-app.js?v=dd06fdbc"></script>
+    <script type="module" src="hydraulic-app.js?v=ef86c544"></script>
     <script>
       (()=>{const b=document.getElementById('themeBtn');if(!b)return;const sync=()=>{const d=document.documentElement.dataset.theme==='dark';b.setAttribute('aria-pressed',String(d));b.title=b.ariaLabel=d?'Day mode':'Night mode';};sync();b.onclick=()=>{const d=document.documentElement.dataset.theme!=='dark';if(d)document.documentElement.dataset.theme='dark';else delete document.documentElement.dataset.theme;try{localStorage.setItem('relaylab.theme',d?'dark':'light')}catch{}sync();};})();
     </script>

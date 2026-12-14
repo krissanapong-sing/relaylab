@@ -7,7 +7,6 @@ import {
   withProperty,
   nextLabel,
   STORE,
-  saveDraft,
   emptyDoc,
   validateDoc,
   portPoint,
@@ -26,6 +25,8 @@ import {
   simplifyRoute,
   snapToGrid,
 } from './wire-routing.js?v=cc7fc65c';
+import { EXAMPLES, exampleSession } from './hydraulic-examples.js?v=f99b61d0';
+const examples = exampleSession();
 const $ = (id) => document.getElementById(id),
   svg = $('canvas');
 let branching = false;
@@ -104,9 +105,9 @@ const tag = (c) => c.label || '';
 const NODE = new Set(['tubeNode']);
 const LIB = Object.fromEntries(LIBRARY().map((e) => [e.key, e]));
 function save() {
-  if (autosaveBlocked) return;
+  if (examples.locked || autosaveBlocked) return;
   try {
-    saveDraft(storage, doc);
+    examples.save(storage, doc);
     saveState('Auto-saved · บันทึกในเบราว์เซอร์แล้ว');
   } catch {
     saveState('บันทึกอัตโนมัติไม่ได้ กรุณาส่งออกไฟล์เก็บไว้', true);
@@ -129,6 +130,10 @@ function setMode(m) {
   for (const id of ['select', 'wire', 'pan', 'box'])
     $(id + 'Btn').classList.toggle('active', id === m);
   if (m === 'wire' || m === 'pan') group.clear();
+  if (examples.locked) {
+    render();
+    return;
+  }
   status(
     m === 'box'
       ? 'ลากคลุมเพื่อเลือกหลายชิ้น · แตะอุปกรณ์เพื่อเพิ่ม/เอาออกจากกลุ่ม · ลากกลุ่มเพื่อย้าย'
@@ -141,14 +146,32 @@ function setMode(m) {
   render();
 }
 function controls() {
+  const locked = examples.locked;
+  $('docLabel').textContent = locked ? 'Example · read-only' : 'My circuit';
+  $('modeLabel').textContent = locked ? 'Read-only' : 'Design mode';
+  $('exampleBadge').hidden = !locked;
+  for (const id of [
+    'projectName',
+    'properties',
+    'wireBtn',
+    'boxBtn',
+    'rotateBtn',
+    'duplicateBtn',
+    'deleteBtn',
+    'exportBtn',
+  ])
+    $(id).disabled = locked;
+  document
+    .querySelectorAll('[data-add],[data-action="exportBtn"]')
+    .forEach((b) => (b.disabled = locked));
   $('projectName').value = doc.title;
   $('counts').textContent =
     doc.components.filter((c) => !NODE.has(c.type)).length +
     ' components · ' +
     doc.wires.length +
     ' pipes';
-  $('undoBtn').disabled = !history.length;
-  $('redoBtn').disabled = !future.length;
+  $('undoBtn').disabled = locked || !history.length;
+  $('redoBtn').disabled = locked || !future.length;
   properties();
 }
 let propsKey = '';
@@ -164,13 +187,16 @@ function tubeProperties(w) {
     th = 'ท่อน้ำมัน',
     thShort = 'ท่อ';
   $('properties').innerHTML =
-    `<h3>Properties · ${en}</h3><p class="hyd-sub"><b>${en} · ${th}</b><br>${esc(name(w.a))} → ${esc(name(w.b))}<br>ลากสี่เหลี่ยมบน${thShort}เพื่อขยับช่วง${thShort} · ลากจุดเพื่อย้ายมุม</p>` +
-    `<div class="prop-buttons"><button data-tube="bend">Add bend · เพิ่มจุดหักมุม</button><button data-tube="auto">Auto route · จัด${thShort}อัตโนมัติ</button><button data-tube="delete">Delete · ลบ${thShort}</button></div>`;
+    `<h3>Properties · ${en}</h3><p class="hyd-sub"><b>${en} · ${th}</b><br>${esc(name(w.a))} → ${esc(name(w.b))}` +
+    (examples.locked
+      ? '</p>'
+      : `<br>ลากสี่เหลี่ยมบน${thShort}เพื่อขยับช่วง${thShort} · ลากจุดเพื่อย้ายมุม</p>` +
+        `<div class="prop-buttons"><button data-tube="bend">Add bend · เพิ่มจุดหักมุม</button><button data-tube="auto">Auto route · จัด${thShort}อัตโนมัติ</button><button data-tube="delete">Delete · ลบ${thShort}</button></div>`);
 }
 $('properties').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tube]'),
     w = doc.wires.find((w) => w.id === selection);
-  if (!b || !w) return;
+  if (examples.locked || !b || !w) return;
   if (b.dataset.tube === 'delete') return remove();
   snapshot();
   if (b.dataset.tube === 'auto') delete w.points;
@@ -234,7 +260,7 @@ $('properties').addEventListener('change', (e) => {
   const el = e.target,
     name = el.dataset.field,
     c = doc.components.find((c) => c.id === selection);
-  if (!name || !c) return;
+  if (examples.locked || !name || !c) return;
   const value =
     el.type === 'checkbox' ? el.checked : el.type === 'number' ? el.valueAsNumber : el.value;
   if (!el.checkValidity() || (el.type === 'number' && !Number.isFinite(value))) {
@@ -251,6 +277,7 @@ $('properties').addEventListener('change', (e) => {
   changed();
 });
 function rotate() {
+  if (examples.locked) return;
   const c = doc.components.find((c) => c.id === selection);
   if (!c || NODE.has(c.type)) return status('เลือกอุปกรณ์ที่ต้องการหมุน');
   snapshot();
@@ -344,7 +371,7 @@ function flip(w) {
   return f;
 }
 function wireHandles() {
-  if (pending) return '';
+  if (examples.locked || pending) return '';
   const w = doc.wires.find((w) => w.id === selection);
   if (!w) return '';
   const r = route(w),
@@ -366,13 +393,25 @@ function wireHandles() {
       .join('')
   );
 }
+function exampleLineStyle(w) {
+  if (!examples.locked) return '';
+  for (const [id, i] of [w.a, w.b]) {
+    const letter = portLabel(
+      doc.components.find((c) => c.id === id),
+      i,
+    );
+    if (letter === 'X' || letter === 'Y') return ' stroke-dasharray="8 5"';
+    if (letter === 'L') return ' stroke-dasharray="3 3"';
+  }
+  return '';
+}
 function drawing(exporting = false) {
   const ports = portMap();
   const wires = doc.wires
     .map((w) => {
       const d = wirePath(w, ports);
       const sel = selection === w.id && !exporting;
-      return `<g data-wire="${w.id}">${exporting ? '' : `<path d="${d}" fill="none" stroke="transparent" stroke-width="${44 / view.scale}"/>`}<path d="${d}" fill="none" stroke="${sel ? '#0a9a81' : '#738f9b'}" stroke-width="${sel ? 4 : 2.5}"/></g>`;
+      return `<g data-wire="${w.id}">${exporting ? '' : `<path d="${d}" fill="none" stroke="transparent" stroke-width="${44 / view.scale}"/>`}<path d="${d}" fill="none" stroke="${sel ? '#0a9a81' : '#738f9b'}" stroke-width="${sel ? 4 : 2.5}"${exampleLineStyle(w)}/></g>`;
     })
     .join('');
   const parts = doc.components
@@ -437,7 +476,16 @@ function hitRect(c) {
 }
 function partTag(c) {
   const b = frameCache.get(cfgKey(c));
-  return `<text class="part-tag" x="0" y="${(b?.y ?? -62) - 8}" text-anchor="middle" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="12" fill="#4a6b76">${esc(tag(c))}</text>`;
+  // Keep the tag clear of the pipe leaving a top-centre fitting.
+  const offset =
+    examples.locked &&
+    TYPES[c.type].ports.some((_, i) => {
+      const pt = portPoint(c, i);
+      return pt.x === c.x && pt.y < c.y;
+    })
+      ? -36
+      : 0;
+  return `<text class="part-tag" x="${offset}" y="${(b?.y ?? -62) - 8}" text-anchor="middle" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="12" fill="#4a6b76">${esc(tag(c))}</text>`;
 }
 function fitPartFrames() {
   for (const el of $('scene').querySelectorAll('[data-part]')) {
@@ -511,17 +559,31 @@ function bounds() {
     y = Math.min(...ys) - 32;
   return { x, y, w: Math.max(240, Math.max(...xs) - x + 32), h: Math.max(...ys) - y + 32 };
 }
-function load(d) {
+function load(d, { name, restored } = {}) {
+  if (!name && !restored) examples.restore();
   doc = d;
-  history = [];
-  future = [];
+  history = restored?.history ?? [];
+  future = restored?.future ?? [];
+  gesture = null;
+  propsKey = '';
   selection = null;
   group.clear();
   pending = null;
   placing = null;
-  render();
+  if (name) {
+    $('exampleTitle').textContent = d.title;
+    $('exampleHint').textContent = EXAMPLES[name].th;
+    saveState('Example · อ่านอย่างเดียว');
+    dismissFloatingPanels();
+  }
+  setMode('select');
   controls();
   fit();
+  if (name || restored) {
+    status('');
+    if (restored) saveState(restored.message, restored.problem);
+    return;
+  }
   save();
   status('เลือกอุปกรณ์เพื่อวาง หรือแตะพอร์ตเพื่อต่อท่อ');
 }
@@ -664,6 +726,14 @@ svg.addEventListener('pointerdown', (e) => {
     port = e.target.closest('[data-port]'),
     part = e.target.closest('[data-part]'),
     wire = e.target.closest('[data-wire]');
+  if (examples.locked) {
+    selection = mode === 'pan' ? null : (part?.dataset.part ?? wire?.dataset.wire ?? null);
+    if (selection && !panels.inspector) togglePanel('inspector', true);
+    gesture = { type: 'pan', id: e.pointerId, x: e.clientX, y: e.clientY, vx: view.x, vy: view.y };
+    svg.setPointerCapture(e.pointerId);
+    render();
+    return;
+  }
   if (placing) {
     placePart(placing, p);
     return;
@@ -909,6 +979,7 @@ function copyGroup() {
   };
 }
 function pasteGroup(clip) {
+  if (examples.locked) return;
   if (!clip) return;
   if (doc.components.length + clip.parts.length > 300)
     return status('วงจรมีอุปกรณ์ได้ไม่เกิน 300 ชิ้น', true);
@@ -1022,6 +1093,7 @@ function cropPreviews() {
 }
 requestAnimationFrame(cropPreviews);
 function placePart(k, p) {
+  if (examples.locked) return;
   if (doc.components.length >= 300) return status('วงจรมีอุปกรณ์ได้ไม่เกิน 300 ชิ้น');
   snapshot();
   const c = createPart(k, uid('c'), snapToGrid(p.x), snapToGrid(p.y), doc.components);
@@ -1039,7 +1111,7 @@ let libDrag = null,
   skipClick = false;
 $('catalog').addEventListener('pointerdown', (e) => {
   const b = e.target.closest('[data-add]');
-  if (!b || e.button !== 0 || !e.isPrimary || libDrag) return;
+  if (examples.locked || !b || e.button !== 0 || !e.isPrimary || libDrag) return;
   libDrag = {
     b,
     id: e.pointerId,
@@ -1090,7 +1162,7 @@ window.addEventListener('pointerup', (e) => endLibDrag(e, true));
 window.addEventListener('pointercancel', (e) => endLibDrag(e, false));
 $('catalog').addEventListener('click', (e) => {
   const b = e.target.closest('[data-add]');
-  if (skipClick) return;
+  if (examples.locked || skipClick) return;
   if (!b) return;
   setMode('select');
   placing = b.dataset.add;
@@ -1098,8 +1170,37 @@ $('catalog').addEventListener('click', (e) => {
   markPlacing();
   status('แตะพื้นที่เพื่อวาง ' + LIB[placing].name + ' · Esc ยกเลิก');
 });
+$('exampleList').innerHTML = Object.entries(EXAMPLES)
+  .map(
+    ([name, e]) =>
+      `<button data-example="${name}">${esc(e.title)}<span>${esc(e.th)}</span></button>`,
+  )
+  .join('');
+$('examplesBtn').onclick = () => $('examplesDialog').showModal();
+$('exampleList').onclick = (e) => {
+  const name = e.target.closest('[data-example]')?.dataset.example;
+  if (!name) return;
+  const d = examples.open(name, {
+    doc,
+    history,
+    future,
+    message: $('autosave').textContent,
+    problem: $('autosave').classList.contains('save-problem'),
+  });
+  $('examplesDialog').close();
+  load(d, { name });
+};
+$('backToDraft').onclick = $('draftBtn').onclick = () => {
+  $('examplesDialog').close();
+  const restored = examples.restore();
+  if (restored) load(restored.doc, { restored });
+};
 $('newBtn').onclick = () => {
-  if (doc.components.length && !confirm('เริ่มวงจรใหม่แทนงานของฉัน? ควรส่งออกไฟล์เก็บไว้ก่อน')) return;
+  if (
+    (examples.locked || doc.components.length) &&
+    !confirm('เริ่มวงจรใหม่แทนงานของฉัน? ควรส่งออกไฟล์เก็บไว้ก่อน')
+  )
+    return;
   load(emptyDoc());
 };
 for (const m of ['select', 'wire', 'pan', 'box']) $(m + 'Btn').onclick = () => setMode(m);
@@ -1134,6 +1235,7 @@ function cleanNodes() {
   }
 }
 function remove() {
+  if (examples.locked) return;
   if (!selection && !group.size) return;
   snapshot();
   pending = null;
@@ -1149,6 +1251,7 @@ function remove() {
 $('deleteBtn').onclick = remove;
 $('duplicateBtn').onclick = duplicate;
 function travel(redo = false) {
+  if (examples.locked) return;
   const from = redo ? future : history,
     to = redo ? history : future;
   if (!from.length) return;
@@ -1162,6 +1265,7 @@ function travel(redo = false) {
 $('undoBtn').onclick = () => travel();
 $('redoBtn').onclick = () => travel(true);
 $('projectName').onchange = () => {
+  if (examples.locked) return;
   snapshot();
   doc.title = $('projectName').value.trim() || 'New circuit';
   save();
@@ -1326,6 +1430,7 @@ function download(blob, name) {
   setTimeout(() => URL.revokeObjectURL(u), 30000);
 }
 $('exportBtn').onclick = () => {
+  if (examples.locked) return;
   download(
     new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' }),
     'relaylab.hydraulic.json',
@@ -1339,7 +1444,7 @@ $('file').onchange = async () => {
   try {
     if (f.size > 1000000) throw Error('ไฟล์ใหญ่เกิน 1 MB');
     const d = validateDoc(JSON.parse(await f.text()));
-    if (doc.components.length && !confirm('เปิดไฟล์นี้แทนงานของฉัน?')) return;
+    if ((examples.locked || doc.components.length) && !confirm('เปิดไฟล์นี้แทนงานของฉัน?')) return;
     load(d);
     status('เปิดไฟล์วงจรไฮดรอลิกส์แล้ว');
   } catch (e) {
@@ -1403,6 +1508,10 @@ document.addEventListener('keydown', (e) => {
     render();
     return;
   }
+  if (examples.locked) {
+    if (e.key.toLowerCase() === 'f' && !e.ctrlKey && !e.metaKey) fit();
+    return;
+  }
   if (e.key === 'Delete' || (e.key === 'Backspace' && !pending)) remove();
   const mod = e.ctrlKey || e.metaKey,
     k = e.key.toLowerCase();
@@ -1428,7 +1537,7 @@ document.addEventListener('keydown', (e) => {
     $('search').focus();
   }
 });
-new ResizeObserver(() => render()).observe(svg);
+new ResizeObserver(() => (examples.locked ? fit() : render())).observe(svg);
 function markPlacing() {
   document
     .querySelectorAll('#catalog [data-add]')
