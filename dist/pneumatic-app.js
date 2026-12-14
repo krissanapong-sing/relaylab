@@ -1,3 +1,4 @@
+import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=2b0afda7';
 import {
   TYPES,
   key,
@@ -325,7 +326,8 @@ function properties() {
   const tube = doc.wires.find((w) => w.id === selection);
   if (tube && !running) return tubeProperties(tube);
   const c = doc.components.find((c) => c.id === selection),
-    k = c && !running ? JSON.stringify(c) + locked : '';
+    cylinders = c && !running && FIELDS[c.type].sensor ? cylinderLabels(doc.components) : null,
+    k = c && !running ? JSON.stringify([c, locked, cylinders]) : '';
   if (k === propsKey) return; // unchanged: keep the form (and any focus) as it is
   propsKey = k;
   if (!k) {
@@ -363,6 +365,8 @@ function properties() {
             })
             .join('')}</div></div>`;
         }
+        if (name === 'sensor')
+          return `<label class="prop"><span>${lab}</span><select data-field="sensor" ${dis}>${cylinderOptions(cylinders, c.sensor)}</select></label>`;
         if (f.kind === 'enum')
           return `<label class="prop"><span>${lab}</span><select data-field="${name}" ${dis}>${f.values.map((v) => `<option value="${v}" ${c[name] === v ? 'selected' : ''}>${esc(f.labels?.[v] || v)}</option>`).join('')}</select></label>`;
         if (f.kind === 'bool')
