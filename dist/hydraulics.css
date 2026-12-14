@@ -1,0 +1,306 @@
+/* Hydraulics page: only what the shared electrical styles (style.css, bright.css, dark.css)
+   do not already cover — properties, pipe editing and help. */
+.hyd-panel {
+  padding: 0 18px 18px;
+  flex: 1;
+}
+.hyd-panel h3 {
+  margin: 18px 0 8px;
+  font-size: 11px;
+  font-weight: 650;
+  color: #6d8b81;
+  letter-spacing: 0.2px;
+}
+.hyd-sub {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.7;
+  color: #6c8491;
+}
+.component-card[hidden] {
+  display: none;
+}
+.hyd-dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 40px);
+  border: 0;
+  border-radius: 16px;
+  padding: 24px 26px;
+  box-shadow: 0 20px 60px #0d2a3540;
+  color: #294856;
+  font-size: 13px;
+  line-height: 1.8;
+}
+.hyd-dialog::backdrop {
+  background: #0d2a3540;
+}
+.hyd-dialog h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+.hyd-dialog .close {
+  float: right;
+  width: 36px;
+  height: 36px;
+  font-size: 20px;
+  border-radius: 8px;
+}
+.hyd-dialog ol {
+  padding-left: 20px;
+}
+#canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+html[data-theme='dark'] .hyd-dialog {
+  background: #16232a;
+  color: #dbe8ec;
+  border-color: #2c3d45;
+}
+html[data-theme='dark'] .hyd-panel h3,
+html[data-theme='dark'] .hyd-sub {
+  color: #a8bcc4;
+}
+.hyd-status {
+  left: 10px;
+  top: 10px;
+  max-width: min(520px, calc(100% - 20px));
+  padding: 8px 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  background: #eef8fbf5;
+  border-color: #9fcfe0;
+  color: #1d4d5e;
+}
+.hyd-status.warn {
+  background: #fdeeeef7;
+  border-color: #e2a0a0;
+  color: #9b2c2c;
+  font-weight: 600;
+}
+.hyd-status[hidden] {
+  display: none;
+}
+#autosave.save-problem {
+  color: #ffd0d0;
+}
+.hyd-menu-link {
+  display: block;
+  min-height: 44px;
+  padding: 12px;
+  color: #087caa;
+  text-decoration: none;
+}
+html[data-theme='dark'] .hyd-menu-link {
+  color: #7fd0ee;
+}
+html[data-theme='dark'] .hyd-status {
+  background: #12323df2;
+  border-color: #2b6375;
+  color: #d4eef6;
+}
+#properties:not(:empty) {
+  margin-bottom: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #e6ece9;
+}
+.prop {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+  font-size: 11px;
+  color: #536965;
+}
+.prop select,
+.prop input:not([type='checkbox']) {
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 1px solid #d9e6e1;
+  border-radius: 7px;
+  background: #fff;
+  font-size: 12px;
+}
+html[data-theme='dark'] .prop select,
+html[data-theme='dark'] .prop input:not([type='checkbox']) {
+  background: #16232a;
+  color: #dbe8ec;
+  border-color: #2c3d45;
+}
+html[data-theme='dark'] #properties:not(:empty) {
+  border-color: #2c3d45;
+}
+.prop-buttons {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+.prop-buttons button {
+  min-height: 40px;
+  border: 1px solid #b9d3db;
+  border-radius: 8px;
+  background: #fff;
+  color: #1f4d5c;
+  font: inherit;
+  cursor: pointer;
+}
+.prop-buttons button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+html[data-theme='dark'] .prop-buttons button {
+  background: #1d2a30;
+  border-color: #3b5560;
+  color: #d5e6ec;
+}
+.hyd-tubebar {
+  position: absolute;
+  left: 50%;
+  bottom: 84px;
+  transform: translateX(-50%);
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 12px;
+  border: 1px solid #9fcfe0;
+  border-radius: 10px;
+  background: #eef8fbf5;
+  color: #1d4d5e;
+  font-size: 13px;
+  box-shadow: 0 4px 14px #0002;
+  white-space: nowrap;
+}
+.hyd-tubebar[hidden] {
+  display: none;
+}
+.hyd-tubebar button {
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid #b9d3db;
+  border-radius: 8px;
+  background: #fff;
+  color: #1f4d5c;
+  font: inherit;
+  cursor: pointer;
+}
+.hyd-tubebar button:disabled {
+  opacity: 0.45;
+}
+html[data-theme='dark'] .hyd-tubebar {
+  background: #16252bf5;
+  border-color: #3b5560;
+  color: #d5e6ec;
+}
+html[data-theme='dark'] .hyd-tubebar button {
+  background: #1d2a30;
+  border-color: #3b5560;
+  color: #d5e6ec;
+}
+#catalog .component-card {
+  touch-action: pan-y; /* a sideways drag picks the part up; up/down still scrolls */
+}
+.hyd-drag-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 50;
+  width: 120px;
+  margin: -26px 0 0 -60px;
+  padding: 4px;
+  border: 1px solid #0a9a81;
+  border-radius: 8px;
+  background: #ffffffe6;
+  box-shadow: 0 6px 18px #0003;
+  pointer-events: none;
+}
+.hyd-drag-ghost svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.hydraulics-page :is(button, select, input, summary, .mode-switch a) {
+  min-height: 44px;
+  min-width: 44px;
+}
+.hydraulics-page .prop :is(select, input) {
+  width: 100%;
+  min-width: 0;
+}
+.hydraulics-page .prop {
+  grid-template-columns: minmax(0, 1fr);
+}
+.hydraulics-page .prop.check {
+  grid-template-columns: 22px 1fr;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+.hydraulics-page .prop.check input {
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+  accent-color: #087caa;
+}
+.hydraulics-page #runBtn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.hydraulics-page .panel-heading-actions button,
+.hydraulics-page .toolbar button,
+.hydraulics-page .canvas-controls button {
+  min-width: 44px !important;
+  min-height: 44px !important;
+}
+.hydraulics-page #catalog {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  grid-auto-rows: minmax(100px, auto);
+  align-content: start;
+}
+.hydraulics-page #catalog .component-card {
+  min-height: 100px !important;
+  height: auto;
+  padding: 6px 4px !important;
+  justify-content: center;
+}
+.hydraulics-page #catalog .component-card svg {
+  width: 92% !important;
+  height: 48px !important;
+  flex: none;
+}
+.hydraulics-page #catalog .component-card span {
+  width: 100%;
+  max-width: 100%;
+  font-size: 11px !important;
+  line-height: 1.25 !important;
+  display: block;
+  overflow: visible;
+}
+.hydraulics-page #catalog .component-card small {
+  display: none;
+}
+.hydraulics-page .part-tag {
+  paint-order: stroke;
+  stroke: white;
+  stroke-width: 4px;
+}
+.hydraulics-page .part {
+  cursor: move;
+}
+.hydraulics-page .hyd-panel {
+  overflow-wrap: anywhere;
+}
+html[data-theme='dark'] .hydraulics-page #scene .sym {
+  filter: invert(1) hue-rotate(180deg);
+}
+html[data-theme='dark'] .hydraulics-page #scene .part-tag {
+  stroke: #16232a;
+  fill: #dbe8ec;
+}
+.hydraulics-page .search-box {
+  min-height: 44px;
+  padding-block: 0;
+}

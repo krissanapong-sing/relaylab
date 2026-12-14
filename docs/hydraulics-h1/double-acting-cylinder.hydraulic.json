@@ -1,0 +1,63 @@
+{
+  "format": "relaylab.hydraulics",
+  "version": 1,
+  "title": "Double-acting cylinder",
+  "components": [
+    {
+      "id": "c1",
+      "type": "double",
+      "x": 280,
+      "y": 120,
+      "rotation": 0,
+      "label": "1A1",
+      "stroke": 200
+    },
+    {
+      "id": "c2",
+      "type": "valve43",
+      "x": 280,
+      "y": 360,
+      "rotation": 0,
+      "label": "1V1",
+      "leftAct": "Solenoid",
+      "leftCoil": "Y1",
+      "leftSpring": true,
+      "rightAct": "Solenoid",
+      "rightCoil": "Y2",
+      "rightSpring": true,
+      "centre": "Closed"
+    },
+    {
+      "id": "c3",
+      "type": "powerUnit",
+      "x": 280,
+      "y": 640,
+      "rotation": 0,
+      "label": "0Z1",
+      "pressure": 60,
+      "flow": 10
+    }
+  ],
+  "wires": [
+    {
+      "id": "w4",
+      "a": ["c1", 0],
+      "b": ["c2", 2]
+    },
+    {
+      "id": "w6",
+      "a": ["c2", 0],
+      "b": ["c3", 0]
+    },
+    {
+      "id": "w5",
+      "a": ["c1", 1],
+      "b": ["c2", 3]
+    },
+    {
+      "id": "w7",
+      "a": ["c2", 1],
+      "b": ["c3", 1]
+    }
+  ]
+}
