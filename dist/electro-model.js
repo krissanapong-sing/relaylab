@@ -527,6 +527,18 @@ export function solveElectric(doc, state) {
     if (want.has(change)) relay[change] = true;
     else delete relay[change];
   }
+  // A sensor with a missing supply lead never switches, even when its target is there.
+  const used = new Set(doc.wires.flatMap((w) => [w.a.join(':'), w.b.join(':')]));
+  for (const c of sensors) {
+    const missing = [
+      [0, '+ (สีน้ำตาล)'],
+      [1, '− (สีฟ้า)'],
+    ].filter(([p]) => !used.has(`${c.id}:${p}`));
+    if (missing.length)
+      warnings.push(
+        `เซนเซอร์ ${name(c) || c.type} ไม่มีไฟเลี้ยง: ยังไม่ได้ต่อขั้ว ${missing.map(([, t]) => t).join(' และ ')} · เซนเซอร์จะไม่ส่งสัญญาณแม้ตรวจพบวัตถุ`,
+      );
+  }
   state.relay = result.relay;
   state.powered = result.powered;
   if (restarted.size) {

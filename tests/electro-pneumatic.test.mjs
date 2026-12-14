@@ -353,3 +353,30 @@ test('a pressure-switch contact needs a pressure switch of the same name', () =>
   const st = initialState(d);
   assert.match(solve(d, st).warnings.join(' '), /สวิตช์ความดัน S1\.3/);
 });
+
+test('review P1: a sensor with a missing supply lead warns and its 3D LED stays dark', async () => {
+  const { example } = await import('../dist/pneumatic-model.js');
+  const { solveElectric, isSensor } = await import('../dist/electro-model.js');
+  const doc = example('epS1');
+  const s = doc.components.find(isSensor);
+  assert.ok(s, 'epS1 has a sensor');
+  assert.ok(
+    !solveElectric(doc, {}).some((w) => w.includes('ไม่มีไฟเลี้ยง')),
+    'intact example is quiet',
+  );
+  for (const port of [0, 1]) {
+    const cut = {
+      ...doc,
+      wires: doc.wires.filter(
+        (w) => !(w.a.join(':') === `${s.id}:${port}` || w.b.join(':') === `${s.id}:${port}`),
+      ),
+    };
+    const state = { emech: { [s.id]: true } };
+    const warnings = solveElectric(cut, state);
+    assert.ok(
+      warnings.some((w) => w.includes('ไม่มีไฟเลี้ยง')),
+      'port ' + port,
+    );
+    assert.ok(!state.powered[s.id], 'no switched output without supply');
+  }
+});

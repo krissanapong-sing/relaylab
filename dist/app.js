@@ -46,7 +46,7 @@ import {
   overlappingWires,
   insertWireJunction,
 } from './editor-geometry.js?v=83540eff';
-import { initialRuntime, step, validateDocument } from './engine.js?v=f96d2c78';
+import { initialRuntime, step, validateDocument } from './engine.js?v=b2daf509';
 import { symbol, icon, escapeHTML as esc } from './symbols.js?v=176456e9';
 import { contactTerminalTags } from './terminal-numbers.js?v=c4ccdba3';
 import { example, examples as allExamples } from './examples.js?v=51880eca';
