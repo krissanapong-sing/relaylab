@@ -293,8 +293,17 @@ html[data-theme='dark'] .hyd-tubebar button {
 .hydraulics-page .hyd-panel {
   overflow-wrap: anywhere;
 }
-html[data-theme='dark'] .hydraulics-page #scene .sym {
-  filter: invert(1) hue-rotate(180deg);
+/* Dark mode: same palette as the Pneumatics page (light ink, dark paper). Attribute overrides
+   instead of a CSS filter: cheaper on iPad and keeps simulation colours meaningful. */
+html[data-theme='dark'] .hydraulics-page #scene .sym :is([stroke='#213e4b']),
+html[data-theme='dark'] .hydraulics-page #scene .sym[stroke='#213e4b'] {
+  stroke: #dfe8e3;
+}
+html[data-theme='dark'] .hydraulics-page #scene .sym [fill='#213e4b'] {
+  fill: #dfe8e3;
+}
+html[data-theme='dark'] .hydraulics-page #scene .sym [fill='white'] {
+  fill: #1f2a31;
 }
 html[data-theme='dark'] .hydraulics-page #scene .part-tag {
   stroke: #16232a;
