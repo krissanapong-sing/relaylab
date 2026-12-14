@@ -1,5 +1,6 @@
 import * as T from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
+import { sensorMounts, mountDevice, warnUnlinked } from './pneumatic-mounts3d.js?v=06fb3031';
 import { isElectric, key } from './pneumatic-model.js?v=a84b6113';
 import {
   createKit,
@@ -11,10 +12,10 @@ import {
   rubber,
   white,
   brass,
-} from './pneumatic-parts3d.js?v=aa7e94cd';
+} from './pneumatic-parts3d.js?v=550bac7c';
 
 // Work in panel millimetres. Keep sheet coordinates proportional within each bay.
-function layout(components) {
+function layout(components, mounts) {
   const air = components.filter((c) => !isElectric(c)),
     electric = components.filter(isElectric);
   const positions = new Map();
@@ -30,14 +31,18 @@ function layout(components) {
     const left = Math.min(...xs),
       top = Math.min(...ys);
     const span = (Math.max(...xs) - left) * scale;
-    const bay = Math.max(control ? 240 : 425, span + (control ? 154 : 356));
-    const tall = Math.max(365, (Math.max(...ys) - top) * scale + 162);
+    const devices = control ? [] : [...mounts.values()].filter(Boolean);
+    const reach = Math.max(0, ...devices.filter((m) => m.rotary).map((m) => Math.abs(m.offset.x)));
+    const margin = Math.max(81, reach + 24, ...devices.map((m) => Math.abs(m.offset.y) + 56));
+    const padding = Math.max(devices.length ? 440 : 356, 2 * (reach + 86));
+    const bay = Math.max(control ? 240 : 425, span + (control ? 154 : padding));
+    const tall = Math.max(2 * margin + 203, (Math.max(...ys) - top) * scale + margin * 2);
     if (control) rail = bay;
     for (const c of parts) {
       const offset = (bay - span) / 2 - (control ? 0 : 28);
       positions.set(
         c.id,
-        V(width + offset + (c.x - left) * scale, (top - c.y) * scale + (tall - 162) / 2, 0),
+        V(width + offset + (c.x - left) * scale, (top - c.y) * scale + (tall - 2 * margin) / 2, 0),
       );
     }
     width += bay;
@@ -172,10 +177,24 @@ export function buildBoard(doc) {
     lines = [];
   const { box, paint } = kit;
   const air = doc.components.filter((c) => !isElectric(c));
-  for (const c of air) parts.set(c.id, buildPart(c, kit));
+  const sensors = sensorMounts(doc.components);
+  for (const c of air) if (!sensors.get(c.id)) parts.set(c.id, buildPart(c, kit));
+  for (const c of doc.components) {
+    const m = sensors.get(c.id);
+    if (m)
+      parts.set(
+        c.id,
+        buildPart(c, kit, false, (p) => mountDevice(p, m, parts.get(m.owner))),
+      );
+  }
   const mounted = mountCoils(parts, doc.components);
-  const panel = layout(doc.components.filter((c) => !mounted.has(c.id)));
+  const panel = layout(
+    doc.components.filter((c) => !mounted.has(c.id) && !sensors.get(c.id)),
+    sensors,
+  );
   const { width, height, rail, positions } = panel;
+  for (const [id, m] of sensors)
+    if (m) positions.set(id, positions.get(m.owner).clone().add(m.offset));
   rack(scene, kit, panel);
   const { extra, outlet, body } = compressor(scene, kit, width, height);
   groundShadows(scene, kit, width, body);
@@ -190,8 +209,10 @@ export function buildBoard(doc) {
       if (mount)
         p.root.position.copy(positions.get(mount.owner)).add(V(mount.coil.x, mount.coil.y, 0));
       else p.root.position.copy(positions.get(c.id));
-      if (!mounted.has(c.id) && c.type !== 'wireNode') rails.add(p.root.position.y);
+      if (!mounted.has(c.id) && !sensors.get(c.id) && c.type !== 'wireNode')
+        rails.add(p.root.position.y);
     }
+    if (sensors.get(c.id) === null) warnUnlinked(p);
     scene.add(p.root);
     buttons.push(...p.buttons);
     labels.push(...p.labels);
@@ -372,14 +393,18 @@ export function openBoard(host, { doc, read, press, release }) {
   reset();
   const ray = new T.Raycaster(),
     mouse = new T.Vector2();
-  function pick(e) {
-    if (!read().running) return;
+  function pointRay(e) {
     const rect = surface.getBoundingClientRect();
     mouse.set(
       ((e.clientX - rect.left) * 2) / rect.width - 1,
       1 - ((e.clientY - rect.top) * 2) / rect.height,
     );
     ray.setFromCamera(mouse, camera);
+    return rect;
+  }
+  function pick(e) {
+    if (!read().running) return;
+    const rect = pointRay(e);
     const hit = ray.intersectObjects(board.buttons, false)[0];
     if (hit) return hit.object.userData.control;
     // Also allow a 44 CSS pixel tap area when zoomed out.
@@ -396,6 +421,41 @@ export function openBoard(host, { doc, read, press, release }) {
     return id;
   }
   const unbind = bindHold(surface, pick, press, release);
+  const badges = [...board.parts.values()].map((p) => p.warning).filter(Boolean);
+  let tip, hideTip;
+  function tooltip(e) {
+    if (e.type === 'pointermove' && e.pointerType === 'touch') return;
+    const rect = pointRay(e);
+    const text = ray.intersectObjects(badges, false)[0]?.object.userData.tooltip || '';
+    if (e.pointerType === 'mouse') {
+      if (surface.title !== text) surface.title = text;
+      return;
+    }
+    // A touch screen has no native hover tooltip.
+    clearTimeout(hideTip);
+    tip?.remove();
+    if (!text) return;
+    tip = document.createElement('div');
+    tip.setAttribute('role', 'tooltip');
+    tip.textContent = text;
+    Object.assign(tip.style, {
+      position: 'fixed',
+      pointerEvents: 'none',
+      background: '#102f43',
+      color: '#fff',
+      borderRadius: '6px',
+      padding: '6px 12px',
+      left: rect.left + rect.width / 2 + 'px',
+      transform: 'translateX(-50%)',
+      top: rect.top + 12 + 'px',
+    });
+    host.append(tip);
+    hideTip = setTimeout(() => tip.remove(), 3500);
+  }
+  if (badges.length) {
+    surface.addEventListener('pointermove', tooltip);
+    surface.addEventListener('pointerdown', tooltip);
+  }
   return {
     reset,
     labels(on) {
@@ -410,6 +470,10 @@ export function openBoard(host, { doc, read, press, release }) {
     },
     dispose() {
       unbind();
+      surface.removeEventListener('pointermove', tooltip);
+      surface.removeEventListener('pointerdown', tooltip);
+      clearTimeout(hideTip);
+      tip?.remove();
       observer.disconnect();
       controls.removeEventListener('change', cameraChanged);
       controls.dispose();

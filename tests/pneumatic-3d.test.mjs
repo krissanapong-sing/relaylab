@@ -10,7 +10,9 @@ import {
   solve,
   step,
   portEnabled,
+  updateMechanical,
 } from '../dist/pneumatic-model.js';
+import { Box3, Vector3 } from '../dist/vendor/three.module.min.js';
 import { createKit, buildPart, FRONT } from '../dist/pneumatic-parts3d.js';
 import { buildBoard, bindHold } from '../dist/pneumatic-board3d.js';
 
@@ -167,7 +169,7 @@ test('3D code only loads inside the board button handler', () => {
 });
 
 test('board shares resources, stays below the triangle budget and releases everything on close', () => {
-  for (const name of ['sequence', 'ep5']) {
+  for (const name of ['sequence', 'ep5', 'epC1', 'cascade']) {
     const board = buildBoard(example(name)),
       assets = new Set(),
       disposed = new Set();
@@ -187,5 +189,171 @@ test('board shares resources, stays below the triangle budget and releases every
     board.dispose();
     assert.equal(disposed.size, assets.size);
     assert.equal(board.scene.children.length, 0);
+  }
+});
+
+function fixture(type, devices) {
+  const target = { ...part(type), label: '1A1' };
+  const doc = {
+    components: [
+      target,
+      ...devices.map((device, i) => ({
+        ...part(device.type),
+        id: 's' + i,
+        x: 700 + i * 160,
+        y: 500,
+        sensor: '1a1',
+        sensorAt: 'end',
+        ...device,
+      })),
+    ],
+    wires: [],
+  };
+  const sim = initialState(doc);
+  const board = buildBoard(doc);
+  function move(t, dir = 0) {
+    sim.position.c1 = t;
+    sim.motion = { c1: dir };
+    updateMechanical(doc, sim);
+    board.update({ sim });
+  }
+  move(0);
+  return {
+    board,
+    move,
+    sim,
+    drive: board.parts.get('c1'),
+    devices: devices.map((_, i) => board.parts.get('s' + i)),
+  };
+}
+const world = (m) => m.getWorldPosition(new Vector3());
+function gap(p) {
+  const a = world(p.cam),
+    b = world(p.roller);
+  assert.ok(Math.abs(a.z - b.z) < (p.cam.scale.y + p.roller.scale.y) / 2);
+  return Math.hypot(a.x - b.x, a.y - b.y) - p.cam.scale.x - p.roller.scale.x;
+}
+
+test('start and end rollers touch the moving cam only on the model signal, including idle return', () => {
+  for (const type of ['single', 'double', 'semiRotary']) {
+    for (const sensorAt of ['start', 'end']) {
+      for (const device of [
+        { type: 'valve32', leftAct: 'roller' },
+        { type: 'valve52', leftAct: 'none', rightAct: 'idleRoller' },
+        { type: 'limitNO' },
+        { type: 'limitNC' },
+      ]) {
+        const {
+          board,
+          move,
+          sim,
+          drive,
+          devices: [p],
+        } = fixture(type, [{ ...device, sensorAt }]);
+        const end = sensorAt === 'end' ? 1 : 0;
+        move(end);
+        assert.ok(Math.abs(p.root.position.x - world(drive.rod || drive.flag).x) < 0.01);
+        const idle = device.rightAct === 'idleRoller';
+        assert.equal(p.roller.parent !== p.lever, idle);
+        const angles = new Set();
+        for (const [t, dir] of [
+          [0, 0],
+          [0.01, 1],
+          [0.02, 1],
+          [0.5, 1],
+          [0.98, 1],
+          [0.99, 1],
+          [1, 1],
+          [1, 0],
+          [0.99, -1],
+          [0.02, -1],
+          [0.01, -1],
+          [0, -1],
+          [0, 0],
+        ]) {
+          move(t, dir);
+          const on = sim.mech.s0 ?? sim.emech.s0;
+          const distance = gap(p);
+          assert.ok(
+            on ? Math.abs(distance) < 1e-6 : distance > 1,
+            [type, sensorAt, device.type, t, dir, on, distance].join(' '),
+          );
+          angles.add(p.lever.rotation.z);
+        }
+        assert.ok(angles.size > 1);
+        board.dispose();
+      }
+    }
+  }
+});
+
+test('linked devices clear one another and face the same stop regardless of sheet position', () => {
+  for (const type of ['double', 'semiRotary']) {
+    const { board, devices, move } = fixture(type, [
+      { type: 'valve32', leftAct: 'roller' },
+      { type: 'limitNC' },
+      { type: 'valve32', leftAct: 'idleRoller' },
+    ]);
+    move(0.98, 1);
+    assert.ok(Math.abs(gap(devices[2])) < 1e-6, type);
+    move(0.99, 1);
+    for (const p of devices) assert.ok(Math.abs(gap(p)) < 1e-6, type);
+    move(1, 1);
+    const bounds = devices.map((p) => new Box3().setFromObject(p.root));
+    for (const [i, p] of devices.entries()) {
+      assert.ok(Math.abs(gap(p)) < 1e-6);
+      for (const b of bounds.slice(i + 1)) assert.ok(!bounds[i].intersectsBox(b));
+    }
+    board.dispose();
+  }
+});
+
+test('three-wire probes face the dog and magnetic clamps follow the barrel endpoints', () => {
+  for (const type of [
+    'proxSensor',
+    'proxInductive',
+    'proxCapacitive',
+    'proxOptical',
+    'proxMagnetic',
+  ]) {
+    const { board, drive, devices, move } = fixture('double', [
+      { type, sensorAt: 'start' },
+      { type },
+    ]);
+    for (const [i, p] of devices.entries()) {
+      move(i);
+      assert.equal(p.ports.length, 3);
+      assert.ok(!p.warning);
+      if (type === 'proxMagnetic') {
+        const x = p.root.position.x - drive.root.position.x;
+        assert.ok(Math.abs(x - (i ? 48 : -48)) < 2);
+      } else {
+        assert.equal(p.root.position.x, world(drive.rod).x);
+        assert.equal(world(p.cam).x, p.root.position.x);
+      }
+    }
+    board.dispose();
+  }
+});
+
+test('empty and unknown targets keep the sheet layout and display an independent warning', () => {
+  for (const device of [
+    { type: 'valve32', leftAct: 'roller' },
+    { type: 'limitNO' },
+    { type: 'proxOptical' },
+  ]) {
+    const { board, devices } = fixture('single', [
+      { ...device, sensor: '' },
+      { ...device, sensor: 'missing' },
+    ]);
+    const [a, b] = devices;
+    const scale = device.type === 'valve32' ? 1.04 : 0.88;
+    assert.ok(Math.abs(b.root.position.x - a.root.position.x - 160 * scale) < 1e-6);
+    for (const p of devices) {
+      assert.equal(p.warning.userData.tooltip, 'ยังไม่ได้เลือกกระบอกสูบ / ไม่พบกระบอกสูบ');
+      assert.ok(!board.labels.includes(p.warning));
+      assert.equal(p.cam, undefined);
+    }
+    board.dispose();
   }
 });
