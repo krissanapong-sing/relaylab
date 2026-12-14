@@ -431,6 +431,18 @@ button:disabled {
     touch-action: pan-y;
   }
 }
+@media (min-width: 601px) and (max-width: 1440px) {
+  .topbar :is(#themeBtn, #examplesBtn, #helpBtn),
+  .more-menu-items
+    :is([data-action='themeBtn'], [data-action='examplesBtn'], [data-action='helpBtn']),
+  #logToggle {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .statusbar:has(#logToggle) {
+    min-height: 46px;
+  }
+}
 @keyframes load-spin {
   to {
     transform: rotate(360deg);

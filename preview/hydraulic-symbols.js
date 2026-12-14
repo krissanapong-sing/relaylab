@@ -1,4 +1,4 @@
-import { TYPES, portEnabled, key, localPorts, pilotOnRight } from './hydraulic-model.js?v=a9046380';
+import { TYPES, portEnabled, key, localPorts, isMirrored } from './hydraulic-model.js?v=04496b6c';
 export const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -23,7 +23,11 @@ function arrow(x, y, u, v) {
 }
 const spring = path('M0 0H4L7 -8L13 8L19 -8L25 8L31 -8L34 0H38');
 const shaft = path('M-40 -3H-26M-40 3H-26');
-const electric = circle(0, 0, 26) + text(0, 7, 'M', 21);
+// The body reflects as a unit. Counter-reflect lettering at its own anchor.
+function bodyText(c, x, y, value, size) {
+  return isMirrored(c) ? group('scale(-1 1)', text(-x, y, value, size)) : text(x, y, value, size);
+}
+const electric = (c) => circle(0, 0, 26) + bodyText(c, 0, 7, 'M', 21);
 const pump = circle(0, 0, 26) + solid('M0 -26L-9 -9H9Z');
 const tank = path('M-28 -10V14H28V-10M0 -40V4');
 function drive(kind) {
@@ -56,7 +60,7 @@ function valveSide(c, side, x) {
   // Mirror only the hardware, never its identifier.
   return (
     at(x, 0, group('scale(' + direction + ' 1)', drawing)) +
-    (coil ? text(x + direction * 16, coil.length > 4 ? -48 : -21, coil) : '')
+    (coil ? bodyText(c, x + direction * 16, coil.length > 4 ? -48 : -21, coil) : '')
   );
 }
 const blocked = (x, y) => path(`M${x} ${y}v${y > 0 ? -14 : 14}h-7h14`);
@@ -112,14 +116,14 @@ function pressureValve(type) {
     (type === 'relief' ? '' : drain('M24 14H32V20H80'))
   );
 }
-function unit() {
+function unit(c) {
   return (
     path('M-112 -60H98V68H-112Z', '5 4') +
     path('M-40 -80V42M40 -80V42M-40 -46H0V42M-56 30V54H56V30M-78 -3H-59M-78 3H-59') +
     circle(-40, -46, 2, ink) +
     circle(0, -30, 1.5, ink) +
     at(-40, 0, group('scale(.72)', pump)) +
-    at(-91, 0, group('scale(.62)', electric)) +
+    at(-91, 0, group('scale(.62)', electric(c))) +
     box(-14, -14, 28, 28) +
     arrow(-7, -14, -7, 14) +
     pilot('M0 -30H-19V-7H-14') +
@@ -133,9 +137,9 @@ function body(c) {
   if (c.type.startsWith('valve')) return directional(c);
   switch (c.type) {
     case 'powerUnit':
-      return unit();
+      return unit(c);
     case 'electricMotor':
-      return electric + path('M26 -3H40M26 3H40');
+      return electric(c) + path('M26 -3H40M26 3H40');
     case 'pump':
       return shaft + path('M0 -60V60') + pump;
     case 'tank':
@@ -198,7 +202,7 @@ function body(c) {
     case 'tubeNode':
       return circle(0, 0, 5, ink);
     case 'text':
-      return text(0, 5, c.label || 'Text', 17);
+      return bodyText(c, 0, 5, c.label || 'Text', 17);
   }
 }
 // Letter centres are offset from the connection stubs. Counter-rotate the text only.
@@ -207,12 +211,12 @@ export function symbol(c) {
     .map(([x, y, name], i) => {
       if (!name || !portEnabled(c, i)) return '';
       const horizontal = y === 0 || name === 'L';
-      const dx = horizontal ? 0 : 13,
+      const dx = horizontal ? 0 : isMirrored(c) ? -13 : 13,
         dy = horizontal ? (name === 'L' ? 14 : -14) : -Math.sign(y) * 6;
       return at(x + dx, y + dy, group('rotate(' + -c.rotation + ')', text(0, 4, name)));
     })
     .join('');
-  const drawing = pilotOnRight(c) ? group('scale(-1 1)', body(c)) : body(c);
+  const drawing = isMirrored(c) ? group('scale(-1 1)', body(c)) : body(c);
   return `<g transform="rotate(${c.rotation})" fill="none" stroke="${ink}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${drawing}${letters}</g>`;
 }
 export function targets(c, scale) {
