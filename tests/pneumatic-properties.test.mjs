@@ -48,3 +48,11 @@ test('the sequence example retains its roller valve assignments when loaded', ()
       ),
     );
 });
+
+test('semi-rotary actuators are offered too, since sensors can detect them', () => {
+  const parts = [
+    { type: 'semiRotary', label: '2A1' },
+    { type: 'double', label: '1A1' },
+  ];
+  assert.deepEqual(cylinderLabels(parts), ['2A1', '1A1']);
+});

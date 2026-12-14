@@ -1,4 +1,4 @@
-import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=2b0afda7';
+import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=b5c45aff';
 import {
   TYPES,
   key,
