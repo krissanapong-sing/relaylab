@@ -296,8 +296,14 @@ export function portEnabled(c, i) {
       ? c.rightAct === 'Hydraulic pilot'
       : true;
 }
+// Mirror the pilot connection without reversing the A-to-B flow direction.
+export const pilotOnRight = (c) => c.type === 'pilotCheck' && c.pilotOnRight === true;
+export function localPorts(c) {
+  const ports = TYPES[c.type].ports;
+  return pilotOnRight(c) ? ports.map(([x, y, name]) => [-x, y, name]) : ports;
+}
 export function portPoint(c, i) {
-  let [x, y] = TYPES[c.type].ports[i];
+  let [x, y] = localPorts(c)[i];
   for (let a = 0; a < c.rotation; a += 90) [x, y] = [-y, x];
   return { x: c.x + x, y: c.y + y };
 }

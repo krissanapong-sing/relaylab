@@ -16,6 +16,7 @@ import {
   portEnabled,
 } from '../dist/hydraulic-model.js';
 import { symbol, targets } from '../dist/hydraulic-symbols.js';
+import { example } from '../dist/hydraulic-examples.js';
 
 const ports = {
   powerUnit: 'PT',
@@ -212,11 +213,7 @@ test('legacy Spring actuators migrate without replacing the opposite control or 
   }
 });
 test('Double-acting cylinder opens intact with a closed centre and two spring-return solenoids', () => {
-  const file = new URL(
-    '../docs/hydraulics-h1/double-acting-cylinder.hydraulic.json',
-    import.meta.url,
-  );
-  const raw = readFileSync(file, 'utf8');
+  const raw = JSON.stringify(example('closed'));
   const d = validateDoc(JSON.parse(raw));
   assert.deepEqual(d, JSON.parse(raw));
   const v = d.components.find((c) => c.type === 'valve43');

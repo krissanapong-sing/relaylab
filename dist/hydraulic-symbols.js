@@ -1,4 +1,4 @@
-import { TYPES, portEnabled, key } from './hydraulic-model.js?v=766984da';
+import { TYPES, portEnabled, key, localPorts, pilotOnRight } from './hydraulic-model.js?v=a9046380';
 export const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -203,7 +203,7 @@ function body(c) {
 }
 // Letter centres are offset from the connection stubs. Counter-rotate the text only.
 export function symbol(c) {
-  const letters = TYPES[c.type].ports
+  const letters = localPorts(c)
     .map(([x, y, name], i) => {
       if (!name || !portEnabled(c, i)) return '';
       const horizontal = y === 0 || name === 'L';
@@ -212,10 +212,11 @@ export function symbol(c) {
       return at(x + dx, y + dy, group('rotate(' + -c.rotation + ')', text(0, 4, name)));
     })
     .join('');
-  return `<g transform="rotate(${c.rotation})" fill="none" stroke="${ink}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${body(c)}${letters}</g>`;
+  const drawing = pilotOnRight(c) ? group('scale(-1 1)', body(c)) : body(c);
+  return `<g transform="rotate(${c.rotation})" fill="none" stroke="${ink}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${drawing}${letters}</g>`;
 }
 export function targets(c, scale) {
-  return TYPES[c.type].ports
+  return localPorts(c)
     .map(([x, y], i) =>
       portEnabled(c, i)
         ? at(
