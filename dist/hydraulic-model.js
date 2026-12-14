@@ -251,8 +251,34 @@ export function nextLabel(type, components) {
 export function createPart(type, id, x, y, components = []) {
   return { id, type, x, y, rotation: 0, ...defaultsFor(type), label: nextLabel(type, components) };
 }
-export function withProperty(c, name, value) {
+function solenoids(components) {
+  const names = new Map();
+  for (const part of components) {
+    for (const side of ['left', 'right']) {
+      if (part[side + 'Act'] !== 'Solenoid') continue;
+      const name = part[side + 'Coil'].trim().toUpperCase();
+      if (!name) continue;
+      if (!names.has(name)) names.set(name, []);
+      names.get(name).push({ part, side });
+    }
+  }
+  return names;
+}
+export function coilConflicts(components) {
+  const conflicts = [];
+  for (const [name, entries] of solenoids(components)) {
+    if (entries.length > 1) conflicts.push({ name, entries });
+  }
+  return conflicts;
+}
+export function withProperty(c, name, value, components = [c]) {
   const next = { ...c, [name]: value };
+  if ((name === 'leftAct' || name === 'rightAct') && value === 'Solenoid' && c[name] !== value) {
+    const used = solenoids(components);
+    let n = 1;
+    while (used.has('Y' + n)) n++;
+    next[name.replace('Act', 'Coil')] = 'Y' + n;
+  }
   if (c.type === 'valve43' && (name === 'leftSpring' || name === 'rightSpring'))
     next.leftSpring = next.rightSpring = value;
   return next;
@@ -296,11 +322,19 @@ export function portEnabled(c, i) {
       ? c.rightAct === 'Hydraulic pilot'
       : true;
 }
-// Mirror the pilot connection without reversing the A-to-B flow direction.
-export const pilotOnRight = (c) => c.type === 'pilotCheck' && c.pilotOnRight === true;
+export function pipeDash(a, b) {
+  if (a === 'X' || a === 'Y' || b === 'X' || b === 'Y') return '8 5';
+  return a === 'L' || b === 'L' ? '3 3' : '';
+}
+// The legacy holding example used a pilot-only reflection.
+export const isMirrored = (c) => c.mirrored ?? (c.type === 'pilotCheck' && c.pilotOnRight === true);
+export function mirrorPart(c) {
+  // Reflect horizontally in sheet coordinates, even after a quarter turn.
+  return { ...c, mirrored: !isMirrored(c), rotation: (360 - c.rotation) % 360 };
+}
 export function localPorts(c) {
   const ports = TYPES[c.type].ports;
-  return pilotOnRight(c) ? ports.map(([x, y, name]) => [-x, y, name]) : ports;
+  return isMirrored(c) ? ports.map(([x, y, name]) => [-x, y, name]) : ports;
 }
 export function portPoint(c, i) {
   let [x, y] = localPorts(c)[i];
@@ -341,7 +375,8 @@ export function validateDoc(d) {
       !point(c) ||
       typeof c.type !== 'string' ||
       !Object.hasOwn(TYPES, c.type) ||
-      ![0, 90, 180, 270].includes(c.rotation)
+      ![0, 90, 180, 270].includes(c.rotation) ||
+      ('mirrored' in c && typeof c.mirrored !== 'boolean')
     )
       invalid();
     checkId(c.id);
