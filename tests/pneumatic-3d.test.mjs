@@ -25,7 +25,9 @@ test('every catalog type has a labelled body and reachable fittings without WebG
     const c = part(type),
       p = buildPart(c, kit);
     assert.ok(p.root.isGroup && p.root.children.some((m) => m.isMesh), type);
-    assert.ok(p.labels[0].isSprite, type);
+    // Junctions are drawing aids: no name tag on the board; every device has one.
+    if (type === 'tubeNode' || type === 'wireNode') assert.equal(p.labels.length, 0, type);
+    else assert.ok(p.labels[0].isSprite, type);
     TYPES[type].ports.forEach((_, i) =>
       assert.equal(p.ports[i]?.z === FRONT, portEnabled(c, i), type),
     );

@@ -11,7 +11,7 @@ import {
   rubber,
   white,
   brass,
-} from './pneumatic-parts3d.js?v=3dc95e25';
+} from './pneumatic-parts3d.js?v=aa7e94cd';
 
 // Work in panel millimetres. Keep sheet coordinates proportional within each bay.
 function layout(components) {

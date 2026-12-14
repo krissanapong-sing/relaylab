@@ -445,7 +445,7 @@ export function buildPart(c, kit, mounted = false) {
     fitting(p, i, px, py, electric);
   });
   const name = tagOf(c) || { supply24: '+24 V', supply0: '0 V' }[c.type] || c.id;
-  const tag = kit.label(root, name, 0, mounted ? -38 : node ? 20 : electric ? 51 : 48, FRONT);
-  p.labels.push(tag);
+  // Tube/wire junctions are drawing aids, not devices on a real board: no name tag.
+  if (!node) p.labels.push(kit.label(root, name, 0, mounted ? -38 : electric ? 51 : 48, FRONT));
   return p;
 }
