@@ -1,0 +1,1435 @@
+import {
+  TYPES,
+  FIELDS,
+  GROUPS,
+  LIBRARY,
+  createPart,
+  nextLabel,
+  STORE,
+  saveDraft,
+  emptyDoc,
+  validateDoc,
+  portPoint,
+  portEnabled,
+  portLabel,
+  key,
+} from './hydraulic-model.js?v=ddcc2004';
+import { symbol, targets, esc } from './hydraulic-symbols.js?v=4cfe4273';
+import {
+  wireRoute,
+  routePath,
+  dragSegment,
+  dragBend,
+  addDogleg,
+  nearestSegment,
+  simplifyRoute,
+  snapToGrid,
+} from './wire-routing.js?v=cc7fc65c';
+const $ = (id) => document.getElementById(id),
+  svg = $('canvas');
+let branching = false;
+let doc = emptyDoc(),
+  mode = 'select',
+  placing = null,
+  pending = null,
+  selection = null,
+  group = new Set(), // parts chosen together (box select)
+  clipboard = null,
+  gesture = null,
+  history = [],
+  future = [],
+  counter = 1,
+  view = { x: 0, y: 0, scale: 1 },
+  grid = true,
+  autosaveBlocked = false,
+  startupWarning = '',
+  statusTimer = 0;
+// Reading window.localStorage itself can throw (e.g. SecurityError when storage is blocked).
+const storage = (() => {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+})();
+if (!storage) {
+  autosaveBlocked = true;
+  startupWarning = 'เบราว์เซอร์นี้ไม่อนุญาตให้บันทึกอัตโนมัติ กรุณาส่งออกไฟล์เก็บไว้';
+} else
+  try {
+    const saved = storage.getItem(STORE);
+    if (saved) doc = validateDoc(JSON.parse(saved));
+  } catch {
+    // Keep the unreadable draft; if it can't be copied aside, never autosave over it.
+    autosaveBlocked = !backupUnreadable(storage, STORE);
+    startupWarning = autosaveBlocked
+      ? 'อ่านงานที่บันทึกไว้ไม่ได้ และสำรองไม่ได้ · ปิดบันทึกอัตโนมัติเพื่อไม่ให้งานเดิมหาย กรุณาส่งออกไฟล์เก็บไว้'
+      : 'อ่านงานที่บันทึกไว้ไม่ได้ สามารถเปิดไฟล์สำรองได้';
+  }
+export function backupUnreadable(storage, storeKey) {
+  try {
+    const raw = storage.getItem(storeKey);
+    if (raw === null) return true;
+    storage.setItem(storeKey + '-unreadable', raw);
+    return storage.getItem(storeKey + '-unreadable') === raw;
+  } catch {
+    return false;
+  }
+}
+const uid = (p) => {
+  let id;
+  do {
+    id = p + counter++;
+  } while (doc.components.some((c) => c.id === id) || doc.wires.some((w) => w.id === id));
+  return id;
+};
+// Messages float over the canvas (visible at every width). Hints fade after a while;
+// warnings (save problems, file errors) stay until the next message.
+function status(t, sticky = false) {
+  const el = $('status');
+  clearTimeout(statusTimer);
+  el.textContent = t;
+  el.hidden = !t;
+  el.classList.toggle('warn', sticky);
+  if (t && !sticky) statusTimer = setTimeout(() => (el.hidden = true), 7000);
+}
+// Save state in the top bar; problems are also shown as a sticky message.
+function saveState(text, problem = false) {
+  $('autosave').textContent = text;
+  $('autosave').classList.toggle('save-problem', problem);
+  if (problem) status(text, true);
+}
+const tag = (c) => c.label || '';
+const NODE = new Set(['tubeNode']);
+const LIB = Object.fromEntries(LIBRARY().map((e) => [e.key, e]));
+function save() {
+  if (autosaveBlocked) return;
+  try {
+    saveDraft(storage, doc);
+    saveState('Auto-saved · บันทึกในเบราว์เซอร์แล้ว');
+  } catch {
+    saveState('บันทึกอัตโนมัติไม่ได้ กรุณาส่งออกไฟล์เก็บไว้', true);
+  }
+}
+function snapshot() {
+  history.push(JSON.stringify(doc));
+  if (history.length > 60) history.shift();
+  future = [];
+}
+function changed() {
+  save();
+  controls();
+  render();
+}
+function setMode(m) {
+  mode = m;
+  placing = null;
+  pending = null;
+  for (const id of ['select', 'wire', 'pan', 'box'])
+    $(id + 'Btn').classList.toggle('active', id === m);
+  if (m === 'wire' || m === 'pan') group.clear();
+  status(
+    m === 'box'
+      ? 'ลากคลุมเพื่อเลือกหลายชิ้น · แตะอุปกรณ์เพื่อเพิ่ม/เอาออกจากกลุ่ม · ลากกลุ่มเพื่อย้าย'
+      : m === 'wire'
+        ? 'แตะพอร์ตต้นทาง แล้วแตะพอร์ตปลายทาง · Esc ยกเลิก'
+        : m === 'pan'
+          ? 'ลากพื้นที่เพื่อเลื่อนวงจร'
+          : 'ลากอุปกรณ์เพื่อย้าย · แตะพอร์ตเพื่อต่อท่อ',
+  );
+  render();
+}
+function controls() {
+  $('projectName').value = doc.title;
+  $('counts').textContent =
+    doc.components.filter((c) => !NODE.has(c.type)).length +
+    ' components · ' +
+    doc.wires.length +
+    ' pipes';
+  $('undoBtn').disabled = !history.length;
+  $('redoBtn').disabled = !future.length;
+  properties();
+}
+let propsKey = '';
+function tubeProperties(w) {
+  const k = 'wire' + JSON.stringify(w);
+  if (k === propsKey) return;
+  propsKey = k;
+  const name = (end) => {
+      const c = doc.components.find((c) => c.id === end[0]);
+      return NODE.has(c.type) ? 'จุดแยกท่อ' : tag(c) + ' ' + portLabel(c, end[1]);
+    },
+    en = 'Pipe',
+    th = 'ท่อน้ำมัน',
+    thShort = 'ท่อ';
+  $('properties').innerHTML =
+    `<h3>Properties · ${en}</h3><p class="hyd-sub"><b>${en} · ${th}</b><br>${esc(name(w.a))} → ${esc(name(w.b))}<br>ลากสี่เหลี่ยมบน${thShort}เพื่อขยับช่วง${thShort} · ลากจุดเพื่อย้ายมุม</p>` +
+    `<div class="prop-buttons"><button data-tube="bend">Add bend · เพิ่มจุดหักมุม</button><button data-tube="auto">Auto route · จัด${thShort}อัตโนมัติ</button><button data-tube="delete">Delete · ลบ${thShort}</button></div>`;
+}
+$('properties').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-tube]'),
+    w = doc.wires.find((w) => w.id === selection);
+  if (!b || !w) return;
+  if (b.dataset.tube === 'delete') return remove();
+  snapshot();
+  if (b.dataset.tube === 'auto') delete w.points;
+  else {
+    const pts = addDogleg(route(w)).slice(1, -1);
+    if (pts.length > MAX_BENDS) {
+      history.pop();
+      return status('ท่อเส้นนี้มีจุดหักมุมมากเกินไป · กดจัดท่ออัตโนมัติแล้วเริ่มใหม่', true);
+    }
+    if (pts.length) w.points = pts;
+  }
+  changed();
+});
+function groupProperties() {
+  const n = doc.components.filter((c) => group.has(c.id) && !NODE.has(c.type)).length,
+    k = 'group' + [...group].join();
+  if (k === propsKey) return;
+  propsKey = k;
+  $('properties').innerHTML =
+    `<h3>Properties · Group</h3><p class="hyd-sub"><b>เลือก ${n} ชิ้น</b><br>ลากชิ้นใดชิ้นหนึ่งเพื่อย้ายทั้งกลุ่ม · ท่อที่อยู่ในกลุ่มย้ายตาม</p>` +
+    `<div class="prop-buttons"><button data-groupact="dup">Duplicate · ทำสำเนา</button><button data-groupact="delete">Delete · ลบทั้งกลุ่ม</button><button data-groupact="clear">Deselect · ยกเลิกการเลือก</button></div>`;
+}
+$('properties').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-groupact]');
+  if (!b) return;
+  if (b.dataset.groupact === 'dup') duplicate();
+  if (b.dataset.groupact === 'delete') remove();
+  if (b.dataset.groupact === 'clear') {
+    group.clear();
+    render();
+  }
+});
+function properties() {
+  if (group.size > 1) return groupProperties();
+  const w = doc.wires.find((w) => w.id === selection);
+  if (w) return tubeProperties(w);
+  const c = doc.components.find((c) => c.id === selection);
+  const k = JSON.stringify(c) || 'empty';
+  if (k === propsKey) return;
+  propsKey = k;
+  const panel = $('properties');
+  if (!c || NODE.has(c.type)) {
+    panel.innerHTML = '<p class="hyd-sub">เลือกอุปกรณ์เพื่อแก้ไขชื่อและตั้งค่า หรือเลือกท่อเพื่อจัดเส้นทาง</p>';
+    return;
+  }
+  const t = TYPES[c.type];
+  const rows = Object.entries(FIELDS[c.type])
+    .map(([name, f]) => {
+      const control = f.values
+        ? `<select data-field="${name}">${f.values.map((v) => `<option value="${v}" ${c[name] === v ? 'selected' : ''}>${v}</option>`).join('')}</select>`
+        : `<input data-field="${name}" value="${esc(c[name])}" ${f.maxLength ? `maxlength="${f.maxLength}"` : `type="number" min="${f.min}" max="${f.max}" step="any"`}>`;
+      return `<label class="prop"><span>${f.title}</span>${control}</label>`;
+    })
+    .join('');
+  panel.innerHTML = `<h3>${esc(t.name)}</h3><p class="hyd-sub">${esc(t.hint)}</p>${rows}<div class="prop-buttons"><button data-rotate>Rotate · หมุน 90°</button><button data-groupact="dup">Duplicate · ทำสำเนา</button></div>`;
+}
+$('properties').addEventListener('change', (e) => {
+  const el = e.target,
+    name = el.dataset.field,
+    c = doc.components.find((c) => c.id === selection);
+  if (!name || !c) return;
+  const value = el.type === 'number' ? el.valueAsNumber : el.value;
+  if (!el.checkValidity() || (el.type === 'number' && !Number.isFinite(value))) {
+    el.value = c[name];
+    return status('กรุณาระบุค่าตั้งแต่ ' + el.min + ' ถึง ' + el.max);
+  }
+  const next = { ...c, [name]: value };
+  if (doc.wires.some((w) => [w.a, w.b].some(([id, i]) => id === c.id && !portEnabled(next, i)))) {
+    el.value = c[name];
+    return status('ถอดท่อที่พอร์ตไพลอตก่อนเปลี่ยนตัวขับ');
+  }
+  snapshot();
+  c[name] = value;
+  changed();
+});
+function rotate() {
+  const c = doc.components.find((c) => c.id === selection);
+  if (!c || NODE.has(c.type)) return status('เลือกอุปกรณ์ที่ต้องการหมุน');
+  snapshot();
+  c.rotation = (c.rotation + 90) % 360;
+  changed();
+}
+$('rotateBtn').onclick = rotate;
+$('properties').addEventListener('click', (e) => {
+  if (e.target.closest('[data-rotate]')) rotate();
+});
+function size() {
+  return { w: Math.max(1, svg.clientWidth), h: Math.max(1, svg.clientHeight) };
+}
+function point(e) {
+  const r = svg.getBoundingClientRect();
+  return {
+    x: view.x + (e.clientX - r.left) / view.scale,
+    y: view.y + (e.clientY - r.top) / view.scale,
+  };
+}
+// Tubes are routed like the electrical page's wires: right angles on the 20 px grid, with
+// optional bend points the user sets while drawing or by dragging segments and corners.
+function portMap() {
+  const m = new Map();
+  for (const c of doc.components)
+    TYPES[c.type].ports.forEach((_, i) => m.set(key(c.id, i), portPoint(c, i)));
+  return m;
+}
+const MAX_BENDS = 50; // the file format allows 200; keep well inside it
+const asRoute = (w) => ({ from: key(...w.a), to: key(...w.b), points: w.points || [] });
+function route(w, ports = portMap()) {
+  return wireRoute(asRoute(w), ports);
+}
+function wirePath(w, ports) {
+  return routePath(route(w, ports));
+}
+// Point on a tube nearest to p, on the grid, and where it splits the route.
+function splitAt(w, p, ports = portMap()) {
+  const r = route(w, ports),
+    i = nearestSegment(r, p),
+    a = r[i],
+    b = r[i + 1];
+  if (!a || !b) return null;
+  const clamp = (v, l, h) => Math.max(Math.min(l, h), Math.min(Math.max(l, h), v)),
+    q =
+      a.y === b.y
+        ? { x: clamp(snapToGrid(p.x), a.x, b.x), y: a.y }
+        : { x: a.x, y: clamp(snapToGrid(p.y), a.y, b.y) };
+  return {
+    point: q,
+    head: simplifyRoute([...r.slice(0, i + 1), q]).slice(1, -1),
+    tail: simplifyRoute([q, ...r.slice(i + 1)]).slice(1, -1),
+  };
+}
+// Tapping on a tube while wiring branches it (as in FluidSIM): a branch point is put on the
+// tube, the tube is split in two there, and the branch point's connection is returned.
+function branchTube(w, p) {
+  const ports = portMap(),
+    sp = splitAt(w, p, ports);
+  if (!sp) return null;
+  for (const end of [w.a, w.b]) {
+    const q = ports.get(key(...end));
+    if (q.x === sp.point.x && q.y === sp.point.y) return end; // tapped right on its end
+  }
+  const node = {
+    id: uid('c'),
+    type: 'tubeNode',
+    rotation: 0,
+    x: sp.point.x,
+    y: sp.point.y,
+  };
+  doc.components.push(node);
+  const tail = w.b;
+  w.b = [node.id, 0];
+  if (sp.head.length) w.points = sp.head;
+  else delete w.points;
+  doc.wires.push({
+    id: uid('w'),
+    a: [node.id, 0],
+    b: tail,
+    ...(sp.tail.length ? { points: sp.tail } : {}),
+  });
+  return [node.id, 0];
+}
+// Drag handles on the selected tube: squares move a segment, dots move a corner.
+function flip(w) {
+  // Same tube drawn the other way round (bend points reversed); the stored tube keeps its id.
+  const i = doc.wires.indexOf(w),
+    f = { ...w, a: w.b, b: w.a, ...(w.points ? { points: [...w.points].reverse() } : {}) };
+  doc.wires[i] = f;
+  return f;
+}
+function wireHandles() {
+  if (pending) return '';
+  const w = doc.wires.find((w) => w.id === selection);
+  if (!w) return '';
+  const r = route(w),
+    k = 1 / view.scale;
+  return (
+    r
+      .slice(0, -1)
+      .map((a, i) => {
+        const b = r[i + 1];
+        return `<g data-wire-handle="segment" data-index="${i}" transform="translate(${(a.x + b.x) / 2} ${(a.y + b.y) / 2}) scale(${k})" style="cursor:${a.y === b.y ? 'ns-resize' : 'ew-resize'}"><title>ลากเพื่อขยับช่วงท่อ</title><rect x="-22" y="-22" width="44" height="44" fill="transparent"/><rect x="-6" y="-6" width="12" height="12" rx="2" fill="#fff" stroke="#0a9a81" stroke-width="2"/></g>`;
+      })
+      .join('') +
+    r
+      .slice(1, -1)
+      .map(
+        (q, i) =>
+          `<g data-wire-handle="bend" data-index="${i + 1}" transform="translate(${q.x} ${q.y}) scale(${k})" style="cursor:move"><title>ลากจุดหักมุม</title><circle r="22" fill="transparent"/><circle r="5" fill="#0a9a81"/></g>`,
+      )
+      .join('')
+  );
+}
+function drawing(exporting = false) {
+  const ports = portMap();
+  const wires = doc.wires
+    .map((w) => {
+      const d = wirePath(w, ports);
+      const sel = selection === w.id && !exporting;
+      return `<g data-wire="${w.id}">${exporting ? '' : `<path d="${d}" fill="none" stroke="transparent" stroke-width="${44 / view.scale}"/>`}<path d="${d}" fill="none" stroke="${sel ? '#0a9a81' : '#738f9b'}" stroke-width="${sel ? 4 : 2.5}"/></g>`;
+    })
+    .join('');
+  const parts = doc.components
+    .map(
+      (c) =>
+        `<g data-part="${c.id}" class="part" transform="translate(${c.x} ${c.y})">${(selection === c.id || group.has(c.id)) && !exporting ? (NODE.has(c.type) ? '<circle r="11" fill="none" stroke="#10a488" stroke-width="2" pointer-events="none"/>' : '<rect class="sel-box" x="-40" y="-40" width="80" height="80" rx="7" fill="none" stroke="#10a488" stroke-dasharray="5 4" pointer-events="none"/>') : ''}${NODE.has(c.type) || c.type === 'text' ? '' : partTag(c)}${NODE.has(c.type) ? '' : hitRect(c)}<g class="sym">${symbol(c)}</g>${exporting ? '' : `<g transform="rotate(${c.rotation})">${targets(c, view.scale)}</g>`}</g>`,
+    )
+    .join('');
+  let selected = '';
+  if (pending && !exporting) {
+    const p = ports.get(key(...pending.from));
+    if (p) {
+      // The tube being drawn: from the start port through the bend points to the pointer.
+      const to = pending.pointer || p,
+        d = routePath(
+          wireRoute(
+            { from: 's', to: 'e', points: pending.points },
+            new Map([
+              ['s', p],
+              ['e', { x: snapToGrid(to.x), y: snapToGrid(to.y) }],
+            ]),
+          ),
+        );
+      selected = `<path d="${d}" fill="none" stroke="#0a9a81" stroke-width="2.5" stroke-dasharray="6 4" pointer-events="none"/>${pending.points.map((q) => `<circle cx="${q.x}" cy="${q.y}" r="4" fill="#0a9a81" pointer-events="none"/>`).join('')}<circle cx="${p.x}" cy="${p.y}" r="11" fill="none" stroke="#0a9a81" stroke-width="3" pointer-events="none"/>`;
+    }
+  }
+  if (!exporting) selected += wireHandles();
+  if (gesture?.type === 'marquee' && !exporting) {
+    const { a, b } = gesture;
+    selected += `<rect x="${Math.min(a.x, b.x)}" y="${Math.min(a.y, b.y)}" width="${Math.abs(a.x - b.x)}" height="${Math.abs(a.y - b.y)}" fill="#10a48814" stroke="#10a488" stroke-width="${1.5 / view.scale}" stroke-dasharray="6 4" pointer-events="none"/>`;
+  }
+  return wires + parts + selected;
+}
+// The name tag and the selection frame hug each part's own drawing (measured once per
+// configuration), not a fixed box much larger than small parts such as a service unit.
+const frameCache = new Map();
+function cfgKey(c) {
+  const { id, x, y, ...cfg } = c;
+  return JSON.stringify(cfg);
+}
+function partBox(c, g) {
+  const k = cfgKey(c);
+  let b = frameCache.get(k);
+  if (!b) {
+    try {
+      const r = g.getBBox();
+      if (!r.width && !r.height) return null; // not laid out (hidden panel, export)
+      b = { x: r.x, y: r.y, w: r.width, h: r.height };
+    } catch {
+      return null;
+    }
+    if (frameCache.size > 500) frameCache.clear();
+    frameCache.set(k, b);
+  }
+  return b;
+}
+// An invisible box over the whole part, under its ports, so a part drawn with thin lines
+// (exhaust, tee, hollow symbols) can be grabbed anywhere on it, not only on a line.
+function hitRect(c) {
+  const b = frameCache.get(cfgKey(c)) || { x: -20, y: -20, w: 40, h: 40 };
+  return `<rect class="hit" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="transparent" stroke="none"/>`;
+}
+function partTag(c) {
+  const b = frameCache.get(cfgKey(c));
+  return `<text class="part-tag" x="0" y="${(b?.y ?? -62) - 8}" text-anchor="middle" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="12" fill="#4a6b76">${esc(tag(c))}</text>`;
+}
+function fitPartFrames() {
+  for (const el of $('scene').querySelectorAll('[data-part]')) {
+    const c = doc.components.find((c) => c.id === el.dataset.part),
+      sym = el.querySelector(':scope > .sym');
+    if (!c || !sym || NODE.has(c.type)) continue;
+    const b = partBox(c, sym);
+    if (!b) continue;
+    el.querySelector(':scope > .part-tag')?.setAttribute('y', b.y - 8);
+    const hit = el.querySelector(':scope > .hit');
+    if (hit) {
+      const w = Math.max(b.w, 44 / view.scale),
+        h = Math.max(b.h, 44 / view.scale);
+      hit.setAttribute('x', b.x + (b.w - w) / 2);
+      hit.setAttribute('y', b.y + (b.h - h) / 2);
+      hit.setAttribute('width', w);
+      hit.setAttribute('height', h);
+    }
+    const box = el.querySelector(':scope > .sel-box');
+    if (box) {
+      box.setAttribute('x', b.x - 8);
+      box.setAttribute('y', b.y - 24);
+      box.setAttribute('width', b.w + 16);
+      box.setAttribute('height', b.h + 32);
+    }
+  }
+}
+function render() {
+  tubeBar();
+  markPlacing();
+  properties();
+  const { w, h } = size();
+  svg.setAttribute('viewBox', `${view.x} ${view.y} ${w / view.scale} ${h / view.scale}`);
+  $('scene').innerHTML =
+    `<rect x="${view.x}" y="${view.y}" width="${w / view.scale}" height="${h / view.scale}" fill="${grid ? 'url(#dots)' : 'none'}"/>` +
+    drawing();
+  fitPartFrames();
+  $('zoomLabel').textContent = Math.round(view.scale * 100) + '%';
+}
+function fit() {
+  const b = bounds(),
+    s = size();
+  view.scale = Math.min(1.3, Math.max(0.15, Math.min(s.w / b.w, s.h / b.h) * 0.88));
+  view.x = b.x + b.w / 2 - s.w / view.scale / 2;
+  view.y = b.y + b.h / 2 - s.h / view.scale / 2;
+  render();
+}
+function zoom(f) {
+  const s = size(),
+    cx = view.x + s.w / view.scale / 2,
+    cy = view.y + s.h / view.scale / 2;
+  view.scale = Math.max(0.15, Math.min(2.5, view.scale * f));
+  view.x = cx - s.w / view.scale / 2;
+  view.y = cy - s.h / view.scale / 2;
+  render();
+}
+function bounds() {
+  if (!doc.components.length) return { x: 0, y: 0, w: 900, h: 600 };
+  const pts = doc.wires.flatMap((w) => w.points || []);
+  for (const c of doc.components) {
+    const b = frameCache.get(cfgKey(c)) || { x: -170, y: -170, w: 340, h: 340 };
+    const labelWidth = c.type === 'text' ? 0 : tag(c).length * 6;
+    pts.push(
+      { x: c.x + Math.min(b.x, -labelWidth), y: c.y + b.y - 24 },
+      { x: c.x + Math.max(b.x + b.w, labelWidth), y: c.y + b.y + b.h },
+    );
+  }
+  const xs = pts.map((p) => p.x),
+    ys = pts.map((p) => p.y);
+  const x = Math.min(...xs) - 32,
+    y = Math.min(...ys) - 32;
+  return { x, y, w: Math.max(240, Math.max(...xs) - x + 32), h: Math.max(...ys) - y + 32 };
+}
+function load(d) {
+  doc = d;
+  history = [];
+  future = [];
+  selection = null;
+  group.clear();
+  pending = null;
+  placing = null;
+  render();
+  controls();
+  fit();
+  save();
+  status('เลือกอุปกรณ์เพื่อวาง หรือแตะพอร์ตเพื่อต่อท่อ');
+}
+function refused(a, b) {
+  const pair = [key(...a), key(...b)].sort().join('|');
+  return (
+    key(...a) === key(...b) ||
+    doc.wires.some((w) => [key(...w.a), key(...w.b)].sort().join('|') === pair)
+  );
+}
+function connect(p) {
+  if (pending && !doc.components.some((c) => c.id === pending.from[0])) pending = null;
+  if (!pending) {
+    pending = { from: p, points: [], pointer: null };
+    tubeBar();
+    status('แตะพอร์ตหรือท่อปลายทาง · แตะพื้นที่ว่างเพื่อเพิ่มจุดหักมุม · ลากพื้นที่ว่างเพื่อเลื่อนมุมมอง');
+    render();
+    return;
+  }
+  const start = pending;
+  pending = start.from;
+  if (key(...p) === key(...pending)) {
+    pending = null;
+    tubeBar();
+    render();
+    return false;
+  }
+  if (
+    doc.wires.some(
+      (w) =>
+        [key(...w.a), key(...w.b)].sort().join('|') ===
+        [key(...pending), key(...p)].sort().join('|'),
+    )
+  ) {
+    status('พอร์ตคู่นี้มีท่อเชื่อมอยู่แล้ว');
+    pending = null;
+    tubeBar();
+    render();
+    return false;
+  }
+  if (!branching) snapshot();
+  doc.wires.push({
+    id: uid('w'),
+    a: pending,
+    b: p,
+    ...(start.points.length ? { points: start.points } : {}),
+  });
+  pending = null;
+  tubeBar();
+  changed();
+  status('ต่อท่อแล้ว · แตะพอร์ตเพื่อเริ่มท่อถัดไป');
+  return true;
+}
+// On-screen buttons while a tube is being drawn (an iPad has no Backspace or Esc key).
+function tubeBar() {
+  const bar = $('tubeBar');
+  bar.hidden = !pending || Array.isArray(pending);
+  if (!bar.hidden) $('tubeUndoBend').disabled = !pending.points.length;
+}
+$('tubeUndoBend').onclick = () => {
+  if (pending?.points?.length) pending.points.pop();
+  tubeBar();
+  render();
+};
+$('tubeCancel').onclick = () => {
+  pending = null;
+  tubeBar();
+  status('ยกเลิกการต่อท่อ');
+  render();
+};
+// Two-finger pinch to zoom and pan (iPad), as on the electrical page. These listeners run
+// first (capture) and keep a second finger away from the one-finger gestures below.
+const touches = new Map();
+function pinchInfo() {
+  const [a, b] = [...touches.values()];
+  return {
+    distance: Math.hypot(a.x - b.x, a.y - b.y),
+    center: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+  };
+}
+svg.addEventListener(
+  'pointerdown',
+  (e) => {
+    if (e.pointerType !== 'touch') return;
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.size !== 2) return;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+    // The first finger's gesture stops here: keep a finished move, drop the rest.
+    if (['part', 'segment', 'bend', 'group'].includes(gesture?.type) && gesture.moved) changed();
+    gesture = { type: 'pinch', ...pinchInfo() };
+    render();
+  },
+  { capture: true },
+);
+svg.addEventListener(
+  'pointermove',
+  (e) => {
+    if (!touches.has(e.pointerId)) return;
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (gesture?.type !== 'pinch' || touches.size !== 2) return;
+    e.stopImmediatePropagation();
+    const { distance, center } = pinchInfo(),
+      box = svg.getBoundingClientRect(),
+      cx = center.x - box.left,
+      cy = center.y - box.top,
+      px = view.x + cx / view.scale,
+      py = view.y + cy / view.scale;
+    view.scale = Math.max(
+      0.15,
+      Math.min(2.5, (view.scale * distance) / Math.max(1, gesture.distance)),
+    );
+    view.x = px - cx / view.scale - (center.x - gesture.center.x) / view.scale;
+    view.y = py - cy / view.scale - (center.y - gesture.center.y) / view.scale;
+    gesture.distance = distance;
+    gesture.center = center;
+    render();
+  },
+  { capture: true },
+);
+for (const type of ['pointerup', 'pointercancel'])
+  // on the window too: a finger can lift off outside the canvas
+  window.addEventListener(
+    type,
+    (e) => {
+      touches.delete(e.pointerId);
+      if (gesture?.type === 'pinch' && touches.size < 2) gesture = null;
+    },
+    { capture: true },
+  );
+svg.addEventListener('pointerdown', (e) => {
+  // On narrow screens a tap on the canvas (other than placing a part) closes the library.
+  dismissFloatingPanels(
+    !!placing || !!e.target.closest('[data-part],[data-wire],[data-wire-handle]'),
+  );
+  if (e.button !== 0 || e.isPrimary === false || (gesture && gesture.id !== e.pointerId)) return;
+  e.preventDefault();
+  svg.focus();
+  const p = point(e),
+    port = e.target.closest('[data-port]'),
+    part = e.target.closest('[data-part]'),
+    wire = e.target.closest('[data-wire]');
+  if (placing) {
+    placePart(placing, p);
+    return;
+  }
+  const handle = e.target.closest('[data-wire-handle]');
+  if (handle) {
+    const w = doc.wires.find((w) => w.id === selection);
+    if (w) {
+      gesture = {
+        type: handle.dataset.wireHandle,
+        id: e.pointerId,
+        w,
+        index: +handle.dataset.index,
+        route: route(w),
+        origin: p,
+        points: w.points,
+        moved: false,
+      };
+      svg.setPointerCapture(e.pointerId);
+      return;
+    }
+  }
+  const nodePort = port && doc.components.find((c) => c.id === port.dataset.port.split(':')[0]);
+  if (NODE.has(nodePort?.type) && mode === 'select' && !pending) {
+    // A branch point: select or drag it; start a tube from it in tube mode.
+    selection = nodePort.id;
+    gesture = {
+      type: 'part',
+      id: e.pointerId,
+      c: nodePort,
+      px: p.x,
+      py: p.y,
+      x: nodePort.x,
+      y: nodePort.y,
+      moved: false,
+    };
+    svg.setPointerCapture(e.pointerId);
+    render();
+    return;
+  }
+  if (mode !== 'pan' && port) {
+    // At low zoom, adjacent 44 px port targets can overlap. Prefer the closest port.
+    const c = doc.components.find((c) => c.id === part.dataset.part);
+    let nearest,
+      distance = Infinity;
+    TYPES[c.type].ports.forEach((_, i) => {
+      if (!portEnabled(c, i)) return;
+      const q = portPoint(c, i),
+        d = Math.hypot(p.x - q.x, p.y - q.y);
+      if (d < distance) {
+        distance = d;
+        nearest = i;
+      }
+    });
+    connect([c.id, nearest]);
+    return;
+  }
+  // Tap on a tube while drawing one (or in tube mode): branch it there.
+  if (mode !== 'pan' && wire && (pending || mode === 'wire')) {
+    const w = doc.wires.find((w) => w.id === wire.dataset.wire),
+      before = JSON.stringify(doc);
+    snapshot();
+    const at = branchTube(w, p);
+    if (!at || (pending && refused(pending.from, at))) {
+      // Nothing to do (or the new tube would be refused): leave the circuit as it was.
+      doc = JSON.parse(before);
+      history.pop();
+      if (pending) status('พอร์ตคู่นี้มีท่อเชื่อมอยู่แล้ว');
+      render();
+      return;
+    }
+    if (pending) {
+      branching = true;
+      try {
+        connect(at);
+      } finally {
+        branching = false;
+      }
+    } else {
+      changed();
+      connect(at);
+    }
+    return;
+  }
+  if (pending && mode !== 'pan') {
+    // Empty canvas while drawing: a tap adds a bend point, a drag pans the view.
+    gesture = {
+      type: 'pan',
+      id: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      vx: view.x,
+      vy: view.y,
+      bend: { x: snapToGrid(p.x), y: snapToGrid(p.y) },
+    };
+    svg.setPointerCapture(e.pointerId);
+    return;
+  }
+  if (mode !== 'pan' && part && !pending) {
+    const id = part.dataset.part;
+    if (mode === 'box' && !group.has(id)) {
+      // Box mode: a tap adds a part to the group (and the drag then moves the whole group).
+      if (selection && doc.components.some((c) => c.id === selection)) group.add(selection);
+      group.add(id);
+      selection = null;
+    } else if (!group.has(id)) group.clear();
+    if (group.has(id) && group.size > 1) {
+      startGroupMove(e, p);
+      render();
+      return;
+    }
+    group.clear();
+    selection = id;
+    const c = doc.components.find((c) => c.id === selection);
+    gesture = { type: 'part', id: e.pointerId, c, px: p.x, py: p.y, x: c.x, y: c.y, moved: false };
+    svg.setPointerCapture(e.pointerId);
+    render();
+    return;
+  }
+  if (mode === 'box' && !pending && !wire) {
+    gesture = {
+      type: 'marquee',
+      id: e.pointerId,
+      a: p,
+      b: p,
+      add: e.shiftKey ? new Set(group) : null,
+    };
+    svg.setPointerCapture(e.pointerId);
+    render();
+    return;
+  }
+  if (mode !== 'pan' && wire) {
+    group.clear();
+    if (!panels.inspector) togglePanel('inspector', true);
+    selection = wire.dataset.wire;
+    status('เลือกท่อแล้ว · ลากสี่เหลี่ยมเพื่อขยับช่วงท่อ ลากจุดเพื่อย้ายมุม · กดลบเพื่อตัดท่อ');
+    render();
+    return;
+  }
+  selection = null;
+  group.clear();
+  gesture = { type: 'pan', id: e.pointerId, x: e.clientX, y: e.clientY, vx: view.x, vy: view.y };
+  svg.setPointerCapture(e.pointerId);
+  render();
+});
+let previewFrame = 0;
+svg.addEventListener('pointermove', (e) => {
+  if (pending && !gesture) {
+    if (e.isPrimary === false) return;
+    pending.pointer = point(e);
+    if (!previewFrame)
+      previewFrame = requestAnimationFrame(() => {
+        previewFrame = 0;
+        render();
+      });
+    return;
+  }
+  if (!gesture || gesture.id !== e.pointerId) return;
+  if (gesture.type === 'segment' || gesture.type === 'bend') {
+    const p = point(e),
+      delta = { x: p.x - gesture.origin.x, y: p.y - gesture.origin.y };
+    if (!gesture.moved && Math.hypot(delta.x, delta.y) * view.scale < 3) return;
+    const r =
+        gesture.type === 'segment'
+          ? dragSegment(gesture.route, gesture.index, delta)
+          : dragBend(gesture.route, gesture.index, delta),
+      pts = r.slice(1, -1);
+    if (pts.length > MAX_BENDS) return;
+    if (!gesture.moved) snapshot();
+    gesture.moved = true;
+    if (pts.length) gesture.w.points = pts;
+    else delete gesture.w.points;
+    render();
+    return;
+  }
+  if (gesture.type === 'pan') {
+    if (gesture.bend && Math.hypot(e.clientX - gesture.x, e.clientY - gesture.y) > 8)
+      gesture.bend = null; // dragged: it is a pan, not a bend point
+    view.x = gesture.vx - (e.clientX - gesture.x) / view.scale;
+    view.y = gesture.vy - (e.clientY - gesture.y) / view.scale;
+    render();
+  } else if (gesture.type === 'marquee') {
+    gesture.b = point(e);
+    render();
+  } else if (gesture.type === 'group') {
+    const p = point(e),
+      dx = Math.round((p.x - gesture.px) / 20) * 20,
+      dy = Math.round((p.y - gesture.py) / 20) * 20;
+    if (!gesture.moved && Math.hypot(p.x - gesture.px, p.y - gesture.py) > 4 / view.scale) {
+      snapshot();
+      gesture.moved = true;
+    }
+    if (gesture.moved) {
+      for (const [c, x, y] of gesture.parts) {
+        c.x = x + dx;
+        c.y = y + dy;
+      }
+      for (const [w, pts] of gesture.wires)
+        w.points = pts.map((q) => ({ x: q.x + dx, y: q.y + dy }));
+      render();
+    }
+  } else if (gesture.type === 'part') {
+    const p = point(e),
+      dx = p.x - gesture.px,
+      dy = p.y - gesture.py;
+    if (!gesture.moved && Math.hypot(dx, dy) > 4 / view.scale) {
+      snapshot();
+      gesture.moved = true;
+    }
+    if (gesture.moved) {
+      gesture.c.x = Math.round((gesture.x + dx) / 20) * 20;
+      gesture.c.y = Math.round((gesture.y + dy) / 20) * 20;
+      render();
+    }
+  }
+});
+// Moving a group: tubes with both ends in the group keep their shape (bend points move too);
+// tubes leaving the group re-route from the moved end.
+function startGroupMove(e, p) {
+  const parts = doc.components.filter((c) => group.has(c.id));
+  gesture = {
+    type: 'group',
+    id: e.pointerId,
+    px: p.x,
+    py: p.y,
+    parts: parts.map((c) => [c, c.x, c.y]),
+    wires: doc.wires
+      .filter((w) => w.points && group.has(w.a[0]) && group.has(w.b[0]))
+      .map((w) => [w, w.points.map((q) => ({ ...q }))]),
+    moved: false,
+  };
+  svg.setPointerCapture(e.pointerId);
+}
+// Copy / duplicate a group: its parts and the tubes inside it, with new ids, offset on the grid.
+function copyGroup() {
+  const ids = group.size ? group : new Set(selection ? [selection] : []),
+    parts = doc.components.filter((c) => ids.has(c.id));
+  if (!parts.length) return null;
+  return {
+    parts: structuredClone(parts),
+    wires: structuredClone(doc.wires.filter((w) => ids.has(w.a[0]) && ids.has(w.b[0]))),
+    shift: 0,
+  };
+}
+function pasteGroup(clip) {
+  if (!clip) return;
+  if (doc.components.length + clip.parts.length > 300)
+    return status('วงจรมีอุปกรณ์ได้ไม่เกิน 300 ชิ้น', true);
+  clip.shift += 40;
+  snapshot();
+  const map = new Map();
+  for (const c of clip.parts) {
+    const n = { ...structuredClone(c), id: uid('c'), x: c.x + clip.shift, y: c.y + clip.shift };
+    if (TYPES[n.type].prefix) n.label = nextLabel(n.type, doc.components);
+    map.set(c.id, n.id);
+    doc.components.push(n);
+  }
+  for (const w of clip.wires)
+    doc.wires.push({
+      ...structuredClone(w),
+      id: uid('w'),
+      a: [map.get(w.a[0]), w.a[1]],
+      b: [map.get(w.b[0]), w.b[1]],
+      ...(w.points
+        ? { points: w.points.map((q) => ({ x: q.x + clip.shift, y: q.y + clip.shift })) }
+        : {}),
+    });
+  selection = null;
+  group = new Set(map.values());
+  if (group.size === 1) {
+    selection = [...group][0];
+    group.clear();
+  }
+  changed();
+  status(`วางสำเนา ${map.size} ชิ้นแล้ว · ตั้งชื่อใหม่ได้ในแผงคุณสมบัติ (เช่น 2A1, 2V1)`);
+}
+function duplicate() {
+  pasteGroup(copyGroup());
+}
+function endGesture() {
+  if (gesture?.type === 'pan' && gesture.bend && pending && !Array.isArray(pending)) {
+    if (pending.points.length < MAX_BENDS) pending.points.push(gesture.bend);
+    pending.pointer = gesture.bend;
+    tubeBar();
+    render();
+  }
+  if (['part', 'segment', 'bend', 'group'].includes(gesture?.type) && gesture.moved) changed();
+  if (gesture?.type === 'marquee') {
+    const { a, b } = gesture,
+      l = Math.min(a.x, b.x),
+      r = Math.max(a.x, b.x),
+      t = Math.min(a.y, b.y),
+      btm = Math.max(a.y, b.y),
+      inside = doc.components.filter((c) => c.x >= l && c.x <= r && c.y >= t && c.y <= btm);
+    group = new Set([...(gesture.add || []), ...inside.map((c) => c.id)]);
+    selection = null;
+    if (group.size === 1) {
+      selection = [...group][0];
+      group.clear();
+    }
+    const n = [...group].filter(
+      (id) => !NODE.has(doc.components.find((c) => c.id === id)?.type),
+    ).length;
+    status(n ? `เลือก ${n} ชิ้น · ลากชิ้นใดชิ้นหนึ่งเพื่อย้ายทั้งกลุ่ม` : 'ไม่มีอุปกรณ์ในกรอบ');
+    gesture = null;
+    render();
+  }
+  // iPad portrait: a tap (no drag) on a part with settings opens the panel to show them.
+  if (
+    gesture?.type === 'part' &&
+    !gesture.moved &&
+    (narrow() || tabletTouch.matches) &&
+    !NODE.has(gesture.c.type) &&
+    ws.classList.contains('inspector-hidden')
+  ) {
+    panel('inspector', true);
+    status('ตั้งค่าอุปกรณ์ในแผงด้านขวา · กด × เพื่อปิดแผง');
+  }
+  gesture = null;
+}
+svg.addEventListener('pointerup', endGesture);
+svg.addEventListener('pointercancel', endGesture);
+svg.addEventListener('lostpointercapture', endGesture);
+svg.addEventListener(
+  'wheel',
+  (e) => {
+    e.preventDefault();
+    zoom(e.deltaY < 0 ? 1.1 : 1 / 1.1);
+  },
+  { passive: false },
+);
+window.addEventListener('blur', () => {
+  endGesture();
+  render();
+});
+$('catalog').innerHTML = LIBRARY()
+  .map(
+    (e) =>
+      `<button class="component-card" data-add="${e.key}" title="${esc(e.hint)}"><small>＋</small><svg viewBox="-170 -90 340 180" aria-hidden="true"><g class="preview">${symbol(createPart(e.type, 'preview', 0, 0))}</g></svg><span>${esc(e.name)}</span></button>`,
+  )
+  .join('');
+// Crop each library preview to its symbol so small parts (supply, tee) are as legible as valves.
+function cropPreviews() {
+  document.querySelectorAll('#catalog svg').forEach((svgEl) => {
+    try {
+      const b = svgEl.querySelector('.preview').getBBox();
+      if (!b.width || !b.height) return;
+      const w = Math.max(b.width, 70) + 16,
+        h = Math.max(b.height, 50) + 16;
+      svgEl.setAttribute(
+        'viewBox',
+        `${b.x + b.width / 2 - w / 2} ${b.y + b.height / 2 - h / 2} ${w} ${h}`,
+      );
+    } catch {}
+  });
+}
+requestAnimationFrame(cropPreviews);
+function placePart(k, p) {
+  if (doc.components.length >= 300) return status('วงจรมีอุปกรณ์ได้ไม่เกิน 300 ชิ้น');
+  snapshot();
+  const c = createPart(k, uid('c'), snapToGrid(p.x), snapToGrid(p.y), doc.components);
+  group.clear();
+  doc.components.push(c);
+  placing = null;
+  selection = c.id;
+  changed();
+  if (!pins.library || innerWidth <= 600) togglePanel('library', false);
+  status('วางอุปกรณ์แล้ว · แตะวงกลมพอร์ตเพื่อต่อท่อ');
+}
+// Drag a card from the library onto the canvas (as on the electrical page). On a touch screen
+// a sideways drag picks the part up; an up/down swipe still scrolls the library.
+let libDrag = null,
+  skipClick = false;
+$('catalog').addEventListener('pointerdown', (e) => {
+  const b = e.target.closest('[data-add]');
+  if (!b || e.button !== 0 || !e.isPrimary || libDrag) return;
+  libDrag = {
+    b,
+    id: e.pointerId,
+    x: e.clientX,
+    y: e.clientY,
+    ghost: null,
+    touch: e.pointerType !== 'mouse',
+  };
+});
+window.addEventListener('pointermove', (e) => {
+  if (!libDrag || e.pointerId !== libDrag.id) return;
+  const dx = e.clientX - libDrag.x,
+    dy = e.clientY - libDrag.y;
+  if (!libDrag.ghost) {
+    if (Math.hypot(dx, dy) < 8 || (libDrag.touch && Math.abs(dx) < Math.abs(dy))) {
+      if (libDrag.touch && Math.abs(dy) > 8) libDrag = null; // it is a scroll
+      return;
+    }
+    const g = document.createElement('div');
+    g.className = 'hyd-drag-ghost';
+    g.innerHTML = libDrag.b.querySelector('svg').outerHTML;
+    document.body.append(g);
+    libDrag.ghost = g;
+    try {
+      libDrag.b.setPointerCapture(e.pointerId);
+    } catch {}
+    status('ลากไปปล่อยบนพื้นที่ทำงานเพื่อวาง ' + LIB[libDrag.b.dataset.add].name);
+  }
+  libDrag.ghost.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
+  e.preventDefault();
+});
+function endLibDrag(e, drop) {
+  if (!libDrag || e.pointerId !== libDrag.id) return;
+  const d = libDrag;
+  libDrag = null;
+  if (!d.ghost) return;
+  d.ghost.remove();
+  skipClick = true;
+  setTimeout(() => (skipClick = false), 0);
+  // Only a drop on the visible canvas counts (not on a panel lying over it).
+  const under = document.elementFromPoint(e.clientX, e.clientY);
+  if (drop && under && svg.contains(under)) {
+    setMode('select');
+    placePart(d.b.dataset.add, point(e));
+  } else status('ยกเลิกการวาง');
+}
+window.addEventListener('pointerup', (e) => endLibDrag(e, true));
+window.addEventListener('pointercancel', (e) => endLibDrag(e, false));
+$('catalog').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-add]');
+  if (skipClick) return;
+  if (!b) return;
+  setMode('select');
+  placing = b.dataset.add;
+  if (!pins.library || narrow()) togglePanel('library', false);
+  markPlacing();
+  status('แตะพื้นที่เพื่อวาง ' + LIB[placing].name + ' · Esc ยกเลิก');
+});
+$('newBtn').onclick = () => {
+  if (doc.components.length && !confirm('เริ่มวงจรใหม่แทนงานของฉัน? ควรส่งออกไฟล์เก็บไว้ก่อน')) return;
+  load(emptyDoc());
+};
+for (const m of ['select', 'wire', 'pan', 'box']) $(m + 'Btn').onclick = () => setMode(m);
+// Branch points with no tube go; with one tube the tube is a dead end that would plug the
+// port at its other end, so both go; with two tubes they are joined back into one tube.
+function cleanNodes() {
+  for (const n of doc.components.filter((c) => NODE.has(c.type))) {
+    const ws = doc.wires.filter((w) => w.a[0] === n.id || w.b[0] === n.id);
+    if (ws.length <= 1) {
+      doc.wires = doc.wires.filter((w) => !ws.includes(w));
+      doc.components = doc.components.filter((c) => c !== n);
+    }
+    if (ws.length === 2) {
+      const [w1, w2] = ws.map((w) => (w.b[0] === n.id ? w : flip(w))),
+        // w1 ends at the node, w2 (flipped) also ends at it: join w1 + reversed w2.
+        r1 = route(w1),
+        r2 = route(w2).reverse(),
+        pts = simplifyRoute([...r1, ...r2.slice(1)]).slice(1, -1);
+      if (pts.length > MAX_BENDS) continue;
+      const pair = [key(...w1.a), key(...w2.a)].sort().join('|');
+      if (
+        key(...w1.a) === key(...w2.a) ||
+        doc.wires.some((w) => [key(...w.a), key(...w.b)].sort().join('|') === pair)
+      )
+        continue;
+      w1.b = w2.a;
+      if (pts.length) w1.points = pts;
+      else delete w1.points;
+      doc.wires = doc.wires.filter((w) => w.id !== w2.id);
+      doc.components = doc.components.filter((c) => c !== n);
+    }
+  }
+}
+function remove() {
+  if (!selection && !group.size) return;
+  snapshot();
+  pending = null;
+  tubeBar();
+  const gone = group.size ? new Set(group) : new Set([selection]);
+  doc.components = doc.components.filter((c) => !gone.has(c.id));
+  doc.wires = doc.wires.filter((w) => !gone.has(w.id) && !gone.has(w.a[0]) && !gone.has(w.b[0]));
+  cleanNodes();
+  selection = null;
+  group.clear();
+  changed();
+}
+$('deleteBtn').onclick = remove;
+$('duplicateBtn').onclick = duplicate;
+function travel(redo = false) {
+  const from = redo ? future : history,
+    to = redo ? history : future;
+  if (!from.length) return;
+  to.push(JSON.stringify(doc));
+  doc = validateDoc(JSON.parse(from.pop()));
+  selection = null;
+  group.clear();
+  pending = null;
+  changed();
+}
+$('undoBtn').onclick = () => travel();
+$('redoBtn').onclick = () => travel(true);
+$('projectName').onchange = () => {
+  snapshot();
+  doc.title = $('projectName').value.trim() || 'New circuit';
+  save();
+  controls();
+};
+$('zoomIn').onclick = () => zoom(1.2);
+$('zoomOut').onclick = () => zoom(1 / 1.2);
+$('fitBtn').onclick = fit;
+$('helpBtn').onclick = $('quickHelp').onclick = () => $('helpDialog').showModal();
+document
+  .querySelectorAll('dialog [data-close]')
+  .forEach((b) => (b.onclick = () => b.closest('dialog').close()));
+$('gridBtn').onclick = () => {
+  grid = !grid;
+  $('gridBtn').classList.toggle('active', grid);
+  render();
+};
+$('zoomLabel').onclick = () => zoom(1 / view.scale);
+// Panels behave like the electrical page: toggle library / properties panel, or hide both.
+const ws = $('workspace');
+const narrow = () => matchMedia('(max-width: 900px)').matches;
+// Panels work as on the electrical page: open/closed per panel, and a pin (ปักหมุด) that docks
+// a panel beside the canvas; unpinned it floats over the canvas and closes when you tap the
+// canvas. Panel choices are stored separately for hydraulics.
+const touchInput = matchMedia('(any-pointer:coarse)').matches,
+  tabletTouch = matchMedia('(any-pointer:coarse) and (min-width:601px) and (max-width:1440px)'),
+  panelStorageKey = tabletTouch.matches
+    ? 'relaylab.hydraulics.tablet.panels'
+    : 'relaylab.hydraulics.panels';
+let pins = { library: innerWidth > 900 && !touchInput, inspector: innerWidth > 900 && !touchInput },
+  panels = tabletTouch.matches
+    ? { library: false, inspector: false }
+    : { library: innerWidth > 600, inspector: innerWidth > 900 };
+try {
+  pins = { ...pins, ...JSON.parse(localStorage.getItem('relaylab.hydraulics.pins') || '{}') };
+  panels = { ...panels, ...JSON.parse(localStorage.getItem(panelStorageKey) || '{}') };
+} catch {}
+let focusMode = false,
+  focusPanels = null;
+function syncPanels() {
+  if (innerWidth <= 900 && panels.library && panels.inspector) panels.inspector = false;
+  const left = innerWidth >= 1600 ? 280 : innerWidth <= 1150 ? 215 : 254,
+    right = innerWidth >= 1600 ? 260 : innerWidth <= 1150 ? 195 : 234;
+  ws.style.setProperty('--library-size', left + 'px');
+  ws.style.setProperty('--inspector-size', right + 'px');
+  ws.style.gridTemplateColumns =
+    innerWidth > 900
+      ? `${panels.library && pins.library ? left : 0}px minmax(0,1fr) ${panels.inspector && pins.inspector ? right : 0}px`
+      : '';
+  ws.classList.toggle('library-floating', !pins.library);
+  ws.classList.toggle('inspector-floating', !pins.inspector);
+  for (const [id, k] of [
+    ['pinLibrary', 'library'],
+    ['pinInspector', 'inspector'],
+  ]) {
+    $(id).setAttribute('aria-pressed', String(pins[k]));
+    $(id).innerHTML =
+      `<svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#${pins[k] ? 'ui-pin' : 'ui-unpin'}"/></svg>`;
+    $(id).setAttribute('aria-label', pins[k] ? 'ยกเลิกหมุดแผง' : 'ปักหมุดแผง');
+    $(id).title = pins[k] ? 'ยกเลิกหมุด ให้แผงลอย' : 'ปักหมุดให้แผงอยู่ค้าง';
+  }
+  ws.classList.toggle('library-hidden', !panels.library);
+  ws.classList.toggle('inspector-hidden', !panels.inspector);
+  for (const [id, k] of [
+    ['libraryToggle', 'library'],
+    ['inspectorToggle', 'inspector'],
+  ]) {
+    $(id).setAttribute('aria-expanded', String(panels[k]));
+    $(id).classList.toggle('active', panels[k]);
+  }
+  document.body.classList.toggle('focus-mode', focusMode);
+  focusLabel(focusMode);
+  if (panels.library) requestAnimationFrame(cropPreviews);
+  try {
+    localStorage.setItem(panelStorageKey, JSON.stringify(panels));
+  } catch {}
+  requestAnimationFrame(render);
+}
+function togglePin(k) {
+  pins[k] = !pins[k];
+  try {
+    localStorage.setItem('relaylab.hydraulics.pins', JSON.stringify(pins));
+  } catch {}
+  syncPanels();
+}
+function dismissFloatingPanels(keepInspector = false) {
+  let changed = false;
+  for (const k of ['library', 'inspector'])
+    if (panels[k] && !pins[k] && !(k === 'inspector' && keepInspector)) {
+      panels[k] = false;
+      changed = true;
+    }
+  if (changed) syncPanels();
+}
+function togglePanel(k, value = !panels[k]) {
+  panels[k] = value;
+  if ((innerWidth <= 900 || (tabletTouch.matches && !pins.library && !pins.inspector)) && value)
+    panels[k === 'library' ? 'inspector' : 'library'] = false;
+  syncPanels();
+}
+const panel = (name, show) => togglePanel(name, show);
+$('libraryToggle').onclick = () => togglePanel('library');
+$('inspectorToggle').onclick = () => togglePanel('inspector');
+$('collapseLibrary').onclick = () => togglePanel('library', false);
+$('collapseInspector').onclick = () => togglePanel('inspector', false);
+$('pinLibrary').onclick = () => togglePin('library');
+$('pinInspector').onclick = () => togglePin('inspector');
+// Expand mode: hide the top bar, status bar and both panels; pressing again restores them.
+$('focusToggle').onclick = () => {
+  focusMode = !focusMode;
+  if (focusMode) {
+    focusPanels = { ...panels };
+    panels = { library: false, inspector: false };
+  } else if (focusPanels) panels = { ...focusPanels };
+  syncPanels();
+};
+function focusLabel(focus) {
+  const b = $('focusToggle'),
+    t = focus ? 'Restore' : 'Expand';
+  b.setAttribute('aria-pressed', String(focus));
+  b.classList.toggle('active', focus);
+  b.title = t;
+  b.setAttribute('aria-label', t);
+  b.innerHTML = `<svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-${focus ? 'collapse' : 'expand'}" /></svg><span>${t}</span>`;
+}
+syncPanels();
+window.addEventListener('resize', syncPanels);
+$('moreMenu').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-action]');
+  if (!b) return;
+  $('moreMenu').open = false;
+  $(b.dataset.action).click();
+});
+// Category + search filter, like the electrical library.
+$('categorySelect').innerHTML = ['All', ...GROUPS]
+  .map((g) => `<option value="${esc(g)}">${g === 'All' ? 'All categories' : esc(g)}</option>`)
+  .join('');
+$('search').oninput = () => {
+  const q = $('search').value.trim().toLowerCase(),
+    cat = $('categorySelect').value;
+  let n = 0;
+  document.querySelectorAll('#catalog [data-add]').forEach((b) => {
+    const t = LIB[b.dataset.add],
+      hit =
+        (cat === 'All' || t.group === cat) &&
+        (!q || (t.name + ' ' + t.hint).toLowerCase().includes(q));
+    b.hidden = !hit;
+    n += hit;
+  });
+  $('categoryLabel').textContent = cat === 'All' ? 'All components' : cat;
+  $('catalogCount').textContent = `(${n})`;
+  requestAnimationFrame(cropPreviews);
+};
+$('categorySelect').onchange = $('search').oninput;
+$('search').oninput();
+function download(blob, name) {
+  const u = URL.createObjectURL(blob),
+    a = document.createElement('a');
+  a.href = u;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(u), 30000);
+}
+$('exportBtn').onclick = () => {
+  download(
+    new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' }),
+    'relaylab.hydraulic.json',
+  );
+  status('ส่งออกไฟล์วงจรแล้ว');
+};
+$('openBtn').onclick = () => $('file').click();
+$('file').onchange = async () => {
+  const f = $('file').files[0];
+  if (!f) return;
+  try {
+    if (f.size > 1000000) throw Error('ไฟล์ใหญ่เกิน 1 MB');
+    const d = validateDoc(JSON.parse(await f.text()));
+    if (doc.components.length && !confirm('เปิดไฟล์นี้แทนงานของฉัน?')) return;
+    load(d);
+    status('เปิดไฟล์วงจรไฮดรอลิกส์แล้ว');
+  } catch (e) {
+    status('เปิดไฟล์ไม่ได้: ' + e.message, true);
+  } finally {
+    $('file').value = '';
+  }
+};
+$('pngSaveBtn').onclick = async () => {
+  if (!doc.components.length) {
+    status('เพิ่มอุปกรณ์ก่อนส่งออกภาพ');
+    return;
+  }
+  try {
+    const b = bounds(),
+      scale = Math.min(2, 4096 / Math.max(b.w, b.h + 50)),
+      img = new Image(),
+      u = URL.createObjectURL(
+        new Blob(
+          [
+            `<svg xmlns="http://www.w3.org/2000/svg" width="${b.w}" height="${b.h + 50}" viewBox="${b.x} ${b.y - 50} ${b.w} ${b.h + 50}"><rect x="${b.x}" y="${b.y - 50}" width="${b.w}" height="${b.h + 50}" fill="white"/><text x="${b.x + 20}" y="${b.y - 15}" fill="#294856" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="18">${esc(doc.title)} · RelayLab</text>${drawing(true)}</svg>`,
+          ],
+          { type: 'image/svg+xml' },
+        ),
+      );
+    try {
+      await new Promise((resolve, reject) => {
+        img.onload = resolve;
+        img.onerror = reject;
+        img.src = u;
+      });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.ceil(b.w * scale);
+      canvas.height = Math.ceil((b.h + 50) * scale);
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
+      if (!blob) throw Error();
+      download(blob, 'relaylab-hydraulic.png');
+      status('ส่งออกภาพ PNG แล้ว');
+    } finally {
+      URL.revokeObjectURL(u);
+    }
+  } catch {
+    status('ส่งออกภาพไม่สำเร็จ ลองลดขนาดวงจรแล้วส่งออกอีกครั้ง', true);
+  }
+};
+document.addEventListener('keydown', (e) => {
+  if (e.target.matches('input,select,textarea') || document.querySelector('dialog[open]')) return;
+  if (e.key === 'Escape') {
+    pending = null;
+    placing = null;
+    selection = null;
+    group.clear();
+    status('ยกเลิกการเลือกแล้ว');
+    render();
+  }
+  if (e.key === 'Backspace' && pending?.points.length) {
+    e.preventDefault();
+    pending.points.pop();
+    tubeBar();
+    render();
+    return;
+  }
+  if (e.key === 'Delete' || (e.key === 'Backspace' && !pending)) remove();
+  const mod = e.ctrlKey || e.metaKey,
+    k = e.key.toLowerCase();
+  if (!mod && k === 'r') rotate();
+  if (mod && k === 'c' && (group.size || selection)) clipboard = copyGroup();
+  if (mod && k === 'v' && clipboard) {
+    e.preventDefault();
+    pasteGroup(clipboard);
+  }
+  if (mod && k === 'd') {
+    e.preventDefault();
+    duplicate();
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+    e.preventDefault();
+    travel(e.shiftKey);
+  }
+  if (e.key.toLowerCase() === 'f' && !e.ctrlKey && !e.metaKey) fit();
+  if (e.key === '/') {
+    // as on the electrical page: jump to the library search
+    e.preventDefault();
+    if (!panels.library) togglePanel('library', true);
+    $('search').focus();
+  }
+});
+new ResizeObserver(() => render()).observe(svg);
+function markPlacing() {
+  document
+    .querySelectorAll('#catalog [data-add]')
+    .forEach((b) => b.classList.toggle('selected', b.dataset.add === placing));
+}
+if (startupWarning) saveState(startupWarning, true);
+controls();
+render();
+fit();
