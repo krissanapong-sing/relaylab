@@ -1,0 +1,230 @@
+import { TYPES, portEnabled, key, localPorts, pilotOnRight } from './hydraulic-model.js?v=a9046380';
+export const esc = (s) =>
+  String(s).replace(
+    /[&<>"']/g,
+    (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch],
+  );
+const ink = '#213e4b';
+const path = (d, dash) => `<path d="${d}"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`;
+const pilot = (d) => path(d, '8 5');
+const drain = (d) => path(d, '3 3');
+const circle = (x, y, r, fill = 'white') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/>`;
+const box = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="white"/>`;
+const group = (transform, s) => `<g transform="${transform}">${s}</g>`;
+const at = (x, y, s) => group(`translate(${x} ${y})`, s);
+const solid = (d) => `<path d="${d}" fill="${ink}" stroke="none"/>`;
+const text = (x, y, value, size = 12) =>
+  `<text x="${x}" y="${y}" fill="${ink}" stroke="none" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="${size}" text-anchor="middle">${esc(value)}</text>`;
+function arrow(x, y, u, v) {
+  const angle = (Math.atan2(v - y, u - x) * 180) / Math.PI;
+  return (
+    path(`M${x} ${y}L${u} ${v}`) + at(u, v, group('rotate(' + angle + ')', solid('M0 0L-10 -4V4Z')))
+  );
+}
+const spring = path('M0 0H4L7 -8L13 8L19 -8L25 8L31 -8L34 0H38');
+const shaft = path('M-40 -3H-26M-40 3H-26');
+const electric = circle(0, 0, 26) + text(0, 7, 'M', 21);
+const pump = circle(0, 0, 26) + solid('M0 -26L-9 -9H9Z');
+const tank = path('M-28 -10V14H28V-10M0 -40V4');
+function drive(kind) {
+  switch (kind) {
+    case 'Lever':
+      return path('M0 0H12L24 -23M6 -4L12 0L6 4') + circle(25, -26, 4);
+    case 'Pushbutton':
+      return path('M0 0H23M23 -13V13M23 -13H28M23 13H28');
+    case 'Solenoid':
+      return box(0, -13, 28, 26) + path('M0 13L28 -13');
+    case 'Hydraulic pilot':
+      return box(0, -13, 26, 26) + solid('M0 0L17 -9V9Z') + pilot('M26 0H40');
+    case 'Detent':
+      return path('M0 0H10L16 6L22 0L28 6L34 0H38M16 1V-12M11 -12H21') + circle(16, 1, 3);
+    default:
+      return '';
+  }
+}
+function valveSide(c, side, x) {
+  const kind = c[side + 'Act'],
+    direction = side === 'left' ? -1 : 1;
+  let drawing = drive(kind);
+  if (c[side + 'Spring']) {
+    // Keep the pilot connection and manual controls clear of the spring.
+    if (kind === 'Solenoid') drawing += at(28, 0, spring);
+    else if (kind === 'None') drawing += spring;
+    else drawing += at(0, 24, spring);
+  }
+  const coil = kind === 'Solenoid' ? c[side + 'Coil'] : '';
+  // Mirror only the hardware, never its identifier.
+  return (
+    at(x, 0, group('scale(' + direction + ' 1)', drawing)) +
+    (coil ? text(x + direction * 16, coil.length > 4 ? -48 : -21, coil) : '')
+  );
+}
+const blocked = (x, y) => path(`M${x} ${y}v${y > 0 ? -14 : 14}h-7h14`);
+function centre(mode) {
+  const common = path('M-20 -40V0H20V-40');
+  switch (mode) {
+    case 'Pump recirculation':
+      return blocked(-20, -40) + blocked(20, -40) + path('M-20 40V0H20V31') + arrow(20, 30, 20, 40);
+    case 'Power lines exhausted':
+      return common + blocked(-20, 40) + arrow(20, 0, 20, 40);
+    case 'H':
+      return common + path('M-20 40V0') + arrow(20, 0, 20, 40);
+    case 'By-pass':
+      return common + arrow(-20, 40, -20, 0) + blocked(20, 40);
+    default:
+      return [-20, 20].map((x) => blocked(x, -40) + blocked(x, 40)).join('');
+  }
+}
+function directional(c) {
+  const three = c.type === 'valve43',
+    two = c.type === 'valve22',
+    single = c.type === 'valve32';
+  const straight = two
+    ? arrow(0, 40, 0, -40)
+    : arrow(-20, 40, -20, -40) + (single ? blocked(20, 40) : arrow(20, -40, 20, 40));
+  const cross = two
+    ? blocked(0, -40) + blocked(0, 40)
+    : arrow(-20, -40, 20, 40) + (single ? blocked(-20, 40) : arrow(-20, 40, 20, -40));
+  const cell = (x, inside) => at(x, 0, box(-40, -40, 80, 80) + inside);
+  return (
+    cell(-80, straight) +
+    (three ? cell(0, centre(c.centre)) : '') +
+    cell(three ? 80 : 0, cross) +
+    valveSide(c, 'left', -120) +
+    valveSide(c, 'right', three ? 120 : 40) +
+    TYPES[c.type].ports
+      .filter(([, y]) => y)
+      .map(([x, y]) => path(`M${x} ${y}V${Math.sign(y) * 40}`))
+      .join('')
+  );
+}
+function pressureValve(type) {
+  const open = type === 'reducing',
+    sense = open ? -40 : 40;
+  return (
+    path('M0 -60V60') +
+    box(-24, -24, 48, 48) +
+    arrow(open ? 0 : 13, 24, open ? 0 : 13, -24) +
+    pilot(`M0 ${sense}H-38V0H-24`) +
+    circle(0, sense, 2, ink) +
+    at(24, 0, spring) +
+    arrow(27, 17, 58, -17) +
+    (type === 'relief' ? '' : drain('M24 14H32V20H80'))
+  );
+}
+function unit() {
+  return (
+    path('M-112 -60H98V68H-112Z', '5 4') +
+    path('M-40 -80V42M40 -80V42M-40 -46H0V42M-56 30V54H56V30M-78 -3H-59M-78 3H-59') +
+    circle(-40, -46, 2, ink) +
+    circle(0, -30, 1.5, ink) +
+    at(-40, 0, group('scale(.72)', pump)) +
+    at(-91, 0, group('scale(.62)', electric)) +
+    box(-14, -14, 28, 28) +
+    arrow(-7, -14, -7, 14) +
+    pilot('M0 -30H-19V-7H-14') +
+    at(14, 0, group('scale(.57)', spring)) +
+    arrow(16, 10, 34, -10)
+  );
+}
+const check = path('M-13 -5L0 8L13 -5') + circle(0, -4, 8);
+const restriction = path('M-15 -12Q-1 0 -15 12M15 -12Q1 0 15 12') + arrow(-20, 20, 20, -20);
+function body(c) {
+  if (c.type.startsWith('valve')) return directional(c);
+  switch (c.type) {
+    case 'powerUnit':
+      return unit();
+    case 'electricMotor':
+      return electric + path('M26 -3H40M26 3H40');
+    case 'pump':
+      return shaft + path('M0 -60V60') + pump;
+    case 'tank':
+      return tank;
+    case 'gauge':
+      return path('M0 26V60') + circle(0, 0, 26) + arrow(-13, 13, 14, -14);
+    case 'filter':
+      return path('M0 -60V-28M0 28V60M0 -28L28 0L0 28L-28 0Z') + path('M-28 0H28', '5 4');
+    case 'check':
+    case 'pilotCheck':
+      return (
+        path('M0 60V8M0 -60V' + (c.spring === 'With' || c.type === 'pilotCheck' ? -42 : -12)) +
+        check +
+        (c.spring === 'With' || c.type === 'pilotCheck'
+          ? group('translate(0 -12) rotate(-90) scale(.78)', spring)
+          : '') +
+        (c.type === 'pilotCheck' ? pilot('M-60 0H-26V19H0') + arrow(0, 19, 0, 5) : '')
+      );
+    case 'throttle':
+      return path('M0 -60V60') + restriction;
+    case 'oneWay':
+      return (
+        path('M0 -60V-33H-24V33H0V60M0 -33H24V-8M24 12V33H0') +
+        at(-24, 0, restriction) +
+        at(24, 0, group('rotate(180)', check))
+      );
+    case 'flowControl':
+      return (
+        box(-22, -36, 78, 72) +
+        path('M0 -60V60') +
+        group('scale(.8)', restriction) +
+        arrow(34, 24, 34, -23) +
+        path('M24 0Q34 -13 44 0')
+      );
+    case 'relief':
+    case 'sequence':
+    case 'reducing':
+      return pressureValve(c.type);
+    case 'single':
+    case 'double':
+      return (
+        box(-60, -24, 120, 48) +
+        path('M-40 24V60' + (c.type === 'double' ? 'M40 24V60' : '')) +
+        box(-25, -24, 6, 48) +
+        box(-19, -5, 111, 10) +
+        (c.type === 'single' && c.return === 'Spring'
+          ? at(-19, 0, group('scale(2.08 1.9)', spring))
+          : '')
+      );
+    case 'motor':
+      return (
+        path('M0 -60V60M26 -3H40M26 3H40') +
+        circle(0, 0, 26) +
+        solid('M0 8L-9 24H9Z' + (c.direction === 'Two directions' ? 'M0 -8L-9 -24H9Z' : ''))
+      );
+    case 'accumulator':
+      return path('M0 60V34M-20 -14A20 20 0 0 1 20 -14V14A20 20 0 0 1 -20 14ZM-20 0H20');
+    case 'junction':
+      return path('M-40 0H40M0 0V40') + circle(0, 0, 4, ink);
+    case 'tubeNode':
+      return circle(0, 0, 5, ink);
+    case 'text':
+      return text(0, 5, c.label || 'Text', 17);
+  }
+}
+// Letter centres are offset from the connection stubs. Counter-rotate the text only.
+export function symbol(c) {
+  const letters = localPorts(c)
+    .map(([x, y, name], i) => {
+      if (!name || !portEnabled(c, i)) return '';
+      const horizontal = y === 0 || name === 'L';
+      const dx = horizontal ? 0 : 13,
+        dy = horizontal ? (name === 'L' ? 14 : -14) : -Math.sign(y) * 6;
+      return at(x + dx, y + dy, group('rotate(' + -c.rotation + ')', text(0, 4, name)));
+    })
+    .join('');
+  const drawing = pilotOnRight(c) ? group('scale(-1 1)', body(c)) : body(c);
+  return `<g transform="rotate(${c.rotation})" fill="none" stroke="${ink}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${drawing}${letters}</g>`;
+}
+export function targets(c, scale) {
+  return localPorts(c)
+    .map(([x, y], i) =>
+      portEnabled(c, i)
+        ? at(
+            x,
+            y,
+            `<g data-port="${key(c.id, i)}" style="cursor:crosshair"><circle r="${22 / scale}" fill="transparent"/><circle r="5" fill="white" stroke="#0785a7" stroke-width="2"/></g>`,
+          )
+        : '',
+    )
+    .join('');
+}

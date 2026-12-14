@@ -1,3 +1,4 @@
+import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=b5c45aff';
 import {
   TYPES,
   key,
@@ -24,8 +25,8 @@ import {
   tagOf,
   isElectric,
   isSwitch,
-} from './pneumatic-model.js?v=900647ca';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=c6264dd3';
+} from './pneumatic-model.js?v=a84b6113';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=06d5457e';
 import {
   wireRoute,
   routePath,
@@ -41,6 +42,7 @@ const $ = (id) => document.getElementById(id),
   STORE = 'relaylab-pneumatic-v1',
   colors = { supply: '#007fb6', vent: '#c27b20', trapped: '#8c6bb1', leak: '#d54444' };
 let showPressure = false,
+  board = null,
   branching = false;
 let doc = emptyDoc(),
   locked = false,
@@ -186,6 +188,7 @@ function valveMid(c) {
 }
 const sourceLabel = (id) => (sim.off[id] ? 'Turn air on · เปิดลม' : 'Turn air off · ปิดลม');
 function runLabel() {
+  $('boardRun').textContent = running ? 'Pause' : 'Run';
   const b = $('runBtn'),
     t = running ? 'หยุดพัก' : 'เริ่มจำลอง';
   b.innerHTML = `<svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-${running ? 'pause' : 'play'}" /></svg><span>${t}</span>`;
@@ -254,6 +257,7 @@ const FIELD_LABELS = {
   pressure: 'Operating pressure (bar) · ความดันใช้งาน',
   setting: 'Switching pressure (bar) · ความดันที่ทำให้สลับ',
   delay: 'Delay (s) · เวลาหน่วง',
+  preset: 'Preset (counts) · จำนวนนับที่ตั้ง',
   sensor: 'Cylinder · กระบอกสูบที่กด/ตรวจจับ',
   leftCoil: 'Left solenoid name · ชื่อโซลินอยด์ซ้าย',
   rightCoil: 'Right solenoid name · ชื่อโซลินอยด์ขวา',
@@ -324,7 +328,8 @@ function properties() {
   const tube = doc.wires.find((w) => w.id === selection);
   if (tube && !running) return tubeProperties(tube);
   const c = doc.components.find((c) => c.id === selection),
-    k = c && !running ? JSON.stringify(c) + locked : '';
+    cylinders = c && !running && FIELDS[c.type].sensor ? cylinderLabels(doc.components) : null,
+    k = c && !running ? JSON.stringify([c, locked, cylinders]) : '';
   if (k === propsKey) return; // unchanged: keep the form (and any focus) as it is
   propsKey = k;
   if (!k) {
@@ -362,6 +367,8 @@ function properties() {
             })
             .join('')}</div></div>`;
         }
+        if (name === 'sensor')
+          return `<label class="prop"><span>${lab}</span><select data-field="sensor" ${dis}>${cylinderOptions(cylinders, c.sensor)}</select></label>`;
         if (f.kind === 'enum')
           return `<label class="prop"><span>${lab}</span><select data-field="${name}" ${dis}>${f.values.map((v) => `<option value="${v}" ${c[name] === v ? 'selected' : ''}>${esc(f.labels?.[v] || v)}</option>`).join('')}</select></label>`;
         if (f.kind === 'bool')
@@ -778,6 +785,7 @@ function fitPartFrames() {
   }
 }
 function render() {
+  if (board) return;
   tubeBar();
   markPlacing();
   plot();
@@ -2000,6 +2008,58 @@ document.addEventListener('keydown', (e) => {
   }
 });
 new ResizeObserver(() => render()).observe(svg);
+const boardDialog = $('boardDialog');
+let boardGeneration = 0;
+$('boardBtn').onclick = async () => {
+  const generation = ++boardGeneration;
+  boardDialog.showModal();
+  $('boardBtn').setAttribute('aria-expanded', 'true');
+  $('boardTitle').textContent = doc.title;
+  $('boardHint').textContent = 'กำลังเตรียมแผงฝึก…';
+  $('boardLabels').setAttribute('aria-pressed', 'true');
+  $('boardRun').disabled = !doc.components.length;
+  try {
+    const { openBoard } = await import('./pneumatic-board3d.js?v=fb6b2a7b');
+    if (generation !== boardGeneration || !boardDialog.open) return;
+    board = openBoard($('boardHost'), {
+      doc,
+      press: actuate,
+      release,
+      read: () => ({
+        sim,
+        net,
+        running,
+        colors,
+        potential: POTENTIAL,
+        darkMode: document.documentElement.dataset.theme === 'dark',
+      }),
+    });
+    $('boardHint').textContent = doc.components.length
+      ? 'กด Run แล้วกดปุ่มค้าง · ลากเพื่อหมุน ใช้สองนิ้วเลื่อนและซูม'
+      : 'กลับไปวางอุปกรณ์ในวงจร 2D หรือเปิดตัวอย่างก่อน';
+  } catch (err) {
+    if (generation !== boardGeneration) return;
+    console.error(err);
+    $('boardHint').textContent = 'เปิดแผงฝึกไม่ได้ โปรดตรวจสอบการเชื่อมต่อและการรองรับ WebGL';
+  }
+};
+$('boardRun').onclick = () => $('runBtn').click();
+$('boardReset').onclick = () => $('resetBtn').click();
+$('boardLabels').onclick = () => {
+  if (!board) return;
+  const on = $('boardLabels').getAttribute('aria-pressed') !== 'true';
+  $('boardLabels').setAttribute('aria-pressed', String(on));
+  board.labels(on);
+};
+$('boardView').onclick = () => board?.reset();
+$('boardClose').onclick = () => boardDialog.close();
+boardDialog.addEventListener('close', () => {
+  boardGeneration++;
+  board?.dispose();
+  board = null;
+  $('boardBtn').setAttribute('aria-expanded', 'false');
+  render();
+});
 function frame(now) {
   if (running && !document.hidden) {
     const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
@@ -2011,6 +2071,7 @@ function frame(now) {
     }
   }
   last = now;
+  board?.frame();
   requestAnimationFrame(frame);
 }
 function markPlacing() {
