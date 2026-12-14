@@ -104,7 +104,7 @@ for (const [name, connections] of Object.entries(expected)) {
     for (const v of [part('1V1'), part('2V1')].filter(Boolean)) {
       assert.equal(v.type, centre ? 'valve43' : name === 'single' ? 'valve32' : 'valve42');
       assert.equal(v.leftAct, 'Solenoid');
-      assert.equal(v.leftCoil, 'Y1');
+      assert.equal(v.leftCoil, v.label === '2V1' ? 'Y2' : 'Y1');
       assert.equal(v.rightSpring, true);
       assert.equal(v.rightAct, centre ? 'Solenoid' : 'None');
       if (centre) {
@@ -115,7 +115,20 @@ for (const [name, connections] of Object.entries(expected)) {
     }
     if (name === 'single') assert.equal(part('1A1').return, 'External force');
     if (name === 'motor') assert.equal(part('1A1').direction, 'Two directions');
-    if (name === 'holding') assert.equal(part('1V2').type, 'pilotCheck');
+    if (name === 'holding') {
+      const check = part('1V2'),
+        tee = doc.components.find((c) => c.type === 'junction');
+      assert.equal(check.type, 'pilotCheck');
+      const x = portPoint(check, 2),
+        p = portPoint(tee, 2);
+      assert.ok(check.x < x.x && x.x < p.x && p.x < tee.x);
+      assert.equal(x.y, p.y);
+      assert.ok(p.x - x.x <= 100);
+      const pilot = doc.wires.find((w) => w.a[0] === check.id && w.a[1] === 2);
+      assert.deepEqual(pilot.b, [tee.id, 2]);
+      assert.deepEqual(pilot.points ?? [], []);
+      assert.ok(portPoint(check, 0).y > portPoint(check, 1).y);
+    }
     if (name === 'speed') assert.equal(part('1V2').type, 'oneWay');
     if (name === 'constant') assert.equal(part('1V2').type, 'flowControl');
     if (name === 'reducing') {

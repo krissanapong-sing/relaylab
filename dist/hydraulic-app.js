@@ -13,8 +13,8 @@ import {
   portEnabled,
   portLabel,
   key,
-} from './hydraulic-model.js?v=766984da';
-import { symbol, targets, esc } from './hydraulic-symbols.js?v=a3476907';
+} from './hydraulic-model.js?v=a9046380';
+import { symbol, targets, esc } from './hydraulic-symbols.js?v=30c76094';
 import {
   wireRoute,
   routePath,
@@ -25,7 +25,7 @@ import {
   simplifyRoute,
   snapToGrid,
 } from './wire-routing.js?v=cc7fc65c';
-import { EXAMPLES, exampleSession } from './hydraulic-examples.js?v=f99b61d0';
+import { EXAMPLES, exampleSession } from './hydraulic-examples.js?v=4fd98f18';
 const examples = exampleSession();
 const $ = (id) => document.getElementById(id),
   svg = $('canvas');

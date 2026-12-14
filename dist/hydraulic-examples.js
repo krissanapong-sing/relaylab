@@ -4,7 +4,7 @@ import {
   emptyDoc,
   validateDoc,
   saveDraft,
-} from './hydraulic-model.js?v=766984da';
+} from './hydraulic-model.js?v=a9046380';
 
 export const EXAMPLES = {
   power: {
@@ -95,7 +95,7 @@ function branches({ add, pipe, tee }) {
     drain = tee(940, 620, 90);
   const valves = [240, 760].map((x, i) => {
     const cyl = add('double', i + 1 + 'A1', x, 80);
-    const v = add('valve42', i + 1 + 'V1', x, 300, solenoid);
+    const v = add('valve42', i + 1 + 'V1', x, 300, { ...solenoid, leftCoil: 'Y' + (i + 1) });
     pipe(v, 'A', cyl, 'A');
     pipe(v, 'B', cyl, 'B');
     return v;
@@ -139,14 +139,16 @@ function drive({ add, pipe, tee }, name) {
     : add(name === 'single' ? 'valve32' : 'valve42', '1V1', 280, y, solenoid);
   const unit = add('powerUnit', '0Z1', 280, y + (constant ? 460 : 280));
   if (inline) {
-    const control = add(holding ? 'pilotCheck' : 'oneWay', '1V2', 180, 320);
+    const control = holding
+      ? add('pilotCheck', '1V2', 180, 320, { pilotOnRight: true })
+      : add('oneWay', '1V2', 180, 320);
     pipe(v, 'A', control, 'A', [260, 420], [180, 420]);
     pipe(control, 'B', actuator, 'A', [180, 220], [240, 220]);
     if (holding) {
-      const branch = tee(400, 320, 270);
-      pipe(v, 'B', branch, 'A', [300, 420], [400, 420]);
-      pipe(branch, 'B', actuator, 'B', [400, 220], [320, 220]);
-      pipe(control, 'X', branch, 'P', [60, 320], [60, 20], [500, 20], [500, 320]);
+      const branch = tee(360, 320, 90);
+      pipe(v, 'B', branch, 'B', [300, 420], [360, 420]);
+      pipe(branch, 'A', actuator, 'B', [360, 220], [320, 220]);
+      pipe(control, 'X', branch, 'P');
     } else pipe(v, 'B', actuator, 'B');
   } else if (name === 'motor') {
     pipe(v, 'A', actuator, 'A', [260, 220], [180, 220], [180, 120]);
