@@ -1,7 +1,7 @@
 import * as T from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
-import { sensorMounts, mountDevice, warnUnlinked } from './pneumatic-mounts3d.js?v=06fb3031';
-import { isElectric, key } from './pneumatic-model.js?v=a84b6113';
+import { sensorMounts, mountDevice, warnUnlinked } from './pneumatic-mounts3d.js?v=aa86e2b4';
+import { isElectric, key } from './pneumatic-model.js?v=a9d51e6d';
 import {
   createKit,
   buildPart,
@@ -12,7 +12,7 @@ import {
   rubber,
   white,
   brass,
-} from './pneumatic-parts3d.js?v=550bac7c';
+} from './pneumatic-parts3d.js?v=b856a451';
 
 // Work in panel millimetres. Keep sheet coordinates proportional within each bay.
 function layout(components, mounts) {

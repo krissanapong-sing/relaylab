@@ -4,7 +4,7 @@ import {
   emptyDoc,
   validateDoc,
   saveDraft,
-} from './hydraulic-model.js?v=a9046380';
+} from './hydraulic-model.js?v=04496b6c';
 
 export const EXAMPLES = {
   power: {
@@ -37,7 +37,7 @@ export const EXAMPLES = {
   },
   constant: {
     title: 'Constant speed, pressure-compensated flow control',
-    th: 'วาล์วชดเชยความดันรักษาอัตราการไหลด้านจ่ายเพื่อให้ลูกสูบเคลื่อนที่ด้วยความเร็วคงที่',
+    th: 'วาล์วชดเชยความดันควบคุมความเร็วลูกสูบ โดยรักษาอัตราการไหลให้คงที่ได้ เมื่อมีความดันต่างคร่อมวาล์วเพียงพอ',
   },
   reducing: {
     title: 'Lower pressure branch, pressure reducing valve',
@@ -140,7 +140,7 @@ function drive({ add, pipe, tee }, name) {
   const unit = add('powerUnit', '0Z1', 280, y + (constant ? 460 : 280));
   if (inline) {
     const control = holding
-      ? add('pilotCheck', '1V2', 180, 320, { pilotOnRight: true })
+      ? add('pilotCheck', '1V2', 180, 320, { mirrored: true })
       : add('oneWay', '1V2', 180, 320);
     pipe(v, 'A', control, 'A', [260, 420], [180, 420]);
     pipe(control, 'B', actuator, 'A', [180, 220], [240, 220]);
