@@ -302,6 +302,9 @@ html[data-theme='dark'] .pneu-status {
   background: #fff;
   font-size: 12px;
 }
+.prop select[data-field='sensor'] {
+  min-height: 44px;
+}
 .prop.check {
   grid-template-columns: auto 1fr;
   align-items: center;
