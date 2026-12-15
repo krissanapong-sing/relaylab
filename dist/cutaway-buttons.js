@@ -15,18 +15,9 @@ export function cutaways(page, types, libraryPart, read, symbol) {
   }
   let current;
   return {
-    library(root) {
-      if (!types.length) return;
-      root.classList.add('hi-enabled');
-      for (const card of root.querySelectorAll('.component-card')) {
-        const c = libraryPart(card.dataset.add || card.dataset.type);
-        if (!supported(c)) continue;
-        const wrapper = document.createElement('div');
-        wrapper.className = 'hi-card';
-        card.replaceWith(wrapper);
-        wrapper.append(card, button(c, true));
-      }
-    },
+    // Tawan (15 Dec): open it from Properties only; the library cards stay clean.
+    // A part selected while the simulation is stopped opens in Try it mode.
+    library() {},
     properties(c) {
       if (
         c === current ||

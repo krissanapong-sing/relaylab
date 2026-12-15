@@ -312,7 +312,7 @@ function saveState(text, problem = false) {
 }
 const tag = (c) => c.label || '';
 const NODE = new Set(['tubeNode']);
-import { cutaways } from './cutaway-buttons.js?v=66db1fc8';
+import { cutaways } from './cutaway-buttons.js?v=51366fd2';
 
 const LIB = Object.fromEntries(LIBRARY().map((e) => [e.key, e]));
 const how = cutaways(

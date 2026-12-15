@@ -68,7 +68,7 @@ import {
 } from './wire-routing.js?v=cc7fc65c';
 import { setupEquipment } from './wiring-view-76.js?v=adb70d7f';
 // Fundamentals Electrical and Motor Control share this editor; the page's <body data-subject> picks one.
-import { cutaways } from './cutaway-buttons.js?v=66db1fc8';
+import { cutaways } from './cutaway-buttons.js?v=51366fd2';
 const subject = subjectOf(document.body.dataset.subject);
 function cutawayType(type) {
   if (type.startsWith('sim_contactor')) return 'contactor';
