@@ -58,12 +58,12 @@ export function sensorMounts(components) {
   return mounts;
 }
 
-export function warnUnlinked(p) {
+export function warnUnlinked(p, message = warning) {
   const badge = p.label(p.root, '⚠', isValve(p.c) ? 44 : 22, 30, FRONT + 3);
   badge.scale.set(36, 18, 1);
   badge.material.color.setHex(0xffc044);
   badge.renderOrder = 6;
-  badge.userData.tooltip = warning;
+  badge.userData.tooltip = message;
   p.warning = badge;
 }
 
