@@ -1,6 +1,14 @@
+import {
+  stage,
+  studio,
+  contactShadows,
+  qualityFor,
+  rememberQuality,
+  chrome,
+} from './realism3d.js?v=38fbf7f1';
 import * as T from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
-import { sensorMounts, mountDevice, warnUnlinked } from './pneumatic-mounts3d.js?v=aa86e2b4';
+import { sensorMounts, mountDevice, warnUnlinked } from './pneumatic-mounts3d.js?v=9778e963';
 import { isElectric, key } from './pneumatic-model.js?v=a9d51e6d';
 import {
   createKit,
@@ -12,7 +20,7 @@ import {
   rubber,
   white,
   brass,
-} from './pneumatic-parts3d.js?v=b856a451';
+} from './pneumatic-parts3d.js?v=23a82de1';
 
 // Work in panel millimetres. Keep sheet coordinates proportional within each bay.
 function layout(components, mounts) {
@@ -59,17 +67,23 @@ function layout(components, mounts) {
 function rack(scene, k, { width: w, height: h, rail }) {
   const { box, round } = k,
     mid = 100 + h / 2;
-  box(scene, steel, 0, mid, -12, w, h, 24);
-  for (let y = 117; y < h + 95; y += 25) {
-    box(scene, 0x617887, 0, y, 0.3, w - 10, 4, 1);
-    box(scene, white, 0, y - 3, 0.4, w - 10, 1.6, 1);
+  box(scene, dark, 0, mid, -15, w, h, 18);
+  for (let y = 100; y < h + 100; y += 25) {
+    const strip = Math.min(21, h + 100 - y);
+    box(scene, steel, 0, y + strip / 2, -3, w, strip, 6);
+    box(scene, chrome, 0, y + strip - 0.6, 0, w - 4, 1.2, 1);
   }
   for (const d of [-1, 1]) {
     const x = d * (w / 2 + 11);
     box(scene, dark, x, mid - 41, -11, 24, h + 110, 35);
     box(scene, steel, x, mid - 41, 7, 15, h + 95, 4);
-    box(scene, rubber, x, 9, 8, 39, 16, 216);
-    box(scene, dark, x, 19, 8, 34, 12, 199);
+    box(scene, rubber, x, mid - 41, 9, 4, h + 90, 1);
+    for (const z of [-85, 85]) {
+      round(scene, rubber, x, 4, z, 16, 8, 'y');
+      round(scene, chrome, x, 28, z, 7, 6, 'y', 6);
+    }
+    box(scene, rubber, x, 12, 8, 39, 10, 216);
+    box(scene, steel, x, 21, 8, 34, 12, 199);
     for (const y of [104, 96 + h]) round(scene, white, x, y, 11, 5, 4, 'z', 6);
     box(scene, blue, x, h + 110, -11, 25, 9, 36);
   }
@@ -77,7 +91,7 @@ function rack(scene, k, { width: w, height: h, rail }) {
   if (rail) {
     const x = (w - rail) / 2;
     box(scene, 0x405769, x, mid, 1, rail - 18, h - 22, 4);
-    box(scene, 0x263b4a, x, mid, 3, rail - 31, h - 35, 2);
+    box(scene, 0x152131, x, mid, 3, rail - 31, h - 35, 2);
     for (const y of [135, h + 65]) {
       box(scene, steel, x, y, 6, rail - 50, 12, 5);
       for (let i = 0; i < rail - 64; i += 22) box(scene, dark, w / 2 - 34 - i, y, 9, 10, 4, 2);
@@ -98,10 +112,10 @@ function compressor(scene, k, width, height) {
     box(body, rubber, 62, 5, z, 26, 10, 20);
   }
   round(body, blue, 0, 60, 0, 39, 154, 'x', 24);
-  const end = k.own(new T.SphereGeometry(1, 18, 12));
+  const end = k.own(new T.SphereGeometry(1, k.high ? 32 : 14, k.high ? 20 : 8));
   for (const d of [-1, 1]) {
     k.mesh(body, end, blue, d * 77, 60, 0).scale.set(24, 39, 39);
-    round(body, dark, d * 77, 60, 0, 39.5, 3, 'x', 24);
+    round(body, chrome, d * 77, 60, 0, 39.5, 3, 'x', 24);
   }
   box(body, dark, 0, 100, 0, 130, 10, 52);
   round(body, dark, -25, 126, 0, 25, 76, 'x', 18);
@@ -115,35 +129,17 @@ function compressor(scene, k, width, height) {
   round(body, white, 79, 131, 7, 13, 3);
   box(body, 0xc73426, 79, 134, 9, 2, 11, 2).rotation.z = -0.5;
   round(body, brass, 92, 106, 0, 6, 24, 'x');
-  return { extra: 274 * scale, outlet: body.localToWorld(V(104, 106, 0)), body };
-}
-
-// A shared, soft contact shadow under the tank and feet, without a shadow pass.
-function groundShadows(scene, kit, width, body) {
-  const size = 64,
-    data = new Uint8Array(size * size * 4);
-  for (let y = 0; y < size; y++)
-    for (let x = 0; x < size; x++) {
-      const distance = Math.hypot(x - 31.5, y - 31.5) / 32;
-      data[(y * size + x) * 4 + 3] = Math.round(100 * Math.max(0, 1 - distance * distance) ** 3);
-    }
-  const texture = kit.own(new T.DataTexture(data, size, size));
-  texture.magFilter = T.LinearFilter;
-  texture.needsUpdate = true;
-  const material = kit.own(
-    new T.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }),
-  );
-  const plane = kit.own(new T.PlaneGeometry());
-  function shadow(parent, x, w, d) {
-    const mesh = new T.Mesh(plane, material);
-    mesh.rotation.x = -Math.PI / 2;
-    mesh.position.set(x, 0, 0);
-    mesh.scale.set(w, d, 1);
-    parent.add(mesh);
+  round(body, rubber, 0, 168, 0, 7, 82, 'x');
+  round(body, chrome, -64, 22, 39, 5, 4, 'z', 6);
+  for (const x of [25, 49]) round(body, chrome, x, 134, 22, 2, 48, 'y');
+  for (let i = -3; i <= 3; i++) {
+    const a = i * 0.7;
+    box(body, dark, 79 + 10 * Math.sin(a), 131 + 10 * Math.cos(a), 9, 1.2, 3, 1).rotation.z = -a;
   }
-  shadow(body, 0, 380, 245);
-  shadow(scene, 0, width * 2, 350);
-  for (const d of [-1, 1]) shadow(scene, d * (width / 2 + 11), 180, 460);
+  const pipe = new T.CatmullRomCurve3([V(55, 146, 0), V(66, 145, 0), V(68, 110, 0), V(78, 106, 0)]);
+  k.mesh(body, k.own(new T.TubeGeometry(pipe, 16, 3, 8)), brass, 0, 0, 0);
+  round(body, steel, 101, 106, 0, 8, 6, 'x', 6);
+  return { extra: 274 * scale, outlet: body.localToWorld(V(104, 106, 0)), body };
 }
 
 export function tubeCurve(a, b, bow = 55, sag = 0) {
@@ -168,8 +164,8 @@ function mountCoils(parts, components) {
     }
   return mounts;
 }
-export function buildBoard(doc) {
-  const kit = createKit(),
+export function buildBoard(doc, quality = 'low') {
+  const kit = createKit(quality),
     scene = new T.Scene(),
     parts = new Map(),
     buttons = [],
@@ -197,7 +193,10 @@ export function buildBoard(doc) {
     if (m) positions.set(id, positions.get(m.owner).clone().add(m.offset));
   rack(scene, kit, panel);
   const { extra, outlet, body } = compressor(scene, kit, width, height);
-  groundShadows(scene, kit, width, body);
+  const shadow = contactShadows(kit);
+  shadow(body, 0, 380, 245);
+  shadow(scene, 0, width * 2, 350);
+  for (const d of [-1, 1]) shadow(scene, d * (width / 2 + 11), 180, 460);
   for (const c of air) parts.get(c.id).root.position.copy(positions.get(c.id));
   const rails = new Set();
   for (const c of doc.components) {
@@ -213,17 +212,32 @@ export function buildBoard(doc) {
         rails.add(p.root.position.y);
     }
     if (sensors.get(c.id) === null) warnUnlinked(p);
+    if (!mounted.has(c.id) && !['tubeNode', 'wireNode'].includes(c.type)) {
+      const { x, y } = p.root.position;
+      shadow(
+        scene,
+        x + 6,
+        electric ? 112 : 210,
+        electric ? 142 : 120,
+        y - 8,
+        electric && !sensors.get(c.id) ? 10.2 : 1.1,
+        true,
+      );
+    }
     scene.add(p.root);
     buttons.push(...p.buttons);
     labels.push(...p.labels);
   }
   for (const y of rails) {
     box(scene, steel, (width - rail) / 2, y, 6, rail - 46, 31, 5);
-    box(scene, 0x657f90, (width - rail) / 2, y, 9, rail - 46, 16, 2);
+    box(scene, 0x53636e, (width - rail) / 2, y, 9, rail - 46, 16, 2);
+    for (const dy of [-13, 13]) box(scene, chrome, (width - rail) / 2, y + dy, 10, rail - 46, 3, 4);
+    for (let i = 0; i < rail - 64; i += 28)
+      box(scene, rubber, width / 2 - 34 - i, y, 10.1, 14, 5, 1);
   }
   const byPort = ([id, i]) => parts.get(id).ports[i].clone().add(parts.get(id).root.position);
   function tube(curve, r, color) {
-    const geo = kit.own(new T.TubeGeometry(curve, 22, r, 6, false));
+    const geo = kit.own(new T.TubeGeometry(curve, kit.high ? 48 : 20, r, kit.high ? 12 : 6, false));
     return kit.mesh(scene, geo, color, 0, 0, 0);
   }
   for (const w of doc.wires) {
@@ -249,35 +263,18 @@ export function buildBoard(doc) {
     ]);
     tube(hose, 4.6, rubber);
   }
-  scene.add(new T.HemisphereLight(0xffffff, 0x6f7f88, 1.5));
-  const sun = new T.DirectionalLight(0xfff4df, 2.1);
-  sun.position.set(-8, 22, 13);
-  scene.add(sun);
-  const fill = new T.DirectionalLight(0xd5edff, 1);
-  fill.position.set(6, 3, 14);
-  scene.add(fill);
   const span = width + extra + 32;
-  const floor = box(scene, 0xdce5e9, 0, -6, 0, span * 16, 10, span * 16);
-  scene.fog = new T.Fog(0xe9f0f4, span * 3, span * 6);
+  stage(scene, kit, span);
   const centre = V(-extra / 2, (height + 120) / 2, 35);
-  const lightBG = new T.Color(0xe9f0f4),
-    darkBG = new T.Color(0x182431);
-  function update({ sim, net, running, colors, potential, darkMode }) {
+  function update({ sim, net, running, colors, potential }) {
     let changed = false;
-    const bg = darkMode ? darkBG : lightBG;
-    if (scene.background !== bg) {
-      scene.background = bg;
-      scene.fog.color.copy(bg);
-      floor.material = paint(darkMode ? 0x293c4d : 0xd9e5ec, true);
-      changed = true;
-    }
     for (const p of parts.values()) if (p.update(sim)) changed = true;
     for (const l of lines) {
       const live = running || sim.time;
       const color = l.electric
         ? (live && potential[sim.wire?.[l.port]]) || '#3f4f57'
         : (live && colors[net.wireStates[l.w.id]]) || '#738f9b';
-      const mat = paint(color);
+      const mat = paint(color, false, l.electric ? '' : 'pu');
       if (l.mesh.material !== mat) {
         l.mesh.material = mat;
         changed = true;
@@ -345,15 +342,24 @@ export function bindHold(surface, pick, press, release) {
   };
 }
 
-export function openBoard(host, { doc, read, press, release }) {
+export function openBoard(host, { doc, read, press, release, qualityButton }) {
   const renderer = new T.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+
   renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 0.76;
   const surface = renderer.domElement;
   host.replaceChildren(surface);
-  const board = buildBoard(doc),
-    { scene, centre, span, height } = board;
+  let quality = qualityFor(navigator);
+  let board = buildBoard(doc, quality);
+  const { centre, span, height } = board;
+  const environment = studio(board.scene, renderer);
+  let labelsVisible = true;
+  function applyQuality() {
+    renderer.setPixelRatio(Math.min(devicePixelRatio, quality === 'high' ? 1.5 : 1));
+    if (qualityButton)
+      qualityButton.textContent = quality === 'high' ? 'Quality - High' : 'Quality - Low';
+  }
+  applyQuality();
   const camera = new T.PerspectiveCamera(38, 1, 1, Math.max(span, height) * 40);
   const controls = new OrbitControls(camera, surface);
   controls.minPolarAngle = 0.35;
@@ -381,8 +387,8 @@ export function openBoard(host, { doc, read, press, release }) {
     const distance =
       (Math.max(span / camera.aspect, height) * 0.56) / Math.tan((camera.fov * Math.PI) / 360) + 90;
     controls.maxDistance = distance * 1.8;
-    scene.fog.near = controls.maxDistance + span;
-    scene.fog.far = scene.fog.near + span * 3;
+    board.scene.fog.near = controls.maxDistance + span;
+    board.scene.fog.far = board.scene.fog.near + span * 3;
     controls.target.copy(centre);
     camera.position.copy(centre).add(V(distance * 0.14, distance * 0.125, distance));
     controls.update();
@@ -421,7 +427,22 @@ export function openBoard(host, { doc, read, press, release }) {
     return id;
   }
   const unbind = bindHold(surface, pick, press, release);
-  const badges = [...board.parts.values()].map((p) => p.warning).filter(Boolean);
+  const warnings = () => [...board.parts.values()].map((p) => p.warning).filter(Boolean);
+  let badges = warnings();
+  if (qualityButton)
+    qualityButton.onclick = () => {
+      quality = quality === 'high' ? 'low' : 'high';
+      rememberQuality(quality);
+      const next = buildBoard(doc, quality);
+      next.scene.environment = environment.texture;
+      next.scene.fog = board.scene.fog;
+      board.dispose();
+      board = next;
+      badges = warnings();
+      for (const label of board.labels) label.visible = labelsVisible;
+      applyQuality();
+      dirty = true;
+    };
   let tip, hideTip;
   function tooltip(e) {
     if (e.type === 'pointermove' && e.pointerType === 'touch') return;
@@ -459,12 +480,13 @@ export function openBoard(host, { doc, read, press, release }) {
   return {
     reset,
     labels(on) {
+      labelsVisible = on;
       for (const label of board.labels) label.visible = on;
       dirty = true;
     },
     frame() {
       if (board.update(read()) || dirty) {
-        renderer.render(scene, camera);
+        renderer.render(board.scene, camera);
         dirty = false;
       }
     },
@@ -478,6 +500,8 @@ export function openBoard(host, { doc, read, press, release }) {
       controls.removeEventListener('change', cameraChanged);
       controls.dispose();
       board.dispose();
+      if (qualityButton) qualityButton.onclick = null;
+      environment.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
       surface.remove();

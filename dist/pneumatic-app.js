@@ -2049,10 +2049,11 @@ $('boardBtn').onclick = async () => {
   $('boardLabels').setAttribute('aria-pressed', 'true');
   $('boardRun').disabled = !doc.components.length;
   try {
-    const { openBoard } = await import('./pneumatic-board3d.js?v=7d7c7d0a');
+    const { openBoard } = await import('./pneumatic-board3d.js?v=f098e82e');
     if (generation !== boardGeneration || !boardDialog.open) return;
     board = openBoard($('boardHost'), {
       doc,
+      qualityButton: $('boardQuality'),
       press: actuate,
       release,
       read: () => ({
@@ -2061,7 +2062,6 @@ $('boardBtn').onclick = async () => {
         running,
         colors,
         potential: POTENTIAL,
-        darkMode: document.documentElement.dataset.theme === 'dark',
       }),
     });
     $('boardHint').textContent = doc.components.length
