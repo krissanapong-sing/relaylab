@@ -3,7 +3,7 @@
 const compare = (a, b) => a.tag.localeCompare(b.tag, 'en', { numeric: true }) || a.x - b.x;
 function role(c) {
   const t = c.type.replace(/^sim_/, '');
-  if (/^source(L|N$|PE|Gnd)|^earth$/.test(t)) return 'incoming';
+  if (t === 'incomingStrip') return 'incoming';
   if (/breaker|fuse|isolator/i.test(t)) return 'protection';
   if (/^overload/i.test(t)) return 'overload';
   if (c.main || /^KM/i.test(c.tag) || /^contactor/i.test(t)) return 'contactor';
@@ -102,10 +102,7 @@ export function panelLayout(components, wires) {
     return i < 0 ? e.index : i;
   }
   const rowSpan = (row) => row.reduce((n, c) => n + c.width + 0.42, 0);
-  const incoming = group('incoming').sort((a, b) => rank(a) - rank(b));
-  function rank(c) {
-    return /L1L2L3/.test(c.type) ? 0 : /PE|Gnd|earth/.test(c.type) ? 4 : /N$/.test(c.type) ? 3 : 1;
-  }
+  const incoming = group('incoming');
   const protection = group('protection').sort(
     (a, b) => Number(/^Q/.test(b.tag)) - Number(/^Q/.test(a.tag)),
   );
@@ -134,7 +131,7 @@ export function panelLayout(components, wires) {
   const rows = [],
     ducts = [],
     rails = [];
-  let cursor = 1.55;
+  let cursor = 0.8;
   function addRow(row, clearance = 1.3) {
     if (!row.length) return;
     const height = Math.max(...row.map((c) => c.height));
@@ -301,13 +298,6 @@ export function drawCabinet(layout, frame, door, kit, legend) {
   function mark(text, x, y, z, width, height) {
     const m = legend(frame, text, x, y, z, width, height);
     m.rotation.x = Math.PI / 2;
-  }
-  // Incoming terminal strip including spare ways in single-phase cabinets.
-  for (const [i, name] of ['L1', 'L2', 'L3', 'N', 'PE'].entries()) {
-    const x = w / 2 + (i - 2) * 0.81;
-    box(i === 4 ? 0x24855f : i === 3 ? blue : ivory, x, b + h - 0.8, 0.26, 0.78, 0.91, 0.52);
-    kit.round(frame, ink, x, b + h - 1, 0.56, 0.13, 0.12, 'z', 8);
-    mark(name, x, b + h - 0.61, 0.55, 0.69, 0.32);
   }
   if (interlock.length) {
     const [a, c] = interlock.map((id) => positions.get(id));

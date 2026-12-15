@@ -1,4 +1,4 @@
-import { panelLayout, drawCabinet, cabinetRoute, doorAngle } from './panel-layout.js?v=006b6e24';
+import { panelLayout, drawCabinet, cabinetRoute, doorAngle } from './panel-layout.js?v=42adcd46';
 import { fitParts } from './camera-fit3d.js?v=1a2eee4a';
 import {
   createKit,
@@ -10,7 +10,7 @@ import {
   qualityFor,
   rememberQuality,
 } from './realism3d.js?v=38fbf7f1';
-import { mountPanel, dressDevice, cableSleeves } from './electrical-finish.js?v=947e1e7a';
+import { mountPanel, dressDevice, cableSleeves } from './electrical-finish.js?v=726e90b5';
 import { buildElectricalPart } from './electrical-parts.js?v=b4c1868a';
 import { buildPlantPart, updatePlantPart } from './plant-parts.js?v=49989a0d';
 import * as T from './vendor/three.module.min.js';
@@ -832,12 +832,7 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
     model.updateWorldMatrix(true, true);
     topRay.set(g.localToWorld(V(x, 10, z)), V(0, -1, 0));
     const top = topRay.intersectObject(model, true)[0];
-    if (!top) {
-      // A terminal outside the moulding needs a supporting lug back to the base.
-      box(model, x / 2, 0.07, z / 2, Math.hypot(x, z) + 0.38, 0.14, 0.38, dark).rotation.y =
-        Math.atan2(-z, x);
-    }
-    const h = top ? Math.max(0.26, g.worldToLocal(top.point.clone()).y + 0.12) : 0.26;
+    const h = Math.max(0.26, g.worldToLocal(top.point.clone()).y + 0.12);
     box(g, x, h - 0.16, z, 0.36, 0.16, 0.36, red ? 0xc44839 : dark);
     cyl(g, x, h - 0.045, z, 0.135, 0.12, 0xbb9a62);
     cyl(g, x, h + 0.02, z, 0.091, 0.025, metal);
@@ -955,7 +950,7 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
   function buildHomePart(c, model, p) {
     const t = c.type;
     if (/Switch$/.test(t) && t !== 'photoSwitch') {
-      wallPlate(model, t === 'twoGangSwitch' ? 1.7 : 1.36);
+      wallPlate(model, t === 'twoGangSwitch' ? 1.7 : 1.56, 2.02);
       if (t === 'twoGangSwitch') {
         for (let i = 0; i < 2; i++) {
           const r = rocker(model, (i - 0.5) * 0.62, 0.54, 0.86);
@@ -1067,8 +1062,27 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
       return;
     }
   }
+  // Supply symbols keep their solver keys but have no individual enclosure in Panel.
+  const incoming = new Map();
   for (const c of physical) {
     if (devices.owner.has(c.id)) continue;
+    if (
+      panel &&
+      /^(sim_)?(source(L1L2L3N?|L[123]?|N|PE|Gnd|Plus|Negative)|battery|earth)$/.test(c.type)
+    ) {
+      catalog[c.type].terminals.forEach((_, i) => {
+        const raw = tagOf(c, i);
+        const label = /Gnd|earth/.test(c.type)
+          ? 'PE'
+          : raw === '+'
+            ? 'DC+'
+            : raw === '-' || raw === '−'
+              ? 'DC-'
+              : raw;
+        incoming.set(c.id + ':' + i, { c, i, label });
+      });
+      continue;
+    }
     const attached = devices.members.get(c.id) ?? [];
     const contacts =
       attached.length && (coilTypes.has(c.type) || catalog[c.type].reference?.info.type === 'coil')
@@ -1127,6 +1141,7 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
     const depth = isMotor ? 2 : 1.55;
     const model = new T.Group();
     g.add(model);
+    p.model = model;
     const battery = /battery/i.test(c.type);
     const dcMotor = /motordc/i.test(c.type);
     const terminalLabels =
@@ -1380,7 +1395,7 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
         const first = Math.min(...xs),
           last = Math.max(...xs),
           mid = (first + last) / 2;
-        box(g, mid, 0.095, rowZ, last - first + 0.45, 0.11, 0.39, metal);
+        box(model, mid, 0.095, rowZ, last - first + 0.45, 0.11, 0.39, metal);
         const cable = new T.CatmullRomCurve3([
           V(0, 0.28, 0),
           V(mid + 0.16, 0.14, rowZ * 0.45),
@@ -1419,14 +1434,52 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
         }
       }
     }
-    if (!contacts)
-      terminals.forEach(([dx, dz], i) => {
+    if (!contacts && terminals.length) {
+      const pads = terminals.map(([dx, dz]) => {
+        const x = dx / 38;
+        const wall = home && /Switch$/.test(c.type) && c.type !== 'photoSwitch';
+        const z = wall ? Math.sign(dz) * 0.77 : p.breaker && !home ? Math.sign(dz) * 0.94 : dz / 38;
+        return [x, z];
+      });
+      if (p.breaker && !home) {
+        // One continuous insulated case per pole, with shoulders clear of the toggle.
+        for (const x of new Set(pads.map(([x]) => x)))
+          box(model, x, 0.39, 0, 0.9, 0.78, 2.34, 0xd6d9d3);
+      }
+      // Where a catalogue footprint is wider than the case, extend the
+      // moulded base to carry the entire terminal row, including its edges.
+      model.updateWorldMatrix(true, true);
+      const exposed = pads.some(([x, z]) => {
+        topRay.set(g.localToWorld(V(x, 10, z)), V(0, -1, 0));
+        return !topRay.intersectObject(model, true).length;
+      });
+      if (exposed) {
+        const xs = pads.map(([x]) => x),
+          zs = pads.map(([, z]) => z);
+        const left = Math.min(-0.32, ...xs) - 0.23,
+          right = Math.max(0.32, ...xs) + 0.23;
+        const top = Math.min(-0.32, ...zs) - 0.23,
+          bottom = Math.max(0.32, ...zs) + 0.23;
+        const { x: sx, z: sz } = model.scale;
+        box(
+          model,
+          (left + right) / (2 * sx),
+          0.1,
+          (top + bottom) / (2 * sz),
+          (right - left) / sx,
+          0.2,
+          (bottom - top) / sz,
+          home ? wallWhite : 0xa6b1b7,
+        );
+      }
+      pads.forEach(([x, z], i) => {
         const label =
           terminalTag || attached.length
             ? tagOf(c, i)
             : terminalLabels[i] || d.nodeLabels?.[i] || String(i + 1);
-        addTerminal(g, model, p, c, i, dx / 38, dz / 38, label, battery && label === '+');
+        addTerminal(g, model, p, c, i, x, z, label, battery && label === '+');
       });
+    }
     // Keep decorative geometry out of the terminal-height raycast.
     dressDevice(p, {
       box,
@@ -1492,6 +1545,36 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
         terminals: [],
       });
     }
+    // Give repeated phase symbols their own clamps. Sharing a rail must
+    // never join independent schematic nets or discard one of their wires.
+    const strip = {
+      c: { id: '@incoming', type: 'incomingStrip' },
+      tag: 'Incoming',
+      g: new T.Group(),
+      model: new T.Group(),
+    };
+    if (incoming.size) {
+      strip.g.add(strip.model);
+      const order = ['L1', 'L2', 'L3', 'N', 'PE', 'DC+', 'DC-'];
+      const ways = [...incoming.values()].sort(
+        (a, b) => order.indexOf(a.label) - order.indexOf(b.label),
+      );
+      for (const [n, { c, i, label }] of ways.entries()) {
+        const x = (n - (ways.length - 1) / 2) * 0.81;
+        const color =
+          { PE: 0x24855f, N: 0x1c6087, 'DC+': 0xb64238, 'DC-': 0x36434c }[label] ?? 0xd7dfe0;
+        kit.box(strip.model, color, x, 0.26, 0, 0.78, 0.52, 1.2);
+        legend(strip.g, label, x, 0.54, -0.28, 0.68, 0.33);
+        addTerminal(strip.g, strip.model, strip, c, i, x, 0.26, label);
+      }
+      entries.set(strip.c.id, {
+        ...strip.c,
+        tag: strip.tag,
+        width: ways.length * 0.81,
+        height: 1.2,
+        terminals: [],
+      });
+    }
     for (const [key, { part, label }] of terminalNames) {
       const [id, n] = key.split(':'),
         c = symbols.get(id),
@@ -1514,6 +1597,14 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
     scene.add(frame, door);
     drawCabinet(cabinet, frame, door, kit, legend);
     cabinet.roots = [frame, door];
+    if (incoming.size) {
+      const pos = cabinet.positions.get(strip.c.id);
+      strip.g.position.set(pos.x, pos.y, pos.z);
+      strip.g.rotation.x = Math.PI / 2;
+      scene.add(strip.g);
+      cabinet.roots.push(strip.g);
+      cabinet.incoming = strip;
+    }
     for (const p of parts.values()) {
       const pos = cabinet.positions.get(p.c.id);
       p.g.position.set(pos.x, pos.y, pos.z);
@@ -1569,7 +1660,10 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
                     : /battery/i.test(t)
                       ? ['DC+', 'DC-']
                       : [];
-      roles.forEach((role, i) => supplyOf.set(find(c.id + ':' + i), role));
+      roles.forEach((role, i) => {
+        const key = c.id + ':' + i;
+        supplyOf.set(find(key), incoming.get(key)?.label ?? role);
+      });
     }
     for (const w of doc.wires) wireSupply.set(w.id, supplyOf.get(find(w.from)));
   }

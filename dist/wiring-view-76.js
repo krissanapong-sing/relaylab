@@ -153,7 +153,7 @@ export function setupEquipment(options) {
     update();
     try {
       const { createBench, qualityFor, rememberQuality } =
-        await import('./wiring-bench-76.js?v=16da87c5');
+        await import('./wiring-bench-76.js?v=0386d1ac');
       if (request !== generation || !dialog.open) return;
       // "How it works" panel: opens beside the bench when a part with a card is selected.
       const panel = document.createElement('aside');

@@ -48,6 +48,15 @@ function bench(doc, key, quality, manual, layout) {
   );
 }
 
+// Cast through the screw toward the moulding, excluding the terminal hardware
+// itself, the DIN rail and the cabinet. Works for a rotated door or plate too.
+function assertSeated(part, point, id) {
+  part.g.updateWorldMatrix(true, true);
+  const inward = new T.Vector3(0, -1, 0).transformDirection(part.g.matrixWorld);
+  const ray = new T.Raycaster(point, inward, 0.1, 0.31);
+  assert.ok(ray.intersectObject(part.model, true).length, id + ' is off its moulding');
+}
+
 for (const [quality, limit] of [
   ['low', 60000],
   ['high', 200000],
@@ -104,6 +113,7 @@ for (const [quality, limit] of [
             const terminal = terminalNames.get(id);
             assert.equal(terminal?.part, part, key + ' ' + id);
             assert.ok(terminal.label && bounds.containsPoint(ports.get(id)), key + ' ' + id);
+            assertSeated(part, ports.get(id), key + ' ' + id);
             const ray = new T.Raycaster(
               ports
                 .get(id)
@@ -220,7 +230,29 @@ for (const [quality, budget] of [
           'panel',
         );
         const { positions, feeders, width, strip } = cabinet;
-        const boxes = [],
+        for (const [id, { part }] of terminalNames)
+          assertSeated(part, ports.get(id), key + ' ' + id);
+        const supplies = doc.components.filter((c) => /^sim_(source|battery)|^earth$/.test(c.type));
+        for (const c of supplies) {
+          assert.ok(!parts.has(c.id), key + ' still has a supply block');
+          catalog[c.type].terminals.forEach((_, i) => {
+            const id = c.id + ':' + i;
+            assert.equal(terminalNames.get(id).part, cabinet.incoming);
+          });
+        }
+        if (['hold', 'reverse', 'star'].includes(key)) {
+          const breakers = [...parts.values()].filter((p) => p.tag === 'Q1');
+          assert.equal(breakers.length, 1);
+          const [q] = breakers;
+          assert.ok(q.breaker);
+          catalog[q.c.type].terminals.forEach(([, dy], i) => {
+            const point = ports.get(q.c.id + ':' + i);
+            assert.equal(Math.sign(point.y - q.g.position.y), -Math.sign(dy));
+          });
+        }
+        const boxes = cabinet.incoming
+            ? [[cabinet.incoming.tag, new T.Box3().setFromObject(cabinet.incoming.g)]]
+            : [],
           power = [];
         for (const [id, p] of parts) {
           const pos = positions.get(id),
@@ -307,4 +339,44 @@ test('Diagram keeps the existing placement and Fundamentals ignores Panel', () =
     before.kit.dispose();
     after.kit.dispose();
   }
+});
+
+test('a single incoming strip owns separate labelled clamps for AC and DC supplies', () => {
+  const types = [
+    'sourceL1',
+    'sourceL2',
+    'sourceL3',
+    'sourceN',
+    'sourcePE',
+    'sourcePlus',
+    'sourceNegative',
+    'sourceL1L2L3',
+    'sourceL1L2L3N',
+  ];
+  const components = types.map((type, i) => ({
+    id: 's' + i,
+    type: 'sim_' + type,
+    tag: 'G' + i,
+    x: i * 100,
+    y: 0,
+  }));
+  const { parts, ports, cabinet, terminalNames, kit } = bench(
+    { components, wires: [] },
+    'mixed',
+    'low',
+    null,
+    'panel',
+  );
+  assert.equal(parts.size, 0);
+  assert.equal(cabinet.positions.size, 1);
+  assert.deepEqual(
+    [...terminalNames.values()].map((t) => t.label),
+    ['L1', 'L1', 'L1', 'L2', 'L2', 'L2', 'L3', 'L3', 'L3', 'N', 'N', 'PE', 'DC+', 'DC-'],
+  );
+  assert.equal(new Set([...ports.values()].map((p) => p.x)).size, 14);
+  for (const [id, t] of terminalNames) {
+    assert.equal(t.part, cabinet.incoming);
+    assertSeated(t.part, ports.get(id), id);
+  }
+  kit.dispose();
 });
