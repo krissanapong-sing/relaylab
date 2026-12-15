@@ -1,3 +1,4 @@
+import { fitParts } from './camera-fit3d.js?v=1a2eee4a';
 import {
   createKit,
   studio,
@@ -122,7 +123,6 @@ export function createBench(host, options) {
     material,
     physical,
     center,
-    extent,
     kit,
     wireSupply,
     wireMaterial,
@@ -254,35 +254,17 @@ export function createBench(host, options) {
   }
   let fitDistance = 20;
   function fit() {
-    const aspect = host.clientWidth / Math.max(host.clientHeight, 1);
-    controls.target.copy(center);
-    // Look at the plate from the front at about 45°, square to its edges. A tall layout on a wide
-    // screen is viewed from the side so its long edge runs across the screen.
-    const sideways = extent.z > extent.x * 1.8 && aspect > 1.15;
-    const direction = (sideways ? V(-1, 1.05, 0) : V(0, 1.05, 1)).normalize(),
-      right = V()
-        .crossVectors(V(0, 1, 0), direction)
-        .normalize();
-    const up = V().crossVectors(direction, right),
-      tan = Math.tan((camera.fov * Math.PI) / 360);
-    let distance = 5;
-    for (const x of [-1, 1])
-      for (const y of [-1, 1])
-        for (const z of [-1, 1]) {
-          const v = V(
-            (x * (extent.x + 0.6)) / 2,
-            (y * (extent.y + 0.4)) / 2,
-            (z * (extent.z + 0.6)) / 2,
-          );
-          distance = Math.max(
-            distance,
-            v.dot(direction) +
-              Math.max(Math.abs(v.dot(right)) / (aspect * tan), Math.abs(v.dot(up)) / tan) * 1.15,
-          );
-        }
-    camera.position.copy(center).addScaledVector(direction, distance);
+    camera.aspect = Math.max(host.clientWidth, 1) / Math.max(host.clientHeight, 1);
+    const view = fitParts(
+      camera,
+      [...parts.values()].map((p) => p.g),
+    );
+    const distance = view?.distance ?? 10;
+    controls.target.copy(view?.target ?? center);
+    if (!view) camera.position.copy(center).add(V(0, 6, 8));
     camera.far = Math.max(2000, distance * 12);
     camera.updateProjectionMatrix();
+    controls.minDistance = Math.min(2, distance * 0.75);
     controls.maxDistance = distance * 4;
     fitDistance = distance;
     controls.update();
