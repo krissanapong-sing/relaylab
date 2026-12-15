@@ -1,3 +1,4 @@
+import { panelLayout, drawCabinet, cabinetRoute, doorAngle } from './panel-layout.js?v=006b6e24';
 import { fitParts } from './camera-fit3d.js?v=1a2eee4a';
 import {
   createKit,
@@ -86,6 +87,43 @@ export function physicalDevices(components, catalog, kind, coilTypes) {
 export function breakerClosed(id, value, faults) {
   return Boolean(value) && !faults.some((f) => f.node?.startsWith(id + ':'));
 }
+// A sight line between the plate and the open door keeps both inside faces visible.
+// Fit the projected corners of the actual assemblies, including floor-mounted loads.
+export function fitCabinet(camera, cabinet) {
+  const direction = V(0.62, 0.31, 1).normalize(),
+    right = V(0, 1, 0).cross(direction).normalize(),
+    up = direction.clone().cross(right);
+  const bounds = new T.Box3();
+  const points = [];
+  for (const root of cabinet.roots) {
+    const { min, max } = new T.Box3().setFromObject(root);
+    for (const x of [min.x, max.x])
+      for (const y of [min.y, max.y])
+        for (const z of [min.z, max.z]) {
+          const p = V(x, y, z);
+          const projected = V(p.dot(right), p.dot(up), p.dot(direction));
+          points.push(projected);
+          bounds.expandByPoint(projected);
+        }
+  }
+  const mid = bounds.getCenter(V());
+  const target = right
+    .multiplyScalar(mid.x)
+    .addScaledVector(up, mid.y)
+    .addScaledVector(direction, mid.z);
+  const tan = Math.tan((camera.fov * Math.PI) / 360) * 0.91;
+  let distance = 0;
+  for (const p of points)
+    distance = Math.max(
+      distance,
+      p.z - mid.z + Math.max(Math.abs(p.x - mid.x) / camera.aspect, Math.abs(p.y - mid.y)) / tan,
+    );
+  camera.position.copy(target).addScaledVector(direction, distance);
+  camera.lookAt(target);
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
+  return { distance, target };
+}
 export function createBench(host, options) {
   const { read, kind, manual, catalog } = options;
   const quality = options.quality ?? qualityFor(navigator);
@@ -140,6 +178,7 @@ export function createBench(host, options) {
     lastTime = read().rt.time;
   const {
     parts,
+    cabinet,
     wires,
     pickables,
     mats,
@@ -278,10 +317,12 @@ export function createBench(host, options) {
   let fitDistance = 20;
   function fit() {
     camera.aspect = Math.max(host.clientWidth, 1) / Math.max(host.clientHeight, 1);
-    const view = fitParts(
-      camera,
-      [...parts.values()].map((p) => p.g),
-    );
+    const view = cabinet
+      ? fitCabinet(camera, cabinet)
+      : fitParts(
+          camera,
+          [...parts.values()].map((p) => p.g),
+        );
     const distance = view?.distance ?? 10;
     controls.target.copy(view?.target ?? center);
     if (!view) camera.position.copy(center).add(V(0, 6, 8));
@@ -403,6 +444,7 @@ export function createBench(host, options) {
         energised = net.some((p) => !['N', 'DC-', 'PE', 'G'].includes(p)),
         insulation = wireColors[wireSupply.get(w.id)],
         phaseColoured = !['N', 'DC-', 'PE', 'G', undefined].includes(wireSupply.get(w.id));
+      if (cabinet) mesh.renderOrder = line === traced ? 2 : 0;
       mesh.material = traced
         ? wireMaterial(line === traced ? 0xffb034 : 0x5d6970)
         : net.length > 1
@@ -524,6 +566,7 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
     high = kit.high,
     shadow = contactShadows(kit);
   const building = options.building;
+  const panel = options.layout === 'panel' && !building;
   const parts = new Map(),
     ports = new Map(),
     wires = [],
@@ -1073,8 +1116,8 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
     // An assembled contactor sits where its main (most-terminal) part is drawn, so the heavy
     // power wiring stays short and only the thin control wires travel to it.
     const anchor = anchorOf(c);
-    g.position.set(compact.x(anchor.x), 0, compact.z(anchor.y));
-    g.rotation.y = contacts ? 0 : (-(c.rotation || 0) * Math.PI) / 180;
+    if (!panel) g.position.set(compact.x(anchor.x), 0, compact.z(anchor.y));
+    g.rotation.y = contacts || panel ? 0 : (-(c.rotation || 0) * Math.PI) / 180;
     const terminals = d.terminals || [],
       width = Math.max(
         isMotor ? 3.15 : junction ? 0.58 : 1.65,
@@ -1420,6 +1463,70 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
       }
     });
   }
+  let cabinet;
+  if (panel) {
+    const symbols = new Map(physical.map((c) => [c.id, c]));
+    const entries = new Map();
+    for (const p of parts.values()) {
+      const bounds = new T.Box3();
+      p.g.updateMatrixWorld();
+      p.g.traverse((m) => {
+        if (!m.isMesh || m.material.transparent) return;
+        if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+        bounds.union(m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld));
+      });
+      // Keep the soft contact shadow inside its mounting footprint.
+      for (const m of p.g.children)
+        if (m.material?.transparent && m.geometry.type === 'PlaneGeometry') {
+          m.scale.x = Math.min(m.scale.x, bounds.max.x - bounds.min.x + 0.16);
+          m.scale.y = Math.min(m.scale.y, bounds.max.z - bounds.min.z + 0.12);
+        }
+      const { c } = p;
+      entries.set(c.id, {
+        ...c,
+        tag: p.tag,
+        width: 2 * Math.max(-bounds.min.x, bounds.max.x),
+        height: 2 * Math.max(-bounds.min.z, bounds.max.z),
+        load: p.isMotor || catalog[c.type].shape === 'applicationLoad',
+        junction: catalog[c.type].shape === 'junction' || c.type === 'wireJunction',
+        terminals: [],
+      });
+    }
+    for (const [key, { part, label }] of terminalNames) {
+      const [id, n] = key.split(':'),
+        c = symbols.get(id),
+        index = Number(n);
+      const device = entries.get(part.c.id);
+      const main = /contactor|^contact[234]$/i.test(c.type);
+      if (main) device.main = true;
+      const line = id === part.c.id && catalog[c.type].terminals[index][1] < 0;
+      const pe =
+        device.load &&
+        index >= 2 &&
+        index === catalog[c.type].terminals.length - 1 &&
+        !catalog[c.type].reference?.nodes?.[0]?.nodes?.[index] &&
+        !catalog[c.type].nodeLabels?.[index];
+      device.terminals.push({ key, index, main, line, label: pe ? 'PE' : label });
+    }
+    cabinet = panelLayout([...entries.values()], doc.wires);
+    const frame = new T.Group(),
+      door = new T.Group();
+    scene.add(frame, door);
+    drawCabinet(cabinet, frame, door, kit, legend);
+    cabinet.roots = [frame, door];
+    for (const p of parts.values()) {
+      const pos = cabinet.positions.get(p.c.id);
+      p.g.position.set(pos.x, pos.y, pos.z);
+      if (pos.zone !== 'outside')
+        p.g.rotation.set(Math.PI / 2, pos.zone === 'door' ? Math.PI - doorAngle : 0, 0, 'YXZ');
+      // Plates face +Z. The inside face of the open door faces +X.
+
+      if (pos.zone !== 'outside')
+        legend(p.g, p.tag, 0, 0.29, -entries.get(p.c.id).height / 2 - 0.1, 1.24, 0.32);
+      cabinet.roots.push(p.g);
+    }
+    for (const [key, t] of terminalNames) t.part.g.localToWorld(ports.get(key));
+  }
   // Conductor colour while idle: wires tied (through other wires) to a supply take its colour.
   const supplyOf = new Map(),
     wireSupply = new Map();
@@ -1473,18 +1580,20 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
     const id = key.split(':')[0];
     return devices.owner.has(id) || devices.members.has(id);
   };
-  const plans = doc.wires.map((w) => {
-    const a = ports.get(w.from),
-      b = ports.get(w.to);
-    if (!a || !b || a.distanceToSquared(b) < 0.00001) return null;
-    if (isMerged(w.from) || isMerged(w.to))
-      return [
-        { x: a.x, z: a.z },
-        { x: a.x, z: b.z },
-        { x: b.x, z: b.z },
-      ];
-    return wireRoute(w, diagramPorts).map((p) => ({ x: compact.x(p.x), z: compact.z(p.y) }));
-  });
+  const plans = panel
+    ? []
+    : doc.wires.map((w) => {
+        const a = ports.get(w.from),
+          b = ports.get(w.to);
+        if (!a || !b || a.distanceToSquared(b) < 0.00001) return null;
+        if (isMerged(w.from) || isMerged(w.to))
+          return [
+            { x: a.x, z: a.z },
+            { x: a.x, z: b.z },
+            { x: b.x, z: b.z },
+          ];
+        return wireRoute(w, diagramPorts).map((p) => ({ x: compact.x(p.x), z: compact.z(p.y) }));
+      });
   // Lanes: stretches of different wires on the same line are spread side by side,
   // the way separate conductors lie next to each other in a duct.
   const lanes = new Map();
@@ -1532,25 +1641,28 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
     const a = ports.get(w.from),
       b = ports.get(w.to),
       plan = plans[i];
-    if (!plan) return;
+    if ((!panel && !plan) || !a || !b) return;
+    const ends = [terminalNames.get(w.from), terminalNames.get(w.to)];
     const merged = isMerged(w.from) || isMerged(w.to);
     // Wires to an assembled device run above the bodies so they never cut through one.
     const lift = merged ? 1.32 : 0.37;
     // Shift every corner by the lanes of the segments meeting there.
-    const shifted = plan.map((p, j) => {
-      let dx = 0,
-        dz = 0;
-      for (const s of [j - 1, j]) {
-        if (s < 0 || s >= plan.length - 1) continue;
-        const lane = lanes.get(i + ':' + s) || 0,
-          q = plan[s],
-          r = plan[s + 1];
-        if (Math.abs(q.x - r.x) < 1e-6) dx = lane * laneGap;
-        else if (Math.abs(q.z - r.z) < 1e-6) dz = lane * laneGap;
-      }
-      return V(p.x + dx, lift, p.z + dz);
-    });
-    let vertices = [a, ...shifted, b];
+    const shifted = panel
+      ? []
+      : plan.map((p, j) => {
+          let dx = 0,
+            dz = 0;
+          for (const s of [j - 1, j]) {
+            if (s < 0 || s >= plan.length - 1) continue;
+            const lane = lanes.get(i + ':' + s) || 0,
+              q = plan[s],
+              r = plan[s + 1];
+            if (Math.abs(q.x - r.x) < 1e-6) dx = lane * laneGap;
+            else if (Math.abs(q.z - r.z) < 1e-6) dz = lane * laneGap;
+          }
+          return V(p.x + dx, lift, p.z + dz);
+        });
+    let vertices = panel ? cabinetRoute(cabinet, w, i, ends, a, b, V) : [a, ...shifted, b];
     vertices = vertices.filter((p, j, all) => !j || p.distanceToSquared(all[j - 1]) > 0.000001);
     const path = new T.CurvePath();
     let last = vertices[0];
@@ -1567,12 +1679,31 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
     }
     path.add(new T.LineCurve3(last, b));
     cableSleeves(scene, vertices, building, box, cyl);
+    // Sample each straight once and each bend twice, independent of run length.
+    // Uniform arc-length sampling would cut across corners on long duct runs.
+    if (panel) {
+      const steps = path.curves.flatMap((c) =>
+        c.isLineCurve3 ? [c.getPoint(0)] : [c.getPoint(0), c.getPoint(0.5)],
+      );
+      steps.push(b);
+      path.getPointAt = (u, target = V()) => {
+        const t = u * (steps.length - 1),
+          k = Math.min(Math.floor(t), steps.length - 2);
+        return target.lerpVectors(steps[k], steps[k + 1], t - k);
+      };
+      path.getTangentAt = (u, target = V()) => {
+        const k = Math.round(u * (steps.length - 1));
+        return target
+          .subVectors(steps[Math.min(k + 1, steps.length - 1)], steps[Math.max(k - 1, 0)])
+          .normalize();
+      };
+    }
     const mesh = shape(
       scene,
       new T.TubeGeometry(
         path,
-        Math.min(250, vertices.length * (high ? 12 : 6)),
-        0.055,
+        panel ? 3 * vertices.length - 5 : Math.min(250, vertices.length * (high ? 12 : 6)),
+        panel ? 0.039 : 0.055,
         high ? 8 : 5,
         false,
       ),
@@ -1582,8 +1713,13 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
       0,
     );
     mesh.castShadow = true;
-    const ends = [terminalNames.get(w.from), terminalNames.get(w.to)];
-    wires.push({ w, mesh, ends, description: ends.map((e) => e.name).join(' ↔ ') });
+    const via = panel
+      ? [w.from, w.to]
+          .map((key) => cabinet.exits.get(w.id + ':' + key))
+          .filter(Boolean)
+          .map((e) => 'X1:' + e.number)
+      : [];
+    wires.push({ w, mesh, ends, description: [ends[0].name, ...via, ends[1].name].join(' ↔ ') });
   });
   const bounds = new T.Box3().setFromObject(scene),
     center = bounds.isEmpty() ? V(0, 0, 0) : bounds.getCenter(V()),
@@ -1596,17 +1732,19 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
     }
   });
 
-  const plate = box(
-    scene,
-    center.x,
-    -0.11,
-    center.z,
-    extent.x + 2,
-    0.2,
-    extent.z + 2,
-    building ? 0xccc9bf : 0x83939f,
-  );
-  plate.receiveShadow = true;
+  if (!panel) {
+    const plate = box(
+      scene,
+      center.x,
+      -0.11,
+      center.z,
+      extent.x + 2,
+      0.2,
+      extent.z + 2,
+      building ? 0xccc9bf : 0x83939f,
+    );
+    plate.receiveShadow = true;
+  }
   const shadowSpan = Math.max(extent.x, extent.z) / 2 + 3;
   Object.assign(sun.shadow.camera, {
     left: -shadowSpan,
@@ -1619,9 +1757,10 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
   sun.position.set(center.x - 8, 22, center.z + 13);
   sun.target.position.copy(center);
   sun.shadow.camera.updateProjectionMatrix();
-  mountPanel(scene, center, extent, building, box, cyl, high);
+  if (!panel) mountPanel(scene, center, extent, building, box, cyl, high);
   return {
     parts,
+    cabinet,
     ports,
     terminalNames,
     wires,
