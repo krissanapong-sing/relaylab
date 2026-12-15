@@ -9,7 +9,7 @@ import {
 } from './realism3d.js?v=38fbf7f1';
 import * as T from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
-import { sensorMounts, mountDevice, warnUnlinked } from './pneumatic-mounts3d.js?v=78046390';
+import { sensorMounts, mountDevice, warnUnlinked } from './pneumatic-mounts3d.js?v=a3251cd4';
 import { isElectric, key } from './pneumatic-model.js?v=a9d51e6d';
 import {
   createKit,

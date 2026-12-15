@@ -99,7 +99,8 @@ function follower(p, m) {
   const { root, box, round, c } = p;
   const { d, rotary, side } = m;
   const idle = side && c[side + 'Act'] === 'idleRoller';
-  const dx = rotary && m.end ? -18 : 18;
+  // Hinge on the side the cam comes from, so the cam folds the lever back towards the valve.
+  const dx = m.end ? -18 : 18;
   const z = rotary ? 46 : 34;
   const lever = new Group();
   root.add(lever);
@@ -126,26 +127,66 @@ function follower(p, m) {
   const axle = round(wheel, steel, x, 0, 5, 4, 2);
   const turn = -d * Math.sign(dx);
   const light = indicator(p, 0, -d * 15, 32, 0x58ff8a, 3);
+  // Real roller valve: at rest the lever leans INTO the path of the rod-end cam. Over the last
+  // part of the stroke the cam runs onto the roller and pushes the lever back towards the valve;
+  // the valve switches near the end of that travel (the simulator's signal lights the LED).
+  const PRE_TRAVEL = 0.1; // fraction of the stroke during which the cam is pushing the roller
+  const camAt = (t) => {
+    const reach = Math.abs(m.offset.x);
+    return [
+      (rotary ? reach * Math.cos(t * Math.PI) : rodTip(t)) - m.offset.x - dx,
+      -d * 30 + (rotary ? reach * Math.sin(t * Math.PI) : 0),
+    ];
+  };
+  const radius = () => p.cam.scale.x + p.roller.scale.x;
+  const span = length;
+  const gapAt = (q, [cx, cy]) =>
+    Math.hypot(span * Math.cos(q) - cx, span * Math.sin(q) - cy) - radius();
+  const stopCam = () => camAt(m.end ? 1 : 0),
+    firstCam = () => camAt(m.end ? 1 - PRE_TRAVEL : PRE_TRAVEL);
+  // Direction the cam travels while it closes on the stop.
+  const travel = () => {
+    const [ax, ay] = firstCam(),
+      [bx, by] = stopCam();
+    return [bx - ax, by - ay];
+  };
+  // Lever angle that keeps the roller tangent to the cam and AHEAD of it: the cam pushes it along.
+  function pushed([cx, cy]) {
+    const distance = Math.hypot(cx, cy);
+    const cos = (span ** 2 + distance ** 2 - radius() ** 2) / (2 * span * distance);
+    const base = Math.atan2(cy, cx),
+      spread = Math.acos(Math.max(-1, Math.min(1, cos)));
+    const [tx, ty] = travel();
+    const ahead = (q) => (span * Math.cos(q) - cx) * tx + (span * Math.sin(q) - cy) * ty;
+    return ahead(base + spread) > ahead(base - spread) ? base + spread : base - spread;
+  }
+  let rest = null;
+  // Rest: where the roller first meets the cam, PRE_TRAVEL before the stop.
+  function restAngle() {
+    return pushed(firstCam());
+  }
   p.live.push((s) => {
     const pressed = side ? sideState(c, side, s) === 'on' : !!s.emech?.[c.id];
     light(pressed);
-    let a = angle + turn * 0.29,
-      extension = 0;
-    if (pressed) {
-      // The model trips over a short interval. Solve the two tangent circles
-      // at the actual tip position throughout that interval, even in reverse.
-      const t = s.position?.[m.owner] ?? 0;
-      const reach = Math.abs(m.offset.x);
-      const x = (rotary ? reach * Math.cos(t * Math.PI) : rodTip(t)) - m.offset.x - dx;
-      const y = -d * 30 + (rotary ? reach * Math.sin(t * Math.PI) : 0);
-      const distance = Math.hypot(x, y);
-      const radius = p.cam.scale.x + p.roller.scale.x;
-      // A stud on an extended flag sweeps a longer arc. Allow the outer
-      // link to slide far enough to meet it as the signal first comes on.
-      extension = Math.max(0, distance - radius - length);
-      const span = length + extension;
-      const cos = (span ** 2 + distance ** 2 - radius ** 2) / (2 * span * distance);
-      a = Math.atan2(y, x) + turn * Math.acos(Math.max(-1, Math.min(1, cos)));
+    let a,
+      extension = 0,
+      contact = false;
+    if (rotary) {
+      // Semi-rotary flags sweep an arc: keep the tangent-on-signal follower.
+      a = angle + turn * 0.29;
+      if (pressed) {
+        const [cx, cy] = camAt(s.position?.[m.owner] ?? 0);
+        const distance = Math.hypot(cx, cy);
+        extension = Math.max(0, distance - radius() - length);
+        const reachLen = length + extension;
+        const cos = (reachLen ** 2 + distance ** 2 - radius() ** 2) / (2 * reachLen * distance);
+        a = Math.atan2(cy, cx) + turn * Math.acos(Math.max(-1, Math.min(1, cos)));
+      }
+    } else {
+      rest ??= restAngle();
+      const cam = camAt(s.position?.[m.owner] ?? 0);
+      contact = gapAt(rest, cam) < 0;
+      a = contact ? pushed(cam) : rest;
     }
     p.set(lever.rotation, 'z', a);
     if (rotary && m.lane) {
@@ -154,7 +195,8 @@ function follower(p, m) {
       p.set(p.roller.position, 'x', x + extension);
       p.set(axle.position, 'x', x + extension);
     }
-    if (idle) p.set(wheel.rotation, 'z', pressed ? 0 : turn * 0.58);
+    // Idle-return roller: rigid while the cam pushes it, folded out of the way otherwise.
+    if (idle) p.set(wheel.rotation, 'z', contact || pressed ? 0 : turn * 0.58);
   });
 }
 
