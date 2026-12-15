@@ -8,7 +8,7 @@ import {
   portEnabled,
   sideState,
   tagOf,
-} from './pneumatic-model.js?v=a9d51e6d';
+} from './pneumatic-model.js?v=a678bd7f';
 
 import {
   steel,
@@ -81,30 +81,49 @@ function dial(p, x, y, r, port = 0) {
   needle.position.set(x, y, 40);
   box(needle, red, 0, r * 0.27, 0, 2, r * 0.73, 1);
   round(root, dark, x, y, 41, 2.6, 2);
-  p.live.push((s) =>
-    p.set(
-      needle.rotation,
-      'z',
-      (5 - Math.min(10, s.pressure?.[key(c.id, port)] ?? 0)) * Math.PI * 0.15,
-    ),
-  );
+  p.live.push((s) => {
+    // Independent legacy supplies can be switched off separately. The
+    // implied gauge shows the highest pressure still feeding the bank.
+    const pressure = c.gaugePorts
+      ? Math.max(0, ...c.gaugePorts.map((k) => s.pressure?.[k] ?? 0))
+      : (s.pressure?.[key(c.id, port)] ?? 0);
+    p.set(needle.rotation, 'z', (5 - Math.min(10, pressure)) * Math.PI * 0.15);
+  });
 }
+// Compact quarter-turn shut-off on the service inlet.
 function source(p) {
   const { root, box, round, c } = p;
-  box(root, white, 0, 0, 15, 74, 54, 23);
-  for (const x of [-30, 30]) screw(p, x, -19, 27);
-  round(root, chrome, 0, -5, 28, 22, 5, 'z', 20);
-  round(root, dark, 0, -5, 29, 20, 10);
-  const knob = box(root, red, 0, -5, 39, 35, 11, 10);
-  // The marker inherits the scaled unit box.
-  box(knob, white, 0.29, 0, 0.5, 0.2, 0.18, 0.1);
-  p.control(knob, c.id);
-  const led = indicator(p, 27, 15, 29);
-  p.live.push((s) => {
-    const off = !!s.off?.[c.id];
-    p.set(knob.rotation, 'z', off ? Math.PI / 2 : 0);
-    led(!off);
-  });
+  round(root, brass, 0, 0, 21, 13, 48, 'x', 8);
+  round(root, steel, 0, 0, 21, 17, 23, 'z', 8);
+  round(root, dark, 0, 0, 35, 13, 9);
+  const lever = box(root, red, 0, 0, 42, 34, 9, 7);
+  box(lever, white, 0.31, 0, 0.5, 0.16, 0.22, 0.12);
+  p.control(lever, c.id);
+  p.live.push((s) => p.set(lever.rotation, 'z', s.off?.[c.id] ? Math.PI / 2 : 0));
+}
+function distributor(p) {
+  const { root, box, round, c } = p;
+  const count = c.outlets ?? 6,
+    columns = Math.min(count, 12),
+    rows = Math.ceil(count / columns);
+  const width = columns * 29 + 40;
+  box(root, dark, 0, 0, 8, width + 10, rows * 32 + 20, 15);
+  box(root, steel, 0, 0, 21, width, rows * 32 + 14, 18);
+  box(root, blue, 0, -rows * 16 - 2, 31, width - 6, 5, 3);
+  fitting(p, 0, -width / 2 + 13, 0, false, 30);
+  for (let i = 1; i <= count; i++) {
+    const x = -width / 2 + 41 + ((i - 1) % columns) * 29;
+    const y = ((rows - 1) / 2 - Math.floor((i - 1) / columns)) * 32;
+    const first = root.children.length;
+    fitting(p, i, x, y, false, 30);
+    const id = c.taps?.[i];
+    if (id) {
+      // Legacy source symbols remain independently operable at their fittings.
+      const ring = round(root, blue, x, y, 35, 13, 6, 'z', 8);
+      p.live.push((s) => p.set(ring, 'material', p.paint(s.off?.[id] ? red : blue)));
+      for (const mesh of root.children.slice(first)) p.control(mesh, id);
+    }
+  }
 }
 function service(p) {
   const { root, box, round } = p;
@@ -119,6 +138,11 @@ function service(p) {
   round(root, steel, 0, 24, 17, 16, 6, 'y', 6);
   grip(p, 0, 37, 17, 14, 20);
   dial(p, 0, 7, 18, 1);
+  if (p.c.impliedShutoff) {
+    round(root, brass, -61, 9, 18, 11, 46, 'x', 8);
+    round(root, dark, -63, 9, 29, 12, 13);
+    box(root, red, -63, 9, 39, 32, 9, 7);
+  }
 }
 function silencer(p) {
   p.round(p.root, brass, 0, -4, 18, 13, 44, 'y');
@@ -342,6 +366,7 @@ function junction(p) {
 }
 const builders = {
   source,
+  distributor,
   serviceUnit: service,
   gauge: (p) => dial(p, 0, 4, 30),
   exhaust: silencer,
@@ -410,15 +435,21 @@ export function buildPart(c, kit, mounted = false, mountDevice) {
     mountDevice(p);
     return p;
   }
+  if (c.type === 'shutoff') {
+    source(p);
+    fitting(p, 0, 23, 0, false);
+    fitting(p, 1, -23, 0, false);
+    return p;
+  }
   const node = c.type === 'tubeNode' || c.type === 'wireNode';
-  if (!mounted && !node) {
+  if (!mounted && !node && c.type !== 'distributor') {
     const wide = isValve(c) || ['single', 'double'].includes(c.type);
     kit.box(root, dark, 0, 0, 4, wide ? 130 : electric ? 56 : 64, electric ? 74 : 54, 8);
     kit.box(root, steel, 0, 0, 9, wide ? 124 : electric ? 53 : 61, electric ? 70 : 50, 4);
   }
   if (!mounted) (builders[c.type] ?? (isValve(c) ? valve : electric ? electrical : block))(p);
   TYPES[c.type].ports.forEach(([x, y, kind, side], i) => {
-    if (!portEnabled(c, i)) return;
+    if (c.type === 'distributor' || !portEnabled(c, i)) return;
     if (mounted) {
       fitting(p, i, i ? 9 : -9, -10, true);
       return;
@@ -437,6 +468,10 @@ export function buildPart(c, kit, mounted = false, mountDevice) {
       );
       return;
     }
+    if (c.type === 'serviceUnit') {
+      fitting(p, i, i ? 36 : c.impliedShutoff ? -84 : -36, 9, false, 28);
+      return;
+    }
     const cyl = c.type === 'double' || c.type === 'single';
     const px = x * (cyl ? 1.46 : electric ? 0.58 : isValve(c) ? 1.26 : 0.75);
     const py =
@@ -451,6 +486,23 @@ export function buildPart(c, kit, mounted = false, mountDevice) {
   });
   const name = tagOf(c) || { supply24: '+24 V', supply0: '0 V' }[c.type] || c.id;
   // Tube/wire junctions are drawing aids, not devices on a real board: no name tag.
-  if (!node) p.labels.push(kit.label(root, name, 0, mounted ? -38 : electric ? 51 : 48, FRONT));
+  if (!node)
+    p.labels.push(
+      kit.label(
+        root,
+        name,
+        0,
+        mounted
+          ? -38
+          : electric
+            ? 51
+            : c.type === 'serviceUnit'
+              ? 66
+              : c.type === 'distributor'
+                ? -Math.ceil((c.outlets ?? 6) / 12) * 16 - 25
+                : 48,
+        FRONT,
+      ),
+    );
   return p;
 }

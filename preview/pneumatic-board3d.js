@@ -9,8 +9,8 @@ import {
 } from './realism3d.js?v=38fbf7f1';
 import * as T from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
-import { sensorMounts, mountDevice, warnUnlinked } from './pneumatic-mounts3d.js?v=a3251cd4';
-import { isElectric, key } from './pneumatic-model.js?v=a9d51e6d';
+import { sensorMounts, mountDevice, warnUnlinked } from './pneumatic-mounts3d.js?v=a32e43ba';
+import { isElectric, key } from './pneumatic-model.js?v=a678bd7f';
 import {
   createKit,
   buildPart,
@@ -21,7 +21,7 @@ import {
   rubber,
   white,
   brass,
-} from './pneumatic-parts3d.js?v=7de8fab7';
+} from './pneumatic-parts3d.js?v=286c7e42';
 
 // Work in panel millimetres. Keep sheet coordinates proportional within each bay.
 function layout(components, mounts) {
@@ -102,6 +102,7 @@ function rack(scene, k, { width: w, height: h, rail }) {
 function compressor(scene, k, width, height) {
   const { box, round } = k,
     body = new T.Group();
+  body.name = 'compressor';
   scene.add(body);
   const scale = Math.min(1.65, Math.max(1, height / 550));
   body.scale.setScalar(scale);
@@ -165,7 +166,100 @@ function mountCoils(parts, components) {
     }
   return mounts;
 }
-export function buildBoard(doc, quality = 'low') {
+// A physical supply group for the board only. Keep file IDs on real hoses
+// so the solver remains the authority for their colours and switch states.
+function supplyView(doc) {
+  const ofType = (type) => doc.components.filter((c) => c.type === type);
+  const sources = ofType('source'),
+    services = ofType('serviceUnit'),
+    blocks = ofType('distributor');
+  const choose = (parts, label) => parts.find((c) => c.label === label) ?? parts[0];
+  const service = choose(services, '0Z1'),
+    block = choose(blocks, '0Z2');
+  const components = doc.components.filter(
+    (c) => !['source', 'serviceUnit', 'distributor'].includes(c.type),
+  );
+  const devices = components.filter((c) => !isElectric(c));
+  const xs = devices.map((c) => c.x);
+  const mid = xs.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : 0;
+  const y = devices.length ? Math.max(...devices.map((c) => c.y)) + 175 : 0;
+  const unit = {
+    type: 'serviceUnit',
+    id: '@service',
+    ...service,
+    label: service?.label || '0Z1',
+    x: mid - 225,
+    y,
+  };
+  const bank = {
+    type: 'distributor',
+    id: '@block',
+    ...block,
+    label: block?.label || '0Z2',
+    y,
+    taps: {},
+  };
+  const map = new Map(),
+    used = new Set();
+  let count = 0;
+  for (const b of [block, ...blocks.filter((c) => c !== block)].filter(Boolean)) {
+    map.set(key(b.id, 0), [bank.id, 0]);
+    for (let i = 1; i <= (b.outlets ?? 6); i++) map.set(key(b.id, i), [bank.id, ++count]);
+  }
+  for (const s of services) for (const i of [0, 1]) map.set(key(s.id, i), [unit.id, i]);
+  const resolve = (end) => map.get(key(...end)) ?? end;
+  const links = doc.wires.map((w) => ({ ...w, a: resolve(w.a), b: resolve(w.b) }));
+  const neighbour = (w, id, i) =>
+    w.a[0] === id && w.a[1] === i ? w.b : w.b[0] === id && w.b[1] === i ? w.a : null;
+  for (const w of links) for (const [id, i] of [w.a, w.b]) if (id === bank.id && i) used.add(i);
+  function tap(id) {
+    let i = 1;
+    while (used.has(i)) i++;
+    used.add(i);
+    count = Math.max(count, i);
+    if (id) bank.taps[i] = id;
+    return [bank.id, i];
+  }
+  let inlet = [unit.id, 0];
+  const supply = sources.find((s) =>
+    links.some((w) => {
+      const to = neighbour(w, s.id, 0);
+      return to && to[1] === 0 && (to[0] === unit.id || to[0] === bank.id);
+    }),
+  );
+  if (supply) {
+    components.push({ ...supply, type: 'shutoff', x: unit.x - 94, y });
+    inlet = [supply.id, 1];
+  }
+  for (const c of sources) if (c !== supply) map.set(key(c.id, 0), tap(c.id));
+  unit.impliedShutoff = !supply;
+  if (!service) unit.gaugePorts = sources.map((c) => key(c.id, 0));
+  let connected = false;
+  const wires = [];
+  for (const w of links) {
+    const peer = neighbour(w, bank.id, 0);
+    if (peer?.[0] === unit.id && peer[1] === 1) connected = true;
+    else if (peer && peer[0] === supply?.id) {
+      // A source drawn directly on port 1 gets an inline regulator.
+      wires.push({ ...w, a: [supply.id, 0], b: [unit.id, 0] });
+      continue;
+    } else if (neighbour(w, unit.id, 1)) {
+      // Existing service unit without a downstream distributor.
+      const outlet = tap();
+      wires.push({ ...w, a: outlet, b: resolve(neighbour(w, unit.id, 1)) });
+      continue;
+    }
+    wires.push({ ...w, a: resolve(w.a), b: resolve(w.b) });
+  }
+  if (!connected) wires.push({ id: '@supply', a: [unit.id, 1], b: [bank.id, 0] });
+  bank.outlets = Math.max(count, block?.outlets ?? 6);
+  bank.x = mid + Math.min(12, bank.outlets) * 14 + 54;
+  bank.y += Math.max(0, Math.ceil(bank.outlets / 12) - 1) * 16;
+  components.push(unit, bank);
+  return { components, wires, inlet };
+}
+export function buildBoard(input, quality = 'low') {
+  const doc = supplyView(input);
   const kit = createKit(quality),
     scene = new T.Scene(),
     parts = new Map(),
@@ -174,7 +268,7 @@ export function buildBoard(doc, quality = 'low') {
     lines = [];
   const { box, paint } = kit;
   const air = doc.components.filter((c) => !isElectric(c));
-  const sensors = sensorMounts(doc.components);
+  const sensors = sensorMounts(input.components);
   for (const c of air) if (!sensors.get(c.id)) parts.set(c.id, buildPart(c, kit));
   for (const c of doc.components) {
     const m = sensors.get(c.id);
@@ -251,9 +345,8 @@ export function buildBoard(doc, quality = 'low') {
     const mesh = tube(curve, electric ? 1.85 : 3.8, electric ? 0x3f4f57 : 0x738f9b);
     lines.push({ w, curve, mesh, electric, port: key(...w.a) });
   }
-  const inlet = air.filter((c) => c.type === 'source').sort((a, b) => b.y - a.y || a.x - b.x)[0];
-  if (inlet) {
-    const to = byPort([inlet.id, 0]);
+  {
+    const to = byPort(doc.inlet);
     const hose = new T.CatmullRomCurve3([
       outlet,
       outlet.clone().add(V(32, 0, 55)),
@@ -262,19 +355,26 @@ export function buildBoard(doc, quality = 'low') {
       to.clone().add(V(0, 0, 30)),
       to,
     ]);
-    tube(hose, 4.6, rubber);
+    tube(hose, 4.6, rubber).name = 'compressor-hose';
   }
   const span = width + extra + 32;
   stage(scene, kit, span);
   const centre = V(-extra / 2, (height + 120) / 2, 35);
+  function tubeState(line, net, sim) {
+    if (line.w.id !== '@supply') return net.wireStates[line.w.id];
+    return (
+      net.ports?.[line.port] ??
+      (input.components.some((c) => c.type === 'source' && !sim.off?.[c.id]) ? 'supply' : 'vent')
+    );
+  }
   function update({ sim, net, running, colors, potential }) {
     let changed = false;
     for (const p of parts.values()) if (p.update(sim)) changed = true;
     for (const l of lines) {
-      const live = running || sim.time;
+      const live = (running || sim.time) && net;
       const color = l.electric
         ? (live && potential[sim.wire?.[l.port]]) || '#3f4f57'
-        : (live && colors[net.wireStates[l.w.id]]) || '#738f9b';
+        : (live && colors[tubeState(l, net, sim)]) || '#738f9b';
       const mat = paint(color, false, l.electric ? '' : 'pu');
       if (l.mesh.material !== mat) {
         l.mesh.material = mat;
