@@ -122,7 +122,32 @@ const electricWire = (w) => isElectric(partOf(w.a[0]));
 const hasSwitches = () => doc.components.some(isSwitch);
 // Potential colours of the control circuit while simulating (+24 V red, 0 V blue).
 const POTENTIAL = { '+': '#cf3b31', 0: '#2a66c0' };
+import { cutaways } from './cutaway-buttons.js?v=51366fd2';
+import { sideState } from './pneumatic-model.js?v=a9d51e6d';
 const LIB = Object.fromEntries(LIBRARY().map((e) => [e.key, e]));
+const how = cutaways(
+  'air',
+  ['valve32', 'valve52', 'double', 'flowControl', 'relay'],
+  (k) => ({
+    id: 'preview',
+    type: LIB[k].type,
+    ...defaultsFor(LIB[k].type),
+    ...LIB[k].preset,
+  }),
+  (c) =>
+    running && doc.components.includes(c)
+      ? {
+          s: sim,
+          doc,
+          net: {
+            ports: net.ports,
+            wireFlow: net.wireFlow,
+            signal: ['left', 'right'].some((side) => sideState(c, side, sim) === 'on'),
+          },
+        }
+      : null,
+  (c, d) => defs + symbol(c, { valve: { [c.id]: d.cell }, position: { [c.id]: d.move } }),
+);
 function save() {
   if (locked || autosaveBlocked) return;
   try {
@@ -324,6 +349,7 @@ $('properties').addEventListener('click', (e) => {
   }
 });
 function properties() {
+  how.properties(group.size > 1 ? null : doc.components.find((c) => c.id === selection));
   if (group.size > 1) return groupProperties();
   const tube = doc.wires.find((w) => w.id === selection);
   if (tube && !running) return tubeProperties(tube);
@@ -1094,6 +1120,8 @@ svg.addEventListener('pointerdown', (e) => {
   if (running) {
     if (part) {
       const c = doc.components.find((c) => c.id === part.dataset.part);
+      selection = c?.id;
+      properties();
       actuate(part.dataset.part, c && p.x < c.x + valveMid(c) ? 'L' : 'R');
       svg.setPointerCapture(e.pointerId);
       gesture = { type: 'hold', id: e.pointerId };
@@ -1468,6 +1496,7 @@ $('catalog').innerHTML = LIBRARY()
     ),
   )
   .join('');
+how.library($('catalog'));
 // Crop each library preview to its symbol so small parts (supply, tee) are as legible as valves.
 function cropPreviews() {
   document.querySelectorAll('#catalog svg').forEach((svgEl) => {
@@ -1885,6 +1914,7 @@ $('search').oninput = () => {
         (cat === 'All' || t.group === cat) &&
         (!q || (t.name + ' ' + t.th + ' ' + t.hint).toLowerCase().includes(q));
     b.hidden = !hit;
+    if (b.parentElement.classList.contains('hi-card')) b.parentElement.hidden = !hit;
     n += hit;
   });
   $('categoryLabel').textContent = cat === 'All' ? 'All components' : cat;

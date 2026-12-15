@@ -61,6 +61,17 @@ async function measure() {
         if (width === 1080 || box(primary).width) size(primary);
       }
       if (name !== 'pneumatics') size(get('logToggle'));
+      if (name !== 'fundamentals') {
+        const loaded = () =>
+          frame.contentWindow.performance
+            .getEntriesByType('resource')
+            .some((e) => new URL(e.name).pathname.endsWith('/how-it-works.js'));
+        check(!loaded(), 'cutaway loaded at startup');
+        check(
+          !doc.querySelector('.hi-card, .component-card ~ .hi-open'),
+          'cutaway button on a library card',
+        );
+      }
       if (name === 'hydraulics') {
         for (const id of [
           'speed',
