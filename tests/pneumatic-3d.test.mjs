@@ -317,13 +317,28 @@ test('start and end rollers touch the moving cam only on the model signal, inclu
           move(t, dir);
           const on = sim.mech.s0 ?? sim.emech.s0;
           const distance = gap(p);
-          assert.ok(
-            on ? Math.abs(distance) < 1e-6 : distance > 1,
-            [type, sensorAt, device.type, t, dir, on, distance].join(' '),
-          );
+          // The cam rides on the roller over the last 10 % of the stroke (pre-travel) and the
+          // valve switches near the stop: on ⇒ touching; far from the stop ⇒ clear; never inside.
+          const nearStop = Math.abs(t - end) <= 0.1 + 1e-9;
+          const why = [type, sensorAt, device.type, t, dir, on, distance].join(' ');
+          assert.ok(distance > -1e-6, 'cam inside roller: ' + why);
+          if (on) assert.ok(Math.abs(distance) < 1e-6, why);
+          if (!nearStop) assert.ok(distance > 1, why);
           angles.add(p.lever.rotation.z);
         }
         assert.ok(angles.size > 1);
+        // Pushed AWAY from the cam path at the stop (not reaching towards the rod).
+        if (type !== 'semiRotary' && !idle) {
+          move(end, 0);
+          const pathY = world(p.cam).y,
+            pushedOut = Math.abs(world(p.roller).y - pathY);
+          move(1 - end, 0);
+          const restOut = Math.abs(world(p.roller).y - pathY);
+          assert.ok(
+            pushedOut > restOut + 1,
+            'lever pushed back: ' + [type, sensorAt, device.type, restOut, pushedOut],
+          );
+        }
         board.dispose();
       }
     }
