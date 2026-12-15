@@ -1,3 +1,4 @@
+import { panelLayout, drawCabinet, cabinetRoute, doorAngle } from './panel-layout.js?v=42adcd46';
 import { fitParts } from './camera-fit3d.js?v=1a2eee4a';
 import {
   createKit,
@@ -9,7 +10,7 @@ import {
   qualityFor,
   rememberQuality,
 } from './realism3d.js?v=38fbf7f1';
-import { mountPanel, dressDevice, cableSleeves } from './electrical-finish.js?v=947e1e7a';
+import { mountPanel, dressDevice, cableSleeves } from './electrical-finish.js?v=726e90b5';
 import { buildElectricalPart } from './electrical-parts.js?v=b4c1868a';
 import { buildPlantPart, updatePlantPart } from './plant-parts.js?v=49989a0d';
 import * as T from './vendor/three.module.min.js';
@@ -86,6 +87,43 @@ export function physicalDevices(components, catalog, kind, coilTypes) {
 export function breakerClosed(id, value, faults) {
   return Boolean(value) && !faults.some((f) => f.node?.startsWith(id + ':'));
 }
+// A sight line between the plate and the open door keeps both inside faces visible.
+// Fit the projected corners of the actual assemblies, including floor-mounted loads.
+export function fitCabinet(camera, cabinet) {
+  const direction = V(0.62, 0.31, 1).normalize(),
+    right = V(0, 1, 0).cross(direction).normalize(),
+    up = direction.clone().cross(right);
+  const bounds = new T.Box3();
+  const points = [];
+  for (const root of cabinet.roots) {
+    const { min, max } = new T.Box3().setFromObject(root);
+    for (const x of [min.x, max.x])
+      for (const y of [min.y, max.y])
+        for (const z of [min.z, max.z]) {
+          const p = V(x, y, z);
+          const projected = V(p.dot(right), p.dot(up), p.dot(direction));
+          points.push(projected);
+          bounds.expandByPoint(projected);
+        }
+  }
+  const mid = bounds.getCenter(V());
+  const target = right
+    .multiplyScalar(mid.x)
+    .addScaledVector(up, mid.y)
+    .addScaledVector(direction, mid.z);
+  const tan = Math.tan((camera.fov * Math.PI) / 360) * 0.91;
+  let distance = 0;
+  for (const p of points)
+    distance = Math.max(
+      distance,
+      p.z - mid.z + Math.max(Math.abs(p.x - mid.x) / camera.aspect, Math.abs(p.y - mid.y)) / tan,
+    );
+  camera.position.copy(target).addScaledVector(direction, distance);
+  camera.lookAt(target);
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
+  return { distance, target };
+}
 export function createBench(host, options) {
   const { read, kind, manual, catalog } = options;
   const quality = options.quality ?? qualityFor(navigator);
@@ -140,6 +178,7 @@ export function createBench(host, options) {
     lastTime = read().rt.time;
   const {
     parts,
+    cabinet,
     wires,
     pickables,
     mats,
@@ -278,10 +317,12 @@ export function createBench(host, options) {
   let fitDistance = 20;
   function fit() {
     camera.aspect = Math.max(host.clientWidth, 1) / Math.max(host.clientHeight, 1);
-    const view = fitParts(
-      camera,
-      [...parts.values()].map((p) => p.g),
-    );
+    const view = cabinet
+      ? fitCabinet(camera, cabinet)
+      : fitParts(
+          camera,
+          [...parts.values()].map((p) => p.g),
+        );
     const distance = view?.distance ?? 10;
     controls.target.copy(view?.target ?? center);
     if (!view) camera.position.copy(center).add(V(0, 6, 8));
@@ -403,6 +444,7 @@ export function createBench(host, options) {
         energised = net.some((p) => !['N', 'DC-', 'PE', 'G'].includes(p)),
         insulation = wireColors[wireSupply.get(w.id)],
         phaseColoured = !['N', 'DC-', 'PE', 'G', undefined].includes(wireSupply.get(w.id));
+      if (cabinet) mesh.renderOrder = line === traced ? 2 : 0;
       mesh.material = traced
         ? wireMaterial(line === traced ? 0xffb034 : 0x5d6970)
         : net.length > 1
@@ -524,6 +566,7 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
     high = kit.high,
     shadow = contactShadows(kit);
   const building = options.building;
+  const panel = options.layout === 'panel' && !building;
   const parts = new Map(),
     ports = new Map(),
     wires = [],
@@ -789,12 +832,7 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
     model.updateWorldMatrix(true, true);
     topRay.set(g.localToWorld(V(x, 10, z)), V(0, -1, 0));
     const top = topRay.intersectObject(model, true)[0];
-    if (!top) {
-      // A terminal outside the moulding needs a supporting lug back to the base.
-      box(model, x / 2, 0.07, z / 2, Math.hypot(x, z) + 0.38, 0.14, 0.38, dark).rotation.y =
-        Math.atan2(-z, x);
-    }
-    const h = top ? Math.max(0.26, g.worldToLocal(top.point.clone()).y + 0.12) : 0.26;
+    const h = Math.max(0.26, g.worldToLocal(top.point.clone()).y + 0.12);
     box(g, x, h - 0.16, z, 0.36, 0.16, 0.36, red ? 0xc44839 : dark);
     cyl(g, x, h - 0.045, z, 0.135, 0.12, 0xbb9a62);
     cyl(g, x, h + 0.02, z, 0.091, 0.025, metal);
@@ -912,7 +950,7 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
   function buildHomePart(c, model, p) {
     const t = c.type;
     if (/Switch$/.test(t) && t !== 'photoSwitch') {
-      wallPlate(model, t === 'twoGangSwitch' ? 1.7 : 1.36);
+      wallPlate(model, t === 'twoGangSwitch' ? 1.7 : 1.56, 2.02);
       if (t === 'twoGangSwitch') {
         for (let i = 0; i < 2; i++) {
           const r = rocker(model, (i - 0.5) * 0.62, 0.54, 0.86);
@@ -1024,8 +1062,27 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
       return;
     }
   }
+  // Supply symbols keep their solver keys but have no individual enclosure in Panel.
+  const incoming = new Map();
   for (const c of physical) {
     if (devices.owner.has(c.id)) continue;
+    if (
+      panel &&
+      /^(sim_)?(source(L1L2L3N?|L[123]?|N|PE|Gnd|Plus|Negative)|battery|earth)$/.test(c.type)
+    ) {
+      catalog[c.type].terminals.forEach((_, i) => {
+        const raw = tagOf(c, i);
+        const label = /Gnd|earth/.test(c.type)
+          ? 'PE'
+          : raw === '+'
+            ? 'DC+'
+            : raw === '-' || raw === '−'
+              ? 'DC-'
+              : raw;
+        incoming.set(c.id + ':' + i, { c, i, label });
+      });
+      continue;
+    }
     const attached = devices.members.get(c.id) ?? [];
     const contacts =
       attached.length && (coilTypes.has(c.type) || catalog[c.type].reference?.info.type === 'coil')
@@ -1073,8 +1130,8 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
     // An assembled contactor sits where its main (most-terminal) part is drawn, so the heavy
     // power wiring stays short and only the thin control wires travel to it.
     const anchor = anchorOf(c);
-    g.position.set(compact.x(anchor.x), 0, compact.z(anchor.y));
-    g.rotation.y = contacts ? 0 : (-(c.rotation || 0) * Math.PI) / 180;
+    if (!panel) g.position.set(compact.x(anchor.x), 0, compact.z(anchor.y));
+    g.rotation.y = contacts || panel ? 0 : (-(c.rotation || 0) * Math.PI) / 180;
     const terminals = d.terminals || [],
       width = Math.max(
         isMotor ? 3.15 : junction ? 0.58 : 1.65,
@@ -1084,6 +1141,7 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
     const depth = isMotor ? 2 : 1.55;
     const model = new T.Group();
     g.add(model);
+    p.model = model;
     const battery = /battery/i.test(c.type);
     const dcMotor = /motordc/i.test(c.type);
     const terminalLabels =
@@ -1337,7 +1395,7 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
         const first = Math.min(...xs),
           last = Math.max(...xs),
           mid = (first + last) / 2;
-        box(g, mid, 0.095, rowZ, last - first + 0.45, 0.11, 0.39, metal);
+        box(model, mid, 0.095, rowZ, last - first + 0.45, 0.11, 0.39, metal);
         const cable = new T.CatmullRomCurve3([
           V(0, 0.28, 0),
           V(mid + 0.16, 0.14, rowZ * 0.45),
@@ -1376,14 +1434,52 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
         }
       }
     }
-    if (!contacts)
-      terminals.forEach(([dx, dz], i) => {
+    if (!contacts && terminals.length) {
+      const pads = terminals.map(([dx, dz]) => {
+        const x = dx / 38;
+        const wall = home && /Switch$/.test(c.type) && c.type !== 'photoSwitch';
+        const z = wall ? Math.sign(dz) * 0.77 : p.breaker && !home ? Math.sign(dz) * 0.94 : dz / 38;
+        return [x, z];
+      });
+      if (p.breaker && !home) {
+        // One continuous insulated case per pole, with shoulders clear of the toggle.
+        for (const x of new Set(pads.map(([x]) => x)))
+          box(model, x, 0.39, 0, 0.9, 0.78, 2.34, 0xd6d9d3);
+      }
+      // Where a catalogue footprint is wider than the case, extend the
+      // moulded base to carry the entire terminal row, including its edges.
+      model.updateWorldMatrix(true, true);
+      const exposed = pads.some(([x, z]) => {
+        topRay.set(g.localToWorld(V(x, 10, z)), V(0, -1, 0));
+        return !topRay.intersectObject(model, true).length;
+      });
+      if (exposed) {
+        const xs = pads.map(([x]) => x),
+          zs = pads.map(([, z]) => z);
+        const left = Math.min(-0.32, ...xs) - 0.23,
+          right = Math.max(0.32, ...xs) + 0.23;
+        const top = Math.min(-0.32, ...zs) - 0.23,
+          bottom = Math.max(0.32, ...zs) + 0.23;
+        const { x: sx, z: sz } = model.scale;
+        box(
+          model,
+          (left + right) / (2 * sx),
+          0.1,
+          (top + bottom) / (2 * sz),
+          (right - left) / sx,
+          0.2,
+          (bottom - top) / sz,
+          home ? wallWhite : 0xa6b1b7,
+        );
+      }
+      pads.forEach(([x, z], i) => {
         const label =
           terminalTag || attached.length
             ? tagOf(c, i)
             : terminalLabels[i] || d.nodeLabels?.[i] || String(i + 1);
-        addTerminal(g, model, p, c, i, dx / 38, dz / 38, label, battery && label === '+');
+        addTerminal(g, model, p, c, i, x, z, label, battery && label === '+');
       });
+    }
     // Keep decorative geometry out of the terminal-height raycast.
     dressDevice(p, {
       box,
@@ -1419,6 +1515,108 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
         pickables.push(o);
       }
     });
+  }
+  let cabinet;
+  if (panel) {
+    const symbols = new Map(physical.map((c) => [c.id, c]));
+    const entries = new Map();
+    for (const p of parts.values()) {
+      const bounds = new T.Box3();
+      p.g.updateMatrixWorld();
+      p.g.traverse((m) => {
+        if (!m.isMesh || m.material.transparent) return;
+        if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+        bounds.union(m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld));
+      });
+      // Keep the soft contact shadow inside its mounting footprint.
+      for (const m of p.g.children)
+        if (m.material?.transparent && m.geometry.type === 'PlaneGeometry') {
+          m.scale.x = Math.min(m.scale.x, bounds.max.x - bounds.min.x + 0.16);
+          m.scale.y = Math.min(m.scale.y, bounds.max.z - bounds.min.z + 0.12);
+        }
+      const { c } = p;
+      entries.set(c.id, {
+        ...c,
+        tag: p.tag,
+        width: 2 * Math.max(-bounds.min.x, bounds.max.x),
+        height: 2 * Math.max(-bounds.min.z, bounds.max.z),
+        load: p.isMotor || catalog[c.type].shape === 'applicationLoad',
+        junction: catalog[c.type].shape === 'junction' || c.type === 'wireJunction',
+        terminals: [],
+      });
+    }
+    // Give repeated phase symbols their own clamps. Sharing a rail must
+    // never join independent schematic nets or discard one of their wires.
+    const strip = {
+      c: { id: '@incoming', type: 'incomingStrip' },
+      tag: 'Incoming',
+      g: new T.Group(),
+      model: new T.Group(),
+    };
+    if (incoming.size) {
+      strip.g.add(strip.model);
+      const order = ['L1', 'L2', 'L3', 'N', 'PE', 'DC+', 'DC-'];
+      const ways = [...incoming.values()].sort(
+        (a, b) => order.indexOf(a.label) - order.indexOf(b.label),
+      );
+      for (const [n, { c, i, label }] of ways.entries()) {
+        const x = (n - (ways.length - 1) / 2) * 0.81;
+        const color =
+          { PE: 0x24855f, N: 0x1c6087, 'DC+': 0xb64238, 'DC-': 0x36434c }[label] ?? 0xd7dfe0;
+        kit.box(strip.model, color, x, 0.26, 0, 0.78, 0.52, 1.2);
+        legend(strip.g, label, x, 0.54, -0.28, 0.68, 0.33);
+        addTerminal(strip.g, strip.model, strip, c, i, x, 0.26, label);
+      }
+      entries.set(strip.c.id, {
+        ...strip.c,
+        tag: strip.tag,
+        width: ways.length * 0.81,
+        height: 1.2,
+        terminals: [],
+      });
+    }
+    for (const [key, { part, label }] of terminalNames) {
+      const [id, n] = key.split(':'),
+        c = symbols.get(id),
+        index = Number(n);
+      const device = entries.get(part.c.id);
+      const main = /contactor|^contact[234]$/i.test(c.type);
+      if (main) device.main = true;
+      const line = id === part.c.id && catalog[c.type].terminals[index][1] < 0;
+      const pe =
+        device.load &&
+        index >= 2 &&
+        index === catalog[c.type].terminals.length - 1 &&
+        !catalog[c.type].reference?.nodes?.[0]?.nodes?.[index] &&
+        !catalog[c.type].nodeLabels?.[index];
+      device.terminals.push({ key, index, main, line, label: pe ? 'PE' : label });
+    }
+    cabinet = panelLayout([...entries.values()], doc.wires);
+    const frame = new T.Group(),
+      door = new T.Group();
+    scene.add(frame, door);
+    drawCabinet(cabinet, frame, door, kit, legend);
+    cabinet.roots = [frame, door];
+    if (incoming.size) {
+      const pos = cabinet.positions.get(strip.c.id);
+      strip.g.position.set(pos.x, pos.y, pos.z);
+      strip.g.rotation.x = Math.PI / 2;
+      scene.add(strip.g);
+      cabinet.roots.push(strip.g);
+      cabinet.incoming = strip;
+    }
+    for (const p of parts.values()) {
+      const pos = cabinet.positions.get(p.c.id);
+      p.g.position.set(pos.x, pos.y, pos.z);
+      if (pos.zone !== 'outside')
+        p.g.rotation.set(Math.PI / 2, pos.zone === 'door' ? Math.PI - doorAngle : 0, 0, 'YXZ');
+      // Plates face +Z. The inside face of the open door faces +X.
+
+      if (pos.zone !== 'outside')
+        legend(p.g, p.tag, 0, 0.29, -entries.get(p.c.id).height / 2 - 0.1, 1.24, 0.32);
+      cabinet.roots.push(p.g);
+    }
+    for (const [key, t] of terminalNames) t.part.g.localToWorld(ports.get(key));
   }
   // Conductor colour while idle: wires tied (through other wires) to a supply take its colour.
   const supplyOf = new Map(),
@@ -1462,7 +1660,10 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
                     : /battery/i.test(t)
                       ? ['DC+', 'DC-']
                       : [];
-      roles.forEach((role, i) => supplyOf.set(find(c.id + ':' + i), role));
+      roles.forEach((role, i) => {
+        const key = c.id + ':' + i;
+        supplyOf.set(find(key), incoming.get(key)?.label ?? role);
+      });
     }
     for (const w of doc.wires) wireSupply.set(w.id, supplyOf.get(find(w.from)));
   }
@@ -1473,18 +1674,20 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
     const id = key.split(':')[0];
     return devices.owner.has(id) || devices.members.has(id);
   };
-  const plans = doc.wires.map((w) => {
-    const a = ports.get(w.from),
-      b = ports.get(w.to);
-    if (!a || !b || a.distanceToSquared(b) < 0.00001) return null;
-    if (isMerged(w.from) || isMerged(w.to))
-      return [
-        { x: a.x, z: a.z },
-        { x: a.x, z: b.z },
-        { x: b.x, z: b.z },
-      ];
-    return wireRoute(w, diagramPorts).map((p) => ({ x: compact.x(p.x), z: compact.z(p.y) }));
-  });
+  const plans = panel
+    ? []
+    : doc.wires.map((w) => {
+        const a = ports.get(w.from),
+          b = ports.get(w.to);
+        if (!a || !b || a.distanceToSquared(b) < 0.00001) return null;
+        if (isMerged(w.from) || isMerged(w.to))
+          return [
+            { x: a.x, z: a.z },
+            { x: a.x, z: b.z },
+            { x: b.x, z: b.z },
+          ];
+        return wireRoute(w, diagramPorts).map((p) => ({ x: compact.x(p.x), z: compact.z(p.y) }));
+      });
   // Lanes: stretches of different wires on the same line are spread side by side,
   // the way separate conductors lie next to each other in a duct.
   const lanes = new Map();
@@ -1532,25 +1735,28 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
     const a = ports.get(w.from),
       b = ports.get(w.to),
       plan = plans[i];
-    if (!plan) return;
+    if ((!panel && !plan) || !a || !b) return;
+    const ends = [terminalNames.get(w.from), terminalNames.get(w.to)];
     const merged = isMerged(w.from) || isMerged(w.to);
     // Wires to an assembled device run above the bodies so they never cut through one.
     const lift = merged ? 1.32 : 0.37;
     // Shift every corner by the lanes of the segments meeting there.
-    const shifted = plan.map((p, j) => {
-      let dx = 0,
-        dz = 0;
-      for (const s of [j - 1, j]) {
-        if (s < 0 || s >= plan.length - 1) continue;
-        const lane = lanes.get(i + ':' + s) || 0,
-          q = plan[s],
-          r = plan[s + 1];
-        if (Math.abs(q.x - r.x) < 1e-6) dx = lane * laneGap;
-        else if (Math.abs(q.z - r.z) < 1e-6) dz = lane * laneGap;
-      }
-      return V(p.x + dx, lift, p.z + dz);
-    });
-    let vertices = [a, ...shifted, b];
+    const shifted = panel
+      ? []
+      : plan.map((p, j) => {
+          let dx = 0,
+            dz = 0;
+          for (const s of [j - 1, j]) {
+            if (s < 0 || s >= plan.length - 1) continue;
+            const lane = lanes.get(i + ':' + s) || 0,
+              q = plan[s],
+              r = plan[s + 1];
+            if (Math.abs(q.x - r.x) < 1e-6) dx = lane * laneGap;
+            else if (Math.abs(q.z - r.z) < 1e-6) dz = lane * laneGap;
+          }
+          return V(p.x + dx, lift, p.z + dz);
+        });
+    let vertices = panel ? cabinetRoute(cabinet, w, i, ends, a, b, V) : [a, ...shifted, b];
     vertices = vertices.filter((p, j, all) => !j || p.distanceToSquared(all[j - 1]) > 0.000001);
     const path = new T.CurvePath();
     let last = vertices[0];
@@ -1567,12 +1773,31 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
     }
     path.add(new T.LineCurve3(last, b));
     cableSleeves(scene, vertices, building, box, cyl);
+    // Sample each straight once and each bend twice, independent of run length.
+    // Uniform arc-length sampling would cut across corners on long duct runs.
+    if (panel) {
+      const steps = path.curves.flatMap((c) =>
+        c.isLineCurve3 ? [c.getPoint(0)] : [c.getPoint(0), c.getPoint(0.5)],
+      );
+      steps.push(b);
+      path.getPointAt = (u, target = V()) => {
+        const t = u * (steps.length - 1),
+          k = Math.min(Math.floor(t), steps.length - 2);
+        return target.lerpVectors(steps[k], steps[k + 1], t - k);
+      };
+      path.getTangentAt = (u, target = V()) => {
+        const k = Math.round(u * (steps.length - 1));
+        return target
+          .subVectors(steps[Math.min(k + 1, steps.length - 1)], steps[Math.max(k - 1, 0)])
+          .normalize();
+      };
+    }
     const mesh = shape(
       scene,
       new T.TubeGeometry(
         path,
-        Math.min(250, vertices.length * (high ? 12 : 6)),
-        0.055,
+        panel ? 3 * vertices.length - 5 : Math.min(250, vertices.length * (high ? 12 : 6)),
+        panel ? 0.039 : 0.055,
         high ? 8 : 5,
         false,
       ),
@@ -1582,8 +1807,13 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
       0,
     );
     mesh.castShadow = true;
-    const ends = [terminalNames.get(w.from), terminalNames.get(w.to)];
-    wires.push({ w, mesh, ends, description: ends.map((e) => e.name).join(' ↔ ') });
+    const via = panel
+      ? [w.from, w.to]
+          .map((key) => cabinet.exits.get(w.id + ':' + key))
+          .filter(Boolean)
+          .map((e) => 'X1:' + e.number)
+      : [];
+    wires.push({ w, mesh, ends, description: [ends[0].name, ...via, ends[1].name].join(' ↔ ') });
   });
   const bounds = new T.Box3().setFromObject(scene),
     center = bounds.isEmpty() ? V(0, 0, 0) : bounds.getCenter(V()),
@@ -1596,17 +1826,19 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
     }
   });
 
-  const plate = box(
-    scene,
-    center.x,
-    -0.11,
-    center.z,
-    extent.x + 2,
-    0.2,
-    extent.z + 2,
-    building ? 0xccc9bf : 0x83939f,
-  );
-  plate.receiveShadow = true;
+  if (!panel) {
+    const plate = box(
+      scene,
+      center.x,
+      -0.11,
+      center.z,
+      extent.x + 2,
+      0.2,
+      extent.z + 2,
+      building ? 0xccc9bf : 0x83939f,
+    );
+    plate.receiveShadow = true;
+  }
   const shadowSpan = Math.max(extent.x, extent.z) / 2 + 3;
   Object.assign(sun.shadow.camera, {
     left: -shadowSpan,
@@ -1619,9 +1851,10 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
   sun.position.set(center.x - 8, 22, center.z + 13);
   sun.target.position.copy(center);
   sun.shadow.camera.updateProjectionMatrix();
-  mountPanel(scene, center, extent, building, box, cyl, high);
+  if (!panel) mountPanel(scene, center, extent, building, box, cyl, high);
   return {
     parts,
+    cabinet,
     ports,
     terminalNames,
     wires,
