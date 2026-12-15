@@ -20,7 +20,7 @@ import {
   fitting,
   indicator,
   FRONT,
-} from './pneumatic-parts3d.js?v=b856a451';
+} from './pneumatic-parts3d.js?v=23a82de1';
 
 const warning = 'ยังไม่ได้เลือกกระบอกสูบ / ไม่พบกระบอกสูบ';
 const lanePitch = 112;
@@ -183,11 +183,17 @@ export function mountDevice(p, m, target) {
     box(root, side ? steel : white, 0, 0, 21, width, 38, 18);
     box(root, blue, 0, -d * 15, 31, width, 7, 3);
     for (const x of [-1, 1]) round(root, dark, x * (width / 2 - 4), -d * 15, 33, 2, 2, 'z', 6);
+    if (!side)
+      for (const x of [-20, 20]) {
+        round(root, steel, x, d * 14, 31, 3, 2, 'z', 8);
+        box(root, dark, x, d * 14, 32, 4, 1, 1);
+      }
     if (side || c.type.startsWith('limit')) follower(p, m);
     else {
       const z = rotary ? 44 : 34;
       box(root, steel, 0, -d * 22, z - 10, 22, 12, 18);
       round(root, c.type === 'proxCapacitive' ? white : brass, 0, -d * 30, z, 7, 24, 'y');
+      for (const y of [28, 36]) round(root, steel, 0, -d * y, z, 9, 4, 'y', 6);
       round(root, c.type === 'proxOptical' ? 0xff5434 : dark, 0, -d * 43, z, 6, 3, 'y');
       const led = indicator(p, 14, -d * 15, 33);
       // Output LED follows the switched output: an unpowered sensor stays dark.
@@ -198,7 +204,10 @@ export function mountDevice(p, m, target) {
         kind = c[other + 'Act'],
         x = other === 'left' ? -39 : 39;
       if (kind === 'solenoid') {
-        box(root, rubber, x, 0, 23, 16, 38, 28);
+        box(root, blue, x, 0, 23, 16, 38, 28);
+        box(root, dark, x, 0, 38, 14, 20, 4);
+        const coilLight = indicator(p, x, 5, 41, 0xffbb30, 3);
+        p.live.push((s) => coilLight(sideState(c, other, s) === 'on'));
         p.coils.push({ tag: c[other + 'Coil'], x, y: 0 });
       } else if (['lever', 'pushbutton', 'detent'].includes(kind)) {
         p.control(round(root, blue, x, 0, 29, 8, 16), c.id + (x < 0 ? ':L' : ':R'));
