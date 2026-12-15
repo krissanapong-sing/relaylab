@@ -61,6 +61,26 @@ async function measure() {
         if (width === 1080 || box(primary).width) size(primary);
       }
       if (name !== 'pneumatics') size(get('logToggle'));
+      if (name !== 'fundamentals') {
+        const loaded = () =>
+          frame.contentWindow.performance
+            .getEntriesByType('resource')
+            .some((e) => new URL(e.name).pathname.endsWith('/how-it-works.js'));
+        check(!loaded(), 'cutaway loaded at startup');
+        const launch = doc.querySelector('.hi-card .hi-open');
+        check(launch, 'missing cutaway button');
+        launch.click();
+        for (let i = 0; i < 100 && !get('hi-panel'); i++)
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        check(loaded() && get('hi-panel')?.dataset.live === 'false', 'lazy Try it panel');
+        check(
+          doc.querySelector('.hi-section svg, .hi-section rect') &&
+            doc.querySelector('.hi-iso svg'),
+          'missing cutaway or symbol',
+        );
+        for (const button of doc.querySelectorAll('#hi-panel button')) size(button);
+        doc.querySelector('.hi-close').click();
+      }
       if (name === 'hydraulics') {
         for (const id of [
           'speed',
