@@ -245,9 +245,88 @@ html[data-theme='dark'] .hyd-tubebar button {
   margin: 0;
   accent-color: #087caa;
 }
-.hydraulics-page #runBtn:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
+.hydraulics-page .toolbar .run-controls #speed {
+  display: block !important;
+  width: 72px;
+  min-height: 44px;
+  padding: 0 4px;
+}
+.hydraulics-page .toolbar .run-controls #resetBtn {
+  display: inline-flex !important;
+}
+@media (min-width: 810px) and (max-width: 940px) {
+  .hydraulics-page #moreMenu summary span {
+    display: none;
+  }
+  .hydraulics-page #moreMenu summary {
+    width: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+  .hydraulics-page .toolbar,
+  .hydraulics-page .toolbar > :is(.tool-group, .run-controls) {
+    gap: 1px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border-inline: 0 !important;
+  }
+  .hydraulics-page .toolbar {
+    justify-content: space-evenly;
+  }
+}
+.simulating #properties .prop-buttons {
+  display: none;
+}
+.hydraulics-page #legend:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 14px;
+  padding: 6px;
+  font-size: 12px;
+  font-weight: 550;
+  border-top: 1px solid #82999c40;
+}
+#legend span::before {
+  content: '';
+  display: inline-block;
+  width: 16px;
+  height: 4px;
+  margin-right: 5px;
+  border-radius: 4px;
+  background: var(--colour);
+  vertical-align: middle;
+}
+#clock {
+  font-variant-numeric: tabular-nums;
+  min-width: 62px;
+}
+#diagram {
+  border-top: 1px solid #82999c40;
+  font-size: 12px;
+  max-height: 30vh;
+  overflow: auto;
+  flex: none;
+}
+#diagram header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+}
+#diagramPlot {
+  padding: 0 12px 6px;
+}
+#diagramBtn[aria-pressed='true'] {
+  color: #0baa95;
+}
+.simulating #scene .part-tag {
+  font-size: 14px;
+  font-weight: 650;
+}
+html[data-theme='dark'] :is(#diagram, #legend) {
+  color: #dceced;
 }
 .hydraulics-page .panel-heading-actions button,
 .hydraulics-page .toolbar button,

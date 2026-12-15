@@ -10,10 +10,11 @@
     <link rel="stylesheet" href="bright.css?v=4c93d0d4" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="dark.css?v=26b0b988" />
-    <link rel="stylesheet" href="hydraulics.css?v=8358a26a" />
+    <link rel="stylesheet" href="hydraulics.css?v=df60988a" />
     <script>
       try{if(localStorage.getItem('relaylab.theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}
     </script>
+    <link rel="stylesheet" href="how-it-works.css?v=d72f5e18" />
   </head>
   <body class="hydraulics-page">
     <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -57,6 +58,7 @@
           <circle cx="20" cy="18" r="2" />
           <path d="M6 6h6v12h6" />
         </g>
+        <g id="ui-pause"><path stroke-width="4" d="M8 4v16m8-16v16" /></g>
         <g id="ui-play"><path fill="currentColor" d="m7 4 13 8-13 8z" /></g>
         <g id="ui-panels">
           <rect x="2" y="4" width="20" height="16" rx="2" />
@@ -91,9 +93,7 @@
       <nav class="mode-switch" aria-label="วิชา">
         <a href="fundamentals.html">Fundamentals Electrical</a><a href="./">Motor Control</a
         ><a href="pneumatics.html">Pneumatics</a
-        ><a href="hydraulics.html" class="dev-tab" title="อยู่ระหว่างพัฒนา" aria-current="page"
-          >Hydraulics</a
-        >
+        ><a href="hydraulics.html" aria-current="page">Hydraulics</a>
       </nav>
       <button
         id="themeBtn"
@@ -208,15 +208,20 @@
         </button>
       </div>
       <div class="run-controls">
-        <button
-          id="runBtn"
-          class="primary"
-          disabled
-          title="Simulation coming soon · การจำลองกำลังพัฒนา"
-          aria-label="Run"
-        >
+        <select id="speed" aria-label="Simulation speed">
+          <option value="1">1×</option>
+          <option value="0.5">0.5×</option>
+          <option value="0.25">0.25×</option>
+          <option value="0.1">0.1×</option>
+        </select>
+        <button id="runBtn" class="primary" title="Run" aria-label="Run">
           <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-play" /></svg
           ><span>Run</span>
+        </button>
+        <button id="resetBtn" aria-label="Reset" title="Reset">
+          <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 5h14v14H5z" fill="currentColor" /></svg
+          ><span>Reset</span>
         </button>
       </div>
       <div class="tool-group panel-right">
@@ -294,13 +299,35 @@
             ><button id="tubeCancel" type="button">✕ ยกเลิก</button>
           </div>
           <div class="canvas-controls">
-            <button id="gridBtn" class="active" title="เปิด/ปิดกริด">▦</button
+            <button
+              id="diagramBtn"
+              title="Displacement–time diagram"
+              aria-label="Displacement–time diagram"
+              aria-pressed="false"
+            >
+              <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 3v18h18M4 17l6-10h5l5 9" />
+              </svg></button
+            ><button id="gridBtn" class="active" title="เปิด/ปิดกริด">▦</button
             ><button id="zoomOut" title="ย่อ">−</button
             ><button id="zoomLabel" title="ซูมกลับ 100%">100%</button
             ><button id="zoomIn" title="ขยาย">＋</button><span></span
             ><button id="fitBtn" title="พอดีวงจร (F)">⛶</button>
           </div>
         </div>
+        <div id="legend" hidden>
+          <span data-colour="high">High pressure / ใกล้ค่าตั้งวาล์วนิรภัย</span
+          ><span data-colour="pressure">Pressure</span
+          ><span data-colour="return">Return / tank</span><span data-colour="idle">Idle</span
+          ><output id="clock"></output>
+        </div>
+        <section id="diagram" hidden>
+          <header>
+            <b>Displacement–time · mm</b
+            ><button id="diagramClose" aria-label="Close diagram">×</button>
+          </header>
+          <div id="diagramPlot"></div>
+        </section>
         <details id="coilLog" hidden>
           <summary id="logToggle">Log <span id="logPreview"></span></summary>
           <div id="coilMessages" role="log" aria-live="polite"></div>
@@ -357,10 +384,17 @@
         <li>ใช้สองนิ้วเพื่อเลื่อนและซูม กด F เพื่อดูทั้งวงจร</li>
         <li>ระบบบันทึกงานในเบราว์เซอร์อัตโนมัติ ส่งออกไฟล์เพื่อเก็บสำเนาไว้เปิดภายหลัง</li>
       </ol>
-      <p>In development · ขณะนี้ออกแบบวงจรได้ การจำลองกำลังพัฒนา</p>
+      <p>
+        กด Run แล้วกดปุ่มหรือโซลินอยด์ค้างไว้ ปล่อยเพื่อคืนสปริง คันโยกหรือวาล์วที่มีตัวล็อกให้แตะเพื่อค้างตำแหน่ง
+        แตะซ้ำเพื่อปล่อยตัวขับ วาล์วที่ไม่มีสปริงอาจค้างตำแหน่งเดิม
+      </p>
+      <p>
+        แตะพอร์ตเพื่ออ่านแรงดัน เปิดกราฟเพื่อดูระยะเคลื่อนที่ตามเวลา ใช้ Pause เพื่อหยุดชั่วคราว หรือ Reset
+        เพื่อกลับไปแก้ไขวงจร
+      </p>
     </dialog>
     <input id="file" type="file" accept=".hydraulic.json,.json" hidden />
-    <script type="module" src="hydraulic-app.js?v=38e0c244"></script>
+    <script type="module" src="hydraulic-app.js?v=1623208a"></script>
     <script>
       (()=>{const b=document.getElementById('themeBtn');if(!b)return;const sync=()=>{const d=document.documentElement.dataset.theme==='dark';b.setAttribute('aria-pressed',String(d));b.title=b.ariaLabel=d?'Day mode':'Night mode';};sync();b.onclick=()=>{const d=document.documentElement.dataset.theme!=='dark';if(d)document.documentElement.dataset.theme='dark';else delete document.documentElement.dataset.theme;try{localStorage.setItem('relaylab.theme',d?'dark':'light')}catch{}sync();};})();
     </script>
