@@ -31,7 +31,20 @@ export function setupEquipment(options) {
   credits.target = '_blank';
   credits.rel = 'noopener';
   credits.textContent = '3D credits';
-  portsBtn.after(qualityBtn, credits);
+  const layout = document.createElement('select');
+  layout.id = 'benchLayout';
+  layout.setAttribute('aria-label', '3D layout · การจัดวาง');
+  layout.add(new Option('Panel · ตู้จริง', 'panel'));
+  layout.add(new Option('Diagram · ตามแบบ', 'diagram'));
+  const motor = document.body.dataset.subject === 'motor';
+  layout.hidden = !motor;
+  const layoutKey = 'relaylab.motor3d.layout';
+  if (!motor) layout.value = 'diagram';
+  else
+    try {
+      if (localStorage.getItem(layoutKey) === 'diagram') layout.value = 'diagram';
+    } catch {}
+  portsBtn.after(layout, qualityBtn, credits);
   let showPorts = true;
   try {
     showPorts = localStorage.getItem('relaylab.show3dPorts') !== 'false';
@@ -140,7 +153,7 @@ export function setupEquipment(options) {
     update();
     try {
       const { createBench, qualityFor, rememberQuality } =
-        await import('./wiring-bench-76.js?v=481c8408');
+        await import('./wiring-bench-76.js?v=0386d1ac');
       if (request !== generation || !dialog.open) return;
       // "How it works" panel: opens beside the bench when a part with a card is selected.
       const panel = document.createElement('aside');
@@ -167,12 +180,22 @@ export function setupEquipment(options) {
       };
       let quality = qualityFor(navigator);
       function openBench() {
-        bench = createBench(host, { ...options, quality });
+        bench = createBench(host, { ...options, quality, layout: layout.value });
         qualityBtn.textContent = quality === 'high' ? 'Quality · High' : 'Quality · Low';
         qualityBtn.hidden = false;
         if (/[?&]debug\b/.test(location.search)) window.relaylabBench = bench;
         host.append(panel);
       }
+      layout.onchange = () => {
+        try {
+          localStorage.setItem(layoutKey, layout.value);
+        } catch {}
+        const view = bench.view();
+        bench.dispose();
+        openBench();
+        bench.restore({ ...bench.view(), selected: view.selected, traced: view.traced });
+        wireList();
+      };
       qualityBtn.onclick = () => {
         const view = bench.view();
         bench.dispose();
@@ -182,10 +205,15 @@ export function setupEquipment(options) {
         bench.restore(view);
       };
       openBench();
-      const select = id('benchWire');
-      select.replaceChildren(new Option('All wires', ''));
-      for (const { w, description } of bench.connections) select.add(new Option(description, w.id));
-      select.disabled = !bench.connections.length;
+      function wireList() {
+        const select = id('benchWire');
+        select.replaceChildren(new Option('All wires', ''));
+        for (const { w, description } of bench.connections)
+          select.add(new Option(description, w.id));
+        select.disabled = !bench.connections.length;
+        select.value = bench.view().traced ?? '';
+      }
+      wireList();
       bench.update();
     } catch (error) {
       if (request === generation) host.textContent = 'เปิดฉาก 3D ไม่สำเร็จ · ' + error.message;
@@ -204,6 +232,7 @@ export function setupEquipment(options) {
     setMax(false);
     generation++;
     bench?.dispose();
+    layout.onchange = null;
     qualityBtn.onclick = null;
     qualityBtn.hidden = true;
     bench = null;

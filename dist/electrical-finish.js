@@ -128,25 +128,6 @@ export function dressDevice(
     0.004,
     bar ? terminals[0][1] / 38 : 0.055,
   );
-  // Insulating saddles join the exposed terminal blocks to their enclosures.
-  if (!contacts && !fieldHeight && !bar && !p.multi) {
-    for (const [dx, dz] of terminals) {
-      const x = dx / 38,
-        z = dz / 38,
-        r = Math.hypot(x, z);
-      if (r < 0.83 || r > 2.4) continue;
-      box(
-        g,
-        x * 0.68,
-        0.053,
-        z * 0.68,
-        r * 0.64,
-        0.108,
-        0.32,
-        building ? 0xbfc1b9 : graphite,
-      ).rotation.y = Math.atan2(-z, x);
-    }
-  }
   if (!building && (contacts || p.breaker || p.coil || /overload|fuse|contactor/i.test(t))) {
     const length = bodyWidth + 1.24;
     box(g, 0, 0.017, 0, length, 0.05, 0.77, steel);
