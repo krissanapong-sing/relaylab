@@ -1,4 +1,4 @@
-import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=f433409e';
+import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=d202af95';
 import {
   TYPES,
   key,
@@ -25,8 +25,8 @@ import {
   tagOf,
   isElectric,
   isSwitch,
-} from './pneumatic-model.js?v=a9d51e6d';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=96627769';
+} from './pneumatic-model.js?v=a678bd7f';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=1722f248';
 import {
   wireRoute,
   routePath,
@@ -123,7 +123,7 @@ const hasSwitches = () => doc.components.some(isSwitch);
 // Potential colours of the control circuit while simulating (+24 V red, 0 V blue).
 const POTENTIAL = { '+': '#cf3b31', 0: '#2a66c0' };
 import { cutaways } from './cutaway-buttons.js?v=51366fd2';
-import { sideState } from './pneumatic-model.js?v=a9d51e6d';
+import { sideState } from './pneumatic-model.js?v=a678bd7f';
 const LIB = Object.fromEntries(LIBRARY().map((e) => [e.key, e]));
 const how = cutaways(
   'air',
@@ -268,6 +268,7 @@ function controls() {
 }
 // Properties of the selected part (design mode): label, valve body options, actuators.
 const FIELD_LABELS = {
+  outlets: 'Outlets · จำนวนช่องจ่ายลม',
   label: 'Label · ชื่ออุปกรณ์',
   normal: 'Normal position · สภาวะปกติ',
   centre: 'Centre position · ตำแหน่งกลาง',
@@ -427,7 +428,11 @@ $('properties').addEventListener('change', (e) => {
   } else {
     const f = FIELDS[c.type][el.dataset.field],
       value =
-        f.kind === 'bool' ? el.checked : f.kind === 'number' ? Number(el.value) : el.value.trim();
+        f.kind === 'bool'
+          ? el.checked
+          : f.kind === 'number' || el.dataset.field === 'outlets'
+            ? Number(el.value)
+            : el.value.trim();
     next = { ...c, [el.dataset.field]: value };
     // A 5/3 valve is spring-centred (springs on both sides) or has none: the two go together.
     if (c.type === 'valve53' && /^(left|right)Spring$/.test(el.dataset.field))
@@ -456,7 +461,7 @@ $('properties').addEventListener('change', (e) => {
     doc = checked;
     if (removed) cleanNodes();
     changed();
-    status(removed ? `เปลี่ยนค่าแล้ว · ลบท่อที่ต่อพอร์ตไพลอทซึ่งไม่มีแล้ว ${removed} เส้น` : 'เปลี่ยนค่าแล้ว');
+    status(removed ? `เปลี่ยนค่าแล้ว · ลบท่อที่ต่อพอร์ตซึ่งไม่มีแล้ว ${removed} เส้น` : 'เปลี่ยนค่าแล้ว');
   } catch (err) {
     status(err.message, true);
     propsKey = '';
@@ -478,7 +483,9 @@ function point(e) {
 function portMap() {
   const m = new Map();
   for (const c of doc.components)
-    TYPES[c.type].ports.forEach((_, i) => m.set(key(c.id, i), portPoint(c, i)));
+    TYPES[c.type].ports.forEach((_, i) => {
+      if (portEnabled(c, i)) m.set(key(c.id, i), portPoint(c, i));
+    });
   return m;
 }
 const MAX_BENDS = 50; // the file format allows 200; keep well inside it
@@ -780,6 +787,15 @@ function hitRect(c) {
 }
 // Name of a part: above it; for control-circuit parts on the left, as in the course book.
 function partTag(c) {
+  if (c.type === 'distributor')
+    return (
+      '<text class="part-tag" x="' +
+      (c.outlets * 20 - 100) +
+      '" y="32" text-anchor="middle" fill="#4a6b76" font-size="13">' +
+      esc(tag(c)) +
+      '</text>'
+    );
+
   const b = frameCache.get(cfgKey(c));
   return isElectric(c)
     ? `<text class="part-tag" x="${(b?.x ?? -16) - 6}" y="5" text-anchor="end" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="14" font-weight="600" fill="#2d4f5a">${esc(tag(c))}</text>`
@@ -793,7 +809,8 @@ function fitPartFrames() {
     const b = partBox(c, sym);
     if (!b) continue;
     if (isElectric(c)) el.querySelector(':scope > .part-tag')?.setAttribute('x', b.x - 6);
-    else el.querySelector(':scope > .part-tag')?.setAttribute('y', b.y - 8);
+    else if (c.type !== 'distributor')
+      el.querySelector(':scope > .part-tag')?.setAttribute('y', b.y - 8);
     const hit = el.querySelector(':scope > .hit');
     if (hit) {
       hit.setAttribute('x', b.x);
@@ -861,7 +878,11 @@ function render() {
 }
 function bounds() {
   if (!doc.components.length) return { x: 0, y: 0, w: 900, h: 600 };
-  const pts = [...doc.components, ...doc.wires.flatMap((w) => w.points || [])],
+  const pts = [
+      ...doc.components,
+      ...doc.components.filter((c) => c.type === 'distributor').map((c) => portPoint(c, c.outlets)),
+      ...doc.wires.flatMap((w) => w.points || []),
+    ],
     xs = pts.map((c) => c.x),
     ys = pts.map((c) => c.y);
   const x = Math.min(...xs) - 155,
@@ -1490,7 +1511,7 @@ $('catalog').innerHTML = LIBRARY()
   .map((e) =>
     // Library previews get their own arrow marker id: the library can be hidden, and a marker
     // inside a hidden panel would make the canvas arrows disappear.
-    `<button class="component-card" data-add="${e.key}" title="${esc(e.hint)}"><small>＋</small><svg viewBox="-145 -75 345 150" aria-hidden="true">${defs}<g class="preview">${symbol({ type: e.type, id: 'preview', ...defaultsFor(e.type, true), ...e.preset }, {}, true)}</g></svg><span>${esc(e.name)}</span></button>`.replace(
+    `<button class="component-card" data-add="${e.key}" title="${esc(e.hint)}"><small>＋</small><svg viewBox="-145 -75 345 150" aria-hidden="true">${defs}<g class="preview">${symbol({ type: e.type, id: 'preview', ...defaultsFor(e.type, true), ...e.preset }, {}, true)}</g></svg><span>${esc(e.type === 'distributor' ? e.name + ' · ' + e.th : e.name)}</span></button>`.replace(
       /airArrow/g,
       'airArrowLib',
     ),
@@ -2049,7 +2070,7 @@ $('boardBtn').onclick = async () => {
   $('boardLabels').setAttribute('aria-pressed', 'true');
   $('boardRun').disabled = !doc.components.length;
   try {
-    const { openBoard } = await import('./pneumatic-board3d.js?v=7f14c464');
+    const { openBoard } = await import('./pneumatic-board3d.js?v=d640be2a');
     if (generation !== boardGeneration || !boardDialog.open) return;
     board = openBoard($('boardHost'), {
       doc,
