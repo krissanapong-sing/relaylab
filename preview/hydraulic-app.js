@@ -312,7 +312,30 @@ function saveState(text, problem = false) {
 }
 const tag = (c) => c.label || '';
 const NODE = new Set(['tubeNode']);
+import { cutaways } from './cutaway-buttons.js?v=66db1fc8';
+
 const LIB = Object.fromEntries(LIBRARY().map((e) => [e.key, e]));
+const how = cutaways(
+  'oil',
+  ['valve43', 'relief', 'powerUnit', 'double', 'oneWay'],
+  (k) => createPart(k, 'preview', 0, 0),
+  (c) =>
+    sim?.running && doc.components.includes(c)
+      ? { s: sim.state, doc, net: { pipeColour, relief: reliefSetting(doc) } }
+      : null,
+  (c, d) =>
+    symbol(
+      { ...c, rotation: 0, mirrored: false },
+      c.type === 'valve43' || c.type === 'double'
+        ? {
+            state: { cell: { [c.id]: d.cell }, x: { [c.id]: d.move * c.stroke } },
+            pressed: {},
+            latched: new Set(),
+            scale: 2,
+          }
+        : undefined,
+    ),
+);
 function save() {
   if (examples.locked || autosaveBlocked) return;
   try {
@@ -467,6 +490,7 @@ $('properties').addEventListener('click', (e) => {
   }
 });
 function properties() {
+  how.properties(group.size > 1 ? null : doc.components.find((c) => c.id === selection));
   if (group.size > 1) return groupProperties();
   const w = doc.wires.find((w) => w.id === selection);
   if (w) return tubeProperties(w);
@@ -1335,6 +1359,7 @@ $('catalog').innerHTML = LIBRARY()
       `<button class="component-card" data-add="${e.key}" title="${esc(e.hint)}"><small>＋</small><svg viewBox="-170 -90 340 180" aria-hidden="true"><g class="preview">${symbol(createPart(e.type, 'preview', 0, 0))}</g></svg><span>${esc(e.name)}</span></button>`,
   )
   .join('');
+how.library($('catalog'));
 // Crop each library preview to its symbol so small parts (supply, tee) are as legible as valves.
 function cropPreviews() {
   document.querySelectorAll('#catalog svg').forEach((svgEl) => {
@@ -1672,6 +1697,7 @@ $('search').oninput = () => {
         (cat === 'All' || t.group === cat) &&
         (!q || (t.name + ' ' + t.hint).toLowerCase().includes(q));
     b.hidden = !hit;
+    if (b.parentElement.classList.contains('hi-card')) b.parentElement.hidden = !hit;
     n += hit;
   });
   $('categoryLabel').textContent = cat === 'All' ? 'All components' : cat;

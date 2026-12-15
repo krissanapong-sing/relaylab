@@ -68,7 +68,18 @@ import {
 } from './wire-routing.js?v=cc7fc65c';
 import { setupEquipment } from './wiring-view-76.js?v=adb70d7f';
 // Fundamentals Electrical and Motor Control share this editor; the page's <body data-subject> picks one.
+import { cutaways } from './cutaway-buttons.js?v=66db1fc8';
 const subject = subjectOf(document.body.dataset.subject);
+function cutawayType(type) {
+  if (type.startsWith('sim_contactor')) return 'contactor';
+  return type === 'sim_coil' ? 'coil' : type;
+}
+const how = cutaways(
+  'motor',
+  subject.title === 'Motor Control' ? ['coil', 'contactor'] : [],
+  (type) => ({ type: cutawayType(type) }),
+  (c) => (running && doc.components.some((p) => p.id === c.id) ? { s: rt } : null),
+);
 const pageGroups = subjectGroups(subject, categoryOrder);
 const examples = allExamples.filter(([key]) => subject.examples(key));
 const $ = (id) => document.getElementById(id),
@@ -514,6 +525,7 @@ function library() {
     category = e.target.value;
     library();
   };
+  how.library($('componentList'));
   document.querySelectorAll('.component-card').forEach((b) => {
     b.onclick = () => {
       if (doc.sourceExample) {
@@ -974,6 +986,7 @@ function render() {
 function properties() {
   propertiesBase();
   const c = selected.size === 1 && doc.components.find((c) => selected.has(c.id));
+  how.properties(c ? { ...c, type: cutawayType(c.type) } : null);
   if (!c) return;
   const card = guideCard(c.type);
   if (!card) return;
