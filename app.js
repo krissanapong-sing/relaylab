@@ -69,6 +69,8 @@ import {
 import { setupEquipment } from './wiring-view-76.js?v=a58f38db';
 // Fundamentals Electrical and Motor Control share this editor; the page's <body data-subject> picks one.
 import { cutaways } from './cutaway-buttons.js?v=51366fd2';
+// Wire junction dots: small and in the wire colour, like the Pneumatics page (screen px).
+const JUNCTION_R = 3;
 const subject = subjectOf(document.body.dataset.subject);
 function cutawayType(type) {
   if (type.startsWith('sim_contactor')) return 'contactor';
@@ -666,14 +668,14 @@ function updateHitTargets() {
       .map(([key]) => {
         const p = ports.get(key);
         return p
-          ? `<circle class="terminal-junction" cx="${p.x}" cy="${p.y}" r="${4.5 / view.scale}"/>`
+          ? `<circle class="terminal-junction" cx="${p.x}" cy="${p.y}" r="${JUNCTION_R / view.scale}"/>`
           : '';
       })
       .join('') +
     branchDots(doc.wires, ports)
       .map(
         (p) =>
-          `<circle class="terminal-junction" cx="${p.x}" cy="${p.y}" r="${4.5 / view.scale}"/>`,
+          `<circle class="terminal-junction" cx="${p.x}" cy="${p.y}" r="${JUNCTION_R / view.scale}"/>`,
       )
       .join('');
   const touch = touchInput;
@@ -692,7 +694,7 @@ function updateHitTargets() {
     p.setAttribute('rx', 0.8 / view.scale);
   }
   for (const p of svg.querySelectorAll('.wire-junction .symbol>circle'))
-    p.style.r = 4.5 / view.scale + 'px';
+    p.style.r = JUNCTION_R / view.scale + 'px';
   for (const handle of svg.querySelectorAll('.route-handle-hit')) {
     if (handle.tagName === 'circle')
       handle.setAttribute('r', String((touch ? 18 : 11) / view.scale));
@@ -1957,7 +1959,7 @@ function exportSVG(opts = {}) {
     .join('');
   for (const dot of clone.querySelectorAll('.terminal-junction,.wire-junction .symbol>circle')) {
     dot.removeAttribute('style');
-    dot.setAttribute('r', '4.5');
+    dot.setAttribute('r', String(JUNCTION_R));
   }
   clone
     .querySelectorAll('.port,.port-hit,.selection-box,.hit-area,.wire-hit')
@@ -1971,7 +1973,7 @@ function exportSVG(opts = {}) {
   clone.prepend(bg);
   const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
   style.textContent =
-    '.symbol{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;color:#365849}.symbol text{stroke:none;fill:currentColor}.symbol-letter{text-anchor:middle;font:13px Inter,sans-serif}.component-tag{font:600 13px Inter,sans-serif}.tiny{font:10px Inter,sans-serif}.wire-path{stroke:#67867a;stroke-width:1.8;fill:none}.native-terminal-label{font:7px Inter,sans-serif}.native-symbol .component-tag{font-size:11px}.annotation{font-family:Inter,sans-serif;stroke:none}.energized{color:#0ba67e}.bridge-clearance{fill:none;stroke:white;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}.wire-path{vector-effect:non-scaling-stroke}.terminal-junction,.wire-junction .symbol>circle{fill:#111;stroke:white;stroke-width:1;vector-effect:non-scaling-stroke}';
+    '.symbol{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;color:#365849}.symbol text{stroke:none;fill:currentColor}.symbol-letter{text-anchor:middle;font:13px Inter,sans-serif}.component-tag{font:600 13px Inter,sans-serif}.tiny{font:10px Inter,sans-serif}.wire-path{stroke:#67867a;stroke-width:1.8;fill:none}.native-terminal-label{font:7px Inter,sans-serif}.native-symbol .component-tag{font-size:11px}.annotation{font-family:Inter,sans-serif;stroke:none}.energized{color:#0ba67e}.bridge-clearance{fill:none;stroke:white;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}.wire-path{vector-effect:non-scaling-stroke}.terminal-junction,.wire-junction .symbol>circle{fill:#4f6f63;stroke:none}';
   style.textContent +=
     '.wire-path,.bridge-clearance,.terminal-junction,.wire-junction .symbol>circle{vector-effect:none}.wire.live .wire-path{stroke:#09846b}.wire.fault .wire-path{stroke:#d95353}';
   style.textContent += conductorCSS + '.pe-stripe{vector-effect:none}';
