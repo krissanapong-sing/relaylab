@@ -6,6 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import {
   TYPES,
   defaultsFor,
+  tagOf,
   example,
   EXAMPLES,
   initialState,
@@ -44,7 +45,32 @@ test('all example pipes and cables meet their actual mounted ports and bow out f
   for (const name of Object.keys(EXAMPLES)) {
     const d = example(name),
       board = buildBoard(d);
-    assert.equal(board.parts.size, d.components.length);
+    assert.equal(board.terminals.size, d.components.length);
+    const tags = new Set();
+    for (const p of board.parts.values()) {
+      const tag = p.c.type === 'shutoff' ? p.c.label : tagOf(p.c);
+      if (!tag) continue;
+      assert.ok(!tags.has(tag), name + ' ' + tag);
+      tags.add(tag);
+    }
+    for (const c of d.components) {
+      const { part, ports } = board.terminals.get(c.id);
+      if (c.type === 'source') assert.equal(part.c.id, c.id);
+      else assert.equal(tagOf(part.c), tagOf(c));
+      if (
+        c.type.startsWith('contact') ||
+        c.type === 'counterReset' ||
+        (c.type === 'limitNO' && name === 'epC1' && c.label === 'S1.3')
+      ) {
+        assert.notEqual(part.c.id, c.id);
+        assert.equal(ports.length, TYPES[c.type].ports.length);
+        assert.ok(board.terminals.get(c.id).names.every(Boolean));
+      }
+      const bounds = new Box3().setFromObject(part.root);
+      ports.forEach((port) =>
+        assert.ok(bounds.containsPoint(part.root.localToWorld(port.clone()))),
+      );
+    }
     assert.equal(board.lines.length, d.wires.length);
     for (const { w, curve, mesh } of board.lines) {
       assert.equal(mesh.geometry.type, 'TubeGeometry');
@@ -52,8 +78,8 @@ test('all example pipes and cables meet their actual mounted ports and bow out f
         [w.a, 0],
         [w.b, 1],
       ]) {
-        const p = board.parts.get(end[0]);
-        const port = p.root.localToWorld(p.ports[end[1]].clone());
+        const { part: p, ports } = board.terminals.get(end[0]);
+        const port = p.root.localToWorld(ports[end[1]].clone());
         assert.ok(curve.getPoint(t).distanceTo(port) < 1e-6, name + ' ' + w.id);
       }
       for (const t of [0.01, 0.25, 0.5, 0.75, 0.99]) assert.ok(curve.getPoint(t).z > FRONT);
@@ -427,4 +453,41 @@ test('pneumatic camera fits the equipment in both tablet orientations', () => {
       );
       board.dispose();
     }
+});
+
+test('a shared operator drives both symbols and excess relay contacts clip onto the same body', () => {
+  const components = [
+    'pushNO',
+    'pushNC',
+    'relay',
+    'contactNO',
+    'contactNO',
+    'contactNO',
+    'contactNC',
+  ].map((type, i) => ({
+    ...part(type),
+    id: 'p' + i,
+    label: i < 2 ? 'S1' : i === 6 ? 'K99' : 'K1',
+    x: i * 160,
+  }));
+  const board = buildBoard({ components, wires: [] });
+  assert.deepEqual(
+    [...board.parts.keys()].filter((id) => id.startsWith('p')),
+    ['p0', 'p2', 'p6'],
+  );
+  const sim = initialState({ components, wires: [] });
+  board.press(
+    board.buttons[0].userData.control,
+    (control) => {
+      assert.equal(control, 'p0:L');
+      sim.active.p0 = true;
+      assert.equal(sim.active.p1, true);
+    },
+    sim,
+  );
+  assert.ok(sim.active.p0 && sim.active.p1);
+  assert.ok(board.parts.get('p2').root.getObjectByName('auxiliary'));
+  assert.ok(board.parts.get('p6').warning);
+  assert.deepEqual(board.terminals.get('p5').names, ['33', '34']);
+  board.dispose();
 });

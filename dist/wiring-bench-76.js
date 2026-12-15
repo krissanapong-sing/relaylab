@@ -33,30 +33,53 @@ const wireColors = {
   G: 0x16843d,
 };
 const idleWire = 0x46525a;
-const contactKinds = new Set(['no', 'nc', 'contact2', 'contact3', 'contact4', 'relayContact']);
-// A schematic shows a contactor as a coil symbol plus one symbol per contact, all with the
-// same tag. On the bench they are one physical device, so group them under the coil.
+const contactKinds = new Set([
+  'no',
+  'nc',
+  'contact2',
+  'contact3',
+  'contact4',
+  'relayContact',
+  'relayMixed',
+  'relayChangeover',
+]);
+const overload = (c) => /^(sim_)?overload(\d+p?)?$/.test(c.type);
+const breaker = (c) => /breaker|fuseSwitch/i.test(c.type);
+const operator = (c) =>
+  /^(sim_)?(button|switch|roller|limit)|^splitButtonPair|^changeover$/.test(c.type);
+
+// Resolve only compatible symbols. An orphan contact cannot supply a missing head.
 export function physicalDevices(components, catalog, kind, coilTypes) {
   const isHead = (c) => coilTypes.has(c.type) || catalog[c.type].reference?.info.type === 'coil';
   const isContact = (c) =>
-    catalog[c.type].reference?.info.type === 'relayContact' || contactKinds.has(kind(c));
+    catalog[c.type].reference?.info.type === 'relayContact' ||
+    contactKinds.has(kind(c)) ||
+    c.type === 'overloadChangeover';
   const members = new Map(),
-    owner = new Map();
-  const byTag = new Map();
+    owner = new Map(),
+    warnings = new Set(),
+    byTag = new Map();
   for (const c of components) {
+    if (isContact(c)) warnings.add(c.id);
     if (!c.tag) continue;
     if (!byTag.has(c.tag)) byTag.set(c.tag, []);
     byTag.get(c.tag).push(c);
   }
   for (const list of byTag.values()) {
-    const heads = list.filter(isHead);
-    if (heads.length !== 1) continue;
-    const contacts = list.filter((c) => c !== heads[0] && isContact(c));
+    const heads = list.filter((c) => isHead(c) || overload(c) || breaker(c));
+    const head = heads.length ? heads[0] : list.find(operator);
+    if (!head || heads.length > 1) continue;
+    const contacts = list.filter(
+      (c) => c !== head && (isContact(c) || (operator(head) && operator(c))),
+    );
     if (!contacts.length) continue;
-    members.set(heads[0].id, contacts);
-    for (const c of contacts) owner.set(c.id, heads[0].id);
+    members.set(head.id, contacts);
+    for (const c of contacts) {
+      owner.set(c.id, head.id);
+      warnings.delete(c.id);
+    }
   }
-  return { members, owner };
+  return { members, owner, warnings };
 }
 // Trips are reported against a terminal by the solver. Keep the manual setting
 // intact so resetting a fault restores the original position.
@@ -149,7 +172,7 @@ export function createBench(host, options) {
     if (pressed) {
       const p = pressed;
       pressed = null;
-      manual(p.c, false);
+      p.actuate(false);
     }
   }
   function select(p) {
@@ -170,7 +193,7 @@ export function createBench(host, options) {
       select(p);
       if (p.momentary && canAct()) {
         pressed = p;
-        manual(p.c, true);
+        p.actuate(true);
       }
     }
   });
@@ -191,7 +214,7 @@ export function createBench(host, options) {
       const n = d.positions || d.reference?.info.positions?.split(',').length;
       if (p.multi) {
         if (mesh.userData.bit !== undefined) manual(c, Number(v) ^ (1 << mesh.userData.bit));
-      } else manual(c, n ? (Number(v) + 1) % n : !v);
+      } else p.actuate(n ? (Number(v) + 1) % n : !v);
     }
     down = null;
   });
@@ -717,7 +740,21 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
     };
     return { x: axis('x'), z: axis('y') };
   })();
+  const legacy = {
+    coil: ['A1', 'A2'],
+    no: ['13', '14'],
+    nc: ['21', '22'],
+    buttonNO: ['13', '14'],
+    buttonNC: ['21', '22'],
+    limit: ['13', '14'],
+    limitNC: ['21', '22'],
+    switch: ['13', '14'],
+    switchNC: ['21', '22'],
+    relayChangeover: ['11', '12', '14'],
+  };
   const tagOf = (comp, i) => {
+    if (legacy[comp.type] && (devices.members.has(comp.id) || devices.owner.has(comp.id)))
+      return legacy[comp.type][i];
     if (terminalTag) return terminalTag(comp, i);
     const d = catalog[comp.type];
     return (
@@ -731,6 +768,11 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
     model.updateWorldMatrix(true, true);
     topRay.set(g.localToWorld(V(x, 10, z)), V(0, -1, 0));
     const top = topRay.intersectObject(model, true)[0];
+    if (!top) {
+      // A terminal outside the moulding needs a supporting lug back to the base.
+      box(model, x / 2, 0.07, z / 2, Math.hypot(x, z) + 0.38, 0.14, 0.38, dark).rotation.y =
+        Math.atan2(-z, x);
+    }
     const h = top ? Math.max(0.26, g.worldToLocal(top.point.clone()).y + 0.12) : 0.26;
     box(g, x, h - 0.16, z, 0.36, 0.16, 0.36, red ? 0xc44839 : dark);
     cyl(g, x, h - 0.045, z, 0.135, 0.12, 0xbb9a62);
@@ -739,6 +781,11 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
     if (high) box(g, x, h + 0.034, z, 0.024, 0.009, 0.1, dark).rotation.y = 0.52;
     const key = comp.id + ':' + i;
     ports.set(key, g.localToWorld(V(x, h + 0.035, z)));
+    p.numbers ??= new Set();
+    if (p.numbers.has(label) && /^\d\d$/.test(label)) {
+      while (p.numbers.has(label)) label = String(Number(label) + 10);
+    }
+    p.numbers.add(label);
     terminalNames.set(key, { part: p, label, name: p.tag + ' [' + label + ']' });
     caption?.(g, V(x, h + 0.23, z), label, true);
   }
@@ -750,13 +797,37 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
     const order = (comp) =>
       comp === c ? 0 : catalog[comp.type].terminals.length > 2 ? 1 : kind(comp) === 'nc' ? 3 : 2;
     const columns = [];
+    const main = (comp) => /contactor|^contact[234]$/i.test(comp.type);
+    const power = contacts.some(main);
+    let poles = 0,
+      no = 0,
+      nc = 0;
+    const excess = (comp, i) => {
+      if (comp === c) return false;
+      if (main(comp)) return ++poles > 3;
+      if (power) return ++no > 1;
+      if (catalog[comp.type].terminals.length === 3) {
+        // A changeover consumes one of each function on the socket.
+        no++;
+        nc++;
+        return no > 2 || nc > 2;
+      }
+      const ncContact =
+        (/NC/i.test(comp.type) && (!/NONC/.test(comp.type) || i === 0)) ||
+        comp.type === 'nc' ||
+        (comp.type === 'contactMixed' && i === 0);
+      return ncContact ? ++nc > 2 : ++no > 2;
+    };
     for (const comp of [c, ...contacts].sort((a, b) => order(a) - order(b))) {
       const count = catalog[comp.type].terminals?.length || 0;
-      for (let i = 0; i + 1 < count; i += 2) {
-        const pair = [i, i + 1].map((j) => ({ comp, i: j, label: tagOf(comp, j) }));
+      for (let i = 0; i < count; i += 2) {
+        const pair = [i, i + 1]
+          .filter((j) => j < count)
+          .map((j) => ({ comp, i: j, label: tagOf(comp, j) }));
         // Keep the line-side (odd / A1) terminal in the back row.
         if (/^\d+$/.test(pair[0].label) && Number(pair[0].label) % 2 === 0) pair.reverse();
-        columns.push(pair);
+        const aux = i && count === 3 ? columns.at(-1).aux : excess(comp, i);
+        columns.push({ pair, aux });
       }
     }
     const pitch = 0.52,
@@ -777,8 +848,14 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
       cyl(model, width / 2 - 0.42, 1.04, 0, 0.17, 0.1, 0xd9dcdc);
       box(model, width / 2 - 0.42, 1.1, -0.07, 0.04, 0.02, 0.16, dark);
     }
-    columns.forEach((pair, n) => {
+    columns.sort((a, b) => Number(a.aux) - Number(b.aux));
+    columns.forEach(({ pair, aux }, n) => {
       const x = (n - (columns.length - 1) / 2) * pitch;
+      if (aux) {
+        box(model, x, 1.02, 0, 0.5, 0.56, depth, 0x455866).name = 'auxiliary';
+        box(model, x, 1.32, 0, 0.42, 0.05, 0.85, 0xe6e5da);
+        box(model, x, 1.38, 0, 0.26, 0.1, 0.15, enamel);
+      }
       pair.forEach(({ comp, i, label }, r) =>
         addTerminal(g, model, p, comp, i, x, r ? row : -row, label),
       );
@@ -928,7 +1005,11 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
   }
   for (const c of physical) {
     if (devices.owner.has(c.id)) continue;
-    const contacts = devices.members.get(c.id);
+    const attached = devices.members.get(c.id) ?? [];
+    const contacts =
+      attached.length && (coilTypes.has(c.type) || catalog[c.type].reference?.info.type === 'coil')
+        ? attached
+        : null;
     const d = catalog[c.type],
       k = kind(c),
       g = new T.Group();
@@ -958,6 +1039,13 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
       multi,
       levers: [],
       tag: c.tag || d.name,
+      warning: devices.warnings.has(c.id),
+      actuate(value) {
+        const poles = attached.filter(operator);
+        if (poles.length && options.manualGroup) return options.manualGroup(c, poles, value);
+        options.manual(c, value);
+        for (const pole of poles) options.manual(pole, value);
+      },
     };
     parts.set(c.id, p);
     scene.add(g);
@@ -1237,11 +1325,42 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
         shape(g, new T.TubeGeometry(cable, 12, 0.044, 7, false), dark, 0, 0, 0);
       }
     }
+    if (!contacts && attached.length) {
+      // A common backing plate carries the operator and its stacked contact blocks.
+      const edge = Math.max(width / 2, ...terminals.map(([x]) => Math.abs(x / 38) + 0.22));
+      box(model, 0, 0.09, 0, edge * 2, 0.18, 2.5, dark);
+      let next = edge;
+      for (const member of attached) {
+        const count = catalog[member.type].terminals.length;
+        for (let i = 0; i < count; i += 2) {
+          const x = next + 0.25;
+          next += 0.5;
+          const stack = operator(c);
+          box(model, x, 0.32, 0, 0.5, 0.58, 1.94, 0x435563).name = stack
+            ? 'contact-stack'
+            : 'auxiliary';
+          box(model, x, 0.63, 0, 0.47, 0.08, 1.86, 0xd5dad7);
+          box(model, x, 0.69, 0, 0.36, 0.06, 0.22, /NC/.test(member.type) ? 0xc54639 : 0x16846b);
+          if (stack) {
+            box(model, x / 2, 0.24, 0, x, 0.16, 0.42, dark);
+            box(model, x, 0.37, 0, 0.51, 0.06, 1.95, metal);
+          }
+          for (let j = i; j < Math.min(count, i + 2); j++) {
+            const label =
+              overload(c) && count === 2
+                ? String((/NC|^nc/.test(member.type) ? 95 : 97) + j)
+                : tagOf(member, j);
+            addTerminal(g, model, p, member, j, x, j === i ? -0.72 : 0.72, label);
+          }
+        }
+      }
+    }
     if (!contacts)
       terminals.forEach(([dx, dz], i) => {
-        const label = terminalTag
-          ? tagOf(c, i)
-          : terminalLabels[i] || d.nodeLabels?.[i] || String(i + 1);
+        const label =
+          terminalTag || attached.length
+            ? tagOf(c, i)
+            : terminalLabels[i] || d.nodeLabels?.[i] || String(i + 1);
         addTerminal(g, model, p, c, i, dx / 38, dz / 38, label, battery && label === '+');
       });
     // Keep decorative geometry out of the terminal-height raycast.
@@ -1260,7 +1379,7 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
       fieldHeight,
     });
     if (caption) {
-      p.label = caption(g, V(0, tall, 0), p.tag + ' · ' + name);
+      p.label = caption(g, V(0, tall, 0), (p.warning ? '⚠ ' : '') + p.tag + ' · ' + name);
       // Live reading or state (motor direction, meter value, sensor value) on a second line.
       p.stateEl = document.createElement('b');
       p.stateEl.className = 'bench-state';
@@ -1483,6 +1602,7 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
   return {
     parts,
     ports,
+    terminalNames,
     wires,
     pickables,
     mats,

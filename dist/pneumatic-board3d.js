@@ -9,11 +9,21 @@ import {
 } from './realism3d.js?v=38fbf7f1';
 import * as T from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
-import { sensorMounts, mountDevice, warnUnlinked } from './pneumatic-mounts3d.js?v=a32e43ba';
-import { isElectric, key } from './pneumatic-model.js?v=a678bd7f';
+import { sensorMounts, mountDevice, warnUnlinked } from './pneumatic-mounts3d.js?v=c887415c';
+import {
+  TYPES,
+  MECHANICAL,
+  isValve,
+  isSwitch,
+  portEnabled,
+  isElectric,
+  key,
+} from './pneumatic-model.js?v=a678bd7f';
 import {
   createKit,
   buildPart,
+  fitting,
+  FRONT,
   V,
   steel,
   dark,
@@ -258,8 +268,123 @@ function supplyView(doc) {
   components.push(unit, bank);
   return { components, wires, inlet };
 }
+// Keep every solver endpoint, including those whose drawing symbol has no separate housing.
+function boardDevices(components) {
+  const linked = sensorMounts(components);
+  const owner = new Map(),
+    members = new Map(),
+    warnings = new Set();
+  const roller = (c) => isValve(c) && [c.leftAct, c.rightAct].some((a) => MECHANICAL.includes(a));
+  const limit = (c) => c.type.startsWith('limit') || roller(c);
+  const byTag = new Map();
+  for (const c of components) {
+    const tag = c.label?.trim().toUpperCase();
+    if (!tag && /^(contact|counterReset|press(NO|NC))/.test(c.type)) warnings.add(c.id);
+    if (!tag) continue;
+    if (!byTag.has(tag)) byTag.set(tag, []);
+    byTag.get(tag).push(c);
+  }
+  for (const list of byTag.values()) {
+    function join(head, others) {
+      for (const c of others) {
+        if (!head) {
+          warnings.add(c.id);
+          continue;
+        }
+        if (c === head) continue;
+        owner.set(c.id, head.id);
+        if (!members.has(head.id)) members.set(head.id, []);
+        members.get(head.id).push(c);
+      }
+    }
+    const heads = list.filter((c) => ['relay', 'timerOn', 'timerOff', 'counter'].includes(c.type));
+    const head = heads.length === 1 ? heads[0] : null;
+    for (const c of list.filter((c) => c.type.startsWith('contact'))) {
+      const target = c.type.startsWith('contactCt')
+        ? 'counter'
+        : c.type.startsWith('contactOn')
+          ? 'timerOn'
+          : c.type.startsWith('contactOff')
+            ? 'timerOff'
+            : 'relay';
+      join(head?.type === target ? head : null, [c]);
+    }
+    join(
+      head?.type === 'counter' ? head : null,
+      list.filter((c) => c.type === 'counterReset'),
+    );
+    join(
+      list.find((c) => c.type === 'pressureSwitch'),
+      list.filter((c) => /^press(NO|NC)$/.test(c.type)),
+    );
+    join(list.find(isSwitch), list.filter(isSwitch));
+    const sensors = list.filter((c) => limit(c) && linked.get(c.id));
+    const primary = sensors.find(roller) ?? sensors[0];
+    join(
+      primary,
+      sensors.filter(
+        (c) =>
+          linked.get(c.id).owner === linked.get(primary.id).owner &&
+          c.sensorAt === primary.sensorAt,
+      ),
+    );
+  }
+  return { owner, members, warnings };
+}
+
+function attachContacts(p, contacts, terminals) {
+  const { root, box } = p;
+  const annotate = (c, ports, names) => {
+    terminals.set(c.id, { part: p, ports, names, c });
+    ports.forEach(({ x, y }, i) => {
+      const mark = p.label(root, names[i], x, y + (y > 0 ? -10 : 10), FRONT + 2);
+      mark.scale.set(18, 10, 1);
+      p.labels.push(mark);
+    });
+  };
+  if (isElectric(p.c))
+    annotate(
+      p.c,
+      p.ports,
+      TYPES[p.c.type].ports.map((v) => v[2]),
+    );
+  let sequence = isSwitch(p.c) || p.c.type.startsWith('limit') ? 1 : 0;
+  let no = 0,
+    nc = 0;
+  contacts.forEach((c, j) => {
+    const electric = isElectric(c),
+      reset = c.type === 'counterReset';
+    const index = reset ? 0 : ++sequence;
+    const aux = c.type.startsWith('contact') && (c.type.endsWith('NC') ? ++nc : ++no) > 2;
+    const side = j % 2 ? -1 : 1;
+    const x = side * ((isValve(p.c) ? 60 : 36) + Math.floor(j / 2) * 22);
+    if (j < 2) box(root, dark, x / 2, 0, 16, Math.abs(x), 20, 10);
+    const ports = [],
+      names = [];
+    const indices = TYPES[c.type].ports.map((_, i) => i).filter((i) => portEnabled(c, i));
+    const height = Math.max(66, indices.length * 21);
+    box(root, dark, x, 0, 16, 22, height, 24);
+    box(root, aux ? blue : white, x, 0, 32, 21, height - 2, 10).name = aux
+      ? 'auxiliary'
+      : 'contact';
+    box(root, c.type.endsWith('NC') ? 0xc44236 : 0x188376, x, 0, 38, 16, 6, 3);
+    if (aux) box(root, steel, x, 0, 41, 8, 12, 3);
+    indices.forEach((i, n) => {
+      const y = electric ? (n ? -26 : 26) : ((indices.length - 1) / 2 - n) * 21;
+      fitting({ ...p, ports }, i, x, y, electric, 37);
+      const number = TYPES[c.type].ports[i][2];
+      names[i] =
+        electric && !reset ? (index === 1 ? number : String(index) + number.slice(-1)) : number;
+    });
+    annotate(c, ports, names);
+  });
+}
+
 export function buildBoard(input, quality = 'low') {
   const doc = supplyView(input);
+  const { owner, members, warnings } = boardDevices(input.components);
+  const terminals = new Map();
+  doc.components = doc.components.filter((c) => !owner.has(c.id));
   const kit = createKit(quality),
     scene = new T.Scene(),
     parts = new Map(),
@@ -268,7 +393,7 @@ export function buildBoard(input, quality = 'low') {
     lines = [];
   const { box, paint } = kit;
   const air = doc.components.filter((c) => !isElectric(c));
-  const sensors = sensorMounts(input.components);
+  const sensors = sensorMounts(input.components.filter((c) => !owner.has(c.id)));
   for (const c of air) if (!sensors.get(c.id)) parts.set(c.id, buildPart(c, kit));
   for (const c of doc.components) {
     const m = sensors.get(c.id);
@@ -306,7 +431,11 @@ export function buildBoard(input, quality = 'low') {
       if (!mounted.has(c.id) && !sensors.get(c.id) && c.type !== 'wireNode')
         rails.add(p.root.position.y);
     }
+    terminals.set(c.id, { part: p, ports: p.ports, c });
+    if (members.has(c.id)) attachContacts(p, members.get(c.id), terminals);
     if (sensors.get(c.id) === null) warnUnlinked(p);
+    else if (warnings.has(c.id) || (c.type === 'solenoid' && !mounted.has(c.id)))
+      warnUnlinked(p, 'ไม่พบอุปกรณ์ที่มีป้ายกำกับตรงกัน');
     if (!mounted.has(c.id) && !['tubeNode', 'wireNode'].includes(c.type)) {
       const { x, y } = p.root.position;
       shadow(
@@ -330,7 +459,10 @@ export function buildBoard(input, quality = 'low') {
     for (let i = 0; i < rail - 64; i += 28)
       box(scene, rubber, width / 2 - 34 - i, y, 10.1, 14, 5, 1);
   }
-  const byPort = ([id, i]) => parts.get(id).ports[i].clone().add(parts.get(id).root.position);
+  const byPort = ([id, i]) => {
+    const { part, ports } = terminals.get(id);
+    return ports[i].clone().add(part.root.position);
+  };
   function tube(curve, r, color) {
     const geo = kit.own(new T.TubeGeometry(curve, kit.high ? 48 : 20, r, kit.high ? 12 : 6, false));
     return kit.mesh(scene, geo, color, 0, 0, 0);
@@ -338,7 +470,7 @@ export function buildBoard(input, quality = 'low') {
   for (const w of doc.wires) {
     const a = byPort(w.a),
       b = byPort(w.b),
-      electric = isElectric(parts.get(w.a[0]).c);
+      electric = isElectric(terminals.get(w.a[0]).c);
     const bow = Math.min(170, 30 + a.distanceTo(b) * 0.26);
     const sag = Math.min(92, Math.abs(a.x - b.x) * (electric ? 0.18 : 0.09));
     const curve = tubeCurve(a, b, bow, sag);
@@ -386,6 +518,20 @@ export function buildBoard(input, quality = 'low') {
   return {
     scene,
     parts,
+    terminals,
+    press(control, actuate, sim) {
+      const [id] = control.split(':');
+      const head = parts.get(id)?.c;
+      // Set the other poles before the app actuates the head and solves once.
+      if (isSwitch(head) && members.has(id)) {
+        const on = head.leftAct !== 'detent' || !sim.active[id];
+        for (const pole of members.get(id)) {
+          if (on) sim.active[pole.id] = true;
+          else delete sim.active[pole.id];
+        }
+      }
+      actuate(control);
+    },
     buttons,
     labels,
     lines,
@@ -537,7 +683,7 @@ export function openBoard(host, { doc, read, press, release, qualityButton }) {
     }
     return id;
   }
-  const unbind = bindHold(surface, pick, press, release);
+  const unbind = bindHold(surface, pick, (id) => board.press(id, press, read().sim), release);
   const warnings = () => [...board.parts.values()].map((p) => p.warning).filter(Boolean);
   let badges = warnings();
   if (qualityButton)
