@@ -212,6 +212,14 @@ export const TYPES = {
     ],
     hint: 'ทาง 1→2 ลมไหลผ่านรูหรี่ (ปรับได้) · ทาง 2→1 ไหลผ่านเช็ควาล์วได้เต็มที่ · ใช้ปรับความเร็วแบบ meter-in / meter-out',
   },
+  distributor: {
+    group: 'Supply & Service',
+    name: 'Air Distributor',
+    th: 'แมนิโฟลด์กระจายลม',
+    short: 'Z',
+    ports: [[-120, 0, '1'], ...Array.from({ length: 8 }, (_, i) => [-80 + i * 40, -40, '2'])],
+    hint: 'กระจายลมจากชุดปรับปรุงคุณภาพลมไปยังวาล์วหลายตัว · ช่องที่ไม่ได้ต่อจะปิดเอง',
+  },
   serviceUnit: {
     group: 'Supply & Service',
     th: 'ชุดปรับปรุงคุณภาพลม',
@@ -604,6 +612,10 @@ export const FIELDS = {
   tubeNode: {},
   exhaust: {},
   nonReturn: { label: LABEL },
+  distributor: {
+    label: { ...LABEL, default: '0Z2' },
+    outlets: { kind: 'enum', values: [4, 6, 8], default: 6 },
+  },
   serviceUnit: { label: LABEL, pressure: PRESSURE(6, 'ความดันที่ตั้งไว้ที่ตัวปรับความดัน') },
   gauge: { label: LABEL },
   pressureSwitch: {
@@ -649,7 +661,10 @@ for (const [type, t] of Object.entries(ELECTRIC))
     };
 for (const [type, fields] of Object.entries(FIELDS)) {
   if (TYPES[type].body) fields.initial = INITIAL;
-  if (!['source', 'gauge', 'exhaust', 'pressureSwitch'].includes(type) && !TYPES[type].electric)
+  if (
+    !['source', 'distributor', 'gauge', 'exhaust', 'pressureSwitch'].includes(type) &&
+    !TYPES[type].electric
+  )
     fields.plugs = PLUGS;
 }
 const ALL_FIELDS = new Set([...Object.values(FIELDS).flatMap(Object.keys), 'actuator']);
@@ -769,6 +784,7 @@ export function boxes(c) {
 export function portEnabled(c, p) {
   const port = TYPES[c.type].ports[p];
   if (!port) return false;
+  if (c.type === 'distributor') return p <= (c.outlets ?? 6);
   if (port[2] !== 'pilot') return true;
   return c[port[3] === 'L' ? 'leftAct' : 'rightAct'] === 'pilot';
 }
@@ -879,7 +895,10 @@ function graph(doc, state, skip) {
   // The electrical control circuit is solved separately (electro-model.js).
   const air = doc.components.filter((c) => !isElectric(c)),
     electricIds = new Set(doc.components.filter(isElectric).map((c) => c.id));
-  for (const c of air) TYPES[c.type].ports.forEach((_, p) => node(key(c.id, p)));
+  for (const c of air)
+    TYPES[c.type].ports.forEach((_, p) => {
+      if (c.type !== 'distributor' || portEnabled(c, p)) node(key(c.id, p));
+    });
   for (const w of doc.wires) {
     if (electricIds.has(w.a[0]) || electricIds.has(w.b[0])) continue;
     const a = key(...w.a),
@@ -890,6 +909,7 @@ function graph(doc, state, skip) {
   }
   for (const c of air) {
     const k = (p) => key(c.id, typeof p === 'number' ? p : portIndex(c.type, p));
+    if (c.type === 'distributor') for (let i = 1; i <= (c.outlets ?? 6); i++) both(k(0), k(i));
     if (c.type === 'junction') {
       both(k(0), k(1));
       both(k(1), k(2));
@@ -937,6 +957,7 @@ function graph(doc, state, skip) {
         c.type === 'exhaust' ||
         (c.type === 'source' && state.off[c.id]) ||
         (!connected.has(k) &&
+          !(c.type === 'distributor' && p > 0) &&
           port[2] !== 'pilot' &&
           c.type !== 'gauge' &&
           c.type !== 'pressureSwitch' &&
@@ -1335,6 +1356,9 @@ export function portPressures(doc, state, net) {
     join(key(c.id, 0), key(c.id, 1));
     join(key(c.id, 1), key(c.id, 2));
   }
+  for (const c of doc.components)
+    if (c.type === 'distributor')
+      for (let i = 1; i <= (c.outlets ?? 6); i++) join(key(c.id, 0), key(c.id, i));
   // Two moving cylinders on one line: the line sits at the lower of the two load pressures.
   const groupP = new Map();
   for (const [k, p] of Object.entries(state.chamberP || {}))
@@ -1379,7 +1403,7 @@ export function portPressures(doc, state, net) {
       return (
         !q ||
         q[2] === 'pilot' ||
-        ['gauge', 'pressureSwitch', 'junction', 'tubeNode'].includes(c.type)
+        ['gauge', 'pressureSwitch', 'distributor', 'junction', 'tubeNode'].includes(c.type)
       );
     };
   const pairs = [];
@@ -1724,7 +1748,7 @@ function sequenceExample(d, type, part, w) {
     extra = 20;
   const wires = [],
     tube = (a, b, points) => wires.push({ ...w('w' + ++n, a, b), ...(points ? { points } : {}) }),
-    // One supply symbol under each valve that needs air, as FluidSIM drawings do.
+    // Record the individual feed locations for the common manifold.
     supply = (target, x, y) => {
       const id = 'c' + ++extra;
       d.components.push(part(id, 'source', x, y));
@@ -2066,7 +2090,7 @@ function electroExample(d, type, part, w) {
   });
   return d;
 }
-export function example(type) {
+function circuit(type) {
   const d = emptyDoc();
   d.title = EXAMPLES[type].title;
   const part = (id, t, x, y, f = {}) => ({ id, type: t, x, y, ...defaultsFor(t), ...f });
@@ -2086,7 +2110,7 @@ export function example(type) {
   }
   if (type === 'sequence' || type === 'cascade') return sequenceExample(d, type, part, w);
   // Indirect / memory, laid out as in FluidSIM drawings: cylinder on top, main valve below
-  // it, signal valves underneath, a supply symbol under each valve; every tube is straight.
+  // it, signal valves underneath, with a feed location under each valve.
   const memory = type === 'memory';
   d.components = [
     part('c1', 'source', 440, 470),
@@ -2114,4 +2138,85 @@ export function example(type) {
     );
   }
   return d;
+}
+
+// Keep each working line and its original ID. Only replace the upstream
+// endpoints, so start valves and the cascade group selector stay in series.
+export function example(type) {
+  const doc = circuit(type);
+  const feeds = doc.components.filter((c) => c.type === 'source').sort((a, b) => a.x - b.x);
+  const source = doc.components.find((c) => c.type === 'source');
+  const sequence = type === 'sequence',
+    cascade = type === 'cascade';
+  const x = sequence ? 560 : cascade ? 600 : feeds.length > 1 ? 440 : source.x;
+  const y = sequence ? 920 : cascade ? 1080 : feeds.length > 1 ? 780 : 560;
+  const service = {
+    id: 'c90',
+    type: 'serviceUnit',
+    x: x - 200,
+    y,
+    ...defaultsFor('serviceUnit'),
+    label: '0Z1',
+    pressure: source.pressure,
+  };
+  const block = { id: 'c91', type: 'distributor', x, y, ...defaultsFor('distributor') };
+  const locations = {
+    // [outlet index, horizontal routing level] for feeds sorted left to right.
+    sequence: [
+      [1, 840],
+      [3, 0],
+      [2, 780],
+      [5, 780],
+      [4, 0],
+      [6, 840],
+    ],
+    cascade: [
+      [1, 980],
+      [3, 0],
+      [6, 980],
+    ],
+    indirect: [
+      [1, 680],
+      [3, 0],
+    ],
+    memory: [
+      [1, 680],
+      [3, 0],
+      [6, 680],
+    ],
+  };
+  feeds.forEach((feed, i) => {
+    const wire = doc.wires.find((w) => w.a[0] === feed.id);
+    const [port, lane] = locations[type]?.[i] ?? [3, 0];
+    wire.a = [block.id, port];
+    const out = portPoint(block, port);
+    if (sequence && (feed.x === 300 || feed.x === 900)) {
+      // Pass between the two banks of signal valves.
+      wire.points = [
+        { x: out.x, y: 420 },
+        { x: feed.x, y: 420 },
+      ];
+    } else if (lane && out.x !== feed.x)
+      wire.points = [
+        { x: out.x, y: lane },
+        { x: feed.x, y: lane },
+      ];
+  });
+  source.x = x - 320;
+  source.y = y + 100;
+  doc.components = doc.components.filter((c) => c.type !== 'source' || c === source);
+  doc.components.push(service, block);
+  doc.wires.push(
+    {
+      id: 'w90',
+      a: [source.id, 0],
+      b: [service.id, 0],
+      points: [
+        { x: x - 280, y: y + 60 },
+        { x: x - 280, y },
+      ],
+    },
+    { id: 'w91', a: [service.id, 1], b: [block.id, 0] },
+  );
+  return doc;
 }

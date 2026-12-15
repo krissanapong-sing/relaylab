@@ -6,7 +6,7 @@ import {
   portLabel,
   restPosition,
   sideState,
-} from './pneumatic-model.js?v=a9d51e6d';
+} from './pneumatic-model.js?v=a678bd7f';
 export const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -243,6 +243,23 @@ export function symbol(c, state = {}, mini = false) {
       '<rect x="-118" y="8" width="22" height="16" rx="4" fill="#fff"/>' +
       line(-107, 0, -107, 8);
   if (c.type === 'nonReturn') s = checkSymbol(-40, 40, 0);
+  if (c.type === 'distributor') {
+    const count = c.outlets ?? 6;
+    s =
+      line(-120, 0, -100, 0) +
+      '<rect x="-100" y="-12" width="' +
+      count * 40 +
+      '" height="24" fill="#fff"/>';
+    for (let i = 1; i <= count; i++) {
+      const x = TYPES.distributor.ports[i][0];
+      s += line(x, -40, x, -12);
+      if (!mini)
+        s +=
+          '<text x="' +
+          x +
+          '" y="4" font-size="11" text-anchor="middle" stroke="none" fill="#365c6b">2</text>';
+    }
+  }
   if (c.type === 'serviceUnit')
     // Simplified air service unit (filter, regulator and gauge in one housing).
     s =
@@ -348,7 +365,7 @@ export function symbol(c, state = {}, mini = false) {
         .filter(([, , , p]) => portEnabled(c, p))
         .map(
           ([x, y, label, p]) =>
-            `<g data-port="${c.id}:${p}"><circle cx="${x}" cy="${y}" r="14" fill="transparent" stroke="none"/>${c.type === 'tubeNode' || c.type === 'wireNode' ? '' : `<circle cx="${x}" cy="${y}" r="5" fill="#fff" stroke="#217b91"/>${portText(x, y, label)}`}</g>`,
+            `<g data-port="${c.id}:${p}"><circle cx="${x}" cy="${y}" r="14" fill="transparent" stroke="none"/>${c.type === 'tubeNode' || c.type === 'wireNode' ? '' : `<circle cx="${x}" cy="${y}" r="5" fill="#fff" stroke="#217b91"/>${c.type === 'distributor' && p ? '' : portText(x, y, label)}`}</g>`,
         )
         .join('');
   // Plugged ports: a closing bar across the end of the port (FluidSIM terminator).
