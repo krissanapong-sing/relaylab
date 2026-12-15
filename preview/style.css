@@ -1600,10 +1600,8 @@ dialog::backdrop {
   opacity: 1;
 }
 .wire-junction .symbol > circle {
-  fill: #111;
-  stroke: #fff;
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
+  fill: #4f6f63;
+  stroke: none;
 }
 .wire-junction > .hit-area {
   width: 20px;
@@ -2452,10 +2450,8 @@ body {
   stroke: #087f6c;
 }
 .terminal-junction {
-  fill: #111;
-  stroke: white;
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
+  fill: #4f6f63;
+  stroke: none;
   pointer-events: none;
 }
 .simulation-active .port,

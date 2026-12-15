@@ -299,8 +299,8 @@ html[data-theme='dark'] .wire.conductor-dc-negative .wire-path {
   stroke: #3cc7a2;
 }
 html[data-theme='dark'] :is(.terminal-junction, .wire-junction .symbol > circle) {
-  fill: #e9f0ec !important;
-  stroke: #141c21 !important;
+  fill: #c8d4ce !important;
+  stroke: none !important;
 }
 html[data-theme='dark'] .port {
   fill: #1f2a31;
