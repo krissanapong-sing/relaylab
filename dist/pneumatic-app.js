@@ -2070,7 +2070,7 @@ $('boardBtn').onclick = async () => {
   $('boardLabels').setAttribute('aria-pressed', 'true');
   $('boardRun').disabled = !doc.components.length;
   try {
-    const { openBoard } = await import('./pneumatic-board3d.js?v=d640be2a');
+    const { openBoard } = await import('./pneumatic-board3d.js?v=2bb255ac');
     if (generation !== boardGeneration || !boardDialog.open) return;
     board = openBoard($('boardHost'), {
       doc,

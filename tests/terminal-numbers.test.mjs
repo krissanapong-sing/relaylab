@@ -74,5 +74,9 @@ test('a contactor coil and its contacts become one physical device', () => {
   const coil = doc.components.find((c) => c.tag === 'KM1' && c.type === 'sim_coil');
   // coil + hold contact 13-14 + main poles in the DOL power circuit
   assert.equal(members.get(coil.id).length, 3);
-  assert.equal(owner.size, 3);
+  assert.equal(owner.size, 4);
+  assert.equal(
+    owner.get(doc.components.find((c) => c.type === 'overloadNC').id),
+    doc.components.find((c) => c.type === 'sim_overload3p').id,
+  );
 });
