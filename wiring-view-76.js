@@ -22,6 +22,16 @@ export function setupEquipment(options) {
   setNames();
   // Terminal numbers can crowd small parts: let the class hide them.
   const portsBtn = id('benchPorts');
+  const qualityBtn = document.createElement('button');
+  qualityBtn.type = 'button';
+  qualityBtn.hidden = true;
+  qualityBtn.title = 'คุณภาพภาพ 3D';
+  const credits = document.createElement('a');
+  credits.href = './credits3d.html';
+  credits.target = '_blank';
+  credits.rel = 'noopener';
+  credits.textContent = '3D credits';
+  portsBtn.after(qualityBtn, credits);
   let showPorts = true;
   try {
     showPorts = localStorage.getItem('relaylab.show3dPorts') !== 'false';
@@ -129,7 +139,8 @@ export function setupEquipment(options) {
     dialog.showModal();
     update();
     try {
-      const { createBench } = await import('./wiring-bench-76.js?v=26f50190');
+      const { createBench, qualityFor, rememberQuality } =
+        await import('./wiring-bench-76.js?v=cea13bbe');
       if (request !== generation || !dialog.open) return;
       // "How it works" panel: opens beside the bench when a part with a card is selected.
       const panel = document.createElement('aside');
@@ -154,9 +165,23 @@ export function setupEquipment(options) {
         panel.querySelector('.guide-body').scrollTop = 0;
         panel.hidden = false;
       };
-      bench = createBench(host, options);
-      if (/[?&]debug\b/.test(location.search)) window.relaylabBench = bench;
-      host.append(panel);
+      let quality = qualityFor(navigator);
+      function openBench() {
+        bench = createBench(host, { ...options, quality });
+        qualityBtn.textContent = quality === 'high' ? 'Quality · High' : 'Quality · Low';
+        qualityBtn.hidden = false;
+        if (/[?&]debug\b/.test(location.search)) window.relaylabBench = bench;
+        host.append(panel);
+      }
+      qualityBtn.onclick = () => {
+        const view = bench.view();
+        bench.dispose();
+        quality = quality === 'high' ? 'low' : 'high';
+        rememberQuality(quality);
+        openBench();
+        bench.restore(view);
+      };
+      openBench();
       const select = id('benchWire');
       select.replaceChildren(new Option('All wires', ''));
       for (const { w, description } of bench.connections) select.add(new Option(description, w.id));
@@ -179,6 +204,8 @@ export function setupEquipment(options) {
     setMax(false);
     generation++;
     bench?.dispose();
+    qualityBtn.onclick = null;
+    qualityBtn.hidden = true;
     bench = null;
     diagram.removeAttribute('src');
     if (ownsFullscreen && document.fullscreenElement === document.documentElement) {

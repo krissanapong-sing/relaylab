@@ -66,7 +66,7 @@ import {
   addDogleg,
   snapToGrid,
 } from './wire-routing.js?v=cc7fc65c';
-import { setupEquipment } from './wiring-view-76.js?v=adb70d7f';
+import { setupEquipment } from './wiring-view-76.js?v=a58f38db';
 // Fundamentals Electrical and Motor Control share this editor; the page's <body data-subject> picks one.
 import { cutaways } from './cutaway-buttons.js?v=51366fd2';
 const subject = subjectOf(document.body.dataset.subject);
@@ -109,6 +109,11 @@ const updateEquipment = setupEquipment({
   coilTypes,
   kind,
   manual,
+  // A single physical operator changes every pole before advance(0).
+  manualGroup(head, contacts, value) {
+    for (const contact of contacts) rt.manual[contact.id] = value;
+    manual(head, value);
+  },
   run,
   stop,
   exportSVG,

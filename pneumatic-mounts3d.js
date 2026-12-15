@@ -6,7 +6,7 @@ import {
   tagOf,
   portEnabled,
   sideState,
-} from './pneumatic-model.js?v=a9d51e6d';
+} from './pneumatic-model.js?v=a678bd7f';
 import {
   V,
   steel,
@@ -20,7 +20,7 @@ import {
   fitting,
   indicator,
   FRONT,
-} from './pneumatic-parts3d.js?v=b856a451';
+} from './pneumatic-parts3d.js?v=286c7e42';
 
 const warning = 'ยังไม่ได้เลือกกระบอกสูบ / ไม่พบกระบอกสูบ';
 const lanePitch = 112;
@@ -58,12 +58,12 @@ export function sensorMounts(components) {
   return mounts;
 }
 
-export function warnUnlinked(p) {
+export function warnUnlinked(p, message = warning) {
   const badge = p.label(p.root, '⚠', isValve(p.c) ? 44 : 22, 30, FRONT + 3);
   badge.scale.set(36, 18, 1);
   badge.material.color.setHex(0xffc044);
   badge.renderOrder = 6;
-  badge.userData.tooltip = warning;
+  badge.userData.tooltip = message;
   p.warning = badge;
 }
 
@@ -99,7 +99,8 @@ function follower(p, m) {
   const { root, box, round, c } = p;
   const { d, rotary, side } = m;
   const idle = side && c[side + 'Act'] === 'idleRoller';
-  const dx = rotary && m.end ? -18 : 18;
+  // Hinge on the side the cam comes from, so the cam folds the lever back towards the valve.
+  const dx = m.end ? -18 : 18;
   const z = rotary ? 46 : 34;
   const lever = new Group();
   root.add(lever);
@@ -126,26 +127,66 @@ function follower(p, m) {
   const axle = round(wheel, steel, x, 0, 5, 4, 2);
   const turn = -d * Math.sign(dx);
   const light = indicator(p, 0, -d * 15, 32, 0x58ff8a, 3);
+  // Real roller valve: at rest the lever leans INTO the path of the rod-end cam. Over the last
+  // part of the stroke the cam runs onto the roller and pushes the lever back towards the valve;
+  // the valve switches near the end of that travel (the simulator's signal lights the LED).
+  const PRE_TRAVEL = 0.1; // fraction of the stroke during which the cam is pushing the roller
+  const camAt = (t) => {
+    const reach = Math.abs(m.offset.x);
+    return [
+      (rotary ? reach * Math.cos(t * Math.PI) : rodTip(t)) - m.offset.x - dx,
+      -d * 30 + (rotary ? reach * Math.sin(t * Math.PI) : 0),
+    ];
+  };
+  const radius = () => p.cam.scale.x + p.roller.scale.x;
+  const span = length;
+  const gapAt = (q, [cx, cy]) =>
+    Math.hypot(span * Math.cos(q) - cx, span * Math.sin(q) - cy) - radius();
+  const stopCam = () => camAt(m.end ? 1 : 0),
+    firstCam = () => camAt(m.end ? 1 - PRE_TRAVEL : PRE_TRAVEL);
+  // Direction the cam travels while it closes on the stop.
+  const travel = () => {
+    const [ax, ay] = firstCam(),
+      [bx, by] = stopCam();
+    return [bx - ax, by - ay];
+  };
+  // Lever angle that keeps the roller tangent to the cam and AHEAD of it: the cam pushes it along.
+  function pushed([cx, cy]) {
+    const distance = Math.hypot(cx, cy);
+    const cos = (span ** 2 + distance ** 2 - radius() ** 2) / (2 * span * distance);
+    const base = Math.atan2(cy, cx),
+      spread = Math.acos(Math.max(-1, Math.min(1, cos)));
+    const [tx, ty] = travel();
+    const ahead = (q) => (span * Math.cos(q) - cx) * tx + (span * Math.sin(q) - cy) * ty;
+    return ahead(base + spread) > ahead(base - spread) ? base + spread : base - spread;
+  }
+  let rest = null;
+  // Rest: where the roller first meets the cam, PRE_TRAVEL before the stop.
+  function restAngle() {
+    return pushed(firstCam());
+  }
   p.live.push((s) => {
     const pressed = side ? sideState(c, side, s) === 'on' : !!s.emech?.[c.id];
     light(pressed);
-    let a = angle + turn * 0.29,
-      extension = 0;
-    if (pressed) {
-      // The model trips over a short interval. Solve the two tangent circles
-      // at the actual tip position throughout that interval, even in reverse.
-      const t = s.position?.[m.owner] ?? 0;
-      const reach = Math.abs(m.offset.x);
-      const x = (rotary ? reach * Math.cos(t * Math.PI) : rodTip(t)) - m.offset.x - dx;
-      const y = -d * 30 + (rotary ? reach * Math.sin(t * Math.PI) : 0);
-      const distance = Math.hypot(x, y);
-      const radius = p.cam.scale.x + p.roller.scale.x;
-      // A stud on an extended flag sweeps a longer arc. Allow the outer
-      // link to slide far enough to meet it as the signal first comes on.
-      extension = Math.max(0, distance - radius - length);
-      const span = length + extension;
-      const cos = (span ** 2 + distance ** 2 - radius ** 2) / (2 * span * distance);
-      a = Math.atan2(y, x) + turn * Math.acos(Math.max(-1, Math.min(1, cos)));
+    let a,
+      extension = 0,
+      contact = false;
+    if (rotary) {
+      // Semi-rotary flags sweep an arc: keep the tangent-on-signal follower.
+      a = angle + turn * 0.29;
+      if (pressed) {
+        const [cx, cy] = camAt(s.position?.[m.owner] ?? 0);
+        const distance = Math.hypot(cx, cy);
+        extension = Math.max(0, distance - radius() - length);
+        const reachLen = length + extension;
+        const cos = (reachLen ** 2 + distance ** 2 - radius() ** 2) / (2 * reachLen * distance);
+        a = Math.atan2(cy, cx) + turn * Math.acos(Math.max(-1, Math.min(1, cos)));
+      }
+    } else {
+      rest ??= restAngle();
+      const cam = camAt(s.position?.[m.owner] ?? 0);
+      contact = gapAt(rest, cam) < 0;
+      a = contact ? pushed(cam) : rest;
     }
     p.set(lever.rotation, 'z', a);
     if (rotary && m.lane) {
@@ -154,7 +195,8 @@ function follower(p, m) {
       p.set(p.roller.position, 'x', x + extension);
       p.set(axle.position, 'x', x + extension);
     }
-    if (idle) p.set(wheel.rotation, 'z', pressed ? 0 : turn * 0.58);
+    // Idle-return roller: rigid while the cam pushes it, folded out of the way otherwise.
+    if (idle) p.set(wheel.rotation, 'z', contact || pressed ? 0 : turn * 0.58);
   });
 }
 
@@ -183,11 +225,17 @@ export function mountDevice(p, m, target) {
     box(root, side ? steel : white, 0, 0, 21, width, 38, 18);
     box(root, blue, 0, -d * 15, 31, width, 7, 3);
     for (const x of [-1, 1]) round(root, dark, x * (width / 2 - 4), -d * 15, 33, 2, 2, 'z', 6);
+    if (!side)
+      for (const x of [-20, 20]) {
+        round(root, steel, x, d * 14, 31, 3, 2, 'z', 8);
+        box(root, dark, x, d * 14, 32, 4, 1, 1);
+      }
     if (side || c.type.startsWith('limit')) follower(p, m);
     else {
       const z = rotary ? 44 : 34;
       box(root, steel, 0, -d * 22, z - 10, 22, 12, 18);
       round(root, c.type === 'proxCapacitive' ? white : brass, 0, -d * 30, z, 7, 24, 'y');
+      for (const y of [28, 36]) round(root, steel, 0, -d * y, z, 9, 4, 'y', 6);
       round(root, c.type === 'proxOptical' ? 0xff5434 : dark, 0, -d * 43, z, 6, 3, 'y');
       const led = indicator(p, 14, -d * 15, 33);
       // Output LED follows the switched output: an unpowered sensor stays dark.
@@ -198,7 +246,10 @@ export function mountDevice(p, m, target) {
         kind = c[other + 'Act'],
         x = other === 'left' ? -39 : 39;
       if (kind === 'solenoid') {
-        box(root, rubber, x, 0, 23, 16, 38, 28);
+        box(root, blue, x, 0, 23, 16, 38, 28);
+        box(root, dark, x, 0, 38, 14, 20, 4);
+        const coilLight = indicator(p, x, 5, 41, 0xffbb30, 3);
+        p.live.push((s) => coilLight(sideState(c, other, s) === 'on'));
         p.coils.push({ tag: c[other + 'Coil'], x, y: 0 });
       } else if (['lever', 'pushbutton', 'detent'].includes(kind)) {
         p.control(round(root, blue, x, 0, 29, 8, 16), c.id + (x < 0 ? ':L' : ':R'));
