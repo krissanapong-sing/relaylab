@@ -1,3 +1,4 @@
+import { checkFit } from './check-fit.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -55,6 +56,10 @@ for (const [quality, limit] of [
           new T.DirectionalLight(),
         );
         if (key !== 'catalog') {
+          checkFit(
+            key,
+            [...parts.values()].map((p) => p.g),
+          );
           const n = triangleCount(scene);
           assert.ok(n > 0 && n <= limit, key + ' ' + n);
           assert.equal(wires.length, doc.wires.length, key);

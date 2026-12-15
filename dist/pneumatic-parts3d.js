@@ -130,11 +130,15 @@ export const rodTip = (extension) => 89 + 96 * extension;
 export const flagRadius = 35;
 function cylinder(p) {
   const { root, box, round, c } = p;
-  box(root, steel, 0, 0, 23, 101, 40, 38);
+  const barrel = box(root, 0x145580, 0, 0, 23, 101, 40, 38);
+  barrel.name = 'barrel';
+  barrel.material.metalness = 0.62;
+  barrel.material.roughness = 0.32;
+  root.userData.strokeEnd = V(rodTip(1) + 13, 0, 23);
   for (const sign of [-1, 1]) {
     box(root, dark, 0, sign * 10, 42, 100, 3, 1);
     box(root, chrome, 0, sign * 12, 42, 100, 1, 1);
-    box(root, white, 0, sign * 19, 23, 101, 4, 30);
+    box(root, 0x145580, 0, sign * 19, 23, 101, 4, 30);
   }
   for (const y of [-16, 16]) round(root, dark, 0, y, 36, 2, 120, 'x', 8);
   for (const x of [-59, 59]) {

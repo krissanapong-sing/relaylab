@@ -1,3 +1,4 @@
+import { checkFit } from './check-fit.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { qualityFor } from '../dist/realism3d.js';
@@ -65,6 +66,8 @@ test('both cylinder rods follow the same extension and retraction as the model',
   const kit = createKit();
   for (const type of ['single', 'double']) {
     const p = buildPart(part(type), kit);
+    const barrel = p.root.getObjectByName('barrel').material;
+    assert.ok(barrel.color.b > barrel.color.r * 3 && barrel.metalness > 0.5);
     const positions = [0, 0.5, 1, 0].map((extension) => {
       p.update({ position: { c1: extension } });
       return p.rod.getWorldPosition(p.root.position.clone()).x;
@@ -396,4 +399,17 @@ test('empty and unknown targets keep the sheet layout and display an independent
     }
     board.dispose();
   }
+});
+
+test('pneumatic camera fits the equipment in both tablet orientations', () => {
+  for (const quality of ['low', 'high'])
+    for (const name of Object.keys(EXAMPLES)) {
+      const board = buildBoard(example(name), quality);
+      checkFit(
+        name,
+        [...board.parts.values()].map((p) => p.root),
+        true,
+      );
+      board.dispose();
+    }
 });

@@ -1,3 +1,4 @@
+import { fitParts } from './camera-fit3d.js?v=1a2eee4a';
 import {
   stage,
   studio,
@@ -8,7 +9,7 @@ import {
 } from './realism3d.js?v=38fbf7f1';
 import * as T from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
-import { sensorMounts, mountDevice, warnUnlinked } from './pneumatic-mounts3d.js?v=9778e963';
+import { sensorMounts, mountDevice, warnUnlinked } from './pneumatic-mounts3d.js?v=78046390';
 import { isElectric, key } from './pneumatic-model.js?v=a9d51e6d';
 import {
   createKit,
@@ -20,7 +21,7 @@ import {
   rubber,
   white,
   brass,
-} from './pneumatic-parts3d.js?v=23a82de1';
+} from './pneumatic-parts3d.js?v=7de8fab7';
 
 // Work in panel millimetres. Keep sheet coordinates proportional within each bay.
 function layout(components, mounts) {
@@ -368,12 +369,13 @@ export function openBoard(host, { doc, read, press, release, qualityButton }) {
   controls.maxAzimuthAngle = 1.17;
   controls.minDistance = 120;
   let dirty = true;
+  let targetDepth = centre.z;
   function cameraChanged() {
     const target = controls.target;
     const old = target.clone();
     target.x = T.MathUtils.clamp(target.x, centre.x - span * 0.47, centre.x + span * 0.47);
     target.y = T.MathUtils.clamp(target.y, 45, height - 25);
-    target.z = centre.z;
+    target.z = targetDepth;
     camera.position.add(target.clone().sub(old));
     dirty = true;
   }
@@ -384,13 +386,22 @@ export function openBoard(host, { doc, read, press, release, qualityButton }) {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     renderer.setSize(w, h);
+    const fit = fitParts(
+      camera,
+      [...board.parts.values()].map((p) => p.root),
+      true,
+    );
     const distance =
+      fit?.distance ??
       (Math.max(span / camera.aspect, height) * 0.56) / Math.tan((camera.fov * Math.PI) / 360) + 90;
-    controls.maxDistance = distance * 1.8;
+    controls.target.copy(fit?.target ?? centre);
+    targetDepth = controls.target.z;
+    if (!fit) camera.position.copy(centre).add(V(distance * 0.14, distance * 0.125, distance));
+    controls.minDistance = Math.min(120, distance * 0.75);
+    controls.maxDistance = Math.max(distance * 1.8, span * 2);
     board.scene.fog.near = controls.maxDistance + span;
     board.scene.fog.far = board.scene.fog.near + span * 3;
-    controls.target.copy(centre);
-    camera.position.copy(centre).add(V(distance * 0.14, distance * 0.125, distance));
+
     controls.update();
     dirty = true;
   }
