@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { qualityFor } from '../dist/realism3d.js';
+import { readdirSync, readFileSync } from 'node:fs';
 import {
   TYPES,
   defaultsFor,
@@ -168,29 +169,68 @@ test('3D code only loads inside the board button handler', () => {
   );
 });
 
-test('board shares resources, stays below the triangle budget and releases everything on close', () => {
-  for (const name of ['sequence', 'ep5', 'epC1', 'cascade']) {
-    const board = buildBoard(example(name)),
-      assets = new Set(),
-      disposed = new Set();
-    let count = 0,
-      triangles = 0;
-    board.scene.traverse((o) => {
-      if (!o.geometry) return;
-      count++;
-      triangles += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3;
-      assets.add(o.geometry);
-      assets.add(o.material);
-      if (o.material.map) assets.add(o.material.map);
-    });
-    assert.ok(assets.size < count);
-    assert.ok(triangles < 60000, name + ' ' + triangles);
-    for (const asset of assets) asset.addEventListener('dispose', () => disposed.add(asset));
-    board.dispose();
-    assert.equal(disposed.size, assets.size);
-    assert.equal(board.scene.children.length, 0);
+test('quality defaults to Low on both iPad user agents and respects saved choices', () => {
+  const ipad = { platform: 'MacIntel', maxTouchPoints: 5 };
+  const empty = { getItem: () => null };
+  assert.equal(qualityFor(ipad, empty), 'low');
+  assert.equal(qualityFor({ userAgent: 'iPad' }, empty), 'low');
+  assert.equal(qualityFor({ ...ipad, maxTouchPoints: 0 }, empty), 'high');
+  assert.equal(qualityFor(ipad, { getItem: () => 'high' }), 'high');
+  assert.equal(
+    qualityFor(ipad, {
+      getItem() {
+        throw Error();
+      },
+    }),
+    'low',
+  );
+});
+test('the model inventory covers all assets', () => {
+  const credits = read('models/LICENSES.md');
+  for (const file of readdirSync(new URL('../dist/models/', import.meta.url), {
+    recursive: true,
+    withFileTypes: true,
+  })) {
+    if (file.isFile() && file.name !== 'LICENSES.md')
+      assert.ok(credits.includes(file.name), file.name);
   }
 });
+for (const [quality, budget] of [
+  ['low', 60000],
+  ['high', 200000],
+])
+  test(
+    quality +
+      ' board shares resources, stays below the triangle budget and releases everything on close',
+    () => {
+      for (const name of ['sequence', 'ep5', 'epC1', 'cascade']) {
+        const board = buildBoard(example(name), quality),
+          assets = new Set(),
+          disposed = new Set();
+        let count = 0,
+          triangles = 0;
+        board.scene.traverse((o) => {
+          if (!o.geometry) return;
+          count++;
+          if (o.isMesh || o.isSprite)
+            triangles += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3;
+          assets.add(o.geometry);
+          assets.add(o.material);
+          for (const map of [o.material.map, o.material.normalMap, o.material.roughnessMap])
+            if (map) {
+              assets.add(map);
+              assert.ok(map.image.width <= 512 && map.image.height <= 512);
+            }
+        });
+        assert.ok(assets.size < count);
+        assert.ok(triangles <= budget, name + ' ' + triangles);
+        for (const asset of assets) asset.addEventListener('dispose', () => disposed.add(asset));
+        board.dispose();
+        assert.equal(disposed.size, assets.size);
+        assert.equal(board.scene.children.length, 0);
+      }
+    },
+  );
 
 function fixture(type, devices) {
   const target = { ...part(type), label: '1A1' };

@@ -10,122 +10,42 @@ import {
   tagOf,
 } from './pneumatic-model.js?v=a9d51e6d';
 
-export const steel = 0xbfcdd4,
-  dark = 0x253747,
-  blue = 0x0877ad,
-  brass = 0xd49749,
-  rubber = 0x17232c,
-  white = 0xe8eef1;
+import {
+  steel,
+  dark,
+  blue,
+  brass,
+  rubber,
+  white,
+  V,
+  chrome,
+  bowl,
+  createKit,
+} from './realism3d.js?v=38fbf7f1';
+export { steel, dark, blue, brass, rubber, white, V, createKit };
 const red = 0xe14939,
   teal = 0x009b89;
-export const V = (x, y, z) => new T.Vector3(x, y, z);
-
-// One cache per open board, including materials currently switched off.
-export function createKit() {
-  const resources = new Set(),
-    cache = new Map();
-  function own(resource) {
-    resources.add(resource);
-    return resource;
-  }
-  function shared(id, make) {
-    if (!cache.has(id)) cache.set(id, own(make()));
-    return cache.get(id);
-  }
-  const paint = (color, lit = false) =>
-    shared((lit ? 'light' : 'paint') + color, () =>
-      lit
-        ? new T.MeshBasicMaterial({ color, toneMapped: false })
-        : new T.MeshStandardMaterial({
-            color,
-            roughness: 0.52,
-            metalness: color === steel ? 0.32 : 0.07,
-          }),
-    );
-  function mesh(parent, geo, color, x, y, z) {
-    const m = new T.Mesh(geo, paint(color));
-    parent.add(m);
-    m.position.set(x, y, z);
-    return m;
-  }
-  function box(parent, color, x, y, z, w, h, d) {
-    const m = mesh(
-      parent,
-      shared('box', () => new T.BoxGeometry()),
-      color,
-      x,
-      y,
-      z,
-    );
-    m.scale.set(w, h, d);
-    return m;
-  }
-  function round(parent, color, x, y, z, r, length, axis = 'z', segments = 12) {
-    const m = mesh(
-      parent,
-      shared('round' + segments, () => new T.CylinderGeometry(1, 1, 1, segments)),
-      color,
-      x,
-      y,
-      z,
-    );
-    m.scale.set(r, length, r);
-    if (axis === 'z') m.rotation.x = Math.PI / 2;
-    if (axis === 'x') m.rotation.z = Math.PI / 2;
-    return m;
-  }
-  function label(parent, value, x, y, z) {
-    if (!value) return;
-    const width = Math.min(184, Math.max(48, 18 + value.length * 10));
-    const material = shared('tag:' + value, () => {
-      let map = null;
-      if (typeof document !== 'undefined') {
-        const canvas = document.createElement('canvas');
-        canvas.width = width * 4;
-        canvas.height = 96;
-        const ctx = canvas.getContext('2d');
-        ctx.fillStyle = '#102f43';
-        ctx.fillRect(0, 0, canvas.width, 96);
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '600 60px Inter, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(value, width * 2, 50, canvas.width - 24);
-        map = own(new T.CanvasTexture(canvas));
-        map.colorSpace = T.SRGBColorSpace;
-      }
-      return new T.SpriteMaterial({ map, depthTest: false, depthWrite: false, toneMapped: false });
-    });
-    const sprite = new T.Sprite(material);
-    own(sprite.geometry);
-    sprite.position.set(x, y, z);
-    sprite.scale.set(width, 24, 1);
-    sprite.renderOrder = 5;
-    parent.add(sprite);
-    return sprite;
-  }
-  return {
-    own,
-    paint,
-    box,
-    round,
-    label,
-    mesh,
-    dispose() {
-      for (const r of resources) r.dispose();
-      resources.clear();
-      cache.clear();
-    },
-  };
-}
 export function indicator(p, x, y, z, light = 0x54ff9a, r = 4) {
   const m = p.round(p.root, rubber, x, y, z, r, 3);
   return (on) => p.set(m, 'material', p.paint(on ? light : 0x384852, !!on));
 }
+
+function screw(p, x, y, z) {
+  p.round(p.root, chrome, x, y, z, 3, 2, 'z', 8);
+  p.round(p.root, rubber, x, y, z + 1, 1.65, 1, 'z', 6);
+}
+function grip(p, x, y, z, r, h) {
+  p.round(p.root, rubber, x, y, z, r, h, 'y', 20);
+  for (let i = 0; i < (p.high ? 18 : 10); i++) {
+    const a = (i * 2 * Math.PI) / (p.high ? 18 : 10);
+    p.box(p.root, dark, x + r * Math.sin(a), y, z + r * Math.cos(a), 2, h - 2, 1.5).rotation.y = a;
+  }
+  p.round(p.root, blue, x, y + h / 2, z, r - 1, 2, 'y');
+}
 function dial(p, x, y, r, port = 0) {
   const { root, round, box, c } = p;
   round(root, dark, x, y, 23, r, 20, 'z', 24);
-  round(root, steel, x, y, 34, r * 0.96, 4, 'z', 24);
+  round(root, chrome, x, y, 34, r * 0.96, 4, 'z', 24);
   round(root, white, x, y, 37, r * 0.86, 2, 'z', 24);
   for (let i = 0; i <= 10; i++) {
     const a = (i - 5) * Math.PI * 0.15;
@@ -140,6 +60,21 @@ function dial(p, x, y, r, port = 0) {
       1,
     ).rotation.z = -a;
   }
+  if (p.high)
+    for (let i = 0; i < 10; i++) {
+      const a = (i - 4.5) * Math.PI * 0.15;
+      box(
+        root,
+        dark,
+        x + Math.sin(a) * r * 0.73,
+        y + Math.cos(a) * r * 0.73,
+        39,
+        0.7,
+        r * 0.08,
+        1,
+      ).rotation.z = -a;
+    }
+  round(root, bowl, x, y, 43, r * 0.84, 1, 'z', 24);
   const needle = new T.Group();
   needle.name = 'needle';
   root.add(needle);
@@ -156,9 +91,13 @@ function dial(p, x, y, r, port = 0) {
 }
 function source(p) {
   const { root, box, round, c } = p;
-  box(root, blue, 0, 0, 15, 74, 54, 23);
+  box(root, white, 0, 0, 15, 74, 54, 23);
+  for (const x of [-30, 30]) screw(p, x, -19, 27);
+  round(root, chrome, 0, -5, 28, 22, 5, 'z', 20);
   round(root, dark, 0, -5, 29, 20, 10);
   const knob = box(root, red, 0, -5, 39, 35, 11, 10);
+  // The marker inherits the scaled unit box.
+  box(knob, white, 0.29, 0, 0.5, 0.2, 0.18, 0.1);
   p.control(knob, c.id);
   const led = indicator(p, 27, 15, 29);
   p.live.push((s) => {
@@ -169,36 +108,49 @@ function source(p) {
 }
 function service(p) {
   const { root, box, round } = p;
-  box(root, blue, 0, 9, 16, 85, 24, 20);
+  box(root, white, 0, 9, 16, 85, 26, 24);
   for (const x of [-22, 22]) {
-    round(root, steel, x, -20, 19, 12, 38, 'y');
+    round(root, bowl, x, -20, 19, 12, 38, 'y', 20);
+    round(root, x < 0 ? white : brass, x, -14, 19, 6, 25, 'y');
+    for (const y of [-36, -5]) round(root, dark, x, y, 19, 13, 6, 'y');
+    for (const dx of [-9, 9]) box(root, steel, x + dx, -20, 27, 3, 31, 3);
     round(root, brass, x, -41, 19, 6, 5, 'y');
-    box(root, blue, x, -19, 31, 5, 24, 2);
   }
-  round(root, rubber, 0, 34, 17, 14, 20, 'y');
+  round(root, steel, 0, 24, 17, 16, 6, 'y', 6);
+  grip(p, 0, 37, 17, 14, 20);
   dial(p, 0, 7, 18, 1);
 }
 function silencer(p) {
   p.round(p.root, brass, 0, -4, 18, 13, 44, 'y');
+  p.round(p.root, steel, 0, 12, 18, 15, 9, 'y', 6);
+  p.round(p.root, brass, 0, -27, 18, 11, 4, 'y');
   for (let i = 0; i < 5; i++) p.round(p.root, dark, 0, -22 + i * 6, 18, 13.5, 2, 'y');
 }
 export const rodTip = (extension) => 89 + 96 * extension;
 export const flagRadius = 35;
 function cylinder(p) {
   const { root, box, round, c } = p;
-  round(root, steel, 0, 0, 23, 20, 120, 'x', 20);
+  box(root, steel, 0, 0, 23, 101, 40, 38);
+  for (const sign of [-1, 1]) {
+    box(root, dark, 0, sign * 10, 42, 100, 3, 1);
+    box(root, chrome, 0, sign * 12, 42, 100, 1, 1);
+    box(root, white, 0, sign * 19, 23, 101, 4, 30);
+  }
   for (const y of [-16, 16]) round(root, dark, 0, y, 36, 2, 120, 'x', 8);
   for (const x of [-59, 59]) {
-    box(root, blue, x, 0, 22, 19, 48, 42);
-    for (const y of [-17, 17]) round(root, steel, x, y, 44, 3, 3, 'z', 8);
+    box(root, white, x, 0, 22, 19, 48, 42);
+    box(root, dark, x * 0.85, 0, 23, 3, 44, 41);
+    box(root, blue, x, 0, 43, 10, 4, 1);
+    screw(p, x, 16, 44);
   }
   round(root, dark, 70, 0, 23, 11, 8, 'x');
+  round(root, chrome, 73, 0, 23, 9, 5, 'x');
   const rod = new T.Group();
   root.add(rod);
   rod.position.set(74, 0, 23);
-  const shaft = round(rod, white, 6, 0, 0, 6, 12, 'x');
+  const shaft = round(rod, chrome, 6, 0, 0, 6, 12, 'x');
   const tip = round(rod, brass, 15, 0, 0, 9, 9, 'x', 6);
-  const pin = round(rod, steel, 23, 0, 0, 4, 10, 'x');
+  const pin = round(rod, chrome, 23, 0, 0, 4, 10, 'x');
   p.carriage = new T.Group();
   root.add(p.carriage);
   p.carriage.position.set(rodTip(0), 0, 34);
@@ -236,10 +188,12 @@ function rotary(p) {
 }
 function valve(p) {
   const { root, box, round, c } = p;
-  box(root, steel, 0, 0, 19, 98, 56, 26);
-  box(root, blue, 0, 0, 34, 98, 14, 4);
-  for (const x of [-42, 42]) for (const y of [-20, 20]) round(root, dark, x, y, 33, 3, 3, 'z', 6);
-  const slide = box(root, white, 0, 0, 37, 13, 7, 2);
+  box(root, white, 0, 0, 19, 98, 56, 26);
+  box(root, steel, 0, 0, 33, 96, 15, 2);
+  box(root, dark, 0, 0, 35, 68, 8, 2);
+  for (const x of [-34, 34]) box(root, blue, x, 0, 36, 3, 10, 2);
+  for (const x of [-42, 42]) for (const y of [-20, 20]) screw(p, x, y, 33);
+  const slide = box(root, 0xffad26, 0, 0, 37, 13, 7, 2);
   p.live.push((s) =>
     p.set(
       slide.position,
@@ -266,18 +220,26 @@ function valve(p) {
     const control = c.id + (d < 0 ? ':L' : ':R');
     let led;
     if (kind === 'solenoid') {
-      box(head, rubber, 0, 0, 0, 33, 32, 31);
-      box(head, dark, 0, 0, 17, 27, 24, 4);
+      box(head, blue, 0, 0, 0, 33, 34, 31);
+      round(head, chrome, d * 17, 0, 0, 11, 5, 'x', 6);
+      box(head, rubber, 0, 17, 5, 19, 7, 16);
+      round(head, dark, 0, 23, 5, 6, 8, 'y');
+      box(head, dark, 0, 0, 17, 23, 23, 6);
       led = indicator(p, d * 75, head.position.y, 45);
       p.coils.push({ tag: c[side + 'Coil'], x: d * 75, y: head.position.y });
     } else if (kind === 'pilot') {
-      round(head, brass, 0, 0, 0, 13, 32, 'x');
+      round(head, steel, 0, 0, 0, 14, 32, 'x');
+      round(head, dark, d * 12, 0, 0, 15, 4, 'x');
+      round(head, brass, d * 17, 0, 0, 10, 6, 'x', 6);
     } else if (kind === 'pushbutton') {
-      round(head, dark, 0, 0, 3, 21, 17);
+      round(head, steel, 0, 0, 0, 19, 9);
+      round(head, rubber, 0, 0, 7, 12, 11);
+      round(head, red, 0, 0, 13, 20, 5, 'z', 20);
       p.control(round(head, red, 0, 0, 16, 17, 12, 'z', 20), control);
     } else {
       const roller = kind === 'roller' || kind === 'idleRoller';
       round(head, dark, 0, 0, 1, 11, 12);
+      round(head, chrome, 0, 0, 12, 5, 4, 'z', 6);
       const stem = box(head, steel, d * 7, 12, 8, 7, 30, 7);
       stem.rotation.z = -d * 0.52;
       const handle = round(head, roller ? dark : blue, d * 14, 25, 11, roller ? 10 : 13, 12);
@@ -300,10 +262,13 @@ function valve(p) {
 function inlineValve(p) {
   const { root, box, round, c } = p;
   box(root, steel, 0, 0, 16, 72, 40, 24);
-  round(root, blue, 0, 0, 31, 15, 8);
+  round(root, dark, 0, 0, 31, 15, 8);
+  for (const x of [-26, 26]) screw(p, x, -13, 29);
+  if (c.type === 'twoPressure') box(root, blue, 0, 0, 36, 24, 5, 3);
   if (['throttle', 'flowControl'].includes(c.type)) {
     round(root, brass, 0, 24, 18, 8, 14, 'y');
-    round(root, rubber, 0, 36, 18, 15, 11, 'y');
+    round(root, chrome, 0, 26, 18, 12, 6, 'y', 6);
+    grip(p, 0, 37, 18, 13, 14);
     if (c.type === 'flowControl') box(root, blue, 0, -16, 27, 44, 7, 6);
   } else if (c.type === 'quickExhaust') round(root, brass, 35, 0, 18, 11, 26, 'x');
   else if (c.type === 'nonReturn') round(root, steel, 0, 0, 36, 6, 4);
@@ -322,6 +287,22 @@ function electrical(p) {
   const supply = t === 'supply24' || t === 'supply0';
   box(root, white, 0, 0, 16, 52, 68, 26);
   box(root, supply ? (t === 'supply24' ? red : blue) : dark, 0, 0, 31, 45, 40, 6);
+  for (const x of [-19, 19]) {
+    screw(p, x, 26, 30);
+    box(root, steel, x, -26, 30, 7, 6, 2);
+  }
+  if (t === 'lamp' || isSwitch(c)) {
+    round(root, rubber, 0, 0, 35, 20, 5, 'z', 24);
+    round(root, chrome, 0, 0, 36, 17, 4, 'z', 24);
+  }
+  if (t === 'relay' || t.startsWith('contact')) {
+    for (const y of [-12, 12]) {
+      box(root, steel, 0, y, 35, 33, 7, 3);
+      for (const x of [-11, 0, 11]) round(root, rubber, x, y, 37, 2.4, 2, 'z', 6);
+    }
+    box(root, blue, -14, 0, 35, 6, 12, 3);
+    box(root, bowl, 0, 0, 41, 44, 39, 5);
+  }
   if (isSwitch(c)) {
     round(root, steel, 0, 0, 36, 19, 5);
     const button = round(root, t.endsWith('NC') ? red : teal, 0, 0, 43, 16, 10, 'z', 20);
@@ -349,7 +330,11 @@ function block(p) {
   p.box(p.root, blue, 0, 0, 19, 55, 42, 24);
 }
 function junction(p) {
-  p.round(p.root, dark, 0, 0, 16, p.c.type === 'junction' ? 24 : 8, 22);
+  if (p.c.type === 'junction') {
+    p.box(p.root, steel, 0, 0, 18, 79, 37, 25);
+    p.box(p.root, blue, 0, 0, 31, 31, 12, 3);
+    for (const x of [-20, 20]) screw(p, x, 12, 31);
+  } else p.round(p.root, dark, 0, 0, 16, 8, 22);
 }
 const builders = {
   source,
@@ -378,6 +363,11 @@ export function fitting(p, i, x, y, electric, base = 25) {
   const { root, round } = p,
     r = electric ? 5 : 8;
   round(root, electric ? dark : steel, x, y, (base + 51) / 2, r, 51 - base, 'z', 8);
+  if (!electric) {
+    round(root, brass, x, y, base + 5, 10, 8, 'z', 6);
+    round(root, dark, x, y, 47, 9, 6);
+    if (p.high) round(root, chrome, x, y, 50, 9.4, 1.5);
+  }
   round(root, electric ? (i ? rubber : red) : blue, x, y, 52, r + 1, 5);
   round(root, rubber, x, y, 55, r * 0.65, 2);
   p.ports[i] = V(x, y, FRONT);
