@@ -396,15 +396,21 @@ export function createBench(host, options) {
     for (const line of wires) {
       const { w, mesh } = line;
       const net = rt.potentials[w.from] || [];
-      mesh.material = wireMaterial(
-        traced
-          ? line === traced
-            ? 0xffb034
-            : 0x5d6970
-          : net.length > 1
-            ? 0xff5a49
-            : (wireColors[net[0]] ?? wireColors[wireSupply.get(w.id)] ?? idleWire),
-      );
+      // Insulation keeps its colour (a switched-live conductor is still brown when the switch is
+      // off). While simulating, a conductor carrying a phase / DC+ glows; a phase-coloured
+      // conductor with no voltage on it is dimmed, so a student sees the switch cut the supply.
+      const sim = running || paused,
+        energised = net.some((p) => !['N', 'DC-', 'PE', 'G'].includes(p)),
+        insulation = wireColors[wireSupply.get(w.id)],
+        phaseColoured = !['N', 'DC-', 'PE', 'G', undefined].includes(wireSupply.get(w.id));
+      mesh.material = traced
+        ? wireMaterial(line === traced ? 0xffb034 : 0x5d6970)
+        : net.length > 1
+          ? wireMaterial(0xff5a49)
+          : wireMaterial(
+              wireColors[net[0]] ?? insulation ?? idleWire,
+              !sim ? 'normal' : energised ? 'live' : phaseColoured ? 'dead' : 'normal',
+            );
     }
     draw();
   }
@@ -555,8 +561,23 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
     }
     return mats.get(color);
   }
-  function wireMaterial(color) {
+  function wireMaterial(color, state = 'normal') {
     if (!renderer.isWebGLRenderer) return material(color);
+    if (state !== 'normal' && color !== wireColors.PE) {
+      const key = 'wire:' + color + ':' + state;
+      if (!mats.has(key)) {
+        const base = new T.Color(color);
+        mats.set(
+          key,
+          new T.MeshStandardMaterial(
+            state === 'live'
+              ? { color: base, emissive: base, emissiveIntensity: 0.75, roughness: 0.35 }
+              : { color: base.clone().lerp(new T.Color(0x4a5257), 0.65), roughness: 0.6 },
+          ),
+        );
+      }
+      return mats.get(key);
+    }
     if (color !== wireColors.PE) return kit.paint(color, false, 'pu');
     if (!mats.has('earth')) {
       const map = new T.DataTexture(new Uint8Array([22, 132, 61, 255, 255, 227, 75, 255]), 1, 2);
