@@ -1,7 +1,12 @@
 import * as T from './vendor/three.module.min.js';
 
 // Models are selected by catalog type. Electrical ports remain at the diagram coordinates.
-export function buildPlantPart(type, group, { box, cyl, shape, geometry, material }, state) {
+export function buildPlantPart(
+  type,
+  group,
+  { box, cyl, shape, geometry, material, high = true },
+  state,
+) {
   const ink = 0x27333b,
     steel = 0xc1cbd0,
     brass = 0xb89958,
@@ -9,7 +14,7 @@ export function buildPlantPart(type, group, { box, cyl, shape, geometry, materia
   function ellipsoid(parent, x, y, z, a, b, c, color) {
     const mesh = shape(
       parent,
-      geometry('ellipsoid', () => new T.SphereGeometry(1, 24, 16)),
+      geometry('ellipsoid', () => new T.SphereGeometry(1, high ? 24 : 12, high ? 16 : 8)),
       color,
       x,
       y,
@@ -20,7 +25,14 @@ export function buildPlantPart(type, group, { box, cyl, shape, geometry, materia
   }
   function tube(parent, points, r, color) {
     const path = new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p)));
-    return shape(parent, new T.TubeGeometry(path, 20, r, 8, false), color, 0, 0, 0);
+    return shape(
+      parent,
+      new T.TubeGeometry(path, high ? 20 : 10, r, high ? 8 : 5, false),
+      color,
+      0,
+      0,
+      0,
+    );
   }
   function nut(parent, x, y, z, r, h, color) {
     const mesh = shape(
@@ -374,7 +386,10 @@ export function buildPlantPart(type, group, { box, cyl, shape, geometry, materia
         const y = 1.21 - i * 0.145,
           link = shape(
             group,
-            geometry('hoist-link', () => new T.TorusGeometry(0.08, 0.019, 6, 12)),
+            geometry(
+              'hoist-link',
+              () => new T.TorusGeometry(0.08, 0.019, high ? 6 : 4, high ? 12 : 8),
+            ),
             steel,
             x,
             y,
