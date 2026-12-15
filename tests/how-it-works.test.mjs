@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { drawingState, liveState, steps } from '../dist/how-it-works.js';
-import { boxes } from '../dist/pneumatic-model.js';
+import { drawingState, liveState, steps, valve52Geometry } from '../dist/how-it-works.js';
+import { boxes, TYPES } from '../dist/pneumatic-model.js';
 const read = (file) => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 
 test('the Thai steps are verbatim and ordered as in the technical spec', () => {
@@ -35,15 +35,45 @@ test('3/2 rest, press, release and mirrored 3/2 agree with the page symbol', () 
       );
     }
 });
+test('5/2 ports match the symbol and the left actuator shifts both grooves one pitch right', () => {
+  const c = { type: 'valve52', rightSpring: true };
+  const rest = valve52Geometry(drawingState(c));
+  const pressed = valve52Geometry(drawingState(c, { cell: 0, signal: true }));
+  assert.equal(rest.ports.map(([name]) => name).join(''), 'RAPBS');
+  for (const [name, , top, index] of rest.ports) {
+    const [, y, letter] = TYPES.valve52.ports[index];
+    assert.deepEqual([name, top], [letter, y < 0]);
+  }
+  const grooves = ({ lands, shift, ports }) =>
+    lands.slice(1).map(([right], i) =>
+      ports
+        .filter(([, x]) => x > lands[i][0] + shift && x < right + shift)
+        .map(([name]) => name)
+        .join(''),
+    );
+  assert.ok(rest.shift < 0 && pressed.shift > 0);
+  assert.equal(pressed.shift - rest.shift, rest.ports[1][1] - rest.ports[0][1]);
+  assert.deepEqual(grooves(rest), ['RA', 'PB']);
+  assert.deepEqual(grooves(pressed), ['AP', 'BS']);
+  assert.deepEqual(rest.routes, [
+    ['PB', 'M280 176V92H344V42'],
+    ['AR', 'M216 42V92H152V176'],
+  ]);
+  assert.deepEqual(pressed.routes, [
+    ['PA', 'M280 176V92H216V42'],
+    ['BS', 'M344 42V92H408V176'],
+  ]);
+});
 test('5/2 spring sides, selected cells and bistable release in both directions', () => {
   for (const cell of [0, 1]) {
     const c = { type: 'valve52' };
     const d = drawingState(c, { cell, signal: true });
     assert.deepEqual(d.paths, cell ? ['PB', 'AR'] : ['PA', 'BS']);
-    assert.equal(d.move, cell ? 1 : -1);
+    assert.equal(d.move, cell ? -1 : 1);
     const held = drawingState(c, { cell, signal: false }, d);
     assert.equal(held.step, 2);
     assert.deepEqual(held.paths, d.paths);
+    assert.deepEqual(valve52Geometry(held), valve52Geometry(d));
     assert.equal(drawingState({ ...c, leftSpring: !cell, rightSpring: !!cell }).cell, cell);
   }
 });

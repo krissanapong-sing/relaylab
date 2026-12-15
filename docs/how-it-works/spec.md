@@ -49,8 +49,8 @@ B (2) top, R (5) and S (3) bottom outer. Two variants from the same drawing:
 
 | State | Spool | Passages | Thai step |
 | --- | --- | --- | --- |
-| Cell for P–B | spool right | P–B, A–R | ลมจาก P ไปที่ B อีกด้านของกระบอกสูบ (A) ระบายออกทาง R |
-| Cell for P–A | spool left | P–A, B–S | ลิ้นเลื่อนไปอีกตำแหน่ง ลม P ไปที่ A และ B ระบายออกทาง S |
+| Cell for P–B | spool left | P–B, A–R | ลมจาก P ไปที่ B อีกด้านของกระบอกสูบ (A) ระบายออกทาง R |
+| Cell for P–A | spool right | P–A, B–S | ลิ้นเลื่อนไปอีกตำแหน่ง ลม P ไปที่ A และ B ระบายออกทาง S |
 | Memory (no spring) | stays | unchanged after the signal ends | ไม่มีสปริง ลิ้นจึงค้างตำแหน่งเดิมจนมีสัญญาณจากอีกด้าน (วาล์วหน่วยความจำ) |
 
 Check against our symbol: the cell next to an actuator is the cell that actuator selects.

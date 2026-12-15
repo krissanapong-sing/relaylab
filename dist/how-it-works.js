@@ -194,36 +194,28 @@ function valve32(c, d, s, p) {
     [[d.paths[0], supply ? 'M224 173V94H288V42' : 'M288 42V93H352V176']],
   );
 }
+// Along the bore: R(5), A(4), P(1), B(2), S(3). The last field is the
+// simulator port index. Derive the arrows and land pitch from the same ports.
+export function valve52Geometry(d) {
+  const ports = [
+    ['R', 152, false, 4],
+    ['A', 216, true, 3],
+    ['P', 280, false, 0],
+    ['B', 344, true, 1],
+    ['S', 408, false, 2],
+  ];
+  const pitch = ports[1][1] - ports[0][1];
+  const lands = ports.filter(([, , top]) => !top).map(([, x]) => [x, 24]);
+  const routes = d.paths.map((pair) => {
+    const [, x, top] = ports.find(([name]) => name === pair[0]);
+    const [, end] = ports.find(([name]) => name === pair[1]);
+    return [pair, `M${x} ${top ? 42 : 176}V92H${end}V${top ? 176 : 42}`];
+  });
+  return { ports, lands, shift: (d.move * pitch) / 2, routes };
+}
 function valve52(c, d, s, p) {
-  // Reversed port order lets the rightward spool position join P to B.
-  return spool(
-    c,
-    d,
-    s,
-    p,
-    [
-      ['S', 152, false, 2],
-      ['B', 216, true, 1],
-      ['P', 280, false, 0],
-      ['A', 344, true, 3],
-      ['R', 408, false, 4],
-    ],
-    [
-      [152, 24],
-      [280, 24],
-      [408, 24],
-    ],
-    d.move * 32,
-    d.paths.map((pair) => [
-      pair,
-      {
-        PA: 'M280 176V92H344V42',
-        BS: 'M216 42V92H152V176',
-        PB: 'M280 176V92H216V42',
-        AR: 'M344 42V92H408V176',
-      }[pair],
-    ]),
-  );
+  const { ports, lands, shift, routes } = valve52Geometry(d);
+  return spool(c, d, s, p, ports, lands, shift, routes);
 }
 function valve43(c, d, s, p) {
   const routes = {
@@ -477,7 +469,7 @@ export function drawingState(c, s = {}, previous = {}) {
         ...result(
           memory ? 2 : cell === 0 ? 1 : 0,
           cell === 0 ? ['PA', 'BS'] : ['PB', 'AR'],
-          cell === 0 ? -1 : 1,
+          cell === 0 ? 1 : -1,
         ),
         signal: s.signal,
       };
