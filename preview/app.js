@@ -66,7 +66,7 @@ import {
   addDogleg,
   snapToGrid,
 } from './wire-routing.js?v=cc7fc65c';
-import { setupEquipment } from './wiring-view-76.js?v=f7632a75';
+import { setupEquipment } from './wiring-view-76.js?v=3e3b1afc';
 // Fundamentals Electrical and Motor Control share this editor; the page's <body data-subject> picks one.
 import { cutaways } from './cutaway-buttons.js?v=51366fd2';
 // Wire junction dots: small and in the wire colour, like the Pneumatics page (screen px).
