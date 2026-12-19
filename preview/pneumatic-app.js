@@ -1,4 +1,4 @@
-import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=d202af95';
+import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=60aaba3b';
 import {
   TYPES,
   key,
@@ -25,8 +25,12 @@ import {
   tagOf,
   isElectric,
   isSwitch,
-} from './pneumatic-model.js?v=a678bd7f';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=1722f248';
+  portWords,
+  setPortNaming,
+  getPortNaming,
+  PORT_NAMING_KEY,
+} from './pneumatic-model.js?v=006728dc';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=af730ec2';
 import {
   wireRoute,
   routePath,
@@ -122,8 +126,8 @@ const electricWire = (w) => isElectric(partOf(w.a[0]));
 const hasSwitches = () => doc.components.some(isSwitch);
 // Potential colours of the control circuit while simulating (+24 V red, 0 V blue).
 const POTENTIAL = { '+': '#cf3b31', 0: '#2a66c0' };
-import { cutaways } from './cutaway-buttons.js?v=51366fd2';
-import { sideState } from './pneumatic-model.js?v=a678bd7f';
+import { cutaways } from './cutaway-buttons.js?v=08198851';
+import { sideState } from './pneumatic-model.js?v=006728dc';
 const LIB = Object.fromEntries(LIBRARY().map((e) => [e.key, e]));
 const how = cutaways(
   'air',
@@ -405,7 +409,7 @@ function properties() {
         return `<label class="prop"><span>${lab}</span><input data-field="${name}" maxlength="${f.max}" value="${esc(c[name])}" placeholder="${esc(tag(c))}" ${dis}></label>`;
       });
   $('properties').innerHTML =
-    `<h3>Properties · ${esc(tag(c))}</h3><p class="pneu-sub"><b>${esc(t.name)}</b><br>${esc(t.hint)}</p>` +
+    `<h3>Properties · ${esc(tag(c))}</h3><p class="pneu-sub"><b>${esc(t.name)}</b><br>${esc(portWords(c.type, t.hint))}</p>` +
     (valveMissing(c).length
       ? `<p class="pneu-sub warn-note">ยังต้องกำหนด: ${esc(valveMissing(c).join(' · '))}</p>`
       : '') +
@@ -798,7 +802,7 @@ function partTag(c) {
 
   const b = frameCache.get(cfgKey(c));
   return isElectric(c)
-    ? `<text class="part-tag" x="${(b?.x ?? -16) - 6}" y="5" text-anchor="end" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="14" font-weight="600" fill="#2d4f5a">${esc(tag(c))}</text>`
+    ? `<text class="part-tag" x="${(b?.x ?? -16) - 10}" y="5" text-anchor="end" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="14" font-weight="600" fill="#2d4f5a">${esc(tag(c))}</text>`
     : `<text class="part-tag" x="0" y="${(b?.y ?? -62) - 8}" text-anchor="middle" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="12" fill="#4a6b76">${esc(tag(c))}</text>`;
 }
 function fitPartFrames() {
@@ -1506,12 +1510,19 @@ document.addEventListener('visibilitychange', () => {
     last = 0;
   }
 });
+// Port names: ISO numbers (FluidSIM, default) or the course book letters; remembered per browser.
+try {
+  setPortNaming(localStorage.getItem(PORT_NAMING_KEY) || 'iso');
+} catch {
+  setPortNaming('iso');
+}
+globalThis.relaylabPortWords = portWords;
 $('catalog').innerHTML = LIBRARY()
   .sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group))
   .map((e) =>
     // Library previews get their own arrow marker id: the library can be hidden, and a marker
     // inside a hidden panel would make the canvas arrows disappear.
-    `<button class="component-card" data-add="${e.key}" title="${esc(e.hint)}"><small>＋</small><svg viewBox="-145 -75 345 150" aria-hidden="true">${defs}<g class="preview">${symbol({ type: e.type, id: 'preview', ...defaultsFor(e.type, true), ...e.preset }, {}, true)}</g></svg><span>${esc(e.type === 'distributor' ? e.name + ' · ' + e.th : e.name)}</span></button>`.replace(
+    `<button class="component-card" data-add="${e.key}" title="${esc(portWords(e.type, e.hint))}"><small>＋</small><svg viewBox="-145 -75 345 150" aria-hidden="true">${defs}<g class="preview">${symbol({ type: e.type, id: 'preview', ...defaultsFor(e.type, true), ...e.preset }, {}, true)}</g></svg><span>${esc(e.type === 'distributor' ? e.name + ' · ' + e.th : e.name)}</span></button>`.replace(
       /airArrow/g,
       'airArrowLib',
     ),
@@ -1775,6 +1786,29 @@ $('pressureBtn').onclick = () => {
   $('pressureBtn').setAttribute('aria-pressed', showPressure);
   render();
 };
+function showPortNaming() {
+  const iso = getPortNaming() === 'iso';
+  $('portNamesBtn').textContent = iso ? '1·2' : 'P·A';
+  $('portNamesBtn').title = iso
+    ? 'ชื่อพอร์ต: ตัวเลข ISO แบบ FluidSIM (แตะเพื่อใช้ตัวอักษร P A B R S ตามหนังสือ)'
+    : 'ชื่อพอร์ต: ตัวอักษรตามหนังสือ (แตะเพื่อใช้ตัวเลข ISO แบบ FluidSIM)';
+  $('portNamesBtn').setAttribute('aria-pressed', String(!iso));
+  const byKey = new Map(LIBRARY().map((e) => [e.key, e]));
+  for (const card of $('catalog').querySelectorAll('[data-add]')) {
+    const e = byKey.get(card.dataset.add);
+    if (e) card.title = portWords(e.type, e.hint);
+  }
+}
+$('portNamesBtn').onclick = () => {
+  setPortNaming(getPortNaming() === 'iso' ? 'book' : 'iso');
+  try {
+    localStorage.setItem(PORT_NAMING_KEY, getPortNaming());
+  } catch {}
+  frameCache.clear();
+  showPortNaming();
+  render();
+};
+showPortNaming();
 $('gridBtn').onclick = () => {
   grid = !grid;
   $('gridBtn').classList.toggle('active', grid);
@@ -2070,7 +2104,7 @@ $('boardBtn').onclick = async () => {
   $('boardLabels').setAttribute('aria-pressed', 'true');
   $('boardRun').disabled = !doc.components.length;
   try {
-    const { openBoard } = await import('./pneumatic-board3d.js?v=2bb255ac');
+    const { openBoard } = await import('./pneumatic-board3d.js?v=98394daa');
     if (generation !== boardGeneration || !boardDialog.open) return;
     board = openBoard($('boardHost'), {
       doc,

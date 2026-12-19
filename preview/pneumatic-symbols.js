@@ -6,7 +6,7 @@ import {
   portLabel,
   restPosition,
   sideState,
-} from './pneumatic-model.js?v=a678bd7f';
+} from './pneumatic-model.js?v=006728dc';
 export const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -60,7 +60,10 @@ function actuatorSymbol(act, x, y, d, st = '', coil = '') {
   const f = x + d * 12,
     field = `<path d="M${x} ${y - 12}H${f}V${y + 12}H${x}"/>`,
     stem = (len) => line(f, y, f + d * len, y);
-  if (act === 'pilot') return field; // the pilot line from port 12/14 ends on the field
+  // Pneumatic pilot (ISO 1219-1, FluidSIM): the pilot line from port 12/14 ends on the field
+  // with a hollow triangle (air) pointing at the valve.
+  if (act === 'pilot')
+    return field + `<path d="M${f} ${y}L${f + d * 11} ${y - 6}V${y + 6}Z" fill="#fff"/>`;
   if (act === 'solenoid') {
     // Solenoid (ISO 1219-1): a coil box with a diagonal stroke on the actuator field, named
     // as in the course book (Y1.2) beside it.
@@ -111,7 +114,7 @@ function actuatorSymbol(act, x, y, d, st = '', coil = '') {
     `<circle cx="${f + d * (pressed ? 19.5 : 12)}" cy="${y - (pressed ? 16.5 : 17.5)}" r="3.5"/>` +
     (act === 'detent'
       ? // detent: notches on the stem hold the lever in position
-        `<path d="M${f + d * 1} ${y + 2}l${d * 2} 5 ${d * 2} -5 ${d * 2} 5 ${d * 2} -5"/>`
+        `<path d="M${f + d * 4} ${y + 3}l${d * 2} 5 ${d * 2} -5 ${d * 2} 5 ${d * 2} -5"/>`
       : '')
   );
 }
@@ -186,7 +189,8 @@ function portText(x, y, label) {
   const [tx, ty, anchor] = side
     ? [x + (x < 0 ? -4 : 4), y - 9, x < 0 ? 'end' : 'start']
     : [x + 9, y + (y < 0 ? -7 : 16), 'start'];
-  return `<text x="${tx}" y="${ty}" text-anchor="${anchor}" stroke="none" fill="#365c6b" font-size="11">${label}</text>`;
+  // A paper-coloured halo keeps the name readable where a tube or wire passes close by.
+  return `<text x="${tx}" y="${ty}" text-anchor="${anchor}" stroke="#fff" stroke-width="3" paint-order="stroke" fill="#365c6b" font-size="11">${label}</text>`;
 }
 export function symbol(c, state = {}, mini = false) {
   let s = '';
@@ -234,14 +238,16 @@ export function symbol(c, state = {}, mini = false) {
     // valve in parallel empties it at once when the signal goes (immediate reset). The housing
     // covers both valve positions.
     s =
-      '<rect x="-160" y="-36" width="292" height="72" fill="none" stroke-dasharray="5 4"/>' +
+      // Laid out apart so each part reads on its own: throttle on the pilot line, the check
+      // valve on its own bypass below it, then the reservoir before the valve.
+      '<rect x="-172" y="-36" width="304" height="72" fill="none" stroke-dasharray="5 4"/>' +
       s +
-      '<path d="M-150 0V14H-128V0"/>' +
-      `<g transform="translate(-139 14)">${checkSymbol(-11, 11, 0, true)}</g>` +
-      '<path d="M-143 -6Q-139 0 -143 6M-135 -6Q-139 0 -135 6"/>' +
-      arrow(-145, 6, -133, -6) +
-      '<rect x="-118" y="8" width="22" height="16" rx="4" fill="#fff"/>' +
-      line(-107, 0, -107, 8);
+      '<path d="M-154 -7Q-150 0 -154 7M-146 -7Q-150 0 -146 7"/>' +
+      arrow(-159, 8, -141, -10) +
+      '<path d="M-166 0V22H-134V0"/>' +
+      `<g transform="translate(-150 22)">${checkSymbol(-16, 16, 0, true)}</g>` +
+      '<rect x="-127" y="10" width="20" height="16" rx="4" fill="#fff"/>' +
+      line(-117, 0, -117, 10);
   if (c.type === 'nonReturn') s = checkSymbol(-40, 40, 0);
   if (c.type === 'distributor') {
     const count = c.outlets ?? 6;
@@ -463,7 +469,8 @@ function electricSymbol(c, state, mini) {
       // Push operator as in the course book: a bar on the link ("S1.2 ⊢"); a detent switch
       // adds the latch notch (it stays where it is put).
       `<path d="M${-26 + lift} -8V8"/>` +
-      (c.type.startsWith('switch') ? '<path d="M-21 -5l3 5 3 -5"/>' : '');
+      // the latch notch sits above the link, clear of the dashes, so it never reads as a "Y"
+      (c.type.startsWith('switch') ? '<path d="M-22 -12l4 6 4 -6"/>' : '');
   }
   const bx = nc ? (isClosed ? 6.5 : -4.5) : isClosed ? 0 : -6;
   const delay = TYPES[t].timerContact;
@@ -537,7 +544,7 @@ function sensorSymbol(c, state, mini) {
     optical:
       '<path d="M6 -13L6 -5L12 -9Z" fill="#fff"/>' +
       line(12, -13, 12, -5) +
-      '<path d="M10 -14l4 -4M13 -12l4 -4" stroke-width="1.2"/>',
+      '<path d="M9 -11l3 -3M12 -9l3 -3" stroke-width="1.2"/>',
   }[kind];
   return (
     line(0, -40, 0, -18) +

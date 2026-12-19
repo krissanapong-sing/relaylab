@@ -1,4 +1,4 @@
-import { initialHydraulicState, stepHydraulic, valvePassages } from './hydraulic-sim.js?v=aeb44624';
+import { initialHydraulicState, stepHydraulic, valvePassages } from './hydraulic-sim.js?v=79291269';
 import { TYPES } from './hydraulic-model.js?v=ba5ccdd8';
 
 export const manual = (kind) => ['Lever', 'Pushbutton', 'Solenoid'].includes(kind);
