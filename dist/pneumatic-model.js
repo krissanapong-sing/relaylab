@@ -9,8 +9,8 @@ import {
   solveElectric,
   advanceElectric,
   solenoidWarnings,
-} from './electro-model.js?v=c642abdb';
-export { isElectric, isSwitch } from './electro-model.js?v=c642abdb';
+} from './electro-model.js?v=1e0d1309';
+export { isElectric, isSwitch } from './electro-model.js?v=1e0d1309';
 // Library categories, in the order they are listed (as on the electrical page).
 export const GROUPS = [
   'Supply & Service',
@@ -277,7 +277,7 @@ export const TYPES = {
     name: 'Single-Acting Cylinder',
     short: 'A',
     ports: [[-40, 40, 'A']],
-    hint: 'ลมดันให้ยืด · ระบายลมแล้วสปริงดึงกลับ',
+    hint: 'ลมดันให้ยืด · ระบายลมแล้วสปริงดันลูกสูบกลับ',
   },
   double: {
     group: 'Actuators',
@@ -1669,7 +1669,7 @@ export const EXAMPLES = {
   },
   ep1t: {
     title: 'Electro: Detent Switch, Direct',
-    th: 'นิวแมติกส์ไฟฟ้า · สวิตช์ค้างตำแหน่ง (Toggle) S1.2 จ่ายไฟให้ Y1.2 โดยตรง · แตะครั้งหนึ่งกระบอกสูบออกค้าง แตะอีกครั้งตัดไฟ สปริงดันวาล์วกลับ',
+    th: 'นิวแมติกส์ไฟฟ้า · สวิตช์ค้างตำแหน่ง (กดติด–กดดับ) S1.2 จ่ายไฟให้ Y1.2 โดยตรง · แตะครั้งหนึ่งกระบอกสูบออกค้าง แตะอีกครั้งตัดไฟ สปริงดันวาล์วกลับ',
     electric: true,
   },
   ep2t: {

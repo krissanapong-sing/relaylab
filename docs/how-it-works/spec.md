@@ -63,7 +63,7 @@ B (rod side). Optional cushioning not drawn in the first set.
 
 | State | Fluid | Motion | Thai step |
 | --- | --- | --- | --- |
-| Extending | A pressurised, B to exhaust/tank | rod moves out | แรงดันที่ด้านหัวลูกสูบ (A) มากกว่าด้านก้านสูบ ลูกสูบจึงเคลื่อนออก ลม/น้ำมันอีกด้านไหลออกทาง B |
+| Extending | A pressurised, B to exhaust/tank | rod moves out | แรงจากแรงดัน × พื้นที่ด้านหัวลูกสูบ (A) มากกว่าแรงด้านก้านสูบ ลูกสูบจึงเคลื่อนออก ลม/น้ำมันอีกด้านไหลออกทาง B |
 | Retracting | B pressurised, A to exhaust/tank | rod moves in | จ่ายเข้าที่ B ลูกสูบเคลื่อนกลับ พื้นที่ด้านก้านสูบเล็กกว่า จึงหดกลับเร็วกว่า (ไฮดรอลิก) แต่แรงน้อยกว่า |
 | Stopped at end | both sides at final pressure | none | ลูกสูบสุดระยะ แรงดันขึ้นจนเท่าค่าที่ตั้ง (ไฮดรอลิก: วาล์วนิรภัยเปิด) |
 
