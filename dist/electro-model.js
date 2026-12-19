@@ -58,7 +58,7 @@ export const ELECTRIC = {
     short: 'S',
     switch: 'detent',
     ports: upright('13', '14'),
-    hint: 'สวิตช์ค้างตำแหน่ง (Toggle) ปกติเปิด · แตะครั้งหนึ่งค้างต่อ แตะอีกครั้งจึงตัด',
+    hint: 'สวิตช์ค้างตำแหน่ง (กดติด–กดดับ) ปกติเปิด · แตะครั้งหนึ่งค้างต่อ แตะอีกครั้งจึงตัด',
   },
   switchNC: {
     group: 'Electrical Supply & Switches',
@@ -67,7 +67,7 @@ export const ELECTRIC = {
     short: 'S',
     switch: 'detent',
     ports: upright('11', '12'),
-    hint: 'สวิตช์ค้างตำแหน่ง (Toggle) ปกติปิด · แตะครั้งหนึ่งค้างตัด แตะอีกครั้งจึงต่อ',
+    hint: 'สวิตช์ค้างตำแหน่ง (กดติด–กดดับ) ปกติปิด · แตะครั้งหนึ่งค้างตัด แตะอีกครั้งจึงต่อ',
   },
   contactNO: {
     group: 'Relays & Coils',
@@ -151,7 +151,7 @@ export const ELECTRIC = {
     mech: true,
     sensor: 'generic',
     ports: SENSOR_PORTS,
-    hint: 'เซนเซอร์ 3 สาย หน้าสัมผัสปกติเปิด (NO) · ต่อ + กับ 24 V และ − กับ 0 V · เมื่อตรวจจับได้ ขา Out จ่าย +24 V',
+    hint: 'เซนเซอร์ 3 สาย หน้าสัมผัสปกติเปิด (NO) · ต่อ + กับ 24 V และ − กับ 0 V · เมื่อตรวจจับได้ ขา Out จ่าย +24 V (เอาต์พุตแบบ PNP)',
   },
   proxMagnetic: {
     group: 'Electrical Sensors',
