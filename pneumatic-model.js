@@ -9,8 +9,8 @@ import {
   solveElectric,
   advanceElectric,
   solenoidWarnings,
-} from './electro-model.js?v=c642abdb';
-export { isElectric, isSwitch } from './electro-model.js?v=c642abdb';
+} from './electro-model.js?v=1e0d1309';
+export { isElectric, isSwitch } from './electro-model.js?v=1e0d1309';
 // Library categories, in the order they are listed (as on the electrical page).
 export const GROUPS = [
   'Supply & Service',
@@ -277,7 +277,7 @@ export const TYPES = {
     name: 'Single-Acting Cylinder',
     short: 'A',
     ports: [[-40, 40, 'A']],
-    hint: 'ลมดันให้ยืด · ระบายลมแล้วสปริงดึงกลับ',
+    hint: 'ลมดันให้ยืด · ระบายลมแล้วสปริงดันลูกสูบกลับ',
   },
   double: {
     group: 'Actuators',
@@ -1669,7 +1669,7 @@ export const EXAMPLES = {
   },
   ep1t: {
     title: 'Electro: Detent Switch, Direct',
-    th: 'นิวแมติกส์ไฟฟ้า · สวิตช์ค้างตำแหน่ง (Toggle) S1.2 จ่ายไฟให้ Y1.2 โดยตรง · แตะครั้งหนึ่งกระบอกสูบออกค้าง แตะอีกครั้งตัดไฟ สปริงดันวาล์วกลับ',
+    th: 'นิวแมติกส์ไฟฟ้า · สวิตช์ค้างตำแหน่ง (กดติด–กดดับ) S1.2 จ่ายไฟให้ Y1.2 โดยตรง · แตะครั้งหนึ่งกระบอกสูบออกค้าง แตะอีกครั้งตัดไฟ สปริงดันวาล์วกลับ',
     electric: true,
   },
   ep2t: {
@@ -2218,5 +2218,26 @@ export function example(type) {
     },
     { id: 'w91', a: [service.id, 1], b: [block.id, 0] },
   );
+  // Festo designations for the basic pneumatic examples (cylinder 1A1, valve 1V1, signal 1S1).
+  for (const [id, label] of Object.entries(BASIC_LABELS[type] || {})) {
+    const c = doc.components.find((c) => c.id === id);
+    if (c && !c.label) c.label = label;
+  }
+  // As in the course book and FluidSIM: every free exhaust port (R, S) of a way valve carries
+  // the exhaust mark ▽. An exhaust port vents exactly like an open one, so behaviour is unchanged.
+  const wired = new Set(doc.wires.flatMap((w) => [w.a.join(':'), w.b.join(':')]));
+  for (const c of doc.components) {
+    if (!isValve(c)) continue;
+    TYPES[c.type].ports.forEach(([, , letter], k) => {
+      if ((letter === 'R' || letter === 'S') && !wired.has(c.id + ':' + k) && !c.plugs?.[k])
+        c.plugs = { ...c.plugs, [k]: 'exhaust' };
+    });
+  }
   return doc;
 }
+const BASIC_LABELS = {
+  single: { c2: '1V1', c3: '1A1' },
+  double: { c2: '1V1', c3: '1A1' },
+  indirect: { c3: '1V1', c4: '1A1', c5: '1S1' },
+  memory: { c3: '1V1', c4: '1A1', c5: '1S1', c7: '1S2' },
+};
