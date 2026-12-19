@@ -287,7 +287,10 @@ export function stepHydraulic(doc, prev, dt, inputs = {}) {
       const P = net(c, 0),
         p0 = c.precharge * BAR,
         v0 = c.volume / 1000;
-      extraC.set(P, (p) => (p > p0 ? (v0 * p0) / (p * p) : 0));
+      // Several accumulators on one line add up (their compliances are in parallel).
+      const before = extraC.get(P),
+        own = (p) => (p > p0 ? (v0 * p0) / (p * p) : 0);
+      extraC.set(P, before ? (p) => before(p) + own(p) : own);
     }
   }
 

@@ -125,7 +125,7 @@ function spool(c, d, s, p, ports, lands, shift, paths) {
       line(`M${x} ${a}V${b}`, ink, 22) +
       line(`M${x} ${a}V${b}`, paper, 18) +
       wash(`M${x} ${a}V${b}`, color, 18) +
-      label(x, top ? 24 : 205, name);
+      label(x, top ? 24 : 205, portWords(c.type, name));
   }
   const left = 112 + shift,
     right = 448 + shift;
@@ -709,6 +709,9 @@ function localState(c, key, prior) {
       };
   }
 }
+// Port names follow the page's naming toggle (Pneumatics sets globalThis.relaylabPortWords:
+// ISO numbers or the course book letters); other pages keep the letters.
+const portWords = (type, text) => (globalThis.relaylabPortWords || ((t, x) => x))(type, text);
 export function openCutaway(page, part, read, symbol) {
   document.getElementById('hi-panel')?.remove();
   const type = mechanism(part.type),
@@ -723,14 +726,17 @@ export function openCutaway(page, part, read, symbol) {
  <div class="hi-art"><svg viewBox="0 0 560 224" stroke="${ink}" stroke-width="2" stroke-linejoin="round">${defs}<g class="hi-section"></g></svg>
  <div class="hi-iso"><span></span><div></div></div></div>
  <output></output><div class="hi-controls">${live ? '' : controls(c, type)}</div>
- <ol>${steps[type].map((text, i) => (type === 'valve52' && i === 2 && (c.leftSpring || c.rightSpring) ? '' : `<li>${text}</li>`)).join('')}</ol><footer></footer>`;
+ <ol>${steps[type].map((text, i) => (type === 'valve52' && i === 2 && (c.leftSpring || c.rightSpring) ? '' : `<li>${portWords(part.type, text)}</li>`)).join('')}</ol><footer></footer>`;
   if (live && document.querySelector('.inspector-floating #hi-inspect'))
     document.getElementById('collapseInspector')?.click();
   document.body.append(panel);
   if (type === 'valve52' && !live && c.id === 'preview') {
     panel
       .querySelector('ol')
-      .insertAdjacentHTML('beforeend', '<li hidden>' + steps.valve52[2] + '</li>');
+      .insertAdjacentHTML(
+        'beforeend',
+        '<li hidden>' + portWords(part.type, steps.valve52[2]) + '</li>',
+      );
     panel.querySelector('[data-try=right]').disabled = true;
   }
 

@@ -165,7 +165,7 @@ export const TYPES = {
       [40, 0, 'Y'],
       [0, -40, 'A'],
     ],
-    hint: 'ฟังก์ชัน OR · ลมเข้าทาง X หรือ Y ทางใดทางหนึ่ง ก็ออกที่ A · ลูกบอลปิดทางที่ไม่มีลม',
+    hint: 'ฟังก์ชัน OR · มีลมเข้าทางเข้าใดทางเข้าหนึ่ง (ซ้ายหรือขวา) ก็มีลมออกที่ A · ลูกบอลปิดทางที่ไม่มีลม · ถ้าลมเข้าทั้งสองทาง ความดันที่สูงกว่าออกที่ A',
   },
   twoPressure: {
     group: 'Non-Return & Logic Valves',
@@ -177,7 +177,7 @@ export const TYPES = {
       [40, 0, 'Y'],
       [0, -40, 'A'],
     ],
-    hint: 'ฟังก์ชัน AND · ต้องมีลมทั้ง X และ Y จึงมีลมออกที่ A',
+    hint: 'ฟังก์ชัน AND · ต้องมีลมเข้าทั้งสองทาง (ซ้ายและขวา) จึงมีลมออกที่ A · ถ้าความดันไม่เท่ากัน ความดันที่ต่ำกว่าออกที่ A',
   },
   quickExhaust: {
     group: 'Non-Return & Logic Valves',
@@ -320,7 +320,7 @@ export const TYPES = {
     group: 'Supply & Service',
     th: 'ทางระบายลม',
     name: 'Exhaust Port',
-    short: 'R',
+    short: '', // no automatic name on the circuit (like a tee); a typed label still shows
     ports: [[0, -20, 'R']],
     hint: 'ระบายออกสู่บรรยากาศ · ใช้ต่อปลายท่อระบาย',
   },
@@ -795,10 +795,47 @@ function isoNumber(c, letter) {
   if (letter === 'B') return 2;
   return 0;
 }
+// Port names on the circuit. 'iso' (default, as in FluidSIM and on real valves): working ports
+// numbered after ISO 5599 (P=1, B=2, S=3, A=4, R=5; on 2/2 and 3/2 P=1, A=2, R=3; logic
+// valves inputs 1, output 2). 'book': the course book letters P, A, B, R, S. Only the display
+// changes; files, wiring and the simulation keep the letters.
+let portNaming = 'iso';
+export const PORT_NAMING_KEY = 'relaylab.portNaming';
+export const setPortNaming = (mode) => (portNaming = mode === 'book' ? 'book' : 'iso');
+export const getPortNaming = () => portNaming;
+const ISO_PORTS = {
+  22: { P: '1', A: '2' },
+  32: { P: '1', A: '2', R: '3' },
+  42: { P: '1', A: '4', B: '2', R: '3' },
+  52: { P: '1', B: '2', S: '3', A: '4', R: '5' },
+  53: { P: '1', B: '2', S: '3', A: '4', R: '5' },
+  shuttle: { X: '1', Y: '1', A: '2' },
+  twoPressure: { X: '1', Y: '1', A: '2' },
+  quickExhaust: { P: '1', A: '2' },
+  // FluidSIM draws the supply, exhaust and gauge connections without a name.
+  source: { P: '' },
+  exhaust: { R: '' },
+  gauge: { P: '' },
+};
+const isoMap = (type) => ISO_PORTS[TYPES[type]?.body] || ISO_PORTS[type];
+export function portName(type, letter) {
+  if (portNaming === 'book') return letter;
+  return isoMap(type)?.[letter] ?? letter;
+}
+// Port letters inside a Thai note (hint, How it works step) in the chosen naming: "P→A" on a
+// 3/2 valve reads "1→2". Device names such as 1A1, S1.3, Y1.2 or A+ are left alone.
+export function portWords(type, text) {
+  const map = portNaming === 'book' ? null : isoMap(type);
+  if (!map || !text) return text;
+  return String(text).replace(
+    /(^|[^A-Za-z0-9.])([PABRSXY])(?=$|[^A-Za-z0-9+\-\u2212.])/g,
+    (m, pre, l) => (map[l] ? pre + map[l] : m),
+  );
+}
 // Pilot port name: 1 followed by the port that P connects to in the box it selects, or 10.
 export function portLabel(c, p) {
   const port = TYPES[c.type].ports[p];
-  if (port[2] !== 'pilot') return port[2];
+  if (port[2] !== 'pilot') return portName(c.type, port[2]);
   const b = boxes(c),
     box = port[3] === 'L' ? b[0] : b[b.length - 1],
     out = box.find(([f]) => f === 'P');
@@ -1071,15 +1108,27 @@ function logicState(doc, state, c) {
   if (c.type === 'quickExhaust') return has('P') ? 'P' : 'R';
   const x = has('X'),
     y = has('Y');
+  // Pressure arriving at an input from outside (FluidSIM 5 pp. 435–436: the shuttle valve passes
+  // the higher, the two-pressure valve the lower of the two inlet pressures).
+  const supplyAt = pressureReach(g),
+    pIn = (letter) => {
+      const k = key(c.id, portIndex(c.type, letter));
+      return supplyAt.get(k) ?? state.pressure?.[k] ?? 0;
+    },
+    px = pIn('X'),
+    py = pIn('Y'),
+    held = cur === 'X' || cur === 'Y' ? cur : 'X'; // equal pressures: the ball stays put
   if (c.type === 'shuttle') {
     if (x && !y) return 'X';
     if (y && !x) return 'Y';
-    if (x && y) return cur === 'both' ? 'X' : cur; // the ball stays on the seat it moved to
+    if (x && y) return px > py ? 'X' : py > px ? 'Y' : held;
     return 'both';
   }
-  // Two-pressure: the output is joined to the input with less pressure.
+  // Two-pressure: air only with both inputs, then the output is joined to the input with the
+  // lower pressure; the other input stays closed off (never joined to the first).
   if (x && !y) return 'Y';
   if (y && !x) return 'X';
+  if (x && y) return px < py ? 'X' : py < px ? 'Y' : held;
   return 'both';
 }
 // Signal on one side of a valve: its manual input, or air at its pilot port.
@@ -1408,7 +1457,14 @@ export function portPressures(doc, state, net) {
     };
   const pairs = [];
   for (const c of doc.components.filter((c) => PASSIVE.includes(c.type))) {
-    const ks = TYPES[c.type].ports.map((_, i) => key(c.id, i));
+    let ks = TYPES[c.type].ports.map((_, i) => key(c.id, i));
+    // A logic element only joins the input(s) its ball / piston leaves open to A, so the dead
+    // end behind it takes that input's pressure (not the lower of both inputs).
+    if (c.type === 'shuttle' || c.type === 'twoPressure') {
+      const st = state.logic?.[c.id] ?? 'both',
+        at = (l) => key(c.id, portIndex(c.type, l));
+      ks = [at('A'), ...(st !== 'Y' ? [at('X')] : []), ...(st !== 'X' ? [at('Y')] : [])];
+    }
     for (const a of ks) for (const b of ks) if (a !== b) pairs.push([a, b]);
   }
   for (let n = 0; n < 4; n++)
