@@ -18,7 +18,7 @@ import {
   portLabel,
   key,
 } from './hydraulic-model.js?v=ba5ccdd8';
-import { symbol, targets, esc } from './hydraulic-symbols.js?v=308d0cfe';
+import { symbol, targets, esc } from './hydraulic-symbols.js?v=540675ed';
 import {
   wireRoute,
   routePath,
@@ -36,7 +36,7 @@ import {
   flowingPipes,
   colours,
   pipeColour,
-} from './hydraulic-runtime.js?v=4d71e588';
+} from './hydraulic-runtime.js?v=e882d105';
 const examples = exampleSession();
 const $ = (id) => document.getElementById(id),
   svg = $('canvas');
@@ -312,7 +312,7 @@ function saveState(text, problem = false) {
 }
 const tag = (c) => c.label || '';
 const NODE = new Set(['tubeNode']);
-import { cutaways } from './cutaway-buttons.js?v=5358f2cf';
+import { cutaways } from './cutaway-buttons.js?v=08198851';
 
 const LIB = Object.fromEntries(LIBRARY().map((e) => [e.key, e]));
 const how = cutaways(
