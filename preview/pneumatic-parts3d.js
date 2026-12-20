@@ -8,7 +8,7 @@ import {
   portEnabled,
   sideState,
   tagOf,
-} from './pneumatic-model.js?v=e89d9e09';
+} from './pneumatic-model.js?v=1c10f87c';
 
 import {
   steel,
@@ -138,6 +138,13 @@ function service(p) {
   round(root, steel, 0, 24, 17, 16, 6, 'y', 6);
   grip(p, 0, 37, 17, 14, 20);
   dial(p, 0, 7, 18, 1);
+  if (p.c.type === 'startupValve') {
+    round(root, brass, 55, 9, 18, 11, 43, 'x', 8);
+    round(root, dark, 56, 9, 29, 12, 13);
+    const handle = box(root, red, 56, 9, 39, 30, 9, 7);
+    p.control(handle, p.c.id);
+    p.live.push((s) => p.set(handle.rotation, 'z', s.off?.[p.c.id] ? Math.PI / 2 : 0));
+  }
   if (p.c.impliedShutoff) {
     round(root, brass, -61, 9, 18, 11, 46, 'x', 8);
     round(root, dark, -63, 9, 29, 12, 13);
@@ -171,6 +178,16 @@ function cylinder(p) {
     box(root, blue, x, 0, 43, 10, 4, 1);
     screw(p, x, 16, 44);
   }
+  if (TYPES[c.type].slide) {
+    const carriage = (p.carriage = new T.Group());
+    root.add(carriage);
+    carriage.position.set(-36, 0, 34);
+    box(root, chrome, 0, 0, 43, 102, 9, 3);
+    box(carriage, steel, 0, 0, 15, 26, 33, 9);
+    box(carriage, blue, 0, 0, 21, 22, 20, 4);
+    p.live.push((s) => p.set(carriage.position, 'x', -36 + 72 * (s.position?.[c.id] ?? 0)));
+    return;
+  }
   round(root, dark, 70, 0, 23, 11, 8, 'x');
   round(root, chrome, 73, 0, 23, 9, 5, 'x');
   const rod = new T.Group();
@@ -184,7 +201,7 @@ function cylinder(p) {
   p.carriage.position.set(rodTip(0), 0, 34);
   p.rod = tip;
   p.live.push((s) => {
-    const x = rodTip(s.position?.[c.id] ?? 0);
+    const x = rodTip(s.position?.[c.id] ?? (c.type === 'reverseSingle' ? 1 : 0));
     p.set(p.carriage.position, 'x', x);
     const length = x - rod.position.x - 3;
     p.set(shaft.scale, 'y', length);
@@ -368,6 +385,8 @@ const builders = {
   source,
   distributor,
   serviceUnit: service,
+  serviceDetailed: service,
+  startupValve: service,
   gauge: (p) => dial(p, 0, 4, 30),
   exhaust: silencer,
   pressureSwitch,
@@ -443,11 +462,19 @@ export function buildPart(c, kit, mounted = false, mountDevice) {
   }
   const node = c.type === 'tubeNode' || c.type === 'wireNode';
   if (!mounted && !node && c.type !== 'distributor') {
-    const wide = isValve(c) || ['single', 'double'].includes(c.type);
+    const wide =
+      c.type === 'startupValve' ||
+      TYPES[c.type].linear ||
+      isValve(c) ||
+      ['single', 'double'].includes(c.type);
     kit.box(root, dark, 0, 0, 4, wide ? 130 : electric ? 56 : 64, electric ? 74 : 54, 8);
     kit.box(root, steel, 0, 0, 9, wide ? 124 : electric ? 53 : 61, electric ? 70 : 50, 4);
   }
-  if (!mounted) (builders[c.type] ?? (isValve(c) ? valve : electric ? electrical : block))(p);
+  if (!mounted)
+    (
+      builders[c.type] ??
+      (TYPES[c.type].linear ? cylinder : isValve(c) ? valve : electric ? electrical : block)
+    )(p);
   TYPES[c.type].ports.forEach(([x, y, kind, side], i) => {
     if (c.type === 'distributor' || !portEnabled(c, i)) return;
     if (mounted) {
@@ -468,12 +495,19 @@ export function buildPart(c, kit, mounted = false, mountDevice) {
       );
       return;
     }
-    if (c.type === 'serviceUnit') {
+    if (c.type === 'startupValve' && i === 1) {
+      fitting(p, i, 80, 9, false, 28);
+      return;
+    }
+    if (['serviceUnit', 'serviceDetailed', 'startupValve'].includes(c.type)) {
       fitting(p, i, i ? 36 : c.impliedShutoff ? -84 : -36, 9, false, 28);
       return;
     }
-    const cyl = c.type === 'double' || c.type === 'single';
-    const px = x * (cyl ? 1.46 : electric ? 0.58 : isValve(c) ? 1.26 : 0.75);
+    const cyl = TYPES[c.type].linear || c.type === 'double' || c.type === 'single';
+    const px =
+      c.type === 'multiPosition'
+        ? x * 0.72
+        : x * (cyl ? 1.46 : electric ? 0.58 : isValve(c) ? 1.26 : 0.75);
     const py =
       c.type === 'gauge'
         ? -32
