@@ -16,7 +16,103 @@ const SENSOR_PORTS = [
   [0, 40, '−'],
   [40, 0, 'Out'],
 ];
+// In a changeover the moving common is terminal zero in the model.
+const changeover = (name, th, hint, options = {}, numbers = ['1', '2', '4']) => ({
+  name,
+  th,
+  hint,
+  changeover: true,
+  short: 'S',
+  group: 'Electrical Sensors',
+  ports: [
+    [0, 40, numbers[0]],
+    [-20, -40, numbers[1]],
+    [20, -40, numbers[2]],
+  ],
+  ...options,
+});
+const reed = (name, th, hint, ports) => ({
+  name,
+  th,
+  hint,
+  ports,
+  short: 'S',
+  group: 'Electrical Sensors',
+  mech: true,
+  reed: true,
+});
+const timerChangeover = (name, th, hint, timerContact) =>
+  changeover(name, th, hint, { timerContact, group: 'Timers & Counters', short: 'K' }, [
+    '15',
+    '16',
+    '18',
+  ]);
 export const ELECTRIC = {
+  contactCO: changeover(
+    'Changeover switch',
+    'หน้าสัมผัสสลับรีเลย์',
+    'คอยล์รีเลย์ชื่อเดียวกันมีไฟ สลับจาก 11–12 ไป 11–14',
+    { short: 'K', group: 'Relays & Coils' },
+    ['11', '12', '14'],
+  ),
+  contactOnCO: timerChangeover(
+    'Changeover switch (switch-on delayed)',
+    'หน้าสัมผัสสลับหน่วงเปิด',
+    'สลับจาก 15–16 ไป 15–18 เมื่อคอยล์มีไฟครบเวลาที่ตั้ง',
+    'on',
+  ),
+  contactOffCO: timerChangeover(
+    'Changeover switch (switch-off delayed)',
+    'หน้าสัมผัสสลับหน่วงปิด',
+    'สลับไป 15–18 ทันที แล้วกลับ 15–16 หลังตัดไฟครบเวลาที่ตั้ง',
+    'off',
+  ),
+  reedNC: reed(
+    'Reed contact (break)',
+    'รีดสวิตช์ปกติปิด',
+    'ถึงตำแหน่งที่ตั้งไว้แล้วแยกหน้าสัมผัส 1–2',
+    upright('1', '2'),
+  ),
+  reedNO: reed(
+    'Reed contact (make)',
+    'รีดสวิตช์ปกติเปิด',
+    'ถึงตำแหน่งที่ตั้งไว้แล้วต่อหน้าสัมผัส 3–4',
+    upright('3', '4'),
+  ),
+  reedCO: changeover(
+    'Reed contact (changeover)',
+    'รีดสวิตช์แบบสลับ',
+    'แม่เหล็กลูกสูบถึงตำแหน่งที่ตั้ง สลับจาก 1–2 ไป 1–4',
+    { mech: true, reed: true },
+  ),
+  limitCO: changeover(
+    'Limit switch (changeover)',
+    'ลิมิตสวิตช์แบบสลับ',
+    'เมื่อถึงตำแหน่งที่ตั้ง สลับจาก 1–2 ไป 1–4',
+    { mech: true },
+  ),
+  limitRollCO: changeover(
+    'Switch with roll (changeover)',
+    'ลิมิตสวิตช์ลูกกลิ้งแบบสลับ',
+    'ก้านสูบกดลูกกลิ้งแล้วสลับจาก 1–2 ไป 1–4',
+    { mech: true },
+  ),
+  pushCO: changeover('Pushbutton (changeover)', 'ปุ่มกดแบบสลับ', 'กดค้างเพื่อต่อ 1–4 ปล่อยเพื่อกลับไปต่อ 1–2', {
+    group: 'Electrical Supply & Switches',
+    switch: 'pushbutton',
+  }),
+  switchCO: changeover(
+    'Detent switch (changeover)',
+    'สวิตช์ค้างแบบสลับ',
+    'กดสลับระหว่าง 1–2 กับ 1–4 แล้วค้างจนกดอีกครั้ง',
+    { group: 'Electrical Supply & Switches', switch: 'detent' },
+  ),
+  pressCO: changeover(
+    'Pressure switch (changeover)',
+    'สวิตช์ความดันแบบสลับ',
+    'เมื่อความดันที่ X ของสวิตช์ชื่อเดียวกันถึงค่าที่ตั้ง สลับจาก 1–2 ไป 1–4',
+  ),
+
   supply24: {
     group: 'Electrical Supply & Switches',
     th: 'แหล่งจ่าย +24 V',
@@ -325,6 +421,17 @@ export const ELECTRIC_GROUPS = [
 ];
 // Default names, as in the course book: switches S1, relays K1, solenoids Y1, lamps H1.
 export const ELECTRIC_LABELS = {
+  contactCO: 'K1',
+  contactOnCO: 'K1T',
+  contactOffCO: 'K1T',
+  reedNC: 'S1',
+  reedNO: 'S1',
+  reedCO: 'S1',
+  limitCO: 'S1',
+  limitRollCO: 'S1',
+  pushCO: 'S1',
+  switchCO: 'S1',
+  pressCO: 'S1.3',
   pushNO: 'S1',
   pushNC: 'S1',
   switchNO: 'S1',
@@ -360,15 +467,14 @@ export const isElectric = (c) => !!ELECTRIC[c?.type];
 export const isSwitch = (c) => !!ELECTRIC[c?.type]?.switch;
 const name = (c) => (c.label || '').toUpperCase();
 // Contact state: switches from the student's input, relay contacts from their coil.
-function closed(c, state, relay) {
-  const operated = c.type.startsWith('contact') // relay, timer and counter contacts
+function contactOperated(c, state, relay) {
+  return c.type.startsWith('contact') // relay, timer and counter contacts
     ? !!relay[name(c)]
-    : c.type === 'pressNO' || c.type === 'pressNC'
+    : c.type.startsWith('press')
       ? !!state.pswitch?.[name(c)]
       : ELECTRIC[c.type].mech
         ? !!state.emech?.[c.id]
         : !!state.active?.[c.id];
-  return c.type.endsWith('NC') ? !operated : operated;
 }
 // Solve the control circuit. Writes into state:
 //   relay   { K1: true }        relay coils with current (their contacts follow)
@@ -408,9 +514,15 @@ export function solveElectric(doc, state) {
   const evaluate = (relay) => {
     parent.clear();
     for (const [a, b] of wired) parent.set(a, b);
-    for (const c of parts)
-      if (ELECTRIC[c.type].ports.length === 2 && !ELECTRIC[c.type].load && closed(c, state, relay))
-        join(k(c.id, 0), k(c.id, 1));
+    // Rebuild from the wire-only nets on every evaluation. Select just one throw,
+    // so a coil transition can never bridge NC and NO.
+    for (const c of parts) {
+      const t = ELECTRIC[c.type];
+      if (t.load || (!t.changeover && t.ports.length !== 2)) continue;
+      const operated = contactOperated(c, state, relay);
+      if (t.changeover) join(k(c.id, 0), k(c.id, operated ? 2 : 1));
+      else if (c.type.endsWith('NC') ? !operated : operated) join(k(c.id, 0), k(c.id, 1));
+    }
     let plus, zero;
     const rails = () => {
       plus = new Set(parts.filter((c) => c.type === 'supply24').map((c) => find(k(c.id, 0))));
@@ -571,7 +683,7 @@ export function solveElectric(doc, state) {
     if (!k.counts.length) warnings.push(`คอยล์รีเซ็ต ${n}: ไม่พบคอยล์เคาน์เตอร์ชื่อนี้`);
   }
   for (const c of parts) {
-    if (c.type === 'contactNO' || c.type === 'contactNC') {
+    if (c.type === 'contactNO' || c.type === 'contactNC' || c.type === 'contactCO') {
       if (!relays.includes(name(c)))
         warnings.push(
           c.label ? `หน้าสัมผัส ${c.label}: ไม่พบคอยล์รีเลย์ชื่อ ${c.label}` : 'มีหน้าสัมผัสรีเลย์ที่ยังไม่ได้ตั้งชื่อรีเลย์',
@@ -601,7 +713,7 @@ export function solveElectric(doc, state) {
     doc.components.filter((c) => c.type === 'pressureSwitch').map((c) => name(c)),
   );
   for (const c of parts)
-    if ((c.type === 'pressNO' || c.type === 'pressNC') && !pswitches.has(name(c)))
+    if (c.type.startsWith('press') && !pswitches.has(name(c)))
       warnings.push(`หน้าสัมผัสสวิตช์ความดัน ${c.label}: ไม่พบสวิตช์ความดันชื่อนี้ในวงจรลม`);
   if (parts.some((c) => ELECTRIC[c.type].load)) {
     if (!parts.some((c) => c.type === 'supply24')) warnings.push('วงจรควบคุมยังไม่มีแหล่งจ่าย +24 V');
