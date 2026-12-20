@@ -1,4 +1,4 @@
-import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=60aaba3b';
+import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=fe8317f2';
 import {
   TYPES,
   key,
@@ -29,8 +29,8 @@ import {
   setPortNaming,
   getPortNaming,
   PORT_NAMING_KEY,
-} from './pneumatic-model.js?v=006728dc';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=af730ec2';
+} from './pneumatic-model.js?v=3f76b604';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=d387cc5e';
 import {
   wireRoute,
   routePath,
@@ -127,7 +127,7 @@ const hasSwitches = () => doc.components.some(isSwitch);
 // Potential colours of the control circuit while simulating (+24 V red, 0 V blue).
 const POTENTIAL = { '+': '#cf3b31', 0: '#2a66c0' };
 import { cutaways } from './cutaway-buttons.js?v=08198851';
-import { sideState } from './pneumatic-model.js?v=006728dc';
+import { sideState } from './pneumatic-model.js?v=3f76b604';
 const LIB = Object.fromEntries(LIBRARY().map((e) => [e.key, e]));
 const how = cutaways(
   'air',
@@ -251,7 +251,7 @@ function controls() {
   $('modeLabel').textContent = running ? 'Simulating' : 'Design mode';
   $('statusDot').classList.toggle('running', running);
   $('counts').textContent =
-    `${doc.components.filter((c) => !NODE.has(c.type)).length} components · ${doc.wires.filter((w) => !electricWire(w)).length} tubes · ${doc.wires.filter(electricWire).length} wires`;
+    `${doc.components.filter((c) => !NODE.has(c.type) && !TYPES[c.type].drawing).length} components · ${doc.wires.filter((w) => !electricWire(w)).length} tubes · ${doc.wires.filter(electricWire).length} wires`;
   for (const id of ['undoBtn', 'redoBtn', 'deleteBtn', 'wireBtn'])
     $(id).disabled = locked || running;
   $('undoBtn').disabled = locked || running || !history.length;
@@ -263,7 +263,7 @@ function controls() {
       .flatMap((c) => {
         const btn = (control, text) =>
           `<button data-control="${control}" ${running ? '' : 'disabled'}><b>${esc(tag(c))}</b><span>${text}</span></button>`;
-        if (c.type === 'source') return [btn(c.id, sourceLabel(c.id))];
+        if (TYPES[c.type].supply) return [btn(c.id, sourceLabel(c.id))];
         if (!isValve(c) && !isSwitch(c)) return [];
         return manualSides(c).map((side) => btn(c.id + ':' + side, manualLabel(c, side)));
       })
@@ -272,6 +272,11 @@ function controls() {
 }
 // Properties of the selected part (design mode): label, valve body options, actuators.
 const FIELD_LABELS = {
+  text: 'Text · ข้อความ',
+  fontSize: 'Font size · ขนาดตัวอักษร',
+  width: 'Width · ความกว้าง',
+  height: 'Height · ความสูง',
+  dashed: 'Dashed · เส้นประ',
   outlets: 'Outlets · จำนวนช่องจ่ายลม',
   label: 'Label · ชื่ออุปกรณ์',
   normal: 'Normal position · สภาวะปกติ',
@@ -314,6 +319,9 @@ function tubeProperties(w) {
     thShort = el ? 'สาย' : 'ท่อ';
   $('properties').innerHTML =
     `<h3>Properties · ${en}</h3><p class="pneu-sub"><b>${en} · ${th}</b><br>${esc(name(w.a))} → ${esc(name(w.b))}<br>ลากสี่เหลี่ยมบน${thShort}เพื่อขยับช่วง${thShort} · ลากจุดเพื่อย้ายมุม</p>` +
+    (el
+      ? ''
+      : `<label class="prop"><span>Line · ชนิดเส้น</span><select data-line ${dis}><option value="working">Working line · เส้นงาน</option><option value="pilot" ${w.line === 'pilot' ? 'selected' : ''}>Pilot line · เส้นไพลอต</option></select></label>`) +
     `<div class="prop-buttons"><button data-tube="bend" ${dis}>Add bend · เพิ่มจุดหักมุม</button><button data-tube="auto" ${dis}>Auto route · จัด${thShort}อัตโนมัติ</button><button data-tube="delete" ${dis}>Delete · ลบ${thShort}</button></div>`;
 }
 $('properties').addEventListener('click', (e) => {
@@ -385,10 +393,14 @@ function properties() {
               : FIELD_LABELS[name] || name,
           ),
           dis = locked ? 'disabled' : '';
+        if (name === 'text')
+          return `<label class="prop"><span>${lab}</span><textarea rows="4" data-field="text" maxlength="${f.max}" ${dis}>${esc(c.text)}</textarea></label>`;
         if (f.kind === 'plugs') {
           // One row per working port: open to atmosphere, plugged or marked as an exhaust (only
           // when no tube is on it).
-          const ports = TYPES[c.type].ports.map((q, i) => [q, i]).filter(([q]) => q[2] !== 'pilot');
+          const ports = TYPES[c.type].ports
+            .map((q, i) => [q, i])
+            .filter(([q, i]) => q[2] !== 'pilot' && !(t.pilotCheck && i === 2));
           return `<div class="prop"><span>${lab}</span><div class="plug-grid">${ports
             .map(([q, i]) => {
               const tubed = doc.wires.some(
@@ -419,6 +431,14 @@ function properties() {
       : `<div class="prop-buttons"><button data-groupact="dup" ${locked ? 'disabled' : ''}>Duplicate · ทำสำเนา</button></div>`);
 }
 $('properties').addEventListener('change', (e) => {
+  if (e.target.matches('[data-line]')) {
+    const tube = doc.wires.find((w) => w.id === selection);
+    if (!tube || electricWire(tube) || !editable() || running) return;
+    snapshot();
+    tube.line = e.target.value;
+    changed();
+    return;
+  }
   const plug = e.target.closest('[data-plug]');
   const el = plug || e.target.closest('[data-field]'),
     c = doc.components.find((c) => c.id === selection);
@@ -436,7 +456,9 @@ $('properties').addEventListener('change', (e) => {
           ? el.checked
           : f.kind === 'number' || el.dataset.field === 'outlets'
             ? Number(el.value)
-            : el.value.trim();
+            : el.dataset.field === 'text'
+              ? el.value
+              : el.value.trim();
     next = { ...c, [el.dataset.field]: value };
     // A 5/3 valve is spring-centred (springs on both sides) or has none: the two go together.
     if (c.type === 'valve53' && /^(left|right)Spring$/.test(el.dataset.field))
@@ -543,6 +565,7 @@ function branchTube(w, p) {
     id: uid('w'),
     a: [node.id, 0],
     b: tail,
+    ...(w.line ? { line: w.line } : {}),
     ...(sp.tail.length ? { points: sp.tail } : {}),
   });
   return [node.id, 0];
@@ -593,7 +616,7 @@ function drawing(exporting = false) {
         return `<g data-wire="${w.id}">${exporting ? '' : `<path d="${d}" fill="none" stroke="transparent" stroke-width="${16 / view.scale}"/>`}<path d="${d}" fill="none" stroke="${sel ? '#0a9a81' : POTENTIAL[pot] || '#3f4f57'}" stroke-width="${sel ? 3.5 : pot ? 2 : 1.6}"/></g>`;
       }
       const color = running || sim.time ? colors[net.wireStates[w.id]] : '#738f9b';
-      return `<g data-wire="${w.id}">${exporting ? '' : `<path d="${d}" fill="none" stroke="transparent" stroke-width="${16 / view.scale}"/>`}<path d="${d}" fill="none" stroke="${selection === w.id && !exporting ? '#0a9a81' : color}" stroke-width="${selection === w.id && !exporting ? 4 : 2.5}" ${net.wireStates[w.id] === 'vent' && (running || sim.time) ? 'stroke-dasharray="6 4"' : ''}/>${
+      return `<g data-wire="${w.id}">${exporting ? '' : `<path d="${d}" fill="none" stroke="transparent" stroke-width="${16 / view.scale}"/>`}<path d="${d}" fill="none" stroke="${selection === w.id && !exporting ? '#0a9a81' : color}" stroke-width="${selection === w.id && !exporting ? 4 : 2.5}" ${w.line === 'pilot' ? 'stroke-dasharray="10 5"' : ''}/>${
         // Air on the move (as the current flow on the electrical page): light pulses run along
         // a pressurised tube from the supply side while the simulation runs.
         running && !exporting && net.wireStates[w.id] === 'supply' && net.wireFlow?.[w.id]
@@ -786,11 +809,14 @@ function partBox(c, g) {
 // An invisible box over the whole part, under its ports, so a part drawn with thin lines
 // (exhaust, tee, hollow symbols) can be grabbed anywhere on it, not only on a line.
 function hitRect(c) {
+  // A frame must leave the devices and tubes it surrounds selectable.
+  if (c.type === 'rectangle' || c.type === 'ellipse') return '';
   const b = frameCache.get(cfgKey(c)) || { x: -20, y: -20, w: 40, h: 40 };
   return `<rect class="hit" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="transparent" stroke="none"/>`;
 }
 // Name of a part: above it; for control-circuit parts on the left, as in the course book.
 function partTag(c) {
+  if (TYPES[c.type].drawing) return '';
   if (c.type === 'distributor')
     return (
       '<text class="part-tag" x="' +
@@ -884,6 +910,19 @@ function bounds() {
   if (!doc.components.length) return { x: 0, y: 0, w: 900, h: 600 };
   const pts = [
       ...doc.components,
+      ...doc.components
+        .filter((c) => TYPES[c.type].drawing)
+        .flatMap((c) => {
+          const b =
+            frameCache.get(cfgKey(c)) ??
+            (c.width ? { x: -c.width / 2, y: -c.height / 2, w: c.width, h: c.height } : null);
+          return b
+            ? [
+                { x: c.x + b.x, y: c.y + b.y },
+                { x: c.x + b.x + b.w, y: c.y + b.y + b.h },
+              ]
+            : [];
+        }),
       ...doc.components.filter((c) => c.type === 'distributor').map((c) => portPoint(c, c.outlets)),
       ...doc.wires.flatMap((w) => w.points || []),
     ],
@@ -956,7 +995,7 @@ function actuate(control, preferSide) {
     side = sides.includes(preferSide) ? preferSide : sides[0];
     control = id + ':' + side;
   }
-  if (c.type === 'source') {
+  if (TYPES[c.type].supply) {
     sim.off[id] = !sim.off[id];
     // Update the label in place: rebuilding the buttons would drop a held pointer.
     const b = document.querySelector(`[data-control="${id}"] span`);
@@ -1392,6 +1431,7 @@ function pasteGroup(clip) {
   const map = new Map();
   for (const c of clip.parts) {
     const n = { ...structuredClone(c), id: uid('c'), x: c.x + clip.shift, y: c.y + clip.shift };
+    if (c.label?.match(/^(0Z|0V|1V)\d+$/)) assignAccessoryLabel(n);
     map.set(c.id, n.id);
     doc.components.push(n);
   }
@@ -1545,6 +1585,14 @@ function cropPreviews() {
   });
 }
 requestAnimationFrame(cropPreviews);
+function assignAccessoryLabel(c) {
+  const prefix = TYPES[c.type].short;
+  if (!['0Z', '0V', '1V'].includes(prefix)) return;
+  const used = new Set(doc.components.map((x) => tag(x).toUpperCase()));
+  let n = 1;
+  while (used.has(prefix + n)) n++;
+  c.label = prefix + n;
+}
 function placePart(k, p) {
   snapshot();
   const c = {
@@ -1555,17 +1603,20 @@ function placePart(k, p) {
     ...defaultsFor(LIB[k].type, true),
     ...LIB[k].preset,
   };
+  assignAccessoryLabel(c);
   doc.components.push(c);
   placing = null;
   selection = c.id;
   changed();
   if (!pins.library || innerWidth <= 600) togglePanel('library', false);
   status(
-    isValve(c) && valveMissing(c).length
-      ? 'วางวาล์วแล้ว · กำหนดตัวขับและสปริงในแผงคุณสมบัติ · แตะวงกลมพอร์ตเพื่อต่อท่อ'
-      : isElectric(c)
-        ? 'วางอุปกรณ์แล้ว · แตะวงกลมที่ขั้วเพื่อต่อสายไฟ'
-        : 'วางอุปกรณ์แล้ว · แตะวงกลมพอร์ตเพื่อต่อท่อ',
+    TYPES[c.type].drawing
+      ? 'ปรับขนาดและรูปแบบในแผงคุณสมบัติ'
+      : isValve(c) && valveMissing(c).length
+        ? 'วางวาล์วแล้ว · กำหนดตัวขับและสปริงในแผงคุณสมบัติ · แตะวงกลมพอร์ตเพื่อต่อท่อ'
+        : isElectric(c)
+          ? 'วางอุปกรณ์แล้ว · แตะวงกลมที่ขั้วเพื่อต่อสายไฟ'
+          : 'วางอุปกรณ์แล้ว · แตะวงกลมพอร์ตเพื่อต่อท่อ',
   );
 }
 // Drag a card from the library onto the canvas (as on the electrical page). On a touch screen
@@ -1668,6 +1719,7 @@ function cleanNodes() {
       doc.components = doc.components.filter((c) => c !== n);
     }
     if (ws.length === 2) {
+      if ((ws[0].line ?? 'working') !== (ws[1].line ?? 'working')) continue;
       const [w1, w2] = ws.map((w) => (w.b[0] === n.id ? w : flip(w))),
         // w1 ends at the node, w2 (flipped) also ends at it: join w1 + reversed w2.
         r1 = route(w1),
@@ -2104,7 +2156,7 @@ $('boardBtn').onclick = async () => {
   $('boardLabels').setAttribute('aria-pressed', 'true');
   $('boardRun').disabled = !doc.components.length;
   try {
-    const { openBoard } = await import('./pneumatic-board3d.js?v=98394daa');
+    const { openBoard } = await import('./pneumatic-board3d.js?v=812f77e9');
     if (generation !== boardGeneration || !boardDialog.open) return;
     board = openBoard($('boardHost'), {
       doc,

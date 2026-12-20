@@ -9,7 +9,7 @@ import {
 } from './realism3d.js?v=38fbf7f1';
 import * as T from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
-import { sensorMounts, mountDevice, warnUnlinked } from './pneumatic-mounts3d.js?v=4f4e31a2';
+import { sensorMounts, mountDevice, warnUnlinked } from './pneumatic-mounts3d.js?v=4d1fc099';
 import {
   TYPES,
   MECHANICAL,
@@ -18,7 +18,7 @@ import {
   portEnabled,
   isElectric,
   key,
-} from './pneumatic-model.js?v=006728dc';
+} from './pneumatic-model.js?v=3f76b604';
 import {
   createKit,
   buildPart,
@@ -31,7 +31,7 @@ import {
   rubber,
   white,
   brass,
-} from './pneumatic-parts3d.js?v=e0094399';
+} from './pneumatic-parts3d.js?v=0d87b96d';
 
 // Work in panel millimetres. Keep sheet coordinates proportional within each bay.
 function layout(components, mounts) {
@@ -381,6 +381,7 @@ function attachContacts(p, contacts, terminals) {
 }
 
 export function buildBoard(input, quality = 'low') {
+  input = { ...input, components: input.components.filter((c) => !TYPES[c.type].drawing) };
   const doc = supplyView(input);
   const { owner, members, warnings } = boardDevices(input.components);
   const terminals = new Map();
