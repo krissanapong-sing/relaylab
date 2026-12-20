@@ -293,6 +293,12 @@ html[data-theme='dark'] .pneu-status {
   font-size: 11px;
   color: #536965;
 }
+.prop textarea {
+  resize: vertical;
+  min-width: 0;
+  font: inherit;
+}
+.prop textarea,
 .prop select,
 .prop input:not([type='checkbox']) {
   min-height: 36px;
@@ -315,6 +321,7 @@ html[data-theme='dark'] .pneu-status {
   height: 20px;
   accent-color: #087f8d;
 }
+html[data-theme='dark'] .prop textarea,
 html[data-theme='dark'] .prop select,
 html[data-theme='dark'] .prop input:not([type='checkbox']) {
   background: #16232a;
