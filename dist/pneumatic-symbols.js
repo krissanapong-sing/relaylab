@@ -6,7 +6,7 @@ import {
   portLabel,
   restPosition,
   sideState,
-} from './pneumatic-model.js?v=e89d9e09';
+} from './pneumatic-model.js?v=1c10f87c';
 export const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -271,6 +271,129 @@ function annotation(c) {
     : `<ellipse rx="${c.width / 2}" ry="${c.height / 2}" ${dash}/>`;
 }
 
+function linearSymbol(c, state) {
+  const t = c.type,
+    p = state.position?.[c.id] ?? (t === 'reverseSingle' ? 1 : 0);
+  const box = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}"/>`;
+  const barrels = box(-60, -22, 120, 44);
+  const ports = path('M-40 22V40M40 22V40');
+  const x = t === 'reverseSingle' ? -42 + 75 * p : -39 + 78 * p;
+  if (t === 'reverseSingle') {
+    const dx = (x + 55) / 6;
+    const points = Array.from({ length: 7 }, (_, i) => [
+      -58 + i * dx,
+      i === 0 || i === 6 ? 0 : i % 2 ? -17 : 17,
+    ]);
+    return (
+      barrels +
+      path('M40 22V40M-58 22L-52 32L-46 22') +
+      `<polyline points="${points.join(' ')}"/>` +
+      box(x - 3, -22, 6, 44) +
+      box(x + 3, -4, 108, 8) +
+      arrow(x - 12, 27, x + 4, -31)
+    );
+  }
+  if (t === 'throughRod')
+    return (
+      barrels +
+      ports +
+      box(x - 6, -22, 12, 44) +
+      box(x - 117, -4, 111, 8) +
+      box(x + 6, -4, 111, 8) +
+      arrow(x - 9, 26, x + 4, -31)
+    );
+  if (t === 'twinSingle' || t === 'twinDouble') {
+    const both = t === 'twinDouble',
+      center = -32 + 64 * p,
+      end = center + 114;
+    let s =
+      box(-56, -40, 112, 80) + path('M-56 0H56M-40 40V60M40 40V60') + box(center - 8, -40, 16, 80);
+    for (const y of [-20, 20]) {
+      s += box(center + 8, y - 5, 106, 10);
+      if (both) s += box(center - 114, y - 5, 106, 10);
+    }
+    return s + box(end - 9, -15, 9, 30) + (both ? box(center - 114, -15, 9, 30) : '');
+  }
+  if (t === 'multiPosition') {
+    // Two tubes on one axis (FluidSIM p. 458): the stop piston on the left, its rod through
+    // the dividing wall to the output piston on the right; ports A, M (middle), B.
+    const a = state.stages?.[c.id]?.[0] ?? 0,
+      xb = -4 + 82 * p,
+      xa = Math.min(-36, -86 + 82 * a),
+      rodEnd = -4 + 82 * a;
+    return (
+      box(-90, -18, 180, 36) +
+      path('M-80 18V40M-20 18V40M80 18V40') +
+      '<path fill="#355761" stroke="none" d="M-16 -18H-10V-7H-16ZM-16 7H-10V18H-16Z"/>' +
+      box(xa, -18, 8, 36) +
+      box(xa + 8, -3, Math.max(0, rodEnd - xa - 8), 6) +
+      box(xb, -18, 8, 36) +
+      box(xb + 8, -4, 100, 8)
+    );
+  }
+  const carriage = -36 + 72 * p;
+  const magnets =
+    '<path fill="#355761" stroke="none" d="M-9 -31H9V-25H4V-28H-4V-25H-9ZM-9 -19H-4V-16H4V-19H9V-12H-9Z"/>';
+  const shoe =
+    t === 'slideMagnetic'
+      ? box(-15, -34, 30, 68) +
+        magnets +
+        '<g transform="scale(1 -1)">' +
+        magnets +
+        '</g><path fill="#355761" d="M-7 -9H7V-5H-2V5H7V9H-7Z"/>'
+      : box(-24, -35, 48, 13) +
+        box(-12, -22, 24, 44) +
+        (t === 'slideMechanical2'
+          ? path('M-12 -11H-18V11H-12M12 -11H18V11H12') + arrow(-9, 27, 6, -42)
+          : '');
+  return barrels + ports + `<g transform="translate(${carriage} 0)">${shoe}</g>`;
+}
+
+function serviceAssembly(c, state) {
+  const startup = c.type === 'startupValve',
+    off = !!state.off?.[c.id];
+  const reg = startup ? -14 : 8,
+    tap = startup ? 14 : 61;
+  const filter =
+    path('M-100 0H-68L-52 -16L-36 0L-52 16L-68 0M-60 8H-44M-52 16V31') + path('M-52 -16V8', '3 3');
+  const body =
+    `<g transform="translate(${reg} 0)">` +
+    path('M12 0H21V23H0V12', '3 2') +
+    '<rect x="-12" y="-12" width="24" height="24" fill="#fff"/>' +
+    arrow(-12, 0, 12, 0) +
+    '<g transform="translate(0 -12) rotate(-90)">' +
+    spring(0, 0, 1, 6, 0.7) +
+    '</g>' +
+    arrow(-9, -18, 11, -33) +
+    '</g>';
+  const gauge =
+    line(tap, 0, tap, -17) +
+    `<circle cx="${tap}" cy="-27" r="10"/><circle cx="${tap}" r="2" fill="#355761"/>` +
+    arrow(tap + 4, -23, tap - 5, -32);
+  let s =
+    path('M-86 -43H86V51H-86Z', '7 3 2 3') +
+    filter +
+    line(-36, 0, reg - 12, 0) +
+    body +
+    line(reg + 12, 0, startup ? 40 : 100, 0) +
+    gauge;
+  if (!startup) return s;
+  const cells =
+    '<rect x="40" y="-11" width="22" height="44" fill="#fff"/>' +
+    path('M40 11H62M40 22H46M46 18V26M40 7H46M46 4V10') +
+    arrow(40, 0, 62, 0) +
+    arrow(62, 22, 40, 29);
+  return (
+    s +
+    path('M40 7H31V15M26 15H36L31 24ZM62 0H100') +
+    `<g transform="translate(0 ${off ? -22 : 0})">${cells}` +
+    path('M51 -11V-17M44 -17H58') +
+    '<g transform="translate(51 33) rotate(90)">' +
+    spring(0, 0, 1, 4, 0.4) +
+    '</g></g>'
+  );
+}
+
 export function symbol(c, state = {}, mini = false) {
   const t = TYPES[c.type];
   let s = serviceSymbol(c, state);
@@ -285,6 +408,8 @@ export function symbol(c, state = {}, mini = false) {
           : 'M-22 -18L-5 0L-22 18M22 -18L5 0L22 18',
       ) +
       (c.type === 'orificeAdjustable' ? arrow(-26, 34, 26, -34) : '');
+  if (t.linear) s = linearSymbol(c, state);
+  if (c.type === 'serviceDetailed' || c.type === 'startupValve') s = serviceAssembly(c, state);
   if (t.drawing) s = annotation(c);
   if (c.type === 'source')
     s = `<path d="M0 -40V-15M0 -15L-19 16H19Z" fill="${state.off?.[c.id] ? '#e5e9ec' : '#d7f3fd'}"/>`;
@@ -538,24 +663,39 @@ function electricSymbol(c, state, mini) {
         ? !!state.relay?.[(c.label || '').toUpperCase()]
         : t.startsWith('press')
           ? !!state.pswitch?.[(c.label || '').toUpperCase()]
-          : t.startsWith('limit')
+          : TYPES[t].mech
             ? !!state.emech?.[c.id]
             : !!state.active?.[c.id],
     isClosed = nc ? !operated : operated;
-  let g = line(0, -40, 0, -14) + line(0, 40, 0, 14);
-  if (nc) g += line(0, -14, 10, -14);
-  // Blade: open NO leans left; closed NO stands on the top contact; NC rests against its stop.
-  g += nc
-    ? isClosed
-      ? line(0, 14, 13, -18)
-      : line(0, 14, -9, -16)
-    : isClosed
-      ? line(0, 14, 0, -14, `stroke="#0a8f6e" stroke-width="2.6"`)
-      : line(0, 14, -12, -14);
+  const changeover = TYPES[t].changeover;
+  const bx = changeover ? (operated ? 10 : -6) : nc ? (isClosed ? 6.5 : -4.5) : isClosed ? 0 : -6;
+  let g;
+  if (changeover) {
+    // The blade pivots at common and touches only the selected fixed terminal.
+    g =
+      path('M-20 -40V-14H-7M20 -40V-14M0 40V14') +
+      line(0, 14, operated ? 20 : -14, operated ? -14 : -18);
+  } else {
+    g = line(0, -40, 0, -14) + line(0, 40, 0, 14);
+    if (nc) g += line(0, -14, 10, -14);
+    // Blade: open NO leans left; closed NO stands on the top contact; NC rests against its stop.
+    g += nc
+      ? isClosed
+        ? line(0, 14, 13, -18)
+        : line(0, 14, -9, -16)
+      : isClosed
+        ? line(0, 14, 0, -14, `stroke="#0a8f6e" stroke-width="2.6"`)
+        : line(0, 14, -12, -14);
+  }
+  if (TYPES[t].reed) {
+    g +=
+      line(bx, 0, -24, 0, 'stroke-dasharray="3 3"') +
+      path('M-24 0L-35 -11L-46 0L-35 11ZM-37 -9V9M-33 -9V9') +
+      '<path d="M-51 -11H-60V11H-51V6H-55V-6H-51Z" fill="#355761" stroke="none"/>';
+  }
   // Operator for a switch: dashed link from the blade to a pushbutton ("E") or a detent switch.
   if (c.type.startsWith('push') || c.type.startsWith('switch')) {
-    const bx = nc ? (isClosed ? 6.5 : -4.5) : isClosed ? 0 : -6,
-      lift = c.type.startsWith('push') && operated ? 4 : 0;
+    const lift = c.type.startsWith('push') && operated ? 4 : 0;
     g +=
       line(bx, 0, -26 + lift, 0, 'stroke-dasharray="3 2.5"') +
       // Push operator as in the course book: a bar on the link ("S1.2 ⊢"); a detent switch
@@ -564,7 +704,7 @@ function electricSymbol(c, state, mini) {
       // the latch notch sits above the link, clear of the dashes, so it never reads as a "Y"
       (c.type.startsWith('switch') ? '<path d="M-22 -12l4 6 4 -6"/>' : '');
   }
-  const bx = nc ? (isClosed ? 6.5 : -4.5) : isClosed ? 0 : -6;
+
   const delay = TYPES[t].timerContact;
   if (delay)
     // Delayed contact (IEC 60617 S00243–S00246): a double link from the blade with the delay
@@ -575,7 +715,8 @@ function electricSymbol(c, state, mini) {
       (delay === 'on'
         ? '<path d="M-24 -6.3A6.3 6.3 0 0 0 -24 6.3"/>'
         : '<path d="M-30 -6.3A6.3 6.3 0 0 1 -30 6.3"/>');
-  if (t.startsWith('limit'))
+  if (t === 'limitCO') g += path(`M${bx} -4l-9 4 12 7`);
+  else if (t.startsWith('limit'))
     // Limit switch: roller operator (course book "S1.3 ⊙"). A switch that the cylinder holds
     // pressed in the start position is marked with an arrow (book: S1.4 ▲).
     g +=

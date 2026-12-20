@@ -1,12 +1,13 @@
 import { Group } from './vendor/three.module.min.js';
 import {
   TYPES,
+  MOVERS,
   MECHANICAL,
   isValve,
   tagOf,
   portEnabled,
   sideState,
-} from './pneumatic-model.js?v=e89d9e09';
+} from './pneumatic-model.js?v=1c10f87c';
 import {
   V,
   steel,
@@ -20,13 +21,13 @@ import {
   fitting,
   indicator,
   FRONT,
-} from './pneumatic-parts3d.js?v=91e8cef8';
+} from './pneumatic-parts3d.js?v=2fe7db94';
 
 const warning = 'ยังไม่ได้เลือกกระบอกสูบ / ไม่พบกระบอกสูบ';
 const lanePitch = 112;
 
 export function sensorMounts(components) {
-  const movers = components.filter((c) => ['single', 'double', 'semiRotary'].includes(c.type));
+  const movers = components.filter((c) => MOVERS.includes(c.type));
   const mounts = new Map(),
     counts = new Map();
   for (const c of components) {
@@ -40,7 +41,8 @@ export function sensorMounts(components) {
     }
     const rotary = target.type === 'semiRotary',
       end = c.sensorAt === 'end';
-    const reed = !rotary && c.type === 'proxMagnetic';
+    const slide = TYPES[target.type].slide,
+      reed = !rotary && (c.type === 'proxMagnetic' || TYPES[c.type].reed === true);
     const key = JSON.stringify([target.id, end, reed]);
     const slot = counts.get(key) || 0;
     counts.set(key, slot + 1);
@@ -51,9 +53,25 @@ export function sensorMounts(components) {
     const lane = rotary ? slot : Math.floor(slot / 2);
     // The piston traverses 96 mm inside the barrel. Seat the clamp just
     // inside the end cap, with any extra terminals above the air fittings.
-    const x = rotary ? -sign * (flagRadius + lane * 96) : reed ? sign * 47 : rodTip(+end);
+    const x = rotary
+      ? -sign * (flagRadius + lane * 96)
+      : reed
+        ? sign * 47
+        : slide
+          ? sign * 36
+          : rodTip(+end);
     const y = reed ? slot * 22 : rotary ? -54 : d * (64 + lane * lanePitch);
-    mounts.set(c.id, { owner: target.id, side, rotary, end, reed, d, lane, offset: V(x, y, 0) });
+    mounts.set(c.id, {
+      owner: target.id,
+      side,
+      rotary,
+      end,
+      reed,
+      slide,
+      d,
+      lane,
+      offset: V(x, y, 0),
+    });
   }
   return mounts;
 }
@@ -134,7 +152,9 @@ function follower(p, m) {
   const camAt = (t) => {
     const reach = Math.abs(m.offset.x);
     return [
-      (rotary ? reach * Math.cos(t * Math.PI) : rodTip(t)) - m.offset.x - dx,
+      (rotary ? reach * Math.cos(t * Math.PI) : m.slide ? -36 + 72 * t : rodTip(t)) -
+        m.offset.x -
+        dx,
       -d * 30 + (rotary ? reach * Math.sin(t * Math.PI) : 0),
     ];
   };
@@ -207,7 +227,7 @@ function reedClamp(p, m) {
   box(root, blue, 0, 0, 45, 40, 15, 6);
   const led = indicator(p, 0, 6, 49, 0x58ff8a, 2);
   // Output LED = the switched electrical output (needs + and − supply), not just the magnet position.
-  p.live.push((s) => led(s.powered?.[p.c.id]));
+  p.live.push((s) => led(TYPES[p.c.type].reed ? s.emech?.[p.c.id] : s.powered?.[p.c.id]));
 }
 
 export function mountDevice(p, m, target) {
