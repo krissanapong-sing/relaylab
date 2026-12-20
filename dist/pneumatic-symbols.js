@@ -6,7 +6,7 @@ import {
   portLabel,
   restPosition,
   sideState,
-} from './pneumatic-model.js?v=a27aaacc';
+} from './pneumatic-model.js?v=1c10f87c';
 export const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -315,16 +315,20 @@ function linearSymbol(c, state) {
     return s + box(end - 9, -15, 9, 30) + (both ? box(center - 114, -15, 9, 30) : '');
   }
   if (t === 'multiPosition') {
-    const [a, b] = state.stages?.[c.id] ?? [0, 0];
-    const joint = -66 + 39 * a,
-      rod = 96 + 70 * p;
+    // Two tubes on one axis (FluidSIM p. 458): the stop piston on the left, its rod through
+    // the dividing wall to the output piston on the right; ports A, M (middle), B.
+    const a = state.stages?.[c.id]?.[0] ?? 0,
+      xb = -4 + 82 * p,
+      xa = Math.min(-36, -86 + 82 * a),
+      rodEnd = -4 + 82 * a;
     return (
       box(-90, -18, 180, 36) +
-      path('M-80 18V40M-20 18V40M20 18V40M80 18V40M0 -18V18') +
-      box(joint - 5, -18, 10, 36) +
-      box(joint + 5, -3, 16 + 52 * b - joint - 5, 6) +
-      box(16 + 52 * b, -18, 10, 36) +
-      box(26 + 52 * b, -4, rod - 26 - 52 * b, 8)
+      path('M-80 18V40M-20 18V40M80 18V40') +
+      '<path fill="#355761" stroke="none" d="M-16 -18H-10V-7H-16ZM-16 7H-10V18H-16Z"/>' +
+      box(xa, -18, 8, 36) +
+      box(xa + 8, -3, Math.max(0, rodEnd - xa - 8), 6) +
+      box(xb, -18, 8, 36) +
+      box(xb + 8, -4, 100, 8)
     );
   }
   const carriage = -36 + 72 * p;

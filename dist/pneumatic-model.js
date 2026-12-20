@@ -122,12 +122,11 @@ export const TYPES = {
   multiPosition: cylinder(
     'Multiple position cylinder',
     'กระบอกสูบหลายตำแหน่ง',
-    'จ่ายลมแยกสองช่วงชัก ตำแหน่งรวมเท่ากับผลบวกระยะยืดของทั้งสองลูกสูบ',
+    'สามตำแหน่ง (FluidSIM): ลมที่ A ดันลูกสูบหยุดไปตำแหน่งกลาง · ลมที่ M ยืดสุด · ลมที่ B หด (A กับ B พร้อมกันหยุดที่ตำแหน่งกลางขากลับ)',
     [
       [-80, 40, 'A'],
-      [-20, 40, 'B'],
-      [20, 40, 'C'],
-      [80, 40, 'D'],
+      [-20, 40, 'M'],
+      [80, 40, 'B'],
     ],
   ),
   slideMagnetic: cylinder(
@@ -917,10 +916,18 @@ for (const [type, t] of Object.entries(TYPES)) {
     const fields = { ...CYLINDER_FIELDS };
     if (type === 'reverseSingle') delete fields.startPos; // always starts spring-extended
     if (type === 'multiPosition') {
-      delete fields.stroke;
+      // FluidSIM 5 p. 458: total stroke and intermediate stop (the shorter stroke is half).
       delete fields.startPos;
-      fields.s1 = { ...CYLINDER_FIELDS.stroke, default: 50 };
-      fields.s2 = { ...CYLINDER_FIELDS.stroke, default: 100 };
+      fields.stroke = {
+        ...CYLINDER_FIELDS.stroke,
+        default: 200,
+        label: 'Total stroke · ระยะชักรวม (mm)',
+      };
+      fields.mid = {
+        ...CYLINDER_FIELDS.stroke,
+        default: 100,
+        label: 'Intermediate stop · ตำแหน่งหยุดกลาง (mm)',
+      };
     }
     FIELDS[type] = fields;
     continue;
@@ -1076,11 +1083,6 @@ export const PORT_NAMING_KEY = 'relaylab.portNaming';
 export const setPortNaming = (mode) => (portNaming = mode === 'book' ? 'book' : 'iso');
 export const getPortNaming = () => portNaming;
 const ISO_PORTS = {
-  ...Object.fromEntries(
-    Object.keys(TYPES)
-      .filter((k) => TYPES[k].linear)
-      .map((k) => [k, { A: '1', B: '2', C: '3', D: '4' }]),
-  ),
   22: { P: '1', A: '2' },
   32: { P: '1', A: '2', R: '3' },
   42: { P: '1', A: '4', B: '2', R: '3' },
@@ -1104,7 +1106,6 @@ export function portName(type, letter) {
 export function portWords(type, text) {
   const map = portNaming === 'book' ? null : isoMap(type);
   if (!map || !text) return text;
-  if (TYPES[type]?.linear) return text.replace(/\b[ABCD]\b/g, (l) => map[l]);
   return String(text).replace(
     /(^|[^A-Za-z0-9.])([PABRSXY])(?=$|[^A-Za-z0-9+\-\u2212.])/g,
     (m, pre, l) => (map[l] ? pre + map[l] : m),
@@ -1167,11 +1168,7 @@ export const MOVERS = [
   ...Object.keys(TYPES).filter((k) => TYPES[k].linear),
 ];
 export const strokeLength = (c) =>
-  c.type === 'multiPosition'
-    ? c.s1 + c.s2
-    : c.type === 'semiRotary'
-      ? 180
-      : c.stroke || defaultsFor(c.type).stroke;
+  c.type === 'semiRotary' ? 180 : c.stroke || defaultsFor(c.type).stroke;
 export function initialState(doc) {
   const state = {
     time: 0,
@@ -1609,7 +1606,9 @@ function motionModel(c, direction, ps) {
   c = { ...defaultsFor(c.type), ...c };
   const extend = direction > 0,
     single = c.type === 'single',
-    area = (extend || single) && c.type !== 'throughRod' ? c.pistonArea : c.ringArea, // cm²
+    // Twin-rod cylinders have two pistons side by side: double area, double force (p. 456).
+    twin = c.type === 'twinSingle' || c.type === 'twinDouble' ? 2 : 1,
+    area = ((extend || single) && c.type !== 'throughRod' ? c.pistonArea : c.ringArea) * twin, // cm²
     spring = single ? SPRING_N : 0;
   if (!direction) return { speed: 0, mps: 0, loadForce: 0, fullForce: 0, loadPressure: 0 };
   // Single-acting return: the spring pushes the piston back (exhaust-limited, like FluidSIM).
@@ -1899,33 +1898,32 @@ export function step(doc, state, dt) {
     state.chamberP ??= {};
     const before = state.position[c.id] || 0;
     if (c.type === 'multiPosition') {
-      // Two independent port pairs. Only the sum drives the external rod and sensors.
+      // FluidSIM 5 p. 458: one tube, a stop piston (ports A | M) whose rod pushes the output
+      // piston (ports M | B). Stops: 0, the intermediate stop and the full stroke.
+      // Positions are fractions of the total stroke; the stop piston never passes `mid`.
       state.stages ??= {};
-      const stages = state.stages[c.id] ?? [0, 0];
-      const first = advanceStage(
-        { ...c, type: 'double', stroke: c.s1 },
-        0,
-        stages[0],
-        net,
-        state,
-        dt,
-      );
-      const second = advanceStage(
-        { ...c, type: 'double', stroke: c.s2 },
-        2,
-        stages[1],
-        net,
-        state,
-        dt,
-      );
-      state.stages[c.id] = [first.position, second.position];
-      state.position[c.id] = (first.position * c.s1 + second.position * c.s2) / strokeLength(c);
-      state.speed[c.id] = Math.max(first.speed, second.speed);
-      state.velocity[c.id] = first.velocity + second.velocity;
-      state.load[c.id] = first.load || second.load;
-      // Series cylinders do not add their forces. Keep stage forces separately.
-      state.stageForce ??= {};
-      state.stageForce[c.id] = [first.force, second.force];
+      const S = strokeLength(c),
+        m = Math.max(1, Math.min(S, Number(c.mid) || S / 2)) / S,
+        before = state.stages[c.id]?.[0] ?? 0,
+        stop = advanceStage({ ...c, type: 'double', stroke: m * S }, 0, before / m, net, state, dt),
+        out = advanceStage({ ...c, type: 'double' }, 1, state.position[c.id] ?? 0, net, state, dt);
+      let a = stop.position * m,
+        x = out.position;
+      if (x < a) {
+        // Contact: the stop rod holds the output piston unless the output piston is driven
+        // back while the stop piston is not driven forward (then it pushes the stop back).
+        const stopDriven =
+          net.ports[key(c.id, 0)] === 'supply' && net.ports[key(c.id, 1)] !== 'supply';
+        if (out.velocity < 0 && !stopDriven) a = x;
+        else x = a;
+      }
+      const pushed = x !== out.position; // carried along by the stop piston
+      state.stages[c.id] = [a];
+      state.position[c.id] = x;
+      state.speed[c.id] = Math.max(stop.speed, out.speed);
+      state.velocity[c.id] = pushed ? stop.velocity : out.velocity;
+      state.load[c.id] = out.load || stop.load;
+      state.force[c.id] = out.force;
     } else {
       const reverse = c.type === 'reverseSingle';
       // Mirror the single cylinder in its local coordinates, including the load sign.

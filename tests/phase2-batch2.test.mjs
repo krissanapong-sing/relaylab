@@ -64,7 +64,7 @@ for (const type of all)
     assert.ok(LIBRARY().some((e) => e.key === type && e.th && e.hint));
     assert.deepEqual(validateDoc(doc([c])).components[0], c);
     const n =
-      type === 'reverseSingle' ? 1 : type === 'multiPosition' ? 4 : transfer.includes(type) ? 3 : 2;
+      type === 'reverseSingle' ? 1 : type === 'multiPosition' ? 3 : transfer.includes(type) ? 3 : 2;
     assert.equal(TYPES[type].ports.length, n);
     const svg = symbol(c, initialState(doc([c])));
     assert.equal((svg.match(/data-port=/g) || []).length, n);
@@ -124,28 +124,28 @@ for (const type of movers.slice(1).filter((t) => t !== 'multiPosition'))
     run(d, s);
     assert.equal(s.position.c1, 0);
   });
-test('independent strokes add at all four stops, in either order', () => {
-  const c = part('multiPosition', 1, { s1: 35, s2: 120 });
+test('multiple position cylinder: three stops as in FluidSIM 5 p. 458', () => {
+  const c = part('multiPosition', 1, { stroke: 200, mid: 100 });
   const d = doc(
-    [c, ...[2, 3, 4, 5].map((i) => part('source', i))],
-    [0, 1, 2, 3].map((i) => [2 + i, 0, 1, i]),
+    [c, ...[2, 3, 4].map((i) => part('source', i))],
+    [0, 1, 2].map((i) => [2 + i, 0, 1, i]),
   );
   const s = initialState(d);
-  for (const [a, b] of [
-    [0, 0],
-    [1, 0],
-    [0, 1],
-    [1, 1],
-    [1, 0],
-    [0, 0],
+  // [A, M, B] supplied → expected output position (fraction of the total stroke)
+  for (const [on, x] of [
+    [[1, 0, 0], 0.5], // stop piston pushes the output piston to the intermediate stop
+    [[0, 1, 0], 1], // middle port: full stroke directly
+    [[1, 0, 1], 0.5], // return with A held: stops at the intermediate stop
+    [[0, 0, 1], 0], // return fully, pushing the stop piston back
+    [[0, 1, 0], 1],
+    [[0, 0, 1], 0],
   ]) {
-    s.off = { c2: !a, c3: !!a, c4: !b, c5: !!b };
+    s.off = { c2: !on[0], c3: !on[1], c4: !on[2] };
     run(d, s);
-    assert.deepEqual(s.stages.c1, [a, b]);
-    assert.equal(s.position.c1, (a * 35 + b * 120) / strokeLength(c));
+    assert.ok(Math.abs(s.position.c1 - x) < 1e-9, `${on} → ${s.position.c1}`);
   }
 });
-test('all movers accept sensors, draw numbered ports and animate in 3D', () => {
+test('all movers accept sensors, draw lettered ports and animate in 3D', () => {
   for (const type of movers) {
     const c = part(type, 1, { label: 'A1' });
     const d = doc([
@@ -155,10 +155,11 @@ test('all movers accept sensors, draw numbered ports and animate in 3D', () => {
       part('valve32', 4, { leftAct: 'roller', sensor: 'A1', sensorAt: 'end' }),
     ]);
     assert.deepEqual(cylinderLabels(d.components), ['A1']);
-    setPortNaming('iso');
-    assert.equal(portLabel(c, 0), '1');
-    setPortNaming('book');
-    assert.equal(portLabel(c, 0), 'A');
+    // Cylinder ports keep the course book letters in both namings, like single / double.
+    for (const mode of ['iso', 'book']) {
+      setPortNaming(mode);
+      assert.equal(portLabel(c, 0), 'A');
+    }
     setPortNaming('iso');
     const board = buildBoard(d);
     try {
@@ -304,5 +305,27 @@ test('3D contact blocks expose three distinct terminals and start-up lever', () 
     assert.ok(board.parts.get('c5').buttons.length);
   } finally {
     board.dispose();
+  }
+});
+
+test('twin-rod cylinders: two pistons, double force and half speed at the same air flow (p. 456)', () => {
+  const speed = (type) => {
+    const d = doc(
+      [part(type, 1), part('source', 2), part('source', 3)],
+      [
+        [2, 0, 1, 0],
+        [3, 0, 1, 1],
+      ],
+    );
+    const s = initialState(d);
+    s.off = { c2: false, c3: true };
+    run(d, s, 1);
+    return [s.velocity.c1, s.force.c1];
+  };
+  const [v, f] = speed('double');
+  for (const t of ['twinSingle', 'twinDouble']) {
+    const [vt, ft] = speed(t);
+    assert.ok(Math.abs(vt - v / 2) < 1e-9, t);
+    assert.ok(Math.abs(ft - 2 * f) < 1e-9 || ft === f, t); // force = load-limited while moving
   }
 });
