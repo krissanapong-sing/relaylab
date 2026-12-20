@@ -1,8 +1,8 @@
-import { tagOf } from './pneumatic-model.js?v=e89d9e09';
-import { esc } from './pneumatic-symbols.js?v=7d4608b0';
+import { tagOf, MOVERS } from './pneumatic-model.js?v=a27aaacc';
+import { esc } from './pneumatic-symbols.js?v=dd6acce8';
 
 export const cylinderLabels = (components) =>
-  components.filter((c) => ['single', 'double', 'semiRotary'].includes(c.type)).map(tagOf); // same set as MOVERS in pneumatic-model.js
+  components.filter((c) => MOVERS.includes(c.type)).map(tagOf); // same set as MOVERS in pneumatic-model.js
 
 export function cylinderOptions(labels, sensor = '') {
   // Match the simulator's case-insensitive lookup without rewriting saved names.

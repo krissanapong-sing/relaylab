@@ -9,8 +9,8 @@ import {
   solveElectric,
   advanceElectric,
   solenoidWarnings,
-} from './electro-model.js?v=1e0d1309';
-export { isElectric, isSwitch } from './electro-model.js?v=1e0d1309';
+} from './electro-model.js?v=4900374d';
+export { isElectric, isSwitch } from './electro-model.js?v=4900374d';
 // Library categories, in the order they are listed (as on the electrical page).
 export const GROUPS = [
   'Supply & Service',
@@ -75,7 +75,98 @@ const restriction = (name, th, adjustable = false) =>
     { restriction: true },
   );
 const drawing = (name, th, hint) => accessory('Drawing', '', name, th, hint, [], { drawing: true });
+const cylinder = (
+  name,
+  th,
+  hint,
+  ports = [
+    [-40, 40, 'A'],
+    [40, 40, 'B'],
+  ],
+  slide = false,
+) => accessory('Actuators', 'A', name, th, hint, ports, { linear: true, slide });
+const servicePair = [
+  [-100, 0, '1'],
+  [100, 0, '2'],
+];
 export const TYPES = {
+  reverseSingle: cylinder(
+    'Single acting cylinder with return spring (reverse)',
+    'กระบอกสูบทางเดียวแบบสปริงดันออก',
+    'จ่ายลมให้ก้านหด ระบายลมแล้วสปริงดันก้านยืด',
+    [[40, 40, 'A']],
+  ),
+  throughRod: cylinder(
+    'Double acting cylinder with in and out piston rod',
+    'กระบอกสูบก้านทะลุ',
+    'พื้นที่วงแหวนเท่ากันทั้งสองด้าน เมื่อไม่มีโหลดความเร็วไปและกลับจึงเท่ากัน',
+  ),
+  twinSingle: cylinder(
+    'Double acting cylinder with two in and out piston rods and single trestle',
+    'กระบอกสูบก้านคู่ฐานเดียว',
+    'จ่าย A เพื่อยืดก้านคู่พร้อมกัน จ่าย B เพื่อหดพร้อมกัน',
+    [
+      [-40, 60, 'A'],
+      [40, 60, 'B'],
+    ],
+  ),
+  twinDouble: cylinder(
+    'Double acting cylinder with two in and out piston rods and double trestle',
+    'กระบอกสูบก้านคู่สองฐาน',
+    'จ่าย A หรือ B และระบายอีกด้านเพื่อเลื่อนชุดก้านคู่ที่เชื่อมกัน',
+    [
+      [-40, 60, 'A'],
+      [40, 60, 'B'],
+    ],
+  ),
+  multiPosition: cylinder(
+    'Multiple position cylinder',
+    'กระบอกสูบหลายตำแหน่ง',
+    'จ่ายลมแยกสองช่วงชัก ตำแหน่งรวมเท่ากับผลบวกระยะยืดของทั้งสองลูกสูบ',
+    [
+      [-80, 40, 'A'],
+      [-20, 40, 'B'],
+      [20, 40, 'C'],
+      [80, 40, 'D'],
+    ],
+  ),
+  slideMagnetic: cylinder(
+    'Linear drive with solenoid coupling',
+    'กระบอกสูบไร้ก้านแบบแม่เหล็ก',
+    'ลูกสูบส่งแรงผ่านแม่เหล็กให้แคร่เลื่อนตามทิศทางลม',
+    undefined,
+    true,
+  ),
+  slideMechanical: cylinder(
+    'Pneumatic linear drive with shape-fitting adaptor I',
+    'กระบอกสูบไร้ก้านขับทางกล แบบ 1',
+    'ลูกสูบขับแคร่ผ่านข้อต่อทางกล จ่ายลมสลับด้านเพื่อกลับทิศ',
+    undefined,
+    true,
+  ),
+  slideMechanical2: cylinder(
+    'Pneumatic linear drive with shape-fitting adaptor II',
+    'กระบอกสูบไร้ก้านขับทางกล แบบ 2',
+    'ลูกสูบขับแคร่ผ่านข้อต่อทางกล จ่ายลมสลับด้านเพื่อกลับทิศ',
+    undefined,
+    true,
+  ),
+  serviceDetailed: accessory(
+    'Supply & Service',
+    'Z',
+    'Air service unit (detailed)',
+    'ชุดปรับปรุงคุณภาพลมแบบละเอียด',
+    'กรองและแยกน้ำก่อนควบคุมความดันลมออกที่พอร์ต 2',
+    servicePair,
+  ),
+  startupValve: accessory(
+    'Supply & Service',
+    'Z',
+    'Start-up valve with filter control valve',
+    'วาล์วเปิดระบบพร้อมชุดกรองและปรับความดัน',
+    'เปิดเพื่อจ่ายลมที่ปรับความดันแล้ว ปิดเพื่อตัดทางเข้าและระบายลมออกจากพอร์ต 2',
+    servicePair,
+  ),
   compressor: service(
     'Compressor',
     'เครื่องอัดอากาศ',
@@ -765,6 +856,8 @@ export const FIELDS = {
     rightAct: fixed('none'),
     rightSpring: fixed(true),
   },
+  serviceDetailed: { label: LABEL, pressure: PRESSURE(6, 'ความดันลมออก') },
+  startupValve: { label: LABEL, pressure: PRESSURE(6, 'ความดันลมออก') },
   single: CYLINDER_FIELDS,
   double: CYLINDER_FIELDS,
   junction: {},
@@ -820,6 +913,18 @@ for (const [type, t] of Object.entries(ELECTRIC))
     };
 for (const [type, t] of Object.entries(TYPES)) {
   if (FIELDS[type]) continue;
+  if (t.linear) {
+    const fields = { ...CYLINDER_FIELDS };
+    if (type === 'reverseSingle') delete fields.startPos; // always starts spring-extended
+    if (type === 'multiPosition') {
+      delete fields.stroke;
+      delete fields.startPos;
+      fields.s1 = { ...CYLINDER_FIELDS.stroke, default: 50 };
+      fields.s2 = { ...CYLINDER_FIELDS.stroke, default: 100 };
+    }
+    FIELDS[type] = fields;
+    continue;
+  }
   const fields = (FIELDS[type] = { label: LABEL });
   if (t.regulator || t.supply) fields.pressure = { ...PRESSURE(t.supply ? 6 : 4, t.hint), max: 10 };
   if (type === 'orificeAdjustable') fields.opening = OPENING;
@@ -971,6 +1076,11 @@ export const PORT_NAMING_KEY = 'relaylab.portNaming';
 export const setPortNaming = (mode) => (portNaming = mode === 'book' ? 'book' : 'iso');
 export const getPortNaming = () => portNaming;
 const ISO_PORTS = {
+  ...Object.fromEntries(
+    Object.keys(TYPES)
+      .filter((k) => TYPES[k].linear)
+      .map((k) => [k, { A: '1', B: '2', C: '3', D: '4' }]),
+  ),
   22: { P: '1', A: '2' },
   32: { P: '1', A: '2', R: '3' },
   42: { P: '1', A: '4', B: '2', R: '3' },
@@ -994,6 +1104,7 @@ export function portName(type, letter) {
 export function portWords(type, text) {
   const map = portNaming === 'book' ? null : isoMap(type);
   if (!map || !text) return text;
+  if (TYPES[type]?.linear) return text.replace(/\b[ABCD]\b/g, (l) => map[l]);
   return String(text).replace(
     /(^|[^A-Za-z0-9.])([PABRSXY])(?=$|[^A-Za-z0-9+\-\u2212.])/g,
     (m, pre, l) => (map[l] ? pre + map[l] : m),
@@ -1049,7 +1160,18 @@ export function valveMissing(c) {
     .map(([, th]) => `ด้าน${th}ยังไม่มีตัวขับ${n === 3 ? '' : 'หรือสปริง'}`);
 }
 // Parts that move between two end positions (0 = retracted / start angle, 1 = end).
-const MOVERS = ['single', 'double', 'semiRotary'];
+export const MOVERS = [
+  'single',
+  'double',
+  'semiRotary',
+  ...Object.keys(TYPES).filter((k) => TYPES[k].linear),
+];
+export const strokeLength = (c) =>
+  c.type === 'multiPosition'
+    ? c.s1 + c.s2
+    : c.type === 'semiRotary'
+      ? 180
+      : c.stroke || defaultsFor(c.type).stroke;
 export function initialState(doc) {
   const state = {
     time: 0,
@@ -1064,11 +1186,7 @@ export function initialState(doc) {
         .filter((c) => MOVERS.includes(c.type))
         .map((c) => [
           c.id,
-          Math.min(
-            1,
-            (c.startPos || 0) /
-              (c.type === 'semiRotary' ? 180 : c.stroke || defaultsFor(c.type).stroke),
-          ),
+          c.type === 'reverseSingle' ? 1 : Math.min(1, (c.startPos || 0) / strokeLength(c)),
         ]),
     ),
     chambers: {},
@@ -1134,7 +1252,15 @@ function graph(doc, state, skip) {
       } else if (!active) arc(k('1'), k('2'));
     }
     if (c.type === 'nonReturn' || c.type === 'springCheck') arc(k('1'), k('2'));
-    if (c.type === 'serviceUnit' || t.regulator) {
+    if (c.type === 'startupValve' && state.off[c.id]) {
+      // Closed inlet, downstream side open to the integral exhaust.
+      vents.push(k('2'));
+    } else if (
+      c.type === 'serviceUnit' ||
+      c.type === 'serviceDetailed' ||
+      c.type === 'startupValve' ||
+      t.regulator
+    ) {
       // Regulator: output pressure limited to the set pressure; air flows back freely.
       arc(k('1'), k('2'), 1, c.pressure ?? 6);
       arc(k('2'), k('1'));
@@ -1483,7 +1609,7 @@ function motionModel(c, direction, ps) {
   c = { ...defaultsFor(c.type), ...c };
   const extend = direction > 0,
     single = c.type === 'single',
-    area = extend || single ? c.pistonArea : c.ringArea, // cm²
+    area = (extend || single) && c.type !== 'throughRod' ? c.pistonArea : c.ringArea, // cm²
     spring = single ? SPRING_N : 0;
   if (!direction) return { speed: 0, mps: 0, loadForce: 0, fullForce: 0, loadPressure: 0 };
   // Single-acting return: the spring pushes the piston back (exhaust-limited, like FluidSIM).
@@ -1690,6 +1816,46 @@ export function portPressures(doc, state, net) {
     state.pressure[k] = Math.round(state.pressure[k] * 100) / 100;
   return state.pressure;
 }
+function advanceStage(c, offset, before, net, state, dt) {
+  const ka = key(c.id, offset),
+    kb = key(c.id, offset + 1),
+    a = net.ports[ka],
+    b = net.ports[kb],
+    feed = (k) => net.air.get(k) || 0,
+    exh = (k) => net.out.get(k) || 0,
+    press = (k) => net.supplyPressure.get(k) || 0;
+  // Drive side and exhaust side, as in the logic model (supply on one side, exhaust path on
+  // the other); a single-acting cylinder returns by its spring when its port exhausts.
+  let direction = 0,
+    factor = 1,
+    ps = 0;
+  if (c.type === 'single') {
+    if (a === 'supply') ((direction = 1), (factor = feed(ka)), (ps = press(ka)));
+    else if (a === 'vent') ((direction = -1), (factor = exh(ka)));
+  } else {
+    if (a === 'supply' && b === 'vent')
+      ((direction = 1), (factor = Math.min(feed(ka), exh(kb))), (ps = press(ka)));
+    else if (b === 'supply' && a === 'vent')
+      ((direction = -1), (factor = Math.min(feed(kb), exh(ka))), (ps = press(kb)));
+  }
+  const m = motionModel(c, direction, ps);
+  const v = direction * m.speed * factor; // stroke fractions per second
+  const position = Math.max(0, Math.min(1, before + v * dt));
+  const moving = position !== before;
+  if (!direction) for (const k of [ka, kb]) delete state.chamberP[k];
+  if (direction) {
+    const drive = direction > 0 || c.type === 'single' ? ka : kb;
+    state.chamberP[drive] = c.type === 'single' && direction < 0 ? 0 : moving ? m.loadPressure : ps;
+    if (c.type !== 'single') state.chamberP[drive === ka ? kb : ka] = 0;
+  }
+  return {
+    position,
+    speed: direction && m.speed ? factor : 0,
+    velocity: moving ? m.mps * factor * direction : 0,
+    force: direction ? (moving ? m.loadForce : m.fullForce) * direction : 0,
+    load: direction && !m.speed ? 'stall' : '',
+  };
+}
 export function step(doc, state, dt) {
   dt = Math.max(0, Math.min(0.1, Number(dt) || 0));
   // Time delay valves count while their pilot holds air (from the last solution).
@@ -1720,55 +1886,63 @@ export function step(doc, state, dt) {
       continue;
     }
     if (!MOVERS.includes(c.type)) continue;
-    const a = net.ports[key(c.id, 0)],
-      b = net.ports[key(c.id, 1)];
     TYPES[c.type].ports.forEach((_, p) => {
       const k = key(c.id, p),
         s = net.ports[k];
       if (s === 'supply') state.chambers[k] = true;
       else if (s === 'vent') state.chambers[k] = false;
     });
-    const ka = key(c.id, 0),
-      kb = key(c.id, 1),
-      feed = (k) => net.air.get(k) || 0,
-      exh = (k) => net.out.get(k) || 0,
-      press = (k) => net.supplyPressure.get(k) || 0;
-    // Drive side and exhaust side, as in the logic model (supply on one side, exhaust path on
-    // the other); a single-acting cylinder returns by its spring when its port exhausts.
-    let direction = 0,
-      factor = 1,
-      ps = 0;
-    if (c.type === 'single') {
-      if (a === 'supply') ((direction = 1), (factor = feed(ka)), (ps = press(ka)));
-      else if (a === 'vent') ((direction = -1), (factor = exh(ka)));
-    } else {
-      if (a === 'supply' && b === 'vent')
-        ((direction = 1), (factor = Math.min(feed(ka), exh(kb))), (ps = press(ka)));
-      else if (b === 'supply' && a === 'vent')
-        ((direction = -1), (factor = Math.min(feed(kb), exh(ka))), (ps = press(kb)));
-    }
-    const m = motionModel(c, direction, ps);
-    const v = direction * m.speed * factor; // stroke fractions per second
     state.speed ??= {};
     state.velocity ??= {};
     state.force ??= {};
     state.load ??= {};
-    state.speed[c.id] = direction && m.speed ? factor : 0;
-    const before = state.position[c.id] || 0;
-    state.position[c.id] = Math.max(0, Math.min(1, before + v * dt));
-    const moving = state.position[c.id] !== before;
-    state.velocity[c.id] = moving ? m.mps * factor * direction : 0;
-    // Pressure in the driving chamber: just what the load needs while moving, full supply
-    // pressure once the piston stops at an end (FluidSIM shows the same).
-    state.force[c.id] = direction ? (moving ? m.loadForce : m.fullForce) * direction : 0;
-    state.load[c.id] = direction && !m.speed ? 'stall' : '';
     state.chamberP ??= {};
-    if (!direction) for (const k of [ka, kb]) delete state.chamberP[k];
-    if (direction) {
-      const drive = direction > 0 || c.type === 'single' ? ka : kb;
-      state.chamberP[drive] =
-        c.type === 'single' && direction < 0 ? 0 : moving ? m.loadPressure : ps;
-      if (c.type !== 'single') state.chamberP[drive === ka ? kb : ka] = 0;
+    const before = state.position[c.id] || 0;
+    if (c.type === 'multiPosition') {
+      // Two independent port pairs. Only the sum drives the external rod and sensors.
+      state.stages ??= {};
+      const stages = state.stages[c.id] ?? [0, 0];
+      const first = advanceStage(
+        { ...c, type: 'double', stroke: c.s1 },
+        0,
+        stages[0],
+        net,
+        state,
+        dt,
+      );
+      const second = advanceStage(
+        { ...c, type: 'double', stroke: c.s2 },
+        2,
+        stages[1],
+        net,
+        state,
+        dt,
+      );
+      state.stages[c.id] = [first.position, second.position];
+      state.position[c.id] = (first.position * c.s1 + second.position * c.s2) / strokeLength(c);
+      state.speed[c.id] = Math.max(first.speed, second.speed);
+      state.velocity[c.id] = first.velocity + second.velocity;
+      state.load[c.id] = first.load || second.load;
+      // Series cylinders do not add their forces. Keep stage forces separately.
+      state.stageForce ??= {};
+      state.stageForce[c.id] = [first.force, second.force];
+    } else {
+      const reverse = c.type === 'reverseSingle';
+      // Mirror the single cylinder in its local coordinates, including the load sign.
+      const local = reverse
+        ? {
+            ...c,
+            type: 'single',
+            force: -(c.force ?? 0),
+            pistonArea: c.ringArea ?? CYLINDER_FIELDS.ringArea.default,
+          }
+        : c;
+      const result = advanceStage(local, 0, reverse ? 1 - before : before, net, state, dt);
+      state.position[c.id] = reverse ? 1 - result.position : result.position;
+      state.speed[c.id] = result.speed;
+      state.velocity[c.id] = reverse ? -result.velocity : result.velocity;
+      state.force[c.id] = reverse ? -result.force : result.force;
+      state.load[c.id] = result.load;
     }
     // Actual movement this step (0 once the piston sits at an end), used by idle-return rollers.
     state.motion ??= {};

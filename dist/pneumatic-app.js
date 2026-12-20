@@ -1,6 +1,8 @@
-import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=1754ee61';
+import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=c5261f50';
 import {
   TYPES,
+  MOVERS,
+  strokeLength,
   key,
   portPoint,
   initialState,
@@ -29,8 +31,8 @@ import {
   setPortNaming,
   getPortNaming,
   PORT_NAMING_KEY,
-} from './pneumatic-model.js?v=e89d9e09';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=7d4608b0';
+} from './pneumatic-model.js?v=a27aaacc';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=dd6acce8';
 import {
   wireRoute,
   routePath,
@@ -127,7 +129,7 @@ const hasSwitches = () => doc.components.some(isSwitch);
 // Potential colours of the control circuit while simulating (+24 V red, 0 V blue).
 const POTENTIAL = { '+': '#cf3b31', 0: '#2a66c0' };
 import { cutaways } from './cutaway-buttons.js?v=08198851';
-import { sideState } from './pneumatic-model.js?v=e89d9e09';
+import { sideState } from './pneumatic-model.js?v=a27aaacc';
 const LIB = Object.fromEntries(LIBRARY().map((e) => [e.key, e]));
 const how = cutaways(
   'air',
@@ -263,7 +265,8 @@ function controls() {
       .flatMap((c) => {
         const btn = (control, text) =>
           `<button data-control="${control}" ${running ? '' : 'disabled'}><b>${esc(tag(c))}</b><span>${text}</span></button>`;
-        if (TYPES[c.type].supply) return [btn(c.id, sourceLabel(c.id))];
+        if (TYPES[c.type].supply || c.type === 'startupValve')
+          return [btn(c.id, sourceLabel(c.id))];
         if (!isValve(c) && !isSwitch(c)) return [];
         return manualSides(c).map((side) => btn(c.id + ':' + side, manualLabel(c, side)));
       })
@@ -286,6 +289,8 @@ const FIELD_LABELS = {
   rightAct: 'Right actuator · ตัวขับขวา',
   rightSpring: 'Right spring return · สปริงขวา',
   force: 'Load force (N) · แรงภาระ (+ ต้านการยืด, − ช่วยยืด)',
+  s1: 'Stroke 1 (mm) · ช่วงชักที่ 1',
+  s2: 'Stroke 2 (mm) · ช่วงชักที่ 2',
   stroke: 'Max. stroke (mm) · ระยะชักสูงสุด',
   pistonArea: 'Piston area (cm²) · พื้นที่ลูกสูบ',
   ringArea: 'Piston ring area (cm²) · พื้นที่ด้านก้านสูบ',
@@ -640,10 +645,23 @@ function drawing(exporting = false) {
       continue;
     const cyl = doc.components.find(
       (c) =>
-        ['single', 'double'].includes(c.type) && tag(c).toUpperCase() === v.sensor.toUpperCase(),
+        (TYPES[c.type].linear || ['single', 'double'].includes(c.type)) &&
+        tag(c).toUpperCase() === v.sensor.toUpperCase(),
     );
     if (!cyl) continue;
-    const x = cyl.x + (v.sensorAt === 'end' ? 150 : 72),
+    const end = v.sensorAt === 'end',
+      stops = TYPES[cyl.type].slide
+        ? [-36, 36]
+        : cyl.type === 'multiPosition'
+          ? [96, 166]
+          : cyl.type === 'reverseSingle'
+            ? [69, 144]
+            : cyl.type.startsWith('twin')
+              ? [82, 146]
+              : cyl.type === 'throughRod'
+                ? [78, 156]
+                : [72, 150],
+      x = cyl.x + stops[Number(end)],
       on = TYPES[v.type].mech ? sim.emech?.[v.id] : sim.mech?.[v.id];
     marks += `<g pointer-events="none"><line x1="${x}" y1="${cyl.y - 4}" x2="${x}" y2="${cyl.y - 30}" stroke="${on ? '#0a9a81' : '#7c97a1'}" stroke-width="${on ? 2.5 : 1.5}" stroke-dasharray="3 2"/><text x="${x}" y="${cyl.y - 34}" text-anchor="middle" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="11" fill="${on ? '#0a9a81' : '#4a6b76'}">${esc(tag(v))}</text></g>`;
   }
@@ -725,7 +743,7 @@ function reading(c) {
     extra =
       `<br><small>v = ${Math.abs(v).toFixed(2)} m/s${v ? (v > 0 ? ' (ยืด)' : ' (หด)') : ''}` +
       (f ? ` · F = ${Math.abs(Math.round(f))} N ${f > 0 ? '(ดัน)' : '(ดึง)'}` : '') +
-      ` · ${Math.round(p * (c.stroke || 100))} mm</small>` +
+      ` · ${Math.round(p * strokeLength(c))} mm</small>` +
       (stall ? '<br><small class="warn">Stalled · แรงไม่พอ: ภาระมากกว่าแรงจากความดัน</small>' : '') +
       '<br>';
   }
@@ -735,7 +753,7 @@ function reading(c) {
 // 0 = retracted (start) and 1 = extended (end), recorded while the simulation runs.
 let trace = [];
 function record() {
-  const movers = doc.components.filter((c) => ['single', 'double', 'semiRotary'].includes(c.type));
+  const movers = doc.components.filter((c) => MOVERS.includes(c.type));
   if (!movers.length) return;
   const last = trace[trace.length - 1];
   if (last && sim.time - last.t < 0.05) return;
@@ -747,7 +765,7 @@ function record() {
 }
 function plot() {
   if ($('diagram').hidden) return;
-  const movers = doc.components.filter((c) => ['single', 'double', 'semiRotary'].includes(c.type));
+  const movers = doc.components.filter((c) => MOVERS.includes(c.type));
   if (!movers.length) {
     $('diagramPlot').innerHTML = '<p class="pneu-sub">เพิ่มกระบอกสูบ แล้วเริ่มจำลองเพื่อดูแผนภาพ</p>';
     return;
@@ -873,20 +891,10 @@ function render() {
   $('timeLabel').textContent = `Time ${sim.time.toFixed(1)} s`;
   $('readings').innerHTML =
     (doc.components
-      .filter((c) =>
-        [
-          'single',
-          'double',
-          'semiRotary',
-          'airMotor',
-          'timeDelay',
-          'gauge',
-          'pressureSeq',
-        ].includes(c.type),
-      )
+      .filter((c) => [...MOVERS, 'airMotor', 'timeDelay', 'gauge', 'pressureSeq'].includes(c.type))
       .map(
         (c) =>
-          `<div class="reading"><b>${esc(tag(c))} · ${READING_NAME[c.type]}</b>${reading(c)}<span>${TYPES[
+          `<div class="reading"><b>${esc(tag(c))} · ${READING_NAME[c.type] ?? TYPES[c.type].name}</b>${reading(c)}<span>${TYPES[
             c.type
           ].ports
             .map((p, i) => i)
@@ -995,7 +1003,7 @@ function actuate(control, preferSide) {
     side = sides.includes(preferSide) ? preferSide : sides[0];
     control = id + ':' + side;
   }
-  if (TYPES[c.type].supply) {
+  if (TYPES[c.type].supply || c.type === 'startupValve') {
     sim.off[id] = !sim.off[id];
     // Update the label in place: rebuilding the buttons would drop a held pointer.
     const b = document.querySelector(`[data-control="${id}"] span`);
@@ -2156,7 +2164,7 @@ $('boardBtn').onclick = async () => {
   $('boardLabels').setAttribute('aria-pressed', 'true');
   $('boardRun').disabled = !doc.components.length;
   try {
-    const { openBoard } = await import('./pneumatic-board3d.js?v=be9b8a55');
+    const { openBoard } = await import('./pneumatic-board3d.js?v=4c7f8097');
     if (generation !== boardGeneration || !boardDialog.open) return;
     board = openBoard($('boardHost'), {
       doc,

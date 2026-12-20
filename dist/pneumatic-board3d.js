@@ -9,7 +9,7 @@ import {
 } from './realism3d.js?v=38fbf7f1';
 import * as T from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
-import { sensorMounts, mountDevice, warnUnlinked } from './pneumatic-mounts3d.js?v=e7456903';
+import { sensorMounts, mountDevice, warnUnlinked } from './pneumatic-mounts3d.js?v=21ab0350';
 import {
   TYPES,
   MECHANICAL,
@@ -18,7 +18,7 @@ import {
   portEnabled,
   isElectric,
   key,
-} from './pneumatic-model.js?v=e89d9e09';
+} from './pneumatic-model.js?v=a27aaacc';
 import {
   createKit,
   buildPart,
@@ -31,7 +31,7 @@ import {
   rubber,
   white,
   brass,
-} from './pneumatic-parts3d.js?v=91e8cef8';
+} from './pneumatic-parts3d.js?v=07d97e60';
 
 // Work in panel millimetres. Keep sheet coordinates proportional within each bay.
 function layout(components, mounts) {
@@ -280,7 +280,7 @@ function boardDevices(components) {
   const byTag = new Map();
   for (const c of components) {
     const tag = c.label?.trim().toUpperCase();
-    if (!tag && /^(contact|counterReset|press(NO|NC))/.test(c.type)) warnings.add(c.id);
+    if (!tag && /^(contact|counterReset|press(NO|NC|CO))/.test(c.type)) warnings.add(c.id);
     if (!tag) continue;
     if (!byTag.has(tag)) byTag.set(tag, []);
     byTag.get(tag).push(c);
@@ -316,7 +316,7 @@ function boardDevices(components) {
     );
     join(
       list.find((c) => c.type === 'pressureSwitch'),
-      list.filter((c) => /^press(NO|NC)$/.test(c.type)),
+      list.filter((c) => /^press(NO|NC|CO)$/.test(c.type)),
     );
     join(list.find(isSwitch), list.filter(isSwitch));
     const sensors = list.filter((c) => limit(c) && linked.get(c.id));
@@ -371,11 +371,16 @@ function attachContacts(p, contacts, terminals) {
     box(root, c.type.endsWith('NC') ? 0xc44236 : 0x188376, x, 0, 38, 16, 6, 3);
     if (aux) box(root, steel, x, 0, 41, 8, 12, 3);
     indices.forEach((i, n) => {
-      const y = electric ? (n ? -26 : 26) : ((indices.length - 1) / 2 - n) * 21;
+      const y =
+        electric && indices.length === 2 ? (n ? -26 : 26) : ((indices.length - 1) / 2 - n) * 21;
       fitting({ ...p, ports }, i, x, y, electric, 37);
       const number = TYPES[c.type].ports[i][2];
       names[i] =
-        electric && !reset ? (index === 1 ? number : String(index) + number.slice(-1)) : number;
+        electric && !reset && !TYPES[c.type].changeover
+          ? index === 1
+            ? number
+            : String(index) + number.slice(-1)
+          : number;
     });
     annotate(c, ports, names);
   });
