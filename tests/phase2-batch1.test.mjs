@@ -186,7 +186,10 @@ test('annotations persist without solver nodes or board bodies', () => {
   assert.deepEqual(solve(d, initialState(d)).ports, {});
   const board = buildBoard(doc(parts.map((t) => part(t))));
   try {
-    for (const t of parts) assert.equal(board.terminals.has(part(t).id), !drawings.includes(t), t);
+    // Drawing parts have no body; compressors join the board's single air supply (like the
+    // source symbol), so they get no body of their own either.
+    for (const t of parts)
+      assert.equal(board.terminals.has(part(t).id), !drawings.includes(t) && !TYPES[t].supply, t);
   } finally {
     board.dispose();
   }

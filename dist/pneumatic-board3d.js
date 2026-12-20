@@ -9,7 +9,7 @@ import {
 } from './realism3d.js?v=38fbf7f1';
 import * as T from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
-import { sensorMounts, mountDevice, warnUnlinked } from './pneumatic-mounts3d.js?v=4d1fc099';
+import { sensorMounts, mountDevice, warnUnlinked } from './pneumatic-mounts3d.js?v=e7456903';
 import {
   TYPES,
   MECHANICAL,
@@ -18,7 +18,7 @@ import {
   portEnabled,
   isElectric,
   key,
-} from './pneumatic-model.js?v=3f76b604';
+} from './pneumatic-model.js?v=e89d9e09';
 import {
   createKit,
   buildPart,
@@ -31,7 +31,7 @@ import {
   rubber,
   white,
   brass,
-} from './pneumatic-parts3d.js?v=0d87b96d';
+} from './pneumatic-parts3d.js?v=91e8cef8';
 
 // Work in panel millimetres. Keep sheet coordinates proportional within each bay.
 function layout(components, mounts) {
@@ -180,14 +180,15 @@ function mountCoils(parts, components) {
 // so the solver remains the authority for their colours and switch states.
 function supplyView(doc) {
   const ofType = (type) => doc.components.filter((c) => c.type === type);
-  const sources = ofType('source'),
+  // Compressors drawn on the circuit are the same physical air supply as the source symbol.
+  const sources = doc.components.filter((c) => TYPES[c.type]?.supply),
     services = ofType('serviceUnit'),
     blocks = ofType('distributor');
   const choose = (parts, label) => parts.find((c) => c.label === label) ?? parts[0];
   const service = choose(services, '0Z1'),
     block = choose(blocks, '0Z2');
   const components = doc.components.filter(
-    (c) => !['source', 'serviceUnit', 'distributor'].includes(c.type),
+    (c) => !TYPES[c.type]?.supply && !['serviceUnit', 'distributor'].includes(c.type),
   );
   const devices = components.filter((c) => !isElectric(c));
   const xs = devices.map((c) => c.x);
@@ -497,7 +498,7 @@ export function buildBoard(input, quality = 'low') {
     if (line.w.id !== '@supply') return net.wireStates[line.w.id];
     return (
       net.ports?.[line.port] ??
-      (input.components.some((c) => c.type === 'source' && !sim.off?.[c.id]) ? 'supply' : 'vent')
+      (input.components.some((c) => TYPES[c.type]?.supply && !sim.off?.[c.id]) ? 'supply' : 'vent')
     );
   }
   function update({ sim, net, running, colors, potential }) {

@@ -41,13 +41,13 @@ const accessory = (group, short, name, th, hint, ports, options = {}) => ({
   ...options,
 });
 const service = (name, th, hint, ports = inlinePorts, options) =>
-  accessory('Supply & Service', '0Z', name, th, hint, ports, options);
+  accessory('Supply & Service', 'Z', name, th, hint, ports, options);
 const treatment = (name, th, action) =>
   service(name, th, `${action} · แบบจำลองให้ลมผ่านได้ทั้งสองทิศทาง`, inlinePorts, { passage: true });
 const regulator = (name, th, relieving = false) =>
   accessory(
     'Pressure',
-    '0V',
+    'V',
     name,
     th,
     relieving ? 'จำกัดความดัน 1→2 และระบายส่วนเกินจาก 2 ไป 3' : 'จำกัดความดัน 1→2 ลมไหลกลับจาก 2 ไป 1 ได้',
@@ -57,7 +57,7 @@ const regulator = (name, th, relieving = false) =>
 const check = (name, th, close) =>
   accessory(
     'Non-Return & Logic Valves',
-    '1V',
+    'V',
     name,
     th,
     close ? 'ลมผ่าน 1→2 เมื่อไม่มีสัญญาณที่ 10 เท่านั้น' : 'ลมผ่าน 1→2 และไหลย้อนกลับได้เมื่อมีสัญญาณที่ 21',
@@ -67,7 +67,7 @@ const check = (name, th, close) =>
 const restriction = (name, th, adjustable = false) =>
   accessory(
     'Flow Control',
-    '1V',
+    'V',
     name,
     th,
     adjustable ? 'ปรับช่องเปิดเพื่อหรี่ลมทั้งสองทิศทาง' : 'หรี่ลมทั้งสองทิศทางด้วยช่องเปิดคงที่',
@@ -81,14 +81,14 @@ export const TYPES = {
     'เครื่องอัดอากาศ',
     'จ่ายลมที่พอร์ต 1 ตามความดันที่ตั้งไว้',
     [[0, -40, '1']],
-    { supply: true },
+    { supply: true, short: 'P' },
   ),
   compressorAdjustable: service(
     'Compressor, adjustable',
     'เครื่องอัดอากาศแบบปรับได้',
     'ปรับความดันลมจ่ายที่พอร์ต 1 ได้',
     [[0, -40, '1']],
-    { supply: true },
+    { supply: true, short: 'P' },
   ),
   reservoir: service('Air pressure reservoir', 'ถังเก็บลม', 'ถังลมปลายสายหนึ่งพอร์ต ไม่จำลองปริมาตรสะสม', [
     [0, 40, '1'],
@@ -134,7 +134,7 @@ export const TYPES = {
   ),
   springCheck: accessory(
     'Non-Return & Logic Valves',
-    '1V',
+    'V',
     'Check valve, spring loaded',
     'วาล์วกันกลับแบบสปริง',
     'ให้ลมผ่านจาก 1 ไป 2 เท่านั้น ไม่จำลองแรงเปิดสปริง',
