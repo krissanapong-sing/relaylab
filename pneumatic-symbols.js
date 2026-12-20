@@ -6,7 +6,7 @@ import {
   portLabel,
   restPosition,
   sideState,
-} from './pneumatic-model.js?v=006728dc';
+} from './pneumatic-model.js?v=e89d9e09';
 export const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -192,8 +192,100 @@ function portText(x, y, label) {
   // A paper-coloured halo keeps the name readable where a tube or wire passes close by.
   return `<text x="${tx}" y="${ty}" text-anchor="${anchor}" stroke="#fff" stroke-width="3" paint-order="stroke" fill="#365c6b" font-size="11">${label}</text>`;
 }
+const path = (d, dash = '') => `<path d="${d}" ${dash ? 'stroke-dasharray="' + dash + '"' : ''}/>`;
+function serviceSymbol(c, state) {
+  const t = TYPES[c.type];
+  if (t.supply && c.type !== 'source')
+    return (
+      `<circle r="25" fill="${state.off?.[c.id] ? '#e5e9ec' : '#fff'}"/>` +
+      path('M0 -40V-25L-8 -10H8L0 -25M0 25V38') +
+      (c.type === 'compressorAdjustable' ? arrow(-37, 37, 37, -37) : '')
+    );
+  if (c.type === 'reservoir')
+    return '<rect x="-14" y="-32" width="28" height="56" rx="14"/>' + line(0, 24, 0, 40);
+  if (c.type === 'reservoir2')
+    return '<rect x="-32" y="-16" width="64" height="32" rx="16"/>' + path('M-40 0H-32M32 0H40');
+  if (!t.passage) return '';
+  const auto = c.type.endsWith('Auto'),
+    drain = auto || c.type === 'filterManual' || c.type === 'separator';
+  let s = path('M-40 0H-28L0 -28L28 0L0 28L-28 0M28 0H40');
+  if (c.type.startsWith('filter'))
+    s += line(0, -28, 0, auto ? 11 : drain ? 18 : 28, 'stroke-dasharray="3 3"');
+  if (drain) s += path(auto ? 'M-17 11H17M-9 11L0 20L9 11M0 28V38' : 'M-10 18H10M0 28V38');
+  if (c.type === 'lubricator') s += line(0, -28, 0, -10);
+  if (c.type === 'cooler') s += line(-28, 0, 28, 0) + arrow(0, 0, 0, -27) + arrow(0, 0, 0, 27);
+  if (c.type === 'dryer') s += path('M-19 -9H19M-19 9H19');
+  return s;
+}
+function regulatorSymbol(c) {
+  const gauge = c.type === 'regulatorGauge',
+    three = TYPES[c.type].relieving || gauge;
+  const body =
+    '<rect x="-18" y="-18" width="36" height="36"/>' +
+    path('M0 -40V40') +
+    arrow(0, 0, 0, -18) +
+    (three ? arrow(0, 0, 0, 18) : '') +
+    path('M0 -18L-9 -27H-36V9H-18', '3 3') +
+    spring(18, 9, 1, 8, 0.8) +
+    (c.type.endsWith('Adjustable') || gauge ? arrow(28, 28, 38, -11) : '') +
+    (three ? path('M5 18L11 28L17 18') : '');
+  if (gauge)
+    return (
+      path('M-38 -35H48V35H-38Z', '8 3 2 3') +
+      '<g transform="translate(0 7) scale(.66)">' +
+      body +
+      '</g>' +
+      path('M0 -40V-19M0 -21H17M0 33V40') +
+      '<circle cx="27" cy="-21" r="10"/>' +
+      arrow(30, -18, 22, -26)
+    );
+  return body + (three ? path('M11 28V33H20V40') : '');
+}
+function checkBody(c) {
+  if (c.type === 'springCheck')
+    return (
+      path('M-40 0H40M8 -11L19 0L8 11') +
+      spring(-23, 0, 1, 9, 0.9) +
+      '<circle cx="10" r="6" fill="#fff"/>'
+    );
+  return (
+    '<rect x="-17" y="-22" width="34" height="44"/>' +
+    path('M0 -40V40M-8 7L0 15L8 7') +
+    (c.type.endsWith('Spring')
+      ? '<g transform="translate(0 -15) rotate(90)">' + spring(0, 0, 1, 6, 0.53) + '</g>'
+      : '') +
+    (TYPES[c.type].pilotCheck === 'close'
+      ? path('M20 -40V-30H12V-22')
+      : path('M4 11L20 27V40', '3 3')) +
+    '<circle cy="8" r="5" fill="#fff"/>'
+  );
+}
+function annotation(c) {
+  if (c.type === 'text') {
+    const lines = c.text.split(/\r\n?|\n/);
+    return `<text text-anchor="middle" font-size="${c.fontSize}" fill="#355761" stroke="none">${lines.map((l, i) => `<tspan x="0" y="${(i - (lines.length - 1) / 2) * c.fontSize * 1.3 + c.fontSize * 0.35}">${esc(l) || '&#160;'}</tspan>`).join('')}</text>`;
+  }
+  const dash = c.dashed ? 'stroke-dasharray="8 5"' : '';
+  return c.type === 'rectangle'
+    ? `<rect x="${-c.width / 2}" y="${-c.height / 2}" width="${c.width}" height="${c.height}" ${dash}/>`
+    : `<ellipse rx="${c.width / 2}" ry="${c.height / 2}" ${dash}/>`;
+}
+
 export function symbol(c, state = {}, mini = false) {
-  let s = '';
+  const t = TYPES[c.type];
+  let s = serviceSymbol(c, state);
+  if (t.regulator) s = regulatorSymbol(c);
+  if (t.pilotCheck || c.type === 'springCheck') s = checkBody(c);
+  if (t.restriction)
+    s =
+      path('M0 -40V40') +
+      path(
+        c.type === 'nozzle'
+          ? 'M-21 -30Q-4 0 -21 30M21 -30Q4 0 21 30'
+          : 'M-22 -18L-5 0L-22 18M22 -18L5 0L22 18',
+      ) +
+      (c.type === 'orificeAdjustable' ? arrow(-26, 34, 26, -34) : '');
+  if (t.drawing) s = annotation(c);
   if (c.type === 'source')
     s = `<path d="M0 -40V-15M0 -15L-19 16H19Z" fill="${state.off?.[c.id] ? '#e5e9ec' : '#d7f3fd'}"/>`;
   if (c.type === 'exhaust') s = '<path d="M0 -20V-6M-17 -6H17L0 16Z"/>';

@@ -17,12 +17,152 @@ export const GROUPS = [
   'Directional Valves',
   'Non-Return & Logic Valves',
   'Flow Control',
+  'Pressure',
+  'Drawing',
   'Signal & Timing',
   'Actuators',
   ...ELECTRIC_GROUPS,
 ];
+const inlinePorts = [
+  [-40, 0, '1'],
+  [40, 0, '2'],
+];
+const verticalPorts = [
+  [0, 40, '1'],
+  [0, -40, '2'],
+];
+const accessory = (group, short, name, th, hint, ports, options = {}) => ({
+  group,
+  short,
+  name,
+  th,
+  hint,
+  ports,
+  ...options,
+});
+const service = (name, th, hint, ports = inlinePorts, options) =>
+  accessory('Supply & Service', 'Z', name, th, hint, ports, options);
+const treatment = (name, th, action) =>
+  service(name, th, `${action} · แบบจำลองให้ลมผ่านได้ทั้งสองทิศทาง`, inlinePorts, { passage: true });
+const regulator = (name, th, relieving = false) =>
+  accessory(
+    'Pressure',
+    'V',
+    name,
+    th,
+    relieving ? 'จำกัดความดัน 1→2 และระบายส่วนเกินจาก 2 ไป 3' : 'จำกัดความดัน 1→2 ลมไหลกลับจาก 2 ไป 1 ได้',
+    relieving ? [...verticalPorts, [20, 40, '3']] : verticalPorts,
+    { regulator: true, relieving },
+  );
+const check = (name, th, close) =>
+  accessory(
+    'Non-Return & Logic Valves',
+    'V',
+    name,
+    th,
+    close ? 'ลมผ่าน 1→2 เมื่อไม่มีสัญญาณที่ 10 เท่านั้น' : 'ลมผ่าน 1→2 และไหลย้อนกลับได้เมื่อมีสัญญาณที่ 21',
+    [...verticalPorts, [20, close ? -40 : 40, close ? '10' : '21']],
+    { pilotCheck: close ? 'close' : 'open' },
+  );
+const restriction = (name, th, adjustable = false) =>
+  accessory(
+    'Flow Control',
+    'V',
+    name,
+    th,
+    adjustable ? 'ปรับช่องเปิดเพื่อหรี่ลมทั้งสองทิศทาง' : 'หรี่ลมทั้งสองทิศทางด้วยช่องเปิดคงที่',
+    verticalPorts,
+    { restriction: true },
+  );
+const drawing = (name, th, hint) => accessory('Drawing', '', name, th, hint, [], { drawing: true });
 export const TYPES = {
+  compressor: service(
+    'Compressor',
+    'เครื่องอัดอากาศ',
+    'จ่ายลมที่พอร์ต 1 ตามความดันที่ตั้งไว้',
+    [[0, -40, '1']],
+    { supply: true, short: 'P' },
+  ),
+  compressorAdjustable: service(
+    'Compressor, adjustable',
+    'เครื่องอัดอากาศแบบปรับได้',
+    'ปรับความดันลมจ่ายที่พอร์ต 1 ได้',
+    [[0, -40, '1']],
+    { supply: true, short: 'P' },
+  ),
+  reservoir: service('Air pressure reservoir', 'ถังเก็บลม', 'ถังลมปลายสายหนึ่งพอร์ต ไม่จำลองปริมาตรสะสม', [
+    [0, 40, '1'],
+  ]),
+  reservoir2: service(
+    'Air pressure reservoir (2 Connections)',
+    'ถังเก็บลมสองพอร์ต',
+    'พอร์ต 1 และ 2 ต่อถึงกัน ไม่จำลองเวลาสะสมลม',
+    inlinePorts,
+    { passage: true },
+  ),
+  filter: treatment('Filter', 'ตัวกรองลม', 'กรองสิ่งสกปรกออกจากลม'),
+  filterManual: treatment(
+    'Filter, manual condensate drain',
+    'ตัวกรองลมระบายน้ำด้วยมือ',
+    'กรองลมและเปิดระบายน้ำด้วยมือ',
+  ),
+  filterAuto: treatment(
+    'Filter, automatic condensate drain',
+    'ตัวกรองลมระบายน้ำอัตโนมัติ',
+    'กรองลมและระบายน้ำที่สะสมโดยอัตโนมัติ',
+  ),
+  separator: treatment('Water separator', 'ตัวแยกน้ำ', 'แยกหยดน้ำออกจากลม'),
+  separatorAuto: treatment(
+    'Water separator, automatic condensate drain',
+    'ตัวแยกน้ำระบายอัตโนมัติ',
+    'แยกน้ำและระบายออกโดยอัตโนมัติ',
+  ),
+  lubricator: treatment('Lubricator', 'ตัวจ่ายน้ำมันหล่อลื่น', 'ผสมละอองน้ำมันในลมเพื่อหล่อลื่น'),
+  cooler: treatment('Cooler', 'ตัวระบายความร้อน', 'ลดอุณหภูมิของลมอัด'),
+  dryer: treatment('Adsorption dryer', 'เครื่องทำลมแห้งแบบดูดซับ', 'ใช้สารดูดซับไอน้ำเพื่อลดความชื้น'),
+  regulator2: regulator('2-way pressure regulator valve', 'วาล์วปรับความดันสองทาง'),
+  regulator2Adjustable: regulator(
+    '2-way pressure regulator valve, adjustable',
+    'วาล์วปรับความดันสองทางแบบปรับตั้งได้',
+  ),
+  regulatorGauge: regulator('Pressure regulator valve with manometer', 'วาล์วปรับความดันพร้อมเกจ'),
+  regulator3: regulator('3-way pressure regulator valve', 'วาล์วปรับความดันสามทาง', true),
+  regulator3Adjustable: regulator(
+    '3-way pressure regulator valve, adjustable',
+    'วาล์วปรับความดันสามทางแบบปรับตั้งได้',
+    true,
+  ),
+  springCheck: accessory(
+    'Non-Return & Logic Valves',
+    'V',
+    'Check valve, spring loaded',
+    'วาล์วกันกลับแบบสปริง',
+    'ให้ลมผ่านจาก 1 ไป 2 เท่านั้น ไม่จำลองแรงเปิดสปริง',
+    [
+      [40, 0, '1'],
+      [-40, 0, '2'],
+    ],
+  ),
+  pilotCheck: check('Check valve with pilot control', 'วาล์วกันกลับเปิดด้วยไพลอต', false),
+  pilotCheckSpring: check(
+    'Check valve with pilot control, spring loaded',
+    'วาล์วกันกลับเปิดด้วยไพลอตพร้อมสปริง',
+    false,
+  ),
+  pilotClose: check('Pilot to close check valve', 'วาล์วกันกลับปิดด้วยไพลอต', true),
+  pilotCloseSpring: check(
+    'Pilot to close check valve, spring loaded',
+    'วาล์วกันกลับปิดด้วยไพลอตพร้อมสปริง',
+    true,
+  ),
+  nozzle: restriction('Nozzle', 'หัวฉีด'),
+  orifice: restriction('Orifice', 'รูหรี่'),
+  orificeAdjustable: restriction('Orifice, adjustable', 'รูหรี่แบบปรับได้', true),
+  text: drawing('Text', 'ข้อความ', 'เพิ่มข้อความหลายบรรทัดและปรับขนาดตัวอักษร'),
+  rectangle: drawing('Rectangle', 'สี่เหลี่ยมผืนผ้า', 'ปรับความกว้าง ความสูง และเส้นประได้'),
+  ellipse: drawing('Ellipse', 'วงรี', 'ปรับความกว้าง ความสูง และเส้นประได้'),
   source: {
+    supply: true,
     group: 'Supply & Service',
     th: 'แหล่งจ่ายลม',
     name: 'Compressed Air Supply',
@@ -556,7 +696,26 @@ const PRESET = {
   unit: '',
   hint: 'จำนวนครั้งที่ตั้ง (นับครบแล้วหน้าสัมผัสเปลี่ยนสภาวะ)',
 };
+const dimension = (value, min = 10, max = 2000) => ({
+  kind: 'number',
+  default: value,
+  min,
+  max,
+  step: 1,
+  integer: true,
+});
+const shapeFields = {
+  width: dimension(160),
+  height: dimension(80),
+  dashed: { kind: 'bool', default: false },
+};
 export const FIELDS = {
+  text: {
+    text: { kind: 'text', default: 'Text', pattern: /^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$/, max: 1000 },
+    fontSize: dimension(18, 8, 96),
+  },
+  rectangle: { ...shapeFields },
+  ellipse: { ...shapeFields },
   source: { label: LABEL, pressure: PRESSURE(6, 'ความดันใช้งานของแหล่งจ่าย') },
   valve22: { label: LABEL, normal: NORMAL, ...SIDES },
   valve32: { label: LABEL, normal: NORMAL, ...SIDES },
@@ -659,11 +818,19 @@ for (const [type, t] of Object.entries(ELECTRIC))
       ...(t.timer ? { delay: DELAY } : {}),
       ...(t.counter === 'count' ? { preset: PRESET } : {}),
     };
+for (const [type, t] of Object.entries(TYPES)) {
+  if (FIELDS[type]) continue;
+  const fields = (FIELDS[type] = { label: LABEL });
+  if (t.regulator || t.supply) fields.pressure = { ...PRESSURE(t.supply ? 6 : 4, t.hint), max: 10 };
+  if (type === 'orificeAdjustable') fields.opening = OPENING;
+}
 for (const [type, fields] of Object.entries(FIELDS)) {
   if (TYPES[type].body) fields.initial = INITIAL;
   if (
     !['source', 'distributor', 'gauge', 'exhaust', 'pressureSwitch'].includes(type) &&
-    !TYPES[type].electric
+    !TYPES[type].electric &&
+    !TYPES[type].drawing &&
+    !TYPES[type].supply
   )
     fields.plugs = PLUGS;
 }
@@ -930,7 +1097,7 @@ function graph(doc, state, skip) {
     arc(b, a, f);
   };
   // The electrical control circuit is solved separately (electro-model.js).
-  const air = doc.components.filter((c) => !isElectric(c)),
+  const air = doc.components.filter((c) => !isElectric(c) && !TYPES[c.type].drawing),
     electricIds = new Set(doc.components.filter(isElectric).map((c) => c.id));
   for (const c of air)
     TYPES[c.type].ports.forEach((_, p) => {
@@ -956,8 +1123,18 @@ function graph(doc, state, skip) {
         pos = state.valve?.[c.id] ?? restPosition(c);
       for (const [from, to] of b[Math.min(pos, b.length - 1)]) both(k(from), k(to));
     }
-    if (c.type === 'nonReturn') arc(k('1'), k('2'));
-    if (c.type === 'serviceUnit') {
+    const t = TYPES[c.type];
+    if (t.passage) both(k('1'), k('2'));
+    if (t.restriction) both(k('1'), k('2'), (c.opening ?? 30) / 100);
+    if (t.pilotCheck) {
+      const active = state.pilot?.[k(2)];
+      if (t.pilotCheck === 'open') {
+        arc(k('1'), k('2'));
+        if (active) arc(k('2'), k('1'));
+      } else if (!active) arc(k('1'), k('2'));
+    }
+    if (c.type === 'nonReturn' || c.type === 'springCheck') arc(k('1'), k('2'));
+    if (c.type === 'serviceUnit' || t.regulator) {
       // Regulator: output pressure limited to the set pressure; air flows back freely.
       arc(k('1'), k('2'), 1, c.pressure ?? 6);
       arc(k('2'), k('1'));
@@ -984,7 +1161,7 @@ function graph(doc, state, skip) {
   for (const c of air)
     TYPES[c.type].ports.forEach((port, p) => {
       const k = key(c.id, p);
-      if (c.type === 'source' && !state.off[c.id]) {
+      if (TYPES[c.type].supply && !state.off[c.id]) {
         supplies.push(k);
         supplyP.set(k, c.pressure ?? 6);
       }
@@ -992,17 +1169,35 @@ function graph(doc, state, skip) {
       // pilot chamber, so an unconnected one simply has no signal.
       if (
         c.type === 'exhaust' ||
-        (c.type === 'source' && state.off[c.id]) ||
+        (TYPES[c.type].supply && state.off[c.id]) ||
         (!connected.has(k) &&
           !(c.type === 'distributor' && p > 0) &&
           port[2] !== 'pilot' &&
+          !(TYPES[c.type].pilotCheck && p === 2) &&
           c.type !== 'gauge' &&
           c.type !== 'pressureSwitch' &&
           c.plugs?.[p] !== 'plug')
       )
         vents.push(k);
     });
-  return { arcs, supplies, supplyP, vents };
+  const g = { arcs, supplies, supplyP, vents };
+  // Check downstream pressure before attaching the relief path. A capped inlet
+  // alone cannot trigger it. Port 3 follows its actual tube or plug to atmosphere.
+  let pressures;
+  for (const c of air)
+    if (TYPES[c.type].relieving) {
+      pressures ??= pressureReach(g);
+      const out = key(c.id, 1);
+      if ((pressures.get(out) ?? state.pressure?.[out] ?? 0) > c.pressure) {
+        // Isolate the feed so venting excess downstream air cannot dump the supply.
+        arcs.set(
+          key(c.id, 0),
+          arcs.get(key(c.id, 0)).filter(([to]) => to !== out),
+        );
+        arc(out, key(c.id, 2));
+      }
+    }
+  return g;
 }
 // Widest-path reach: for each port the best (largest) bottleneck factor on a path from the
 // starts, following arcs forward (or backward). 0 means unreachable.
@@ -1241,6 +1436,15 @@ function solveInner(doc, state) {
   let net = connectivity(doc, state);
   for (let i = 0; i < 12; i++) {
     let changed = false;
+    for (const c of doc.components)
+      if (TYPES[c.type].pilotCheck) {
+        const k = key(c.id, 2);
+        state.pilot ??= {};
+        const active =
+          net.ports[k] === 'supply' || (net.ports[k] === 'trapped' && !!state.pilot[k]);
+        if (active !== !!state.pilot[k]) changed = true;
+        state.pilot[k] = active;
+      }
     for (const c of doc.components.filter((c) => LOGIC.includes(c.type))) {
       const next = logicState(doc, state, c);
       if (next !== (state.logic[c.id] ?? 'both')) changed = true;
@@ -1362,6 +1566,9 @@ function solveCached(doc, state) {
       state.active,
       state.activeRight,
       state.off,
+      doc.components
+        .filter((c) => TYPES[c.type].relieving)
+        .map((c) => (state.pressure?.[key(c.id, 1)] ?? 0) > c.pressure),
       state.mech,
       doc.components
         .filter((c) => c.type === 'timeDelay')
@@ -1440,6 +1647,7 @@ export function portPressures(doc, state, net) {
       'throttle',
       'flowControl',
       'nonReturn',
+      'springCheck',
       'quickExhaust',
       'shuttle',
       'twoPressure',
@@ -1452,11 +1660,14 @@ export function portPressures(doc, state, net) {
       return (
         !q ||
         q[2] === 'pilot' ||
+        (TYPES[c.type].pilotCheck && i === '2') ||
         ['gauge', 'pressureSwitch', 'distributor', 'junction', 'tubeNode'].includes(c.type)
       );
     };
   const pairs = [];
-  for (const c of doc.components.filter((c) => PASSIVE.includes(c.type))) {
+  for (const c of doc.components.filter(
+    (c) => PASSIVE.includes(c.type) || TYPES[c.type].passage || TYPES[c.type].restriction,
+  )) {
     let ks = TYPES[c.type].ports.map((_, i) => key(c.id, i));
     // A logic element only joins the input(s) its ball / piston leaves open to A, so the dead
     // end behind it takes that input's pressure (not the lower of both inputs).
@@ -1611,7 +1822,11 @@ export function validateDoc(raw) {
     }
     if (out.plugs)
       for (const k of Object.keys(out.plugs))
-        if (!TYPES[c.type].ports[k] || TYPES[c.type].ports[k][2] === 'pilot')
+        if (
+          !TYPES[c.type].ports[k] ||
+          TYPES[c.type].ports[k][2] === 'pilot' ||
+          (TYPES[c.type].pilotCheck && k === '2')
+        )
           throw Error(`ค่า plugs ของอุปกรณ์ ${c.id} ไม่ถูกต้อง`);
     if (out.ringArea !== undefined && out.ringArea >= out.pistonArea)
       throw Error(`กระบอกสูบ ${c.id}: พื้นที่ด้านก้านสูบต้องน้อยกว่าพื้นที่ลูกสูบ`);
@@ -1656,7 +1871,18 @@ export function validateDoc(raw) {
       alignRun(points, at(w.b));
       points.reverse();
     }
-    return { id: w.id, a: [...w.a], b: [...w.b], ...(points.length ? { points } : {}) };
+    if (
+      w.line !== undefined &&
+      (!['pilot', 'working'].includes(w.line) || isElectric(map.get(w.a[0])))
+    )
+      throw Error('ชนิดเส้นท่อลมไม่ถูกต้อง');
+    return {
+      id: w.id,
+      ...(w.line ? { line: w.line } : {}),
+      a: [...w.a],
+      b: [...w.b],
+      ...(points.length ? { points } : {}),
+    };
   });
   return {
     format: 'relaylab-pneumatic',
