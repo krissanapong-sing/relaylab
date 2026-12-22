@@ -234,6 +234,213 @@ export const TYPES = {
       volume: number('Volume (L) · ความจุ', 0.32, 0.05, 100),
     },
   ),
+  // FluidSIM 5 parity, batch H-1 (Claude, 22 Dec 2026). Pages are the FluidSIM 5 User's Guide.
+  pumpVariable: part(
+    0,
+    'Variable displacement pump',
+    'ปั๊มปรับปริมาตรได้ (FluidSIM 5 หน้า 351): อัตราการไหลตามค่าที่ตั้ง × สัดส่วนการจ่าย',
+    '0P',
+    [
+      [0, -60, 'P'],
+      [0, 60, 'T'],
+    ],
+    { flow, ratio: number('Flow rate ratio (%) · สัดส่วนการจ่าย', 100, 0, 100) },
+  ),
+  hose: part(
+    5,
+    'Hose with quick-action coupling',
+    'สายอ่อนพร้อมข้อต่อสวมเร็ว (หน้า 354) มีความต้านทานการไหลเล็กน้อย',
+    '0Z',
+    ab,
+    { resistance: number('Hydraulic resistance (bar·min²/L²) · ความต้านทาน', 0.1, 0.001, 1000) },
+  ),
+  cooler: part(5, 'Cooler', 'ระบายความร้อนออกจากน้ำมัน (หน้า 356) น้ำมันไหลผ่านได้สองทาง', '0Z', ab),
+  heater: part(5, 'Heater', 'เพิ่มอุณหภูมิน้ำมัน (หน้า 356) น้ำมันไหลผ่านได้สองทาง', '0Z', ab),
+  accumulator2: part(
+    5,
+    'Hydraulic reservoir (accumulator)',
+    'ถังสะสมแรงดัน (หน้า 355) น้ำมันเริ่มไหลเข้าเมื่อแรงดันสูงกว่าแรงดันก๊าซที่อัดไว้',
+    '0Z',
+    [[0, 60, 'P']],
+    {
+      precharge: number('Gas pre-charge (bar) · แรงดันก๊าซที่อัดไว้', 10, 0, 400),
+      volume: number('Volume (L) · ความจุ', 0.32, 0.01, 100),
+    },
+  ),
+  shutoff: part(2, 'Shutoff valve', 'วาล์วเปิด–ปิดด้วยมือ (หน้า 376) ตั้งระดับเปิด 0 % คือปิดสนิท', '1V', ab, {
+    opening: number('Opening (%) · ระดับเปิด', 100, 0, 100),
+  }),
+  pilotClose: part(
+    2,
+    'Pilot to close check valve',
+    'เช็กวาล์วให้ไหล A ไป B ได้ แต่แรงดันที่ X ดันให้ปิด (หน้า 378)',
+    '1V',
+    [...ab, [60, -20, 'X']],
+  ),
+  pilotCloseSpring: part(
+    2,
+    'Pilot to close check valve, spring loaded',
+    'เหมือนรุ่นธรรมดาแต่มีสปริง ต้องมีแรงดันต่างประมาณ 2 bar จึงเปิด (หน้า 378)',
+    '1V',
+    [...ab, [60, -20, 'X']],
+  ),
+  doubleCheck: part(
+    2,
+    'Double non-return valve, delockable',
+    'เช็กวาล์วนำสองตัว (หน้า 377): ไหล A1→A2, B1→B2 ได้ แรงดันฝั่งหนึ่งเปิดให้อีกฝั่งไหลย้อนกลับ ใช้ล็อกกระบอกสูบ',
+    '1V',
+    [
+      [-20, 60, 'A1'],
+      [20, 60, 'B1'],
+      [-20, -60, 'A2'],
+      [20, -60, 'B2'],
+    ],
+  ),
+  shuttle: part(2, 'Shuttle valve', 'วาล์ว OR (หน้า 379): ทางเข้าที่แรงดันสูงกว่าต่อไปยัง B', '1V', [
+    [-60, 0, 'A1'],
+    [60, 0, 'A2'],
+    [0, -40, 'B'],
+  ]),
+  twoPressure: part(
+    2,
+    'Two-pressure valve',
+    'วาล์ว AND (หน้า 379): ต้องมีแรงดันทั้ง A1 และ A2 จึงจ่ายไป B (ผ่านทางที่แรงดันต่ำกว่า)',
+    '1V',
+    [
+      [-60, 0, 'A1'],
+      [60, 0, 'A2'],
+      [0, -40, 'B'],
+    ],
+  ),
+  nozzle: part(2, 'Nozzle', 'ช่องหรี่ความยาวสั้น (หน้า 391) ความต้านทานคงที่ ไหลได้สองทาง', '1V', ab),
+  orifice: part(2, 'Orifice', 'รูหรี่คงที่ (หน้า 392) ไหลได้สองทาง', '1V', ab),
+  orificeAdjustable: part(2, 'Orifice, adjustable', 'รูหรี่ปรับได้ (หน้า 392)', '1V', ab, { opening }),
+  flowDivider: part(
+    2,
+    'Flow divider valve',
+    'แบ่งน้ำมันจาก P ออก A และ B เท่า ๆ กัน (หน้า 393) แม้ภาระสองฝั่งไม่เท่ากัน',
+    '1V',
+    [
+      [0, 60, 'P'],
+      [-40, -60, 'A'],
+      [40, -60, 'B'],
+    ],
+  ),
+  reliefPilot: part(
+    3,
+    'Pressure relief valve with pilot control',
+    'วาล์วนิรภัยแบบนำร่อง (หน้า 382): แรงดันคงที่กว่าแบบควบคุมตรงเมื่ออัตราไหลเปลี่ยน',
+    '0V',
+    [
+      [0, 60, 'P'],
+      [0, -60, 'T'],
+    ],
+    { pressure },
+  ),
+  reliefPilotY: part(
+    3,
+    'Pressure relief valve with pilot control (drain Y)',
+    'วาล์วนิรภัยแบบนำร่อง มีท่อระบาย Y ของชั้นนำร่องแยกกลับถัง (หน้า 383)',
+    '0V',
+    [
+      [0, 60, 'P'],
+      [0, -60, 'T'],
+      [80, 60, 'Y'],
+    ],
+    { pressure },
+  ),
+  counterbalance: part(
+    3,
+    'Counterbalance valve',
+    'วาล์วถ่วงภาระ (หน้า 380): เปิด P ไป T เมื่อแรงดัน P บวกแรงดันนำ X × อัตราส่วนพื้นที่ ถึงค่าที่ตั้ง ไหลกลับ T ไป P ผ่านเช็กวาล์ว',
+    '1V',
+    [
+      [0, 60, 'P'],
+      [0, -60, 'T'],
+      [80, 0, 'X'],
+    ],
+    { pressure, ratio: number('Area ratio · อัตราส่วนพื้นที่นำ', 3, 0.1, 10) },
+  ),
+  reducing3: part(
+    3,
+    '3-way pressure reducing valve',
+    'คุมแรงดันที่ A ให้คงที่ ถ้าแรงดัน A สูงเกินจะระบายไป T (หน้า 384)',
+    '1V',
+    [
+      [0, 60, 'P'],
+      [0, -60, 'A'],
+      [60, 60, 'T'],
+    ],
+    { pressure },
+  ),
+  doubleCushion: part(
+    4,
+    'Double acting cylinder with shock absorber at stroke end',
+    'กระบอกสูบสองทางมีตัวลดแรงกระแทกปลายช่วงชัก (หน้า 402): ช่วงท้ายเคลื่อนที่ช้าลง',
+    '1A',
+    [
+      [-40, 60, 'A'],
+      [40, 60, 'B'],
+    ],
+    {
+      stroke,
+      bore,
+      rod,
+      load: load(0),
+      cushion: number('Cushion length (mm) · ระยะลดแรงกระแทก', 20, 1, 100),
+    },
+  ),
+  throughRod: part(
+    4,
+    'Double acting cylinder with in and out piston rod and shock absorbers',
+    'กระบอกสูบก้านสองด้าน (หน้า 402): พื้นที่สองฝั่งเท่ากัน ความเร็วออกและเข้าเท่ากัน มีตัวลดแรงกระแทก',
+    '1A',
+    [
+      [-40, 60, 'A'],
+      [40, 60, 'B'],
+    ],
+    {
+      stroke,
+      bore,
+      rod,
+      load: load(0),
+      cushion: number('Cushion length (mm) · ระยะลดแรงกระแทก', 20, 1, 100),
+    },
+  ),
+  semiRotary: part(
+    4,
+    'Semi-rotary actuator',
+    'ตัวขับหมุนไม่ครบรอบ (หน้า 405): จ่ายน้ำมันสลับ A/B เพื่อหมุนไป–กลับ ระหว่าง 0° ถึงมุมที่ตั้ง',
+    '1A',
+    [
+      [-80, -20, 'A'],
+      [-80, 20, 'B'],
+    ],
+    {
+      angle: number('Rotation angle (°) · มุมหมุนสูงสุด', 180, 1, 360),
+      displacement: number('Displacement (cm³/rev) · ปริมาตรต่อรอบ', 100, 0.1, 10000),
+      torque: number('Load torque (N·m) · แรงบิดภาระ', 0, 0, 10000),
+    },
+  ),
+  differentialGauge: part(
+    5,
+    'Differential pressure gauge',
+    'แสดงผลต่างแรงดันระหว่างพอร์ตซ้ายกับขวา (หน้า 406)',
+    '0Z',
+    [
+      [-60, 0, 'A'],
+      [60, 0, 'B'],
+    ],
+  ),
+  pressureIndicator: part(
+    5,
+    'Pressure indicator',
+    'ไฟสัญญาณติดเมื่อแรงดันสูงกว่าค่าที่ตั้ง (หน้า 406)',
+    '0Z',
+    [[0, 60, 'P']],
+    { pressure: number('Switching pressure (bar) · แรงดันที่ไฟติด', 30, 0, 400) },
+  ),
+  flowMeter: part(5, 'Flow meter', 'วัดอัตราการไหลที่ผ่าน (หน้า 407) ต่ออนุกรมในท่อ', '0Z', ab),
   junction: part(5, 'Pipe T-junction', 'เชื่อมท่อสามทางเพื่อแยกหรือรวมการไหลของน้ำมัน', '1Z', [
     [-40, 0, 'A'],
     [40, 0, 'B'],
@@ -245,7 +452,8 @@ export const TYPES = {
 export const LIBRARY = () =>
   Object.entries(TYPES)
     .filter(([k]) => k !== 'tubeNode')
-    .map(([type, t]) => ({ ...t, type, key: type }));
+    .map(([type, t]) => ({ ...t, type, key: type }))
+    .sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group)); // stable: book order
 export const FIELDS = Object.fromEntries(
   Object.entries(TYPES).map(([k, t]) => [
     k,

@@ -4,7 +4,7 @@ import {
   emptyDoc,
   validateDoc,
   saveDraft,
-} from './hydraulic-model.js?v=ba5ccdd8';
+} from './hydraulic-model.js?v=2a8029ae';
 
 export const EXAMPLES = {
   power: {
