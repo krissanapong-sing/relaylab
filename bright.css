@@ -1306,3 +1306,14 @@ button:disabled {
   color: #fff;
   text-decoration: none;
 }
+/* very narrow phones (320–380px): let the toolbar grow a row instead of
+   spilling its buttons over the header and the canvas */
+@media (max-width: 380px) {
+  .toolbar {
+    height: auto !important;
+  }
+}
+/* a tab never shrinks below its label (the row scrolls sideways instead) */
+.topbar .mode-switch a {
+  flex-shrink: 0;
+}
