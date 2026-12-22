@@ -182,6 +182,7 @@ test('the renderer is imported only by the launch button click handler', () => {
     'hydraulic-app.js',
     'pneumatics.html',
     'hydraulics.html',
+    'motor.html',
     'index.html',
   ])
     assert.doesNotMatch(read('dist/' + f), /how-it-works\.js/);

@@ -2097,6 +2097,8 @@ $('fileInput').onchange = async (e) => {
 $('projectName').onchange = (e) => edit(() => (doc.name = e.target.value.trim() || 'New circuit'));
 $('search').oninput = library;
 $('examplesBtn').onclick = showExamples;
+// The home page links to <page>#examples to open this list straight away.
+if (location.hash === '#examples') setTimeout(() => $('examplesBtn').click(), 0);
 $('helpBtn').onclick = help;
 $('quickHelp').onclick = help;
 $('closeModal').onclick = () => $('modal').close();

@@ -1481,6 +1481,8 @@ $('exampleList').innerHTML = Object.entries(EXAMPLES)
   )
   .join('');
 $('examplesBtn').onclick = () => $('examplesDialog').showModal();
+// The home page links to <page>#examples to open this list straight away.
+if (location.hash === '#examples') setTimeout(() => $('examplesBtn').click(), 0);
 $('exampleList').onclick = (e) => {
   const name = e.target.closest('[data-example]')?.dataset.example;
   if (!name) return;

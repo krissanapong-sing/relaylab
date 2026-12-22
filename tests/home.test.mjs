@@ -1,0 +1,40 @@
+// The home page lists the four subjects and opens fast: no editor code is loaded on it.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+
+const page = (name) => readFileSync(new URL('../dist/' + name, import.meta.url), 'utf8');
+
+test('home page links to the four subject pages and to their examples', () => {
+  const html = page('index.html');
+  for (const f of ['fundamentals.html', 'motor.html', 'pneumatics.html', 'hydraulics.html']) {
+    assert.ok(existsSync(new URL('../dist/' + f, import.meta.url)), f);
+    assert.match(html, new RegExp(`href="${f}"`));
+    assert.match(html, new RegExp(`href="${f}#examples"`));
+  }
+  assert.doesNotMatch(html, /app\.js|three|how-it-works/);
+});
+
+test('every subject page links Motor Control to motor.html and the logo to the home page', () => {
+  for (const f of ['fundamentals.html', 'motor.html', 'pneumatics.html', 'hydraulics.html']) {
+    const html = page(f);
+    assert.match(html, /<a class="brand" href="\.\/"/, f);
+    assert.match(html, /<a href="motor\.html"[^>]*>Motor Control</, f);
+    assert.doesNotMatch(html, /<a href="\.\/"[^>]*>Motor Control/, f);
+  }
+});
+
+test('the home page reads the same autosave keys the subject pages write', () => {
+  const js = page('home.js');
+  assert.match(js, /'relaylab\.current'/); // Motor Control
+  assert.match(js, /'relaylab\.fundamentals\.current'/);
+  assert.match(js, new RegExp("'" + 'relaylab-pneumatic-v1' + "'"));
+  assert.match(js, /'relaylab\.hydraulics\.v1'/);
+  assert.match(page('pneumatic-app.js'), /STORE = 'relaylab-pneumatic-v1'/);
+  assert.match(page('hydraulic-model.js'), /STORE = 'relaylab\.hydraulics\.v1'/);
+});
+
+test('each subject page opens its Examples list from #examples', () => {
+  for (const f of ['app.js', 'pneumatic-app.js', 'hydraulic-app.js'])
+    assert.match(page(f), /location\.hash === '#examples'/, f);
+});
