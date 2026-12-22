@@ -7,7 +7,7 @@ import {
   tagOf,
   portEnabled,
   sideState,
-} from './pneumatic-model.js?v=58045f8f';
+} from './pneumatic-model.js?v=23067d71';
 import {
   V,
   steel,
@@ -21,7 +21,7 @@ import {
   fitting,
   indicator,
   FRONT,
-} from './pneumatic-parts3d.js?v=64a88ab6';
+} from './pneumatic-parts3d.js?v=92bb6ec5';
 
 const warning = 'ยังไม่ได้เลือกกระบอกสูบ / ไม่พบกระบอกสูบ';
 const lanePitch = 112;

@@ -182,13 +182,16 @@ export const TYPES = {
     [[0, -40, '1']],
     { supply: true, short: 'P' },
   ),
-  reservoir: service('Air pressure reservoir', 'ถังเก็บลม', 'ถังลมปลายสายหนึ่งพอร์ต ไม่จำลองปริมาตรสะสม', [
-    [0, 40, '1'],
-  ]),
+  reservoir: service(
+    'Air pressure reservoir',
+    'ถังเก็บลม',
+    'ถังลมมีปริมาตร: เติมผ่านวาล์วปรับอัตราไหลจะใช้เวลา ใช้หน่วงเวลาได้',
+    [[0, 40, '1']],
+  ),
   reservoir2: service(
     'Air pressure reservoir (2 Connections)',
     'ถังเก็บลมสองพอร์ต',
-    'พอร์ต 1 และ 2 ต่อถึงกัน ไม่จำลองเวลาสะสมลม',
+    'พอร์ต 1 และ 2 ต่อถึงกัน ถังมีปริมาตร: เติมผ่านวาล์วปรับอัตราไหลจะใช้เวลา',
     inlinePorts,
     { passage: true },
   ),
@@ -1174,6 +1177,9 @@ for (const [type, t] of Object.entries(TYPES)) {
   const fields = (FIELDS[type] = { label: LABEL });
   if (t.regulator || t.supply) fields.pressure = { ...PRESSURE(t.supply ? 6 : 4, t.hint), max: 10 };
   if (type === 'orificeAdjustable') fields.opening = OPENING;
+  if (type === 'reservoir' || type === 'reservoir2')
+    // FluidSIM 5 p. 410: volume 0.001 … 1000 l, default 1 l.
+    fields.volume = quantity(1, 0.001, 1000, 'l', 'ปริมาตรถัง (ลิตร) ถังใหญ่เติมช้ากว่า', 0.001);
 }
 for (const [type, fields] of Object.entries(FIELDS)) {
   if (TYPES[type].body) fields.initial = INITIAL;
@@ -1447,6 +1453,9 @@ export function initialState(doc) {
 const LOGIC = ['shuttle', 'twoPressure', 'quickExhaust', 'twoHandZSB'];
 // Air network as a directed graph of ports. Tubes, tees and valve passages work both ways;
 // check valves only one way; throttles carry a factor (opening) used for cylinder speed.
+// A throttle restricts even when fully open: just under 1, so a reservoir behind it fills over
+// time (reservoirVolumes) while the cylinder speed factor stays practically the same.
+const throttleF = (opening) => Math.min(opening / 100, 0.999);
 function graph(doc, state, skip) {
   const arcs = new Map(),
     connected = new Set(),
@@ -1520,7 +1529,7 @@ function graph(doc, state, skip) {
         for (let i = 1; i <= 12; i++) output(3 + i, 0, d.on && d.step === i);
     }
     if (t.passage) both(k('1'), k('2'));
-    if (t.restriction) both(k('1'), k('2'), (c.opening ?? 30) / 100);
+    if (t.restriction) both(k('1'), k('2'), throttleF(c.opening ?? 30));
     if (t.pilotCheck) {
       const active = state.pilot?.[k(2)];
       if (t.pilotCheck === 'open') {
@@ -1542,9 +1551,9 @@ function graph(doc, state, skip) {
       arc(k('1'), k('2'), 1, c.pressure ?? 6);
       arc(k('2'), k('1'));
     }
-    if (c.type === 'throttle') both(k('1'), k('2'), c.opening / 100);
+    if (c.type === 'throttle') both(k('1'), k('2'), throttleF(c.opening));
     if (c.type === 'flowControl') {
-      arc(k('1'), k('2'), c.opening / 100); // through the throttle
+      arc(k('1'), k('2'), throttleF(c.opening)); // through the throttle
       arc(k('2'), k('1')); // free flow through the check valve
     }
     if (LOGIC.includes(c.type) && c.id !== skip) {
@@ -1647,6 +1656,91 @@ function pressureReach(g) {
   }
   return best;
 }
+// Reservoir volume (FluidSIM 5 p. 410: "large time delays can be attained when used in
+// conjunction with throttle valves"). The ports joined to a reservoir by unrestricted passages
+// form one volume. If air reaches that volume only through a throttle (bottleneck factor < 1),
+// the volume fills over time; if it can only exhaust through a throttle, it empties over time.
+// While the stored pressure is below half the feeding pressure the volume's ports count as
+// closed off ('trapped'), so a pilot on it switches only once the tank has filled far enough.
+// Unrestricted feed or exhaust keeps the old instant behaviour.
+export const RESERVOIR_FLOW = 45; // l/min (free air) through a fully open throttle (FluidSIM p. 440)
+const RESERVOIR_SWITCH = 0.5; // pilots see the tank once it holds half the feeding pressure
+function reservoirVolumes(doc, state, g, air, out, supplyPressure, ports) {
+  const tanks = doc.components.filter((c) => c.type === 'reservoir' || c.type === 'reservoir2');
+  state.tankInfo = {};
+  if (!tanks.length) return;
+  // Passages open both ways without a throttle (tubes, tees, open valve paths) join ports into
+  // one volume; a check valve (one way) or a throttle separates volumes.
+  const freeArc = new Set();
+  for (const [a, list] of g.arcs) for (const [b, f] of list) if (f >= 1) freeArc.add(a + '>' + b);
+  const free = new Map();
+  for (const arcKey of freeArc) {
+    const [a, b] = arcKey.split('>');
+    if (freeArc.has(b + '>' + a)) (free.get(a) ?? free.set(a, []).get(a)).push(b);
+  }
+  const seen = new Set();
+  state.tank ??= {};
+  for (const t of tanks) {
+    const start = key(t.id, 0);
+    if (seen.has(start) || !g.arcs.has(start)) continue;
+    const members = new Set([start]),
+      queue = [start];
+    while (queue.length)
+      for (const b of free.get(queue.shift()) || [])
+        if (!members.has(b)) (members.add(b), queue.push(b));
+    members.forEach((k) => seen.add(k));
+    const ids = tanks.filter((c) => members.has(key(c.id, 0))).map((c) => c.id),
+      id = ids.join('+'),
+      volume = ids.reduce(
+        (v, i) => v + (Number(doc.components.find((c) => c.id === i).volume) || 1),
+        0,
+      );
+    let fin = 0,
+      fout = 0,
+      ps = 0;
+    for (const k of members) {
+      fin = Math.max(fin, air.get(k) || 0);
+      fout = Math.max(fout, out.get(k) || 0);
+      ps = Math.max(ps, supplyPressure.get(k) ?? 0);
+    }
+    const p = state.tank[id] ?? 0; // a reservoir starts empty
+    state.tankInfo[id] = { members: [...members], fin, fout, ps, volume };
+    // Instant cases (no throttle in the way, or both ways open): old behaviour.
+    if (fin >= 1 || fout >= 1 || (fin > 0 && fout > 0)) {
+      state.tankInfo[id].instant = true;
+      continue;
+    }
+    const filling = fin > 0,
+      full = p >= RESERVOIR_SWITCH * (filling ? ps : Math.max(ps, state.tankP?.[id] ?? 0));
+    for (const k of members)
+      if (ports[k] !== undefined)
+        ports[k] = filling ? (full ? 'supply' : 'trapped') : fout > 0 && !full ? 'vent' : 'trapped';
+  }
+}
+// Fill or empty each reservoir volume for one time step (see reservoirVolumes).
+function advanceReservoirs(state, dt) {
+  state.tank ??= {};
+  state.tankP ??= {}; // feeding pressure while it last filled (half of it is the switch point)
+  for (const [id, info] of Object.entries(state.tankInfo || {})) {
+    let p = state.tank[id] ?? 0;
+    const rate = ((RESERVOIR_FLOW / 60) * 1.013) / info.volume; // bar/s at the full flow
+    if (info.fin > 0) state.tankP[id] = info.ps;
+    if (info.instant) p = info.fin > 0 && info.fout === 0 ? info.ps : info.fout > 0 ? 0 : p;
+    else if (info.fin > 0) {
+      // Choked flow until the tank holds about half the supply, then it tapers off.
+      const left = info.ps - p;
+      p = Math.min(
+        info.ps,
+        p + rate * info.fin * Math.min(1, (2 * left) / Math.max(info.ps, 1e-9)) * dt,
+      );
+      if (info.ps - p < 0.005) p = info.ps;
+    } else if (info.fout > 0) {
+      p = Math.max(0, p - rate * info.fout * Math.min(1, p) * dt);
+      if (p < 0.005) p = 0;
+    }
+    state.tank[id] = p;
+  }
+}
 function connectivity(doc, state) {
   const g = graph(doc, state),
     air = reach(g, g.supplies, false),
@@ -1661,6 +1755,7 @@ function connectivity(doc, state) {
     ports[k] = s ? (v ? 'leak' : 'supply') : v ? 'vent' : 'trapped';
     if (s && v) warnings.push('ลมจ่ายถึงทางเปิด/ทางระบายโดยตรง: ตรวจพอร์ตและปลายท่อ');
   }
+  reservoirVolumes(doc, state, g, air, out, supplyPressure, ports);
   return {
     ports,
     air,
@@ -2010,6 +2105,11 @@ function solveCached(doc, state) {
         .filter((c) => TYPES[c.type].relieving)
         .map((c) => (state.pressure?.[key(c.id, 1)] ?? 0) > c.pressure),
       state.mech,
+      // Reservoir volumes: whether each one is past its switch point (see reservoirVolumes).
+      Object.entries(state.tank || {}).map(([id, p]) => [
+        id,
+        p >= RESERVOIR_SWITCH * (state.tankP?.[id] ?? 0),
+      ]),
       doc.components
         .filter((c) => c.type === 'timeDelay')
         .map((c) => (state.timer?.[c.id] || 0) >= c.delay),
@@ -2075,6 +2175,11 @@ export function portPressures(doc, state, net) {
     else p = net.supplyPressure.get(k) ?? 0;
     state.pressure[k] = p;
   }
+  // A reservoir volume filled or emptied through a throttle sits at the stored pressure.
+  for (const [id, info] of Object.entries(state.tankInfo || {}))
+    if (!info.instant)
+      for (const k of info.members)
+        if (k in state.pressure) state.pressure[k] = state.tank?.[id] ?? 0;
   // A dead-end line (only pilot ports, gauges and tees) fed through a throttle, check valve or
   // logic element has no flow, so it sits at the pressure of the line feeding it: a sequence
   // valve watching a moving cylinder through a throttle must not see full supply pressure.
@@ -2381,6 +2486,7 @@ export function step(doc, state, dt) {
   }
   advanceElectric(doc, state, dt); // timer relays and counters (control circuit)
   updateMechanical(doc, state);
+  advanceReservoirs(state, dt);
   const net = solveCached(doc, state);
   state.time += dt;
   state.rotation ??= {};
