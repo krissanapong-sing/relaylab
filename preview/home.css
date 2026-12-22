@@ -87,7 +87,7 @@ main {
   padding: 32px 20px 24px;
 }
 h1 {
-  margin: 0 0 4px;
+  margin: 0 0 20px;
   font-size: clamp(24px, 4vw, 32px);
 }
 .lead {
@@ -162,7 +162,7 @@ h1 {
 }
 .subject span {
   color: var(--muted);
-  font-size: 14px;
+  font-size: 16px;
 }
 .subject .saved {
   margin-top: 4px;
