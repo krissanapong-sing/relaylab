@@ -2701,10 +2701,6 @@ export const EXAMPLES = {
     title: 'Cascade A+ B+ B− A−',
     th: 'ลำดับนี้มีสัญญาณซ้อน แก้ด้วยวงจรคาสเคด 2 กลุ่ม (วาล์ว 0V1 เลือกสายกลุ่ม G1/G2) · เปลี่ยนปุ่ม 0S1 เป็นคันโยกค้างตำแหน่งเพื่อทำงานต่อเนื่อง',
   },
-  stepperChain: {
-    title: 'Stepper chain, 3 cylinders A+ B+ C+ (spring return)',
-    th: 'กระบอกทางเดียวสามตัว เมื่อยืดสุดจะสั่งตัวถัดไปและคืนตัวก่อนหน้า',
-  },
 };
 // Festo designations: cylinders 1A1/2A1, final control valves 1V1/2V1, signal elements
 // 1S1 (a0), 1S2 (a1), 2S1 (b0), 2S2 (b1), start 0S1, cascade group valve 0V1.
@@ -3069,65 +3065,6 @@ function circuit(type) {
   d.title = EXAMPLES[type].title;
   const part = (id, t, x, y, f = {}) => ({ id, type: t, x, y, ...defaultsFor(t), ...f });
   const w = (id, a, b) => ({ id, a, b });
-  if (type === 'stepperChain') {
-    // Each end roller supplies X on the following step. Wrap the last pair
-    // of enable/reset lines back to TAB for a continuous spring-return cycle.
-    for (let i = 0; i < 3; i++) {
-      const x = 160 + i * 360,
-        id = (n) => 'c' + (10 * i + n),
-        next = (n) => 'c' + (10 * ((i + 1) % 3) + n),
-        label = 'ABC'[i];
-      d.components.push(
-        part(id(1), 'source', x - 100, 600),
-        part(id(2), i ? 'stepperTAA' : 'stepperTAB', x, 320, { label: 'K' + (i + 1) }),
-        part(id(3), 'single', x + 40, 120, { label }),
-        part(id(4), 'valve32', x + 100, 540, {
-          leftAct: 'roller',
-          sensor: label,
-          label: label + '1',
-        }),
-        part(id(5), 'source', x + 80, 620),
-      );
-      const link = (a, b, points) =>
-        d.wires.push({ ...w('w' + (d.wires.length + 1), a, b), ...(points ? { points } : {}) });
-      link([id(1), 0], [id(2), 4]);
-      link([id(5), 0], [id(4), 0]);
-      link([id(2), 0], [id(3), 0]);
-      link(
-        [id(2), 3],
-        [next(2), 1],
-        i === 2
-          ? [
-              { x: 1040, y: 320 },
-              { x: 1040, y: 200 },
-              { x: 20, y: 200 },
-              { x: 20, y: 320 },
-            ]
-          : null,
-      );
-      link(
-        [next(2), 8],
-        [id(2), 9],
-        i === 2
-          ? [
-              { x: 0, y: 360 },
-              { x: 0, y: 180 },
-              { x: 1060, y: 180 },
-              { x: 1060, y: 360 },
-            ]
-          : null,
-      );
-      link(
-        [id(4), 1],
-        [next(2), 2],
-        [
-          { x: x + 80, y: i === 2 ? 480 : 440 },
-          { x: i === 2 ? 80 : x + 280, y: i === 2 ? 480 : 440 },
-        ],
-      );
-    }
-    return d;
-  }
   if (EXAMPLES[type].electric) return electroExample(d, type, part, w);
   if (type === 'single' || type === 'double') {
     const v = type === 'single' ? 'valve32' : 'valve52';
@@ -3207,14 +3144,6 @@ export function example(type) {
       [1, 980],
       [3, 0],
       [6, 980],
-    ],
-    stepperChain: [
-      [1, 700],
-      [2, 680],
-      [3, 660],
-      [4, 660],
-      [5, 680],
-      [6, 700],
     ],
     indirect: [
       [1, 680],

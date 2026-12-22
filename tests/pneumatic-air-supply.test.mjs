@@ -97,12 +97,7 @@ const reference = JSON.parse(
 );
 const valueAt = (events, i) => events.findLast(([t]) => t <= i)[1];
 test('10 seconds at 1× matches the pre-manifold cylinder, valve and electrical traces', () => {
-  assert.deepEqual(
-    Object.keys(reference).sort(),
-    Object.keys(EXAMPLES)
-      .filter((n) => n !== 'stepperChain')
-      .sort(),
-  );
+  assert.deepEqual(Object.keys(reference).sort(), Object.keys(EXAMPLES).sort());
   for (const name of Object.keys(reference)) {
     const actual = trace(name),
       expected = reference[name];

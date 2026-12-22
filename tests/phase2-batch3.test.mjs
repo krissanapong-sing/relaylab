@@ -286,17 +286,6 @@ test('quickstepper completes twelve steps then waits for a fresh start', () => {
   assert.equal(s.devices.c1.step, 1);
   assert.equal(s.devices.c1.on, false);
 });
-test('three spring-return cylinders reach successive end stops twice', () => {
-  const doc = validateDoc(example('stepperChain')),
-    s = initialState(doc),
-    order = [];
-  for (let i = 0; i < 60; i++) {
-    step(doc, s, 0.02);
-    for (const [id, p] of Object.entries(s.position))
-      if (p === 1 && id !== order.at(-1)) order.push(id);
-  }
-  assert.deepEqual(order.slice(0, 6), ['c3', 'c13', 'c23', 'c3', 'c13', 'c23']);
-});
 test('existing switch releases at the lower hysteresis boundary', () => {
   const { s, c, run } = rig(['source', 'pressureSwitch'], [[0, 1]]);
   c[1].hysteresis = 1;
