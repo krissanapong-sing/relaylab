@@ -1886,6 +1886,8 @@ $('zoomOut').onclick = () => zoom(1 / 1.2);
 $('fitBtn').onclick = fit;
 $('helpBtn').onclick = $('quickHelp').onclick = () => $('helpDialog').showModal();
 $('examplesBtn').onclick = () => $('examplesDialog').showModal();
+// The home page links to <page>#examples to open this list straight away.
+if (location.hash === '#examples') setTimeout(() => $('examplesBtn').click(), 0);
 document
   .querySelectorAll('dialog [data-close]')
   .forEach((b) => (b.onclick = () => b.closest('dialog').close()));
