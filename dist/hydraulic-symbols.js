@@ -1,5 +1,5 @@
-import { TYPES, portEnabled, key, localPorts, isMirrored } from './hydraulic-model.js?v=ba5ccdd8';
-import { manual } from './hydraulic-runtime.js?v=e882d105';
+import { TYPES, portEnabled, key, localPorts, isMirrored } from './hydraulic-model.js?v=2a8029ae';
+import { manual } from './hydraulic-runtime.js?v=079c600f';
 export const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -213,13 +213,21 @@ function body(c, live) {
     case 'reducing':
       return pressureValve(c.type);
     case 'single':
-    case 'double': {
-      const x = s ? -54 + 102 * Math.min(1, s.x[c.id] / c.stroke) : -25;
+    case 'double':
+    case 'doubleCushion':
+    case 'throughRod': {
+      const x = s ? -54 + 102 * Math.min(1, s.x[c.id] / c.stroke) : -25,
+        cushioned = c.type === 'doubleCushion' || c.type === 'throughRod';
       return (
         box(-60, -24, 120, 48) +
-        path('M-40 24V60' + (c.type === 'double' ? 'M40 24V60' : '')) +
+        path('M-40 24V60' + (c.type !== 'single' ? 'M40 24V60' : '')) +
+        (c.type === 'throughRod'
+          ? box(-60 - (s ? 120 : 111) + (x + 54), -5, s ? 120 : 111, 10)
+          : '') +
         box(x, -24, 6, 48) +
         box(x + 6, -5, s ? 120 : 111, 10) +
+        // pp. 402: shock absorbers drawn as small chambers at the stroke ends with an arrow.
+        (cushioned ? box(-60, -12, 8, 24) + box(52, -12, 8, 24) + arrow(-48, 34, -28, -34) : '') +
         (c.type === 'single' && c.return === 'Spring'
           ? at(x + 6, 0, group('scale(' + (54 - x) / 38 + ' 1.9)', spring))
           : '')
@@ -241,6 +249,151 @@ function body(c, live) {
       );
     case 'accumulator':
       return path('M0 60V34M-20 -14A20 20 0 0 1 20 -14V14A20 20 0 0 1 -20 14ZM-20 0H20');
+    // --- FluidSIM 5 batch H-1 (own drawings after the guide's symbols) ---
+    case 'pumpVariable':
+      return shaft + path('M0 -60V60') + pump + arrow(-30, 30, 30, -30);
+    case 'accumulator2': // p. 355: plain capsule
+      return path('M0 60V34M-20 -14A20 20 0 0 1 20 -14V14A20 20 0 0 1 -20 14Z');
+    case 'hose': // p. 354: hose between two quick-action couplings
+      return (
+        path('M0 60V44M0 -60V-44') +
+        circle(0, 36, 7) +
+        circle(0, -36, 7) +
+        path('M0 29Q-22 0 0 -29')
+      );
+    case 'cooler':
+    case 'heater': {
+      // p. 356: diamond; arrows out of the diamond for a cooler, into it for a heater.
+      const out = c.type === 'cooler';
+      return (
+        path('M0 -60V-28M0 28V60M0 -28L28 0L0 28L-28 0Z') +
+        (out ? arrow(0, 0, 0, -26) + arrow(0, 0, 0, 26) : arrow(0, -26, 0, -3) + arrow(0, 26, 0, 3))
+      );
+    }
+    case 'shutoff': // p. 376: two triangles tip to tip
+      return path('M0 60V22M0 -60V-22M-14 22H14L-14 -22H14Z');
+    case 'pilotClose':
+    case 'pilotCloseSpring': {
+      // p. 378: check valve in a box, pilot X closes it.
+      const sprung = c.type === 'pilotCloseSpring';
+      return (
+        box(-26, -40, 52, 80) +
+        path('M0 60V8M0 -60V' + (sprung ? -36 : -12)) +
+        check +
+        (sprung ? group('translate(0 -12) rotate(-90) scale(.6)', spring) : '') +
+        pilot('M60 -20H40V-4H10')
+      );
+    }
+    case 'doubleCheck': {
+      // p. 377: two checks A1→A2 and B1→B2 with crossed dashed pilots.
+      const one = (x) => at(x, 0, path('M0 60V8M0 -60V-12') + check);
+      return (
+        box(-40, -40, 80, 80) +
+        one(-20) +
+        one(20) +
+        pilot('M-20 26L18 -8M20 26L-18 -8') +
+        circle(-20, 26, 2.5, ink) +
+        circle(20, 26, 2.5, ink)
+      );
+    }
+    case 'shuttle':
+    case 'twoPressure': {
+      if (c.type === 'shuttle')
+        // p. 379: housing with a ball between two seats, outlet B on top.
+        return (
+          box(-40, -16, 80, 32) +
+          path('M-60 0H60M0 -40V0') +
+          circle(-14, 0, 8) +
+          path('M-30 -10L-22 0L-30 10M30 -10L22 0L30 10')
+        );
+      return (
+        box(-40, -16, 80, 32) +
+        path('M-60 0H-34M34 0H60M0 -40V-16M-34 -8V8M34 -8V8M-34 -4H34M-34 4H34')
+      );
+    }
+    case 'nozzle': // p. 391
+      return path('M0 -60V60') + path('M-15 -16Q-1 0 -15 16M15 -16Q1 0 15 16');
+    case 'orifice': // p. 392: short restriction (chevrons)
+      return path('M0 -60V60M-18 -16L-4 0L-18 16M18 -16L4 0L18 16');
+    case 'orificeAdjustable':
+      return path('M0 -60V60M-18 -16L-4 0L-18 16M18 -16L4 0L18 16') + arrow(-20, 22, 20, -22);
+    case 'flowDivider': // p. 393: P splits through two measuring orifices to A and B
+      return (
+        box(-60, -40, 120, 70) +
+        path('M0 60V10M0 10H-40V-60M0 10H40V-60') +
+        at(-40, -14, group('scale(.6)', path('M-15 -12Q-1 0 -15 12M15 -12Q1 0 15 12'))) +
+        at(40, -14, group('scale(.6)', path('M-15 -12Q-1 0 -15 12M15 -12Q1 0 15 12'))) +
+        circle(0, 10, 2.5, ink)
+      );
+    case 'reliefPilot':
+    case 'reliefPilotY': {
+      // pp. 382–383: main stage box with the pilot stage drawn beside it.
+      const drainY = c.type === 'reliefPilotY';
+      return (
+        path('M0 -60V60') +
+        box(-24, -24, 48, 48) +
+        arrow(13, 24, 13, -24) +
+        pilot('M0 40H-38V0H-24') +
+        circle(0, 40, 2, ink) +
+        box(24, -12, 22, 24) +
+        solid('M24 0L40 -8V8Z') +
+        at(46, 0, group('scale(.7)', spring)) +
+        arrow(48, 14, 74, -14) +
+        (drainY ? drain('M60 12V60H80') : pilot('M35 12V40H0'))
+      );
+    }
+    case 'counterbalance':
+      // p. 380: relief-type valve with external pilot X and a bypass check T→P.
+      return (
+        path('M0 -60V60') +
+        box(-24, -24, 48, 48) +
+        arrow(13, 24, 13, -24) +
+        pilot('M0 40H-38V0H-24') +
+        circle(0, 40, 2, ink) +
+        at(24, 0, group('scale(.8)', spring)) +
+        arrow(26, 14, 56, -14) +
+        pilot('M80 0H56V-30H6') +
+        path('M0 46H-52V-46H0') +
+        at(-52, 0, group('rotate(180)', check))
+      );
+    case 'reducing3':
+      // p. 384: reducing valve P→A with a relieving path A→T.
+      return (
+        path('M0 -60V60') +
+        box(-24, -24, 48, 48) +
+        arrow(0, 24, 0, -24) +
+        path('M12 -14V24H60V60') +
+        blocked(12, -24) +
+        pilot('M0 -40H-38V0H-24') +
+        circle(0, -40, 2, ink) +
+        at(24, -6, group('scale(.6)', spring)) +
+        arrow(26, 6, 50, -18)
+      );
+    case 'differentialGauge':
+      return path('M-60 0H-26M26 0H60') + circle(0, 0, 26) + arrow(-13, 13, 14, -14);
+    case 'pressureIndicator': {
+      const on = s && (s.pressure?.[c.id + ':0'] || 0) > c.pressure;
+      return (
+        path('M0 26V60') +
+        circle(0, 0, 26, on ? '#ffd34d' : 'white') +
+        path('M-18 -18L18 18M18 -18L-18 18')
+      );
+    }
+    case 'flowMeter': // p. 407: circle with flow arrow in the line
+      return path('M0 -60V-26M0 26V60') + circle(0, 0, 26) + arrow(0, 16, 0, -16);
+    case 'semiRotary': {
+      // p. 405: half disc with two inlet arrows and a swing arrow; live: shaft angle.
+      const a = s ? s.angle[c.id] || 0 : 0;
+      return (
+        path('M-80 -20H-40M-80 20H-40') +
+        path('M-40 -40A40 40 0 0 1 -40 40Z') +
+        solid('M-40 -27L-26 -20L-40 -13Z') +
+        solid('M-40 13L-26 20L-40 27Z') +
+        path('M0 -6H22V6H0') +
+        path('M8 -30A30 30 0 0 1 8 30', '6 4') +
+        (s ? at(30, -34, group('rotate(' + a + ')', path('M0 0V-10') + circle(0, -9, 2, ink))) : '')
+      );
+    }
     case 'junction':
       return path('M-40 0H40M0 0V40') + circle(0, 0, 4, ink);
     case 'tubeNode':

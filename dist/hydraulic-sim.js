@@ -15,7 +15,7 @@
 //
 // Port letters, valve cells and centres follow the H1 symbols (checked against the course book):
 // 4/2 normal (right, spring) cell P-B, A-T; actuating the LEFT side selects the LEFT cell (P-A, B-T).
-import { TYPES, portLabel } from './hydraulic-model.js?v=ba5ccdd8';
+import { TYPES, portLabel } from './hydraulic-model.js?v=2a8029ae';
 
 const BAR = 1e5,
   LPM = 1 / 60000, // m³/s per L/min
@@ -92,13 +92,39 @@ export function valvePassages(c, cell) {
   return CELLS[c.type][cell === 'L' ? 'L' : 'R'];
 }
 const isValve = (c) => c.type.startsWith('valve');
+const HYD_BATCH1 = [
+  'shutoff',
+  'pilotClose',
+  'pilotCloseSpring',
+  'doubleCheck',
+  'shuttle',
+  'twoPressure',
+  'nozzle',
+  'orifice',
+  'orificeAdjustable',
+  'flowDivider',
+  'reliefPilot',
+  'reliefPilotY',
+  'counterbalance',
+  'reducing3',
+  'doubleCushion',
+  'throughRod',
+  'semiRotary',
+  'hose',
+  'cooler',
+  'heater',
+  'flowMeter',
+];
+export const CYLINDERS = ['single', 'double', 'doubleCushion', 'throughRod'];
+// Element id for a passage between two named ports of a part (flow sign: from → to).
+export const passageId = (c, from, to) => c.id + ':' + from + '>' + to;
 const area = (d) => (Math.PI * (d / 1000) ** 2) / 4;
 
 export function initialHydraulicState(doc) {
   const s = { t: 0, p: {}, x: {}, v: {}, n: {}, angle: {}, cell: {}, running: false };
   for (const c of doc.components) {
-    if (c.type === 'single' || c.type === 'double') s.x[c.id] = 0;
-    if (c.type === 'motor') s.angle[c.id] = 0;
+    if (CYLINDERS.includes(c.type)) s.x[c.id] = 0;
+    if (c.type === 'motor' || c.type === 'semiRotary') s.angle[c.id] = 0;
     if (isValve(c)) s.cell[c.id] = restCell(c, null);
   }
   return s;
@@ -204,12 +230,18 @@ export function stepHydraulic(doc, prev, dt, inputs = {}) {
         G_RELIEF,
       ]);
     }
-    if (t === 'pump') {
+    if (t === 'pump' || t === 'pumpVariable') {
       const P = netOf(c, 'P'),
         T = netOf(c, 'T');
       if (!hasMotor) warn(`${name(c)} ไม่มีมอเตอร์ขับ · วางมอเตอร์ไฟฟ้า (Electric motor) คู่กับปั๊ม`);
       else if (!ground.has(T)) warn(`${name(c)} ดูดน้ำมันไม่ได้ · ต่อพอร์ต T ของปั๊มกับถัง (Tank)`);
-      else if (run) sources.push({ id: c.id, to: P, from: T, q: c.flow * LPM });
+      else if (run)
+        sources.push({
+          id: c.id,
+          to: P,
+          from: T,
+          q: c.flow * LPM * (t === 'pumpVariable' ? c.ratio / 100 : 1),
+        });
     }
     if (t === 'relief')
       el(c.id, netOf(c, 'P'), netOf(c, 'T'), (a, b) => [
@@ -282,7 +314,112 @@ export function stepHydraulic(doc, prev, dt, inputs = {}) {
         return orifice(K_OPEN * open, a - b);
       });
     }
-    if (t === 'accumulator') {
+    // --- FluidSIM 5 batch H-1 ---
+    const pass = (from, to, fn) => el(passageId(c, from, to), netOf(c, from), netOf(c, to), fn);
+    if (['cooler', 'heater', 'flowMeter'].includes(t))
+      el(c.id, netOf(c, 'A'), netOf(c, 'B'), (a, b) => orifice(K_OPEN, a - b));
+    if (t === 'hose') {
+      // Δp = r·Q² (r in bar·min²/L²) → Q = √(Δp / r).
+      const k = LPM / Math.sqrt(c.resistance * BAR);
+      el(c.id, netOf(c, 'A'), netOf(c, 'B'), (a, b) => orifice(k, a - b));
+    }
+    if (t === 'shutoff' && c.opening > 0)
+      el(c.id, netOf(c, 'A'), netOf(c, 'B'), (a, b) => orifice((K_OPEN * c.opening) / 100, a - b));
+    if (t === 'nozzle' || t === 'orifice' || t === 'orificeAdjustable') {
+      const open = t === 'orificeAdjustable' ? c.opening / 100 : t === 'nozzle' ? 0.5 : 0.35,
+        k = (K_OPEN / Math.sqrt(SIM_DEFAULTS.throttleFull)) * open;
+      el(c.id, netOf(c, 'A'), netOf(c, 'B'), (a, b) => orifice(k, a - b));
+    }
+    if (t === 'pilotClose' || t === 'pilotCloseSpring') {
+      // Free A→B above the cracking pressure, closed while X × area ratio beats the inlet.
+      const crack = (t === 'pilotCloseSpring' ? 2 : 0.1) * BAR,
+        X = netOf(c, 'X');
+      el(c.id, netOf(c, 'A'), netOf(c, 'B'), (a, b) =>
+        (s.p[X] || 0) * PILOT_RATIO > a ? [0, 0] : oneWay(K_OPEN, a - b, crack),
+      );
+    }
+    if (t === 'doubleCheck') {
+      // Two pilot-operated checks with crossed pilots (FluidSIM 5 p. 377): pressure in one
+      // inlet lifts the other check, so the cylinder line it holds can flow back.
+      for (const [inlet, outlet, other] of [
+        ['A1', 'A2', 'B1'],
+        ['B1', 'B2', 'A1'],
+      ]) {
+        const O = netOf(c, other);
+        pass(inlet, outlet, (a, b) => {
+          if (a - b > 0.1 * BAR) return oneWay(K_OPEN, a - b, 0.1 * BAR);
+          return (s.p[O] || 0) * PILOT_RATIO > b ? orifice(K_OPEN, a - b) : [0, 0];
+        });
+      }
+    }
+    if (t === 'shuttle' || t === 'twoPressure') {
+      // OR passes the higher, AND the lower inlet (and only with both); the ball (or spool)
+      // joins that inlet to B both ways and closes the other one.
+      const A1 = netOf(c, 'A1'),
+        A2 = netOf(c, 'A2'),
+        live = (k) => (s.p[k] || 0) > 0.5 * BAR;
+      const side = () => {
+        const p1 = s.p[A1] || 0,
+          p2 = s.p[A2] || 0;
+        if (t === 'shuttle') return p1 >= p2 ? 'A1' : 'A2';
+        if (!live(A1) || !live(A2)) return null;
+        return p1 <= p2 ? 'A1' : 'A2';
+      };
+      for (const inlet of ['A1', 'A2'])
+        pass(inlet, 'B', (a, b) => (side() === inlet ? orifice(K_OPEN, a - b) : [0, 0]));
+    }
+    if (t === 'flowDivider') {
+      // Two equal measuring orifices and a pressure compensator (FluidSIM 5 p. 393). Modelled
+      // as a balance: the branch that carried more flow in the last step is throttled a little
+      // more, until both branches carry the same flow.
+      const qa = prev.flow?.[passageId(c, 'P', 'A')] || 0,
+        qb = prev.flow?.[passageId(c, 'P', 'B')] || 0,
+        sum = Math.abs(qa) + Math.abs(qb);
+      s.divider = { ...(s.divider || {}) };
+      let d = s.divider[c.id] || 0;
+      if (sum > 0.05) d += 8 * dt * ((qa - qb) / sum);
+      d = Math.max(-0.98, Math.min(0.98, d));
+      s.divider[c.id] = d;
+      const openA = 1 - Math.max(0, d),
+        openB = 1 + Math.min(0, d);
+      pass('P', 'A', (a, b) => orifice(K_OPEN * openA, a - b));
+      pass('P', 'B', (a, b) => orifice(K_OPEN * openB, a - b));
+    }
+    if (t === 'reliefPilot' || t === 'reliefPilotY') {
+      // Flatter characteristic than the direct relief valve (pilot stage + main stage).
+      el(c.id, netOf(c, 'P'), netOf(c, 'T'), (a, b) => [
+        5 * G_RELIEF * Math.max(0, a - b - c.pressure * BAR),
+        5 * G_RELIEF,
+      ]);
+      if (t === 'reliefPilotY')
+        pass('P', 'Y', (a, b) =>
+          a - b > c.pressure * BAR ? [0.002 * G_RELIEF * (a - b), 0.002 * G_RELIEF] : [0, 0],
+        );
+    }
+    if (t === 'counterbalance') {
+      const X = netOf(c, 'X'),
+        set = c.pressure * BAR;
+      pass('P', 'T', (a, b) => {
+        if (b > a) return oneWay(K_OPEN, b - a, 0.1 * BAR).map((v, i) => (i ? v : -v)); // check T→P
+        const open = Math.min(1, Math.max(0, (a + c.ratio * (s.p[X] || 0) - set) / BAND));
+        return orifice(K_OPEN * open, a - b);
+      });
+    }
+    if (t === 'reducing3') {
+      const set = c.pressure * BAR;
+      pass('P', 'A', (a, b) => {
+        if (b > a) return [0, 0];
+        const open = Math.min(1, Math.max(0, (set - b) / BAND));
+        const [q, g] = orifice(K_OPEN * open, a - b);
+        return [q, g + (K_OPEN * Math.sqrt(Math.max(a - b, DP_LAMINAR))) / BAND];
+      });
+      // Relieving: A above the setting (plus half the band) exhausts to T.
+      pass('A', 'T', (a, b) => {
+        const open = Math.min(1, Math.max(0, (a - set - BAND / 2) / BAND));
+        return orifice(K_OPEN * open, a - b);
+      });
+    }
+    if (t === 'accumulator' || t === 'accumulator2') {
       // Gas-charged: stores oil above the pre-charge pressure (isothermal gas law).
       const P = net(c, 0),
         p0 = c.precharge * BAR,
@@ -297,22 +434,24 @@ export function stepHydraulic(doc, prev, dt, inputs = {}) {
   // Actuators.
   const acts = [];
   for (const c of doc.components) {
-    if (c.type === 'double' || c.type === 'single') {
-      const AA = area(c.bore),
-        AB = c.type === 'double' ? AA - area(Math.min(c.rod, c.bore - 1)) : 0,
+    if (CYLINDERS.includes(c.type)) {
+      const two = c.type !== 'single',
+        ring = area(c.bore) - area(Math.min(c.rod, c.bore - 1)),
+        AA = c.type === 'throughRod' ? ring : area(c.bore),
+        AB = two ? ring : 0,
         stroke = c.stroke / 1000;
       acts.push({
         c,
         kind: 'cyl',
         A: netOf(c, 'A'),
-        B: c.type === 'double' ? netOf(c, 'B') : null,
+        B: two ? netOf(c, 'B') : null,
         AA,
         AB,
         stroke,
         damp: (AA * AA) / G_DRIVE,
       });
     }
-    if (c.type === 'motor') {
+    if (c.type === 'motor' || c.type === 'semiRotary') {
       const D = c.displacement / 1e6; // m³/rev
       acts.push({
         c,
@@ -367,19 +506,37 @@ export function stepHydraulic(doc, prev, dt, inputs = {}) {
         const x = s.x[c.id] / 1000;
         let force = pA * a.AA - pB * a.AB - c.load;
         if (c.type === 'single' && c.return === 'Spring') force -= 200 + (300 * x) / a.stroke;
-        let v = force / a.damp;
+        let damp = a.damp;
+        if (c.cushion) {
+          // Shock absorber (FluidSIM 5 p. 402): over the last `cushion` mm before an end stop the
+          // leaving oil is throttled; this needs about 100 bar more to keep 0.1 m/s, so the pump
+          // runs into its relief valve and the piston slows down.
+          const zone = c.cushion / 1000,
+            heading = force / a.damp;
+          if ((heading > 0 && x > a.stroke - zone) || (heading < 0 && x < zone))
+            damp += (100 * BAR * a.AA) / 0.1;
+        }
+        let v = force / damp;
         if ((x <= 0 && v < 0) || (x >= a.stroke && v > 0)) v = 0;
         s.v[c.id] = v;
-        add(a.A, -a.AA * v, (a.AA * a.AA) / a.damp);
-        if (a.B) add(a.B, a.AB * v, (a.AB * a.AB) / a.damp);
+        add(a.A, -a.AA * v, (a.AA * a.AA) / damp);
+        if (a.B) add(a.B, a.AB * v, (a.AB * a.AB) / damp);
         s.x[c.id] = Math.min(a.stroke, Math.max(0, x + v * h)) * 1000;
       } else {
         const torque = ((pA - pB) * a.D) / (2 * Math.PI) - c.torque * Math.sign(pA - pB || 1);
         let w = torque / a.damp; // rev/s
         if (c.direction === 'One direction' && w < 0) w = 0;
         if (Math.abs(((pA - pB) * a.D) / (2 * Math.PI)) <= c.torque) w = 0;
-        s.n[c.id] = w * 60;
-        s.angle[c.id] = (s.angle[c.id] + w * 360 * h) % 360;
+        if (c.type === 'semiRotary') {
+          // Stops at 0° and at the set rotation angle (FluidSIM 5 p. 405).
+          const deg = s.angle[c.id];
+          if ((deg <= 0 && w < 0) || (deg >= c.angle && w > 0)) w = 0;
+          s.n[c.id] = w * 60;
+          s.angle[c.id] = Math.min(c.angle, Math.max(0, deg + w * 360 * h));
+        } else {
+          s.n[c.id] = w * 60;
+          s.angle[c.id] = (s.angle[c.id] + w * 360 * h) % 360;
+        }
         const dq = a.D * w,
           dg = (a.D * a.D) / (2 * Math.PI * a.damp);
         add(a.A, -dq, dg);
@@ -426,6 +583,7 @@ export function stepHydraulic(doc, prev, dt, inputs = {}) {
         'double',
         'motor',
         'relief',
+        ...HYD_BATCH1,
       ].includes(c.type)
     )
       continue;
