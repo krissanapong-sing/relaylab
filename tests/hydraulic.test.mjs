@@ -44,6 +44,32 @@ const ports = {
   double: 'AB',
   motor: 'AB',
   accumulator: 'P',
+  // FluidSIM 5 batch H-1
+  pumpVariable: 'PT',
+  hose: 'AB',
+  cooler: 'AB',
+  heater: 'AB',
+  accumulator2: 'P',
+  shutoff: 'AB',
+  pilotClose: 'ABX',
+  pilotCloseSpring: 'ABX',
+  doubleCheck: 'A1B1A2B2',
+  shuttle: 'A1A2B',
+  twoPressure: 'A1A2B',
+  nozzle: 'AB',
+  orifice: 'AB',
+  orificeAdjustable: 'AB',
+  flowDivider: 'PAB',
+  reliefPilot: 'PT',
+  reliefPilotY: 'PTY',
+  counterbalance: 'PTX',
+  reducing3: 'PAT',
+  doubleCushion: 'AB',
+  throughRod: 'AB',
+  semiRotary: 'AB',
+  differentialGauge: 'AB',
+  pressureIndicator: 'P',
+  flowMeter: 'AB',
   junction: 'ABP',
   text: '',
 };
@@ -53,12 +79,16 @@ const active = (c) =>
     .map((p) => p[2])
     .join('');
 const make = (type) => createPart(type, 'c1', 100, 200);
-test('the six hydraulic groups contain all 24 parts with descriptions and the expected ports', () => {
+test('the six hydraulic groups contain all 49 parts with descriptions and the expected ports', () => {
   const library = LIBRARY();
   assert.deepEqual([...new Set(library.map((e) => e.group))], GROUPS);
+  assert.deepEqual(library.map((e) => e.type).sort(), Object.keys(ports).sort());
+  assert.equal(library.length, 49);
+  // Listed group by group.
+  const order = library.map((e) => GROUPS.indexOf(e.group));
   assert.deepEqual(
-    library.map((e) => e.type),
-    Object.keys(ports),
+    order,
+    [...order].sort((a, b) => a - b),
   );
   const doc = emptyDoc();
   for (const { type, hint } of library) {
@@ -359,7 +389,7 @@ test('symbol audit: letters clear their connection stubs, labels stay outside th
       if (type !== 'text') assert.ok(!svg.includes(c.label));
       const letters = [
         ...svg.matchAll(
-          /translate\((-?\d+) (-?\d+)\)"><g transform="rotate\((-?\d+)\)"><text [^>]*>([PTABXYL])<\/text>/g,
+          /translate\((-?\d+) (-?\d+)\)"><g transform="rotate\((-?\d+)\)"><text [^>]*>([PTABXYL][12]?)<\/text>/g,
         ),
       ];
       assert.equal(letters.map((m) => m[4]).join(''), active(c), type);
@@ -370,7 +400,10 @@ test('symbol audit: letters clear their connection stubs, labels stay outside th
         assert.ok(Math.abs(horizontal ? py - y : px - x) >= 12, type + ' ' + name);
         assert.equal(Number(r) + rotation, 0);
       }
-      assert.equal((targets(c, 0.5).match(/r="44"/g) || []).length, active(c).length);
+      assert.equal(
+        (targets(c, 0.5).match(/r="44"/g) || []).length,
+        TYPES[type].ports.filter((_, i) => portEnabled(c, i)).length,
+      );
     }
   }
 });
