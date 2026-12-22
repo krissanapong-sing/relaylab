@@ -9,8 +9,8 @@ import {
   solveElectric,
   advanceElectric,
   solenoidWarnings,
-} from './electro-model.js?v=4900374d';
-export { isElectric, isSwitch } from './electro-model.js?v=4900374d';
+} from './electro-model.js?v=94787e8c';
+export { isElectric, isSwitch } from './electro-model.js?v=94787e8c';
 // Library categories, in the order they are listed (as on the electrical page).
 export const GROUPS = [
   'Supply & Service',
@@ -18,6 +18,8 @@ export const GROUPS = [
   'Non-Return & Logic Valves',
   'Flow Control',
   'Pressure',
+  'Vacuum',
+  'Measuring instruments',
   'Drawing',
   'Signal & Timing',
   'Actuators',
@@ -895,6 +897,243 @@ export const FIELDS = {
   supply0: {},
   wireNode: {},
 };
+
+// FluidSIM 5 §§21.2.6–13. Keep terminal order stable in saved sheets.
+const quantity = (value, min, max, unit, hint, step = 0.01) => ({
+  kind: 'number',
+  default: value,
+  min,
+  max,
+  unit,
+  hint,
+  step,
+});
+const bar = (value, min = -1, max = 20, hint = 'ค่าความดันที่ตั้ง') =>
+  quantity(value, min, max, 'bar', hint);
+const choice = (values, hint) => ({ kind: 'enum', values, default: values[0], hint });
+const hysteresis = bar(0, 0, 10, 'ส่วนต่างความดันก่อนคืนสวิตช์');
+FIELDS.pressureSwitch.hysteresis = hysteresis;
+const outA = { ...LABEL, default: 'S1.3', hint: 'ชื่อหน้าสัมผัสขาออก A' };
+const outputs = (flow = false) => {
+  const unit = flow ? 'l/min' : 'bar';
+  const channel = (suffix) =>
+    Object.fromEntries(
+      Object.entries({
+        outputFunction: choice(['Make', 'Break'], 'ชนิดหน้าสัมผัส'),
+        switchingFunction: choice(['Threshold', 'Window'], 'ตรวจค่าขั้นต่ำหรือช่วง'),
+        sp1: quantity(flow ? 10 : 3, flow ? 0 : -1, flow ? 5000 : 20, unit, 'จุดสลับล่าง'),
+        sp2: quantity(flow ? 20 : 10, flow ? 0 : -1, flow ? 5000 : 20, unit, 'จุดสลับบน'),
+        hysteresis: flow ? quantity(0, 0, 5000, unit, 'ส่วนต่างก่อนคืนสวิตช์') : hysteresis,
+      }).map(([k, v]) => [k + suffix, v]),
+    );
+  return {
+    label: outA,
+    ...channel(''),
+    outB: { ...outA, default: 'S1.4', hint: 'ชื่อหน้าสัมผัสขาออก B' },
+    ...channel('B'),
+  };
+};
+const instrument = 'Measuring instruments',
+  timing = 'Signal & Timing';
+function device(type, name, th, ports, fields = {}, options = {}, group = timing) {
+  TYPES[type] = accessory(group, group === 'Vacuum' ? 'V' : 'S', name, th, th, ports, {
+    ...options,
+    device: true,
+  });
+  FIELDS[type] = { label: LABEL, ...fields };
+}
+const singleTap = [[0, 40, 'P']],
+  dualTap = [
+    [-40, -20, 'P1'],
+    [-40, 20, 'P2'],
+  ];
+const measure = (type, name, th, ports, fields, options) =>
+  device(type, name, th, ports, fields, options, instrument);
+measure('differentialGauge', 'Differential pressure gauge', 'วัดผลต่างความดันซ้ายลบขวา', inlinePorts);
+measure('pressureIndicator', 'Pressure indicator', 'ไฟติดเมื่อความดันสูงกว่าค่าที่ตั้ง', singleTap, {
+  setting: bar(3),
+});
+const meter = { meter: true, passage: true };
+measure('flowMeter', 'Flow meter', 'ประมาณอัตราการไหล', verticalPorts, {}, meter);
+measure('flowMeterTotal', 'Flow meter', 'ประมาณปริมาตรลมสะสม', verticalPorts, {}, meter);
+const { label, outputFunction, switchingFunction, sp1, sp2 } = outputs();
+measure(
+  'pressureSensorDisplay',
+  'Pressure sensor with display',
+  'วัดความดันและสั่งหน้าสัมผัสชื่อเดียวกัน',
+  [[-40, 0, 'P']],
+  { label, outputFunction, switchingFunction, sp1, sp2, hysteresis },
+);
+measure(
+  'pressureSensorDual',
+  'Pressure sensor with switching outputs and display',
+  'วัดความดันสองช่องแยกกัน',
+  [
+    [-40, -20, 'In A'],
+    [-40, 20, 'In B'],
+  ],
+  outputs(),
+);
+measure(
+  'flowSensor',
+  'Flow sensor',
+  'สั่งหน้าสัมผัสจากอัตราการไหลหรือปริมาตร',
+  [
+    [-20, 40, '1'],
+    [-20, -40, '2'],
+  ],
+  {
+    ...outputs(true),
+    modeA: choice(['Flow', 'Volume'], 'ค่าที่ใช้สั่งขาออก A'),
+    volumeSP: quantity(100, 0, 1e6, 'l', 'ปริมาตรสะสมที่สั่งสวิตช์'),
+  },
+  meter,
+);
+device('vacuumSwitch', 'Vacuum switch', 'สลับเมื่อความดันต่ำกว่าค่าที่ตั้ง', [[40, 0, 'P']], {
+  label,
+  setting: bar(-0.25),
+});
+device('diffPressureSwitch', 'Differential pressure switch', 'สลับเมื่อผลต่างความดันเกินค่าที่ตั้ง', dualTap, {
+  label,
+  setting: bar(3, -20),
+  hysteresis,
+});
+const vacuum = (type, name, th, ports, fields, options) =>
+  device(type, name, th, ports, fields, { vacuum: true, ...options }, 'Vacuum');
+const nozzleFields = {
+  maxVac: bar(-0.85, -1, 0, 'สุญญากาศสูงสุด'),
+  operatingPressure: bar(4.25, 0.01, 20, 'ความดันจ่ายที่ให้สุญญากาศสูงสุด'),
+  consumption: quantity(11.6, 0, 5000, 'l/min', 'อัตราสิ้นเปลืองลม'),
+  suctionRate: quantity(6, 0, 5000, 'l/min', 'อัตราดูดสูงสุด'),
+};
+const nozzlePorts = [
+  [-60, 0, '1'],
+  [0, 40, '1v'],
+  [60, 0, '3'],
+];
+for (const type of ['vacuumNozzle', 'vacuumNozzle2'])
+  vacuum(type, 'Vacuum suction nozzle', 'หัวสร้างสุญญากาศ', nozzlePorts, nozzleFields, {
+    nozzle: true,
+  });
+vacuum(
+  'ejectorPulse',
+  'Single-stage ejector with repulsion mechanism',
+  'เป่าปลดชิ้นงานเมื่อตัดลม',
+  [
+    [-60, 20, '1'],
+    [0, 60, '1v'],
+    [60, 20, '3'],
+    [0, -60, 'V'],
+  ],
+  { ...nozzleFields, volume: quantity(0.05, 0.001, 100, 'l', 'ปริมาตรถังเป่าปลด', 0.001) },
+  { nozzle: true },
+);
+vacuum('suctionCup', 'Suction cup', 'แตะเพื่อวางถ้วยบนชิ้นงานหรือยกขึ้น', [[0, -40, '1v']], {
+  diameter: quantity(20, 0.1, 1000, 'mm', 'เส้นผ่านศูนย์กลาง'),
+  load: quantity(0.1, 0, 1000, 'kg', 'มวลชิ้นงาน'),
+  safety: quantity(1, 1, 100, '', 'ตัวคูณความปลอดภัย'),
+});
+vacuum('vacuumSecurityValve', 'Vacuum security valve', 'ตัดสาขาที่ถ้วยเปิดรับอากาศ', [
+  [0, -60, '1v'],
+  [0, 60, '2v'],
+]);
+const groupPorts = [
+  [40, 40, '1'],
+  [40, -40, '2'],
+  [60, 40, '3'],
+];
+vacuum(
+  'vacuumActuatorValve',
+  'Adjustable vacuum actuator valve',
+  'สลับตามระดับสุญญากาศ',
+  [...groupPorts, [-60, 40, '1v']],
+  { setting: bar(-0.25, -1, 0) },
+);
+device(
+  'pressureSeqGroup',
+  'Pressure sequence valve',
+  'สลับเมื่อความดันไพลอทถึงค่าที่ตั้ง',
+  [...groupPorts, [-60, 40, '12']],
+  { setting: bar(3, 0) },
+);
+for (const no of [false, true])
+  device(
+    no ? 'timeDelayGroupNO' : 'timeDelayGroupNC',
+    'Time delay valve, normally ' + (no ? 'open' : 'closed'),
+    'หน่วงเวลาตามปริมาตรและอัตราการไหล',
+    [...groupPorts, [-100, 0, no ? '10' : '12']],
+    {
+      opening: quantity(100, 0, 100, '%', 'ระดับเปิด'),
+      flow: quantity(10, 0.01, 5000, 'l/min', 'อัตราการไหล'),
+      volume: quantity(0.01, 0.001, 100, 'l', 'ปริมาตรถัง', 0.001),
+    },
+    { delayGroup: true },
+  );
+export const groupDelay = (c) =>
+  Math.min(100, Math.max(0.1, (3 * (c.volume / 0.01) * (10 / c.flow)) / (c.opening / 100)));
+for (const tab of [false, true])
+  device(
+    tab ? 'stepperTAB' : 'stepperTAA',
+    'Stepper module, type ' + (tab ? 'TAB' : 'TAA'),
+    'แตะเพื่อเลือกขั้นตอนนี้',
+    [
+      [0, -80, 'A'],
+      [-100, 0, 'Yn'],
+      [-80, 80, 'X'],
+      [100, 0, 'Yn+1'],
+      [-100, 20, 'P'],
+      [100, 20, 'P'],
+      [-100, 60, 'L'],
+      [100, 60, 'L'],
+      [-100, 40, 'Zn'],
+      [100, 40, 'Zn+1'],
+    ],
+    { initial: choice(tab ? ['Right', 'Left'] : ['Left', 'Right'], 'ตำแหน่งเริ่มต้น') },
+    { stepper: true },
+  );
+const bank = (y, prefix) =>
+  Array.from({ length: 12 }, (_, i) => [i * 20 - 100, y, prefix + (i + 1)]);
+device('quickstepper', 'Quickstepper', 'ทำงานทีละขั้นเมื่อได้รับสัญญาณตอบกลับ', [
+  [-160, -40, 'P'],
+  [-160, -20, 'MAN'],
+  [-160, 0, 'AUTO'],
+  [-160, 20, 'L'],
+  ...bank(-60, 'A'),
+  ...bank(60, 'X'),
+]);
+device('twoHandZSB', 'Control block for two-hand start ZSB', 'กดทั้งสองด้านภายในครึ่งวินาที', [
+  [-100, 20, '11'],
+  [100, 20, '12'],
+  [100, -20, '2'],
+  [-40, -60, '3'],
+]);
+device(
+  'pneumaticCounter',
+  'Pneumatic counter',
+  'นับถอยหลังที่ 12 แตะเพื่อตั้งใหม่',
+  [
+    [40, -40, '2'],
+    [-80, 0, '12'],
+    [80, 0, '10'],
+    [40, 40, '1'],
+  ],
+  { preset: { ...PRESET, min: 0, max: 9999 } },
+);
+device('ringSensor', 'Ring sensor', 'แตะเพื่อสลับการตรวจพบวัตถุ', [
+  [60, 0, '1'],
+  [20, -40, '2'],
+]);
+for (const opening of [false, true])
+  for (const adj of [false, true])
+    device(
+      'pressureComp' + (opening ? 'Opening' : 'Closing') + (adj ? 'Adj' : ''),
+      (opening ? 'Opening' : 'Closing') + ' pressure compensator' + (adj ? ' (adjustable)' : ''),
+      'เปรียบเทียบความดันพอร์ต 3 และ 4',
+      [...verticalPorts, [-40, 0, '3'], [60, 20, '4']],
+      { setting: { ...bar(4, 0), readOnly: !adj } },
+      { compensator: true, opening },
+      'Pressure',
+    );
 // Electrical parts: a name (S1, K1, Y1.2, H1); switches carry their fixed operator so the
 // page treats them like a valve's manual side (hold a pushbutton, toggle a detent switch).
 for (const [type, t] of Object.entries(ELECTRIC))
@@ -987,6 +1226,7 @@ function readField(f, value) {
   }
   if (f.kind === 'number')
     return Number.isFinite(value) &&
+      (!f.readOnly || value === f.default) &&
       value >= f.min &&
       value <= f.max &&
       (!f.integer || Number.isInteger(value))
@@ -1098,6 +1338,12 @@ const ISO_PORTS = {
 };
 const isoMap = (type) => ISO_PORTS[TYPES[type]?.body] || ISO_PORTS[type];
 export function portName(type, letter) {
+  if (TYPES[type]?.device && !TYPES[type].stepper && type !== 'quickstepper')
+    return portNaming === 'book'
+      ? ({ 1: 'P', 2: 'A', 3: 'R', 4: 'B', 11: 'X', 12: 'Y', 10: 'Z' }[letter] ?? letter)
+      : letter === 'P'
+        ? '1'
+        : letter;
   if (portNaming === 'book') return letter;
   return isoMap(type)?.[letter] ?? letter;
 }
@@ -1189,11 +1435,16 @@ export function initialState(doc) {
     chambers: {},
     rotation: {},
   };
+  for (const c of doc.components)
+    if (TYPES[c.type].device) {
+      state.devices ??= {};
+      state.devices[c.id] = { on: c.initial === 'Right', remaining: c.preset, step: 1, total: 0 };
+    }
   updateMechanical(doc, state); // e.g. a roller at the start position is pressed at rest
   return state;
 }
 // Logic elements whose internal path depends on which inputs have air.
-const LOGIC = ['shuttle', 'twoPressure', 'quickExhaust'];
+const LOGIC = ['shuttle', 'twoPressure', 'quickExhaust', 'twoHandZSB'];
 // Air network as a directed graph of ports. Tubes, tees and valve passages work both ways;
 // check valves only one way; throttles carry a factor (opening) used for cylinder speed.
 function graph(doc, state, skip) {
@@ -1239,6 +1490,35 @@ function graph(doc, state, skip) {
       for (const [from, to] of b[Math.min(pos, b.length - 1)]) both(k(from), k(to));
     }
     const t = TYPES[c.type];
+    if (t.device) {
+      const d = state.devices[c.id];
+      const output = (i, source, on) => {
+        if (on) arc(k(source), k(i));
+        else vents.push(k(i));
+      };
+      // The ejector consumes air internally. A through arc to the open exhaust
+      // would incorrectly depressurise the entire supply as a short circuit.
+      if (t.nozzle) vents.push(k(2));
+      if (t.delayGroup || c.type === 'pressureSeqGroup' || c.type === 'vacuumActuatorValve')
+        both(k(1), k(d.on !== (c.type === 'timeDelayGroupNO') ? 0 : 2));
+      if (t.compensator && c.id !== skip && state.logic?.[c.id] === 'open') both(k(0), k(1));
+      // Simplification: the ring's low-pressure signal includes its amplifier.
+      if (c.type === 'ringSensor') output(1, 0, d.object);
+
+      if (c.type === 'pneumaticCounter') {
+        output(0, 3, d.remaining === 0);
+      }
+      if (t.stepper) {
+        both(k(4), k(5));
+        both(k(6), k(7));
+        for (const i of [0, 3]) output(i, 4, d.on);
+        // Zn is the impulse returning to the previous memory. Holding it
+        // for the entire step would interlock a two-module loop.
+        output(8, 4, d.resetPrevious);
+      }
+      if (c.type === 'quickstepper')
+        for (let i = 1; i <= 12; i++) output(3 + i, 0, d.on && d.step === i);
+    }
     if (t.passage) both(k('1'), k('2'));
     if (t.restriction) both(k('1'), k('2'), (c.opening ?? 30) / 100);
     if (t.pilotCheck) {
@@ -1269,7 +1549,10 @@ function graph(doc, state, skip) {
     }
     if (LOGIC.includes(c.type) && c.id !== skip) {
       const st = state.logic?.[c.id] ?? 'both';
-      if (c.type === 'quickExhaust') {
+      if (c.type === 'twoHandZSB') {
+        if (st === 'X' || st === 'Y') arc(k(st === 'X' ? 0 : 1), k(2));
+        else both(k(2), k(3));
+      } else if (c.type === 'quickExhaust') {
         if (st === 'P') both(k('P'), k('A'));
         else {
           both(k('A'), c.id + ':ex');
@@ -1295,6 +1578,8 @@ function graph(doc, state, skip) {
         (TYPES[c.type].supply && state.off[c.id]) ||
         (!connected.has(k) &&
           !(c.type === 'distributor' && p > 0) &&
+          !TYPES[c.type].stepper &&
+          c.type !== 'quickstepper' &&
           port[2] !== 'pilot' &&
           !(TYPES[c.type].pilotCheck && p === 2) &&
           c.type !== 'gauge' &&
@@ -1414,6 +1699,22 @@ function logicState(doc, state, c) {
   const g = graph(doc, state, c.id),
     air = reach(g, g.supplies, false),
     out = reach(g, g.vents, true);
+  if (TYPES[c.type].compensator) {
+    const pressure = pressureReach(g);
+    const read = (i) => {
+      const k = key(c.id, i);
+      return pressure.get(k) ?? (out.has(k) ? 0 : (state.pressure?.[k] ?? 0));
+    };
+    return read(2) - read(3) > c.setting === TYPES[c.type].opening ? 'open' : 'closed';
+  }
+  if (c.type === 'twoHandZSB') {
+    // Loss of either input exhausts the output immediately, even before
+    // the next timer update. Pass the lower of the two supplied pressures.
+    const p = pressureReach(g),
+      a = p.get(key(c.id, 0)),
+      b = p.get(key(c.id, 1));
+    return state.devices[c.id].on && a > 0 && b > 0 ? (a <= b ? 'X' : 'Y') : 'vent';
+  }
   // An input line closed off on the outside keeps the air it had (like a pilot chamber).
   state.lineAir ??= {};
   const has = (letter) => {
@@ -1568,7 +1869,9 @@ function solveInner(doc, state) {
         if (active !== !!state.pilot[k]) changed = true;
         state.pilot[k] = active;
       }
-    for (const c of doc.components.filter((c) => LOGIC.includes(c.type))) {
+    for (const c of doc.components.filter(
+      (c) => LOGIC.includes(c.type) || TYPES[c.type].compensator,
+    )) {
       const next = logicState(doc, state, c);
       if (next !== (state.logic[c.id] ?? 'both')) changed = true;
       state.logic[c.id] = next;
@@ -1678,10 +1981,21 @@ export function updateMechanical(doc, state) {
   }
   state.pswitch = {};
   for (const c of doc.components)
-    if (c.type === 'pressureSwitch' && (state.pressure?.[key(c.id, 0)] ?? 0) >= c.setting - 1e-9)
-      state.pswitch[tagOf(c).toUpperCase()] = true;
+    if (c.type === 'pressureSwitch') {
+      const p = state.pressure?.[key(c.id, 0)] ?? 0;
+      const on =
+        p >= c.setting - 1e-9 ||
+        (c.hysteresis > 0 && state.switchMemory?.[c.id] && p > c.setting - c.hysteresis);
+      if (c.hysteresis > 0) (state.switchMemory ??= {})[c.id] = !!on;
+      if (on) state.pswitch[tagOf(c).toUpperCase()] = true;
+    } else if (TYPES[c.type].device) {
+      const d = state.devices[c.id];
+      if (d.signal) state.pswitch[tagOf(c).toUpperCase()] = true;
+      if (d.signalB && c.outB) state.pswitch[c.outB.toUpperCase()] = true;
+    }
 }
 function solveCached(doc, state) {
+  if (state.devices) return solve(doc, state);
   solveElectric(doc, state);
   // Valve positions too: a memory valve switched by a short pulse (a quick tap, a relay
   // contact) keeps its new position after the input that switched it is gone.
@@ -1691,6 +2005,7 @@ function solveCached(doc, state) {
       state.active,
       state.activeRight,
       state.off,
+      doc.components.filter((c) => TYPES[c.type].supply).map((c) => c.pressure),
       doc.components
         .filter((c) => TYPES[c.type].relieving)
         .map((c) => (state.pressure?.[key(c.id, 1)] ?? 0) > c.pressure),
@@ -1740,6 +2055,7 @@ export function portPressures(doc, state, net) {
   for (const c of doc.components)
     if (c.type === 'distributor')
       for (let i = 1; i <= (c.outlets ?? 6); i++) join(key(c.id, 0), key(c.id, i));
+  for (const c of doc.components) if (TYPES[c.type].meter) join(key(c.id, 0), key(c.id, 1));
   // Two moving cylinders on one line: the line sits at the lower of the two load pressures.
   const groupP = new Map();
   for (const [k, p] of Object.entries(state.chamberP || {}))
@@ -1785,6 +2101,7 @@ export function portPressures(doc, state, net) {
       return (
         !q ||
         q[2] === 'pilot' ||
+        (TYPES[c.type].device && !TYPES[c.type].meter) ||
         (TYPES[c.type].pilotCheck && i === '2') ||
         ['gauge', 'pressureSwitch', 'distributor', 'junction', 'tubeNode'].includes(c.type)
       );
@@ -1855,6 +2172,202 @@ function advanceStage(c, offset, before, net, state, dt) {
     load: direction && !m.speed ? 'stall' : '',
   };
 }
+
+export function operateDevice(c, state) {
+  const d = state.devices?.[c.id];
+  if (!d) return;
+  if (c.type === 'ringSensor') d.object = !d.object;
+  if (c.type === 'suctionCup') {
+    d.lowered = !d.lowered;
+    if (d.lowered) d.workpiece = true;
+    else if (!d.held) d.workpiece = false;
+  }
+  if (TYPES[c.type].stepper) d.manual = true;
+  if (c.type === 'pneumaticCounter') d.remaining = c.preset;
+}
+// Vacuum is a signed pressure overlay. Start with separate security branches,
+// joining only sealed branches. No negative source participates in air reach.
+function vacuumNetwork(parts, doc, state, net, g, dt) {
+  const cups = parts.filter((c) => c.type === 'suctionCup');
+  const open = cups.filter((c) => !state.devices[c.id].workpiece).map((c) => key(c.id, 0));
+  const pressure = state.pressure;
+  for (const k in pressure)
+    if (pressure[k] < 0 || (state.pulsePorts?.includes(k) && !net.air.has(k))) pressure[k] = 0;
+  state.pulsePorts = [];
+  for (const c of parts.filter((c) => c.type === 'vacuumSecurityValve')) {
+    const a = key(c.id, 0),
+      b = key(c.id, 1);
+    const downstream = reach(g, [b], false);
+    if (open.some((k) => downstream.has(k))) continue;
+    g.arcs.get(a).push([b, 1]);
+    g.arcs.get(b).push([a, 1]);
+  }
+  for (const c of parts.filter((c) => TYPES[c.type].nozzle)) {
+    const d = state.devices[c.id],
+      inlet = key(c.id, 0),
+      p = net.ports[inlet] === 'supply' ? net.supplyPressure.get(inlet) : pressure[inlet];
+    if (p > 0) d.pulse = 0;
+    else if (d.running && c.type === 'ejectorPulse')
+      d.pulse = Math.min(2, Math.max(0.1, (0.2 * c.volume) / 0.05));
+    d.running = p > 0;
+    // Exhaust has a flow direction but stays at atmospheric pressure.
+    if (d.running) {
+      const exhaust = flowDirections(doc, { arcs: g.arcs, supplies: [key(c.id, 2)] });
+      net.exhaustFlow ??= {};
+      for (const [id, sign] of Object.entries(exhaust))
+        if (net.wireStates[id] === 'vent') {
+          net.wireFlow[id] = sign;
+          net.exhaustFlow[id] = true;
+        }
+    }
+    const branch = reach(g, [key(c.id, 1)], false);
+    const leak = [...open, ...g.vents].some((k) => branch.has(k));
+    const value =
+      d.pulse > 1e-9
+        ? 0.5
+        : c.maxVac * Math.min(1, Math.max(0, p) / c.operatingPressure) * (leak ? 0.1 : 1);
+    for (const k of branch.keys()) {
+      if (!(k in pressure) || pressure[k] > 0 || net.air.has(k)) continue;
+      pressure[k] = value > 0 ? value : Math.min(value, pressure[k]) || 0;
+      if (value > 0) state.pulsePorts.push(k);
+    }
+    d.pulse = Math.max(0, (d.pulse || 0) - dt);
+  }
+  for (const c of cups) {
+    const d = state.devices[c.id],
+      limit = (c.load * 9.81 * c.safety) / (Math.PI * (c.diameter / 2000) ** 2) / 1e5;
+    d.held = !!d.workpiece && -pressure[key(c.id, 0)] >= limit;
+    if (!d.lowered && !d.held) d.workpiece = false;
+  }
+  for (const w of doc.wires) {
+    const p = pressure[key(...w.a)];
+    if (p < 0) net.wireStates[w.id] = 'vacuum';
+    else if (state.pulsePorts.includes(key(...w.a))) net.wireStates[w.id] = 'supply';
+  }
+}
+// Remove the meter while tracing its consumers so a common manifold on
+// the feed side cannot contribute. cm² × m/s × 6 gives litres/minute.
+function estimate(c, doc, state, g) {
+  const a = key(c.id, 0),
+    b = key(c.id, 1);
+  const cut = { ...g, arcs: new Map(g.arcs) };
+  for (const k of [a, b])
+    cut.arcs.set(
+      k,
+      g.arcs.get(k).filter(([to]) => to !== a && to !== b),
+    );
+  const feeds = reach(cut, g.supplies, false);
+  if (feeds.has(a) === feeds.has(b)) return 0;
+  const downstream = reach(cut, [feeds.has(a) ? b : a], false);
+  let rate = 0;
+  for (const m of doc.components) {
+    if (TYPES[m.type].nozzle && downstream.has(key(m.id, 0)) && state.devices[m.id].running)
+      rate += m.consumption;
+    if (m.type === 'multiPosition') {
+      for (const [i, v] of (state.stageVelocity?.[m.id] ?? []).entries()) {
+        const k = key(m.id, i + (v < 0 ? 1 : 0));
+        if (v && downstream.has(k))
+          rate +=
+            ((v < 0 ? m.ringArea : m.pistonArea) * Math.abs(v) * 6 * (state.pressure[k] + 1.013)) /
+            1.013;
+      }
+      continue;
+    }
+    const v = state.velocity?.[m.id];
+    if (!v || !m.pistonArea) continue;
+    const reverse = m.type === 'reverseSingle',
+      rod = v < 0 && !reverse;
+    const k = key(m.id, rod ? 1 : 0);
+    if (!downstream.has(k) || (reverse && v > 0)) continue;
+    const area =
+      (rod || reverse || m.type === 'throughRod' ? m.ringArea : m.pistonArea) *
+      (m.type.startsWith('twin') ? 2 : 1);
+    rate += (area * Math.abs(v) * 6 * (state.pressure[k] + 1.013)) / 1.013;
+  }
+  return rate;
+}
+function advanceDevices(doc, state, net, dt) {
+  const parts = doc.components.filter((c) => TYPES[c.type].device);
+  const g = parts.some((c) => TYPES[c.type].vacuum || TYPES[c.type].meter)
+    ? graph(doc, state)
+    : null;
+  if (parts.some((c) => TYPES[c.type].vacuum)) vacuumNetwork(parts, doc, state, net, g, dt);
+  for (const c of parts) {
+    const t = TYPES[c.type],
+      d = state.devices[c.id],
+      p = (i) => state.pressure[key(c.id, i)] ?? 0,
+      high = (i) => p(i) > 0;
+    if (t.meter) {
+      d.flow = estimate(c, doc, state, g);
+      d.total += (d.flow * dt) / 60;
+    }
+    if (c.sp1 !== undefined)
+      for (const suffix of c.outB === undefined ? [''] : ['', 'B']) {
+        const get = (k) => c[k + suffix],
+          volume = !suffix && c.modeA === 'Volume';
+        const value = volume ? d.total : t.meter ? d.flow : p(suffix ? 1 : 0);
+        const low = volume ? c.volumeSP : get('sp1'),
+          h = get('hysteresis'),
+          memory = 'above' + suffix;
+        d[memory] =
+          (value >= low || (!volume && d[memory] && value > low - h)) &&
+          (volume || get('switchingFunction') !== 'Window' || value <= get('sp2'));
+        d['signal' + suffix] = !!d[memory] !== (get('outputFunction') === 'Break');
+      }
+    if (c.type === 'diffPressureSwitch')
+      d.signal = p(0) - p(1) > c.setting - (d.signal ? c.hysteresis : 0);
+    if (c.type === 'vacuumSwitch') d.signal = p(0) < c.setting;
+    if (c.type === 'pressureIndicator') d.on = p(0) > c.setting;
+    if (c.type === 'pressureSeqGroup') d.on = p(3) >= c.setting;
+    if (c.type === 'vacuumActuatorValve') d.on = p(3) <= c.setting;
+
+    if (t.delayGroup) {
+      d.elapsed = high(3) ? (d.elapsed || 0) + dt : 0;
+      d.on = d.elapsed + 1e-9 >= groupDelay(c);
+    }
+    if (c.type === 'pneumaticCounter') {
+      if (high(2)) d.remaining = c.preset;
+      else if (high(1) && !d.count) d.remaining = Math.max(0, d.remaining - 1);
+      d.count = high(1);
+    }
+    if (c.type === 'twoHandZSB') {
+      const both = high(0) && high(1);
+      if (!high(0) && !high(1)) {
+        d.first = null;
+        d.lock = false;
+      } else {
+        d.first ??= state.time;
+        if ((d.on && !both) || (!d.on && state.time - d.first > 0.500000001)) d.lock = true;
+      }
+      d.on = both && !d.lock;
+    }
+    if (t.stepper) {
+      const wasOn = d.on;
+      if (d.manual) d.on = true;
+      else if (high(6)) d.on = c.type === 'stepperTAB';
+      else if (high(9)) d.on = false;
+      else if (high(1) && high(2)) d.on = true;
+      d.resetPrevious = d.on && !wasOn;
+      d.manual = false;
+    }
+    if (c.type === 'quickstepper') {
+      const start = high(1) || high(2);
+      if (high(3)) {
+        d.step = 1;
+        d.on = false;
+      } else if (high(0)) {
+        if (!d.on && start && !d.start) d.on = true;
+        else if (d.on && high(15 + d.step)) {
+          if (++d.step > 12) {
+            d.step = 1;
+            d.on = false;
+          }
+        }
+      }
+      d.start = start;
+    }
+  }
+}
 export function step(doc, state, dt) {
   dt = Math.max(0, Math.min(0.1, Number(dt) || 0));
   // Time delay valves count while their pilot holds air (from the last solution).
@@ -1922,6 +2435,8 @@ export function step(doc, state, dt) {
       state.position[c.id] = x;
       state.speed[c.id] = Math.max(stop.speed, out.speed);
       state.velocity[c.id] = pushed ? stop.velocity : out.velocity;
+      if (state.devices)
+        (state.stageVelocity ??= {})[c.id] = [stop.velocity, pushed ? 0 : out.velocity];
       state.load[c.id] = out.load || stop.load;
       state.force[c.id] = out.force;
     } else {
@@ -1947,6 +2462,7 @@ export function step(doc, state, dt) {
     state.motion[c.id] = Math.sign(state.position[c.id] - before);
   }
   portPressures(doc, state, net);
+  if (state.devices) advanceDevices(doc, state, net, dt);
   return net;
 }
 export function validateDoc(raw) {

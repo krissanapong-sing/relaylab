@@ -412,6 +412,12 @@ export const ELECTRIC = {
     hint: 'จุดต่อแยกสายไฟ',
   },
 };
+ELECTRIC.peConverter = {
+  ...ELECTRIC.pressNO,
+  name: 'Pneumatic to electric converter',
+  th: 'ตัวแปลงลมเป็นไฟฟ้า',
+  hint: 'ตั้งชื่อให้ตรงกับสวิตช์ผลต่างความดัน',
+};
 for (const t of Object.values(ELECTRIC)) t.electric = true;
 export const ELECTRIC_GROUPS = [
   'Electrical Supply & Switches',
@@ -450,6 +456,7 @@ export const ELECTRIC_LABELS = {
   proxCapacitive: 'S1.3',
   proxOptical: 'S1.3',
   pressNO: 'S1.3',
+  peConverter: 'S1.3',
   pressNC: 'S1.3',
   timerOn: 'K1T',
   timerOff: 'K1T',
@@ -470,7 +477,7 @@ const name = (c) => (c.label || '').toUpperCase();
 function contactOperated(c, state, relay) {
   return c.type.startsWith('contact') // relay, timer and counter contacts
     ? !!relay[name(c)]
-    : c.type.startsWith('press')
+    : c.type.startsWith('press') || c.type === 'peConverter'
       ? !!state.pswitch?.[name(c)]
       : ELECTRIC[c.type].mech
         ? !!state.emech?.[c.id]
@@ -710,10 +717,21 @@ export function solveElectric(doc, state) {
     if (c.type === 'solenoid' && !sides.has(name(c)))
       warnings.push(`ขดลวด ${c.label || 'โซลินอยด์'}: ไม่มีวาล์วที่ตั้งโซลินอยด์ชื่อนี้ · ตั้งชื่อที่ด้านของวาล์วให้ตรงกัน`);
   const pswitches = new Set(
-    doc.components.filter((c) => c.type === 'pressureSwitch').map((c) => name(c)),
+    doc.components
+      .filter((c) =>
+        [
+          'pressureSwitch',
+          'vacuumSwitch',
+          'diffPressureSwitch',
+          'pressureSensorDisplay',
+          'pressureSensorDual',
+          'flowSensor',
+        ].includes(c.type),
+      )
+      .flatMap((c) => [name(c), c.outB?.toUpperCase()]),
   );
   for (const c of parts)
-    if (c.type.startsWith('press') && !pswitches.has(name(c)))
+    if ((c.type.startsWith('press') || c.type === 'peConverter') && !pswitches.has(name(c)))
       warnings.push(`หน้าสัมผัสสวิตช์ความดัน ${c.label}: ไม่พบสวิตช์ความดันชื่อนี้ในวงจรลม`);
   if (parts.some((c) => ELECTRIC[c.type].load)) {
     if (!parts.some((c) => c.type === 'supply24')) warnings.push('วงจรควบคุมยังไม่มีแหล่งจ่าย +24 V');
