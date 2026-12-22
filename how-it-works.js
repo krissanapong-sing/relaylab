@@ -34,6 +34,31 @@ export const steps = {
     'จ่ายไฟ A1–A2 เกิดสนามแม่เหล็ก ดึงแกนเหล็ก NO ต่อ NC ตัด (NC ตัดก่อน NO ต่อ)',
     'ตัดไฟ สนามแม่เหล็กหาย สปริงดึงกลับ หน้าสัมผัสกลับสภาพเดิม',
   ],
+  shuttle: [
+    'ไม่มีลมเข้าทั้งสองทาง ลูกบอลอยู่ที่เดิม ทาง A ไม่มีลม',
+    'ลมเข้าที่ X ดันลูกบอลไปปิดทาง Y ลมจาก X ไหลไปที่ A',
+    'ลมเข้าที่ Y ดันลูกบอลไปปิดทาง X ลมจาก Y ไหลไปที่ A (เข้าทางใดทางหนึ่งก็ได้ คือฟังก์ชัน OR)',
+  ],
+  twoPressure: [
+    'ลมเข้าทางเดียว (X หรือ Y) ดันแกนเลื่อนไปปิดทางเข้านั้นเอง ทาง A ไม่มีลม',
+    'ลมเข้าทั้ง X และ Y แกนเลื่อนปิดได้เพียงทางเดียว ลมอีกทางผ่านไปที่ A (ฟังก์ชัน AND)',
+    'ถ้าแรงดันสองทางไม่เท่ากัน ลมทางที่แรงดันต่ำกว่าเป็นทางที่ผ่านไปที่ A',
+  ],
+  quickExhaust: [
+    'ลมจาก P ดันแผ่นซีลปิดทางระบาย R ลมไหลผ่านขอบซีลไปที่ A',
+    'ตัดลมที่ P ลมใน A ดันแผ่นซีลกลับไปปิด P และเปิดทาง R ลมจึงระบายออกได้เร็วโดยไม่ต้องย้อนผ่านวาล์ว',
+  ],
+  timeDelay: [
+    'ยังไม่มีสัญญาณนำ ถังเล็กไม่มีลม วาล์ว 3/2 ปิดทาง P และ A ระบายออกที่ R',
+    'มีสัญญาณนำ ลมไหลผ่านวาล์วปรับอัตราไหลเข้าถังเล็กทีละน้อย ยิ่งหรี่มากยิ่งใช้เวลานาน',
+    'เมื่อแรงดันในถังสูงพอ (ครบเวลาหน่วง) ลิ้นวาล์ว 3/2 เลื่อน ทาง P ต่อกับ A',
+    'ตัดสัญญาณนำ ลมในถังระบายออกเร็วผ่านเช็กวาล์ว วาล์วกลับตำแหน่งเดิมเกือบทันที',
+  ],
+  single: [
+    'จ่ายลมหรือน้ำมันเข้าที่ A แรงดัน × พื้นที่ลูกสูบชนะแรงสปริงหรือแรงภาระ ลูกสูบจึงเคลื่อนออก',
+    'ระบาย A ออก สปริง (หรือแรงภายนอกในงานไฮดรอลิก) ดันลูกสูบกลับ อากาศหรือน้ำมันไหลออกทาง A',
+    'ลูกสูบสุดระยะ ค้างอยู่ตราบที่ยังมีแรงดันที่ A',
+  ],
 };
 const centres = {
   Closed: [],
@@ -56,6 +81,11 @@ const names = {
   valve43: '4/3 directional valve',
   relief: 'Pressure relief valve',
   relay: 'Relay / contactor',
+  shuttle: 'Shuttle valve (OR)',
+  twoPressure: 'Two-pressure valve (AND)',
+  quickExhaust: 'Quick exhaust valve',
+  timeDelay: 'Time delay valve',
+  single: 'Single-acting cylinder',
 };
 export const mechanism = (type) =>
   ({ flowControl: 'oneWay', powerUnit: 'relief', coil: 'relay', contactor: 'relay' })[type] || type;
@@ -82,11 +112,25 @@ export function liveState(page, c, s, doc = {}, net = {}) {
     case 'valve43':
       return { ...common, cell: s.cell?.[id] ?? 'C' };
     case 'double':
+    case 'single':
       return {
         ...common,
         x: air ? (s.position?.[id] ?? 0) : (s.x?.[id] ?? 0) / c.stroke,
         v: air ? (s.motion?.[id] ?? 0) : (s.v?.[id] ?? 0),
       };
+    case 'shuttle':
+    case 'twoPressure':
+    case 'quickExhaust':
+      return { ...common, logic: s.logic?.[id] };
+    case 'timeDelay': {
+      const pilot = id + ':3'; // left pilot port (12)
+      return {
+        ...common,
+        cell: s.valve?.[id] ?? rest(c),
+        fill: clamp((s.timer?.[id] || 0) / (c.delay || 1)),
+        pilot: !!s.pilot?.[pilot] && net.ports?.[pilot] !== 'vent',
+      };
+    }
     case 'relief': {
       const unit = c.type === 'powerUnit';
       const pump = unit
@@ -443,7 +487,181 @@ function relay(c, d, s, p) {
     label(417, 165, 'NC')
   );
 }
-const drawings = { valve32, valve52, double, oneWay, valve43, relief, relay };
+// --- Second set (22 Dec 2026): shuttle, two-pressure, quick exhaust, time delay, single ---
+const portColour = (c, s, p, i, on) =>
+  s.live
+    ? (s.colours?.[i] ??
+      { supply: p.feed, vent: p.out, trapped: p.idle }[s.ports?.[c.id + ':' + i]] ??
+      (s.pressure?.[i] > 0 ? p.feed : p.idle))
+    : on
+      ? p.feed
+      : p.idle;
+// Horizontal housing with inlets X (left), Y (right) and outlet A on top.
+function logicBody(c, s, p, inner, flowX, flowY) {
+  const X = portColour(c, s, p, 0, s.px > 0),
+    Y = portColour(c, s, p, 1, s.py > 0),
+    A = s.live ? portColour(c, s, p, 2) : flowX ? X : flowY ? Y : p.idle;
+  return (
+    rect(60, 66, 440, 92, hatch, 9) +
+    rect(92, 96, 376, 32, paper, 3) +
+    line('M20 112H92', paper, 26) +
+    wash('M20 112H92', X, 22) +
+    line('M468 112H540', paper, 26) +
+    wash('M468 112H540', Y, 22) +
+    line('M280 24V96', paper, 26) +
+    wash('M280 24V96', A, 22) +
+    (flowX ? wash('M92 112H280', X, 22) + arrow('M40 112H150', X) + arrow('M280 92V40', X) : '') +
+    (flowY ? wash('M468 112H280', Y, 22) + arrow('M520 112H410', Y) + arrow('M280 92V40', Y) : '') +
+    inner +
+    label(14, 117, portWords(c.type, 'X')) +
+    label(548, 117, portWords(c.type, 'Y')) +
+    label(300, 22, portWords(c.type, 'A'))
+  );
+}
+function shuttle(c, d, s, p) {
+  // Seats at the two inlets; the ball sits on the seat of the inlet without air.
+  return logicBody(
+    c,
+    s,
+    p,
+    rect(118, 94, 10, 36, seal) +
+      rect(432, 94, 10, 36, seal) +
+      motion(d.move * 150, 0, circle(280, 112, 17)),
+    d.paths.includes('XA'),
+    d.paths.includes('YA'),
+  );
+}
+function twoPressure(c, d, s, p) {
+  // Seats either side of the outlet; air at one inlet alone pushes its own disc onto its seat.
+  const shift = d.move * 16;
+  return logicBody(
+    c,
+    s,
+    p,
+    rect(222, 94, 8, 36, seal) +
+      rect(330, 94, 8, 36, seal) +
+      motion(shift, 0, rect(186, 98, 16, 28) + rect(358, 98, 16, 28) + rect(200, 108, 160, 8)),
+    d.paths.includes('XA'),
+    d.paths.includes('YA'),
+  );
+}
+function quickExhaust(c, d, s, p) {
+  // P from the top, the large exhaust R at the bottom, A to the right; the disc seal moves
+  // between the exhaust seat (air at P) and the P seat (A exhausting).
+  const P = portColour(c, s, p, 0, d.paths.includes('PA')),
+    A = s.live ? portColour(c, s, p, 1) : d.paths.length ? p.feed : p.idle,
+    down = d.move > 0;
+  return (
+    rect(150, 40, 260, 150, hatch, 9) +
+    rect(190, 70, 180, 90, paper, 3) +
+    line('M280 22V70', paper, 30) +
+    wash('M280 22V70', P, 26) +
+    line('M370 112H540', paper, 30) +
+    wash('M370 112H540', A, 26) +
+    line('M280 160V214', paper, 40) +
+    wash('M280 160V214', d.paths.includes('AR') ? p.out : p.idle, 36) +
+    rect(250, 66, 60, 6, seal) +
+    rect(240, 156, 80, 6, seal) +
+    motion(0, down ? 0 : -76, rect(226, 140, 108, 14, seal, 4)) +
+    (d.paths.includes('PA') ? arrow('M280 30V110H350V112H520', P) : '') +
+    (d.paths.includes('AR') ? arrow('M520 112H300V128L280 128V206', p.out) : '') +
+    label(300, 22, portWords(c.type, 'P')) +
+    label(548, 117, portWords(c.type, 'A')) +
+    label(312, 214, portWords(c.type, 'R'))
+  );
+}
+function timeDelay(c, d, s, p) {
+  // Left: pilot 12 → one-way flow control → small reservoir. Right: pilot-operated 3/2 valve.
+  const fill = d.fill ?? 0,
+    pilot = d.pilot ? p.feed : d.step === 3 ? p.out : p.idle,
+    tank = fill > 0 ? (d.step === 3 ? p.out : p.feed) : p.idle,
+    on = d.paths.includes('PA'),
+    level = 80 * fill;
+  return (
+    rect(30, 40, 500, 160, hatch, 9) +
+    // pilot line and throttle (needle) with the check valve in parallel
+    line('M14 70H150', paper, 20) +
+    wash('M14 70H150', pilot, 16) +
+    rect(70, 46, 20, 18) +
+    `<path fill="${steel}" d="M70 64L80 76L90 64Z"/>` +
+    line('M120 70V100H40', paper, 14) +
+    circle(64, 100, 8, d.step === 3 ? steel : seal) +
+    // reservoir
+    rect(120, 90, 110, 96, paper, 8) +
+    rect(124, 182 - level, 102, level, tank + '70', 6) +
+    line('M150 70V90', paper, 14) +
+    // pilot piston of the 3/2 valve
+    line('M230 120H296', paper, 14) +
+    wash('M230 120H296', fill >= 1 || on ? tank : p.idle, 10) +
+    rect(300, 96, 210, 48, paper, 3) +
+    motion(
+      on ? 24 : 0,
+      0,
+      rect(300, 100, 18, 40) +
+        rect(318, 114, 170, 12) +
+        rect(352, 100, 24, 40) +
+        rect(432, 100, 24, 40),
+    ) +
+    spring(470, 120, 38) +
+    // ports of the 3/2 valve: A top, P and R bottom
+    line('M404 22V96', paper, 20) +
+    line('M380 144V218', paper, 20) +
+    line('M452 144V218', paper, 20) +
+    wash('M404 22V96', on ? p.feed : p.out, 16) +
+    wash('M380 144V218', p.feed, 16) +
+    wash('M452 144V218', on ? p.idle : p.out, 16) +
+    (on ? arrow('M380 210V120H404V30', p.feed) : arrow('M404 30V120H452V210', p.out)) +
+    (d.pilot && fill < 1 ? arrow('M20 70H66', pilot) : '') +
+    label(18, 60, '12') +
+    label(424, 22, portWords(c.type, 'A')) +
+    label(362, 214, portWords(c.type, 'P')) +
+    label(472, 214, portWords(c.type, 'R')) +
+    label(175, 140, Math.round(fill * 100) + '%', 14)
+  );
+}
+function coil(from, to) {
+  const n = 9,
+    w = (to - from) / n;
+  let d = `M${from} 108`;
+  for (let i = 0; i < n; i++) d += `L${from + w * (i + 0.5)} ${i % 2 ? 132 : 84}`;
+  return line(d + `L${to} 108`, ink, 3);
+}
+function single(c, d, s, p) {
+  const pos = 164 * d.move,
+    a = 100 + pos,
+    b = a + 34,
+    feed = d.step === 0 || d.step === 2,
+    A = s.live ? portColour(c, s, p, 0) : feed ? p.feed : d.paths.length ? p.out : p.idle,
+    sprung = c.return !== 'External force';
+  return (
+    rect(26, 57, 318, 102, hatch, 6) +
+    rect(53, 73, 265, 70, paper) +
+    rect(53, 73, a - 53, 70, A + '40').replace('<rect', '<rect class="hi-chamber"') +
+    line('M74 39V75', paper, 18) +
+    wash('M74 39V75', A) +
+    label(74, 26, portWords(c.type, 'A')) +
+    rect(321, 90, 14, 36, seal) +
+    motion(pos, 0, rect(134, 99, 250, 18) + rect(100, 73, 34, 70) + rect(110, 73, 12, 70, seal)) +
+    // Return spring around the rod, between the piston and the rod-end cap.
+    (sprung ? coil(b, 318) : '') +
+    (d.paths.length ? arrow(d.step === 1 ? 'M74 99V40' : 'M74 40V99', A) : '') +
+    (sprung ? '' : label(470, 196, 'F', 18) + arrow('M500 108H440', ink))
+  );
+}
+const drawings = {
+  valve32,
+  valve52,
+  double,
+  oneWay,
+  valve43,
+  relief,
+  relay,
+  shuttle,
+  twoPressure,
+  quickExhaust,
+  timeDelay,
+  single,
+};
 
 // Connected groups are written in flow order. A multi-port centre is one group.
 export function drawingState(c, s = {}, previous = {}) {
@@ -514,6 +732,41 @@ export function drawingState(c, s = {}, previous = {}) {
     }
     case 'relay':
       return result(s.on ? 1 : previous.step > 0 ? 2 : 0, [s.on ? 'NO' : 'NC'], s.on ? 1 : 0);
+    case 'shuttle': {
+      // move +1: ball on the Y seat (X joined to A); −1: on the X seat.
+      if (s.logic === 'X') return result(1, ['XA'], 1);
+      if (s.logic === 'Y') return result(2, ['YA'], -1);
+      return result(0, [], previous.move ?? 1);
+    }
+    case 'twoPressure': {
+      // logic Y: disc on the X seat (X sealed), A joined to Y; X: the mirror image.
+      const [px = 0, py = 0] = s.pressure || [s.px, s.py];
+      const both = px > 0 && py > 0;
+      if (s.logic === 'Y') return result(both ? (px !== py ? 2 : 1) : 0, both ? ['YA'] : [], 1);
+      if (s.logic === 'X') return result(both ? (px !== py ? 2 : 1) : 0, both ? ['XA'] : [], -1);
+      return result(-1, [], 0);
+    }
+    case 'quickExhaust': {
+      const [pp = 0, pa = 0] = s.pressure || [];
+      if (s.logic === 'R') return result(1, pa > 0 || !s.live ? ['AR'] : [], 0);
+      return pp > 0 || !s.live ? result(0, ['PA'], 1) : result(-1, [], previous.move ?? 1);
+    }
+    case 'timeDelay': {
+      const actuated = cell !== rest(c),
+        open = c.normal === 'NO' ? !actuated : actuated,
+        fill = s.fill ?? 0,
+        step = actuated ? 2 : s.pilot ? 1 : fill > 0 ? 3 : 0;
+      return { ...result(step, [open ? 'PA' : 'AR'], fill), fill, pilot: !!s.pilot };
+    }
+    case 'single': {
+      const x = clamp(s.x ?? 0),
+        v = Math.sign(s.v || 0);
+      return result(
+        v > 0 ? 0 : v < 0 ? 1 : x >= 1 && (!s.live || s.pressure.some((p) => p > 0)) ? 2 : -1,
+        v > 0 ? ['A+'] : v < 0 ? ['A-'] : [],
+        x,
+      );
+    }
   }
 }
 const hatch = 'url(#hi-hatch)',
@@ -632,7 +885,23 @@ function readings(c, s, d, page) {
     valve43: 'PTAB',
     double: 'AB',
     oneWay: page === 'air' ? '12' : 'AB',
+    shuttle: 'XYA',
+    twoPressure: 'XYA',
+    quickExhaust: 'PA',
+    timeDelay: 'PAR',
+    single: 'A',
   }[type];
+  if (type === 'timeDelay')
+    return (
+      [...ports]
+        .map((name, i) => portWords(c.type, name) + ' ' + s.pressure[i].toFixed(1))
+        .join(' · ') +
+      ' bar · ' +
+      Math.round((s.fill || 0) * (c.delay || 0) * 10) / 10 +
+      ' / ' +
+      c.delay +
+      ' s'
+    );
   return ports
     ? [...ports].map((name, i) => name + ' ' + s.pressure[i].toFixed(1)).join(' · ') + ' bar'
     : '';
@@ -672,6 +941,23 @@ function controls(c, type) {
       return button('extend', 'Extend') + button('retract', 'Retract') + button('end', 'End stop');
     case 'relief':
       return `<input type="range" min="0" max="100" step="1" value="50" aria-label="Pressure"><b>50%</b>${button('full', 'Full flow')}`;
+    case 'shuttle':
+      return button('x', 'Air at X') + button('y', 'Air at Y') + button('off', 'Off');
+    case 'twoPressure':
+      return (
+        button('x', 'X only') +
+        button('y', 'Y only') +
+        button('both', 'X and Y') +
+        button('uneven', 'X 6 · Y 4 bar')
+      );
+    case 'quickExhaust':
+      return button('supply', 'Air at P') + button('exhaust', 'Exhaust P');
+    case 'timeDelay':
+      return (
+        button('signal', 'Signal on') + button('time', 'Delay over') + button('off', 'Signal off')
+      );
+    case 'single':
+      return button('extend', 'Extend') + button('retract', 'Retract') + button('end', 'End stop');
   }
 }
 function localState(c, key, prior) {
@@ -702,6 +988,36 @@ function localState(c, key, prior) {
       return { on: key === 'on' };
     case 'oneWay':
       return { q: key === 'free' ? -1 : 1 };
+    case 'shuttle':
+      return {
+        logic: key === 'x' ? 'X' : key === 'y' ? 'Y' : 'both',
+        px: key === 'x' ? 6 : 0,
+        py: key === 'y' ? 6 : 0,
+      };
+    case 'twoPressure': {
+      const px = ['x', 'both', 'uneven'].includes(key) ? 6 : 0,
+        py = key === 'y' || key === 'both' ? 6 : key === 'uneven' ? 4 : 0;
+      // The spool closes the inlet that pushes it alone; with both, the lower one stays open.
+      const logic = px && !py ? 'Y' : py && !px ? 'X' : px && py ? (py < px ? 'Y' : 'X') : 'both';
+      return { logic, px, py, pressure: [px, py, px && py ? Math.min(px, py) : 0] };
+    }
+    case 'quickExhaust':
+      return key === 'exhaust'
+        ? { logic: 'R', pressure: [0, 6] }
+        : { logic: 'P', pressure: key === 'supply' ? [6, 6] : [0, 0] };
+    case 'timeDelay':
+      return key === 'signal'
+        ? { cell: r, fill: 0.5, pilot: true }
+        : key === 'time'
+          ? { cell: 1 - r, fill: 1, pilot: true }
+          : key === 'off'
+            ? { cell: r, fill: 0.2, pilot: false }
+            : { cell: r, fill: 0, pilot: false };
+    case 'single':
+      return {
+        x: key === 'retract' ? 0.07 : key === 'extend' ? 0.93 : key === 'end' ? 1 : 0,
+        v: key === 'retract' ? -1 : key === 'extend' ? 1 : 0,
+      };
     case 'relief':
       return {
         p: (c.pressure * Math.min(key ?? 50, 100)) / 100,
@@ -811,18 +1127,27 @@ export function openCutaway(page, part, read, symbol) {
     const old = Array.from(art.querySelectorAll('.hi-move'), (g) => g.style.transform);
     art.innerHTML = drawings[type](c, d, s, palette(page));
     art.querySelectorAll('.hi-move').forEach((g, i) => {
-      if (old[i] && old[i] !== g.style.transform && (!live || !['double', 'relief'].includes(type)))
+      if (
+        old[i] &&
+        old[i] !== g.style.transform &&
+        (!live || !['double', 'relief', 'single', 'timeDelay'].includes(type))
+      )
         g.animate([{ transform: old[i] }, { transform: g.style.transform }], {
           duration: 200,
           easing: 'ease-in-out',
         });
     });
-    const isoKey = [d.cell, c.centre, d.step, type === 'double' ? d.move.toFixed(2) : ''].join('/');
+    const isoKey = [
+      d.cell,
+      c.centre,
+      d.step,
+      type === 'double' || type === 'single' ? d.move.toFixed(2) : '',
+    ].join('/');
     if (lastISO !== isoKey) {
       lastISO = isoKey;
       isoBox.firstElementChild.innerHTML = iso(c, d, symbol);
       isoBox.lastElementChild.textContent =
-        type === 'double'
+        type === 'double' || type === 'single'
           ? positionText(c, d, page)
           : type === 'relay'
             ? d.move
