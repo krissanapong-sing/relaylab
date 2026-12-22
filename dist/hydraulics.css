@@ -245,11 +245,15 @@ html[data-theme='dark'] .hyd-tubebar button {
   margin: 0;
   accent-color: #087caa;
 }
-.hydraulics-page .toolbar .run-controls #speed {
-  display: block !important;
-  width: 72px;
-  min-height: 44px;
-  padding: 0 4px;
+/* the speed menu shows from tablet width up; on a phone it would push the run
+   buttons onto a third toolbar row that spills over the header and the canvas */
+@media (min-width: 601px) {
+  .hydraulics-page .toolbar .run-controls #speed {
+    display: block !important;
+    width: 72px;
+    min-height: 44px;
+    padding: 0 4px;
+  }
 }
 .hydraulics-page .toolbar .run-controls #resetBtn {
   display: inline-flex !important;
