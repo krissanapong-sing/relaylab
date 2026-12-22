@@ -29,7 +29,7 @@ async function measure() {
   draft.components.find((c) => c.label === '2V1').leftCoil = 'Y1';
   localStorage.setItem(STORE, JSON.stringify(draft));
   for (const width of [810, 1080])
-    for (const name of ['index', 'fundamentals', 'pneumatics', 'hydraulics']) {
+    for (const name of ['motor', 'fundamentals', 'pneumatics', 'hydraulics']) {
       const frame = document.createElement('iframe');
       frame.width = width;
       frame.height = 1890 - width;

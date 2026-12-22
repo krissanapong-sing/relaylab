@@ -24,7 +24,7 @@ test('every page shows the same subject tabs, with its own tab marked current', 
   const tabs = ['Fundamentals Electrical', 'Motor Control', 'Pneumatics', 'Hydraulics'];
   for (const [file, current] of [
     ['fundamentals.html', 'Fundamentals Electrical'],
-    ['index.html', 'Motor Control'],
+    ['motor.html', 'Motor Control'],
     ['pneumatics.html', 'Pneumatics'],
     ['hydraulics.html', 'Hydraulics'],
   ]) {
@@ -48,9 +48,9 @@ test('the fundamentals page is the electrical page apart from its title, subject
       .replace(/<title>.*<\/title>/, '')
       .replace(/<body data-subject="\w+">/, '')
       .replace(/<nav class="mode-switch"[\s\S]*?<\/nav>/, '');
-  assert.match(page('index.html'), /<body data-subject="motor">/);
+  assert.match(page('motor.html'), /<body data-subject="motor">/);
   assert.match(page('fundamentals.html'), /<body data-subject="fundamentals">/);
-  assert.equal(strip(page('fundamentals.html')), strip(page('index.html')));
+  assert.equal(strip(page('fundamentals.html')), strip(page('motor.html')));
 });
 
 test('each subject keeps its own autosave and starts from one of its own examples', () => {
@@ -134,7 +134,7 @@ test('fundamentals takes a one-time copy of an old house-wiring autosave, not a 
 });
 
 test('Hydraulics is available on all subject tabs', () => {
-  for (const f of ['index.html', 'fundamentals.html', 'pneumatics.html', 'hydraulics.html'])
+  for (const f of ['motor.html', 'fundamentals.html', 'pneumatics.html', 'hydraulics.html'])
     assert.doesNotMatch(page(f), /class="dev-tab"/, f);
   assert.doesNotMatch(page('hydraulics.html'), /In development|Simulation coming soon/);
 });
