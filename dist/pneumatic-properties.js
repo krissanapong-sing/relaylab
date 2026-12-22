@@ -1,5 +1,5 @@
-import { tagOf, MOVERS } from './pneumatic-model.js?v=1c10f87c';
-import { esc } from './pneumatic-symbols.js?v=bae5aa31';
+import { tagOf, MOVERS } from './pneumatic-model.js?v=59f25c4c';
+import { esc } from './pneumatic-symbols.js?v=8d2ad8ed';
 
 export const cylinderLabels = (components) =>
   components.filter((c) => MOVERS.includes(c.type)).map(tagOf); // same set as MOVERS in pneumatic-model.js

@@ -6,7 +6,7 @@ import {
   portLabel,
   restPosition,
   sideState,
-} from './pneumatic-model.js?v=1c10f87c';
+} from './pneumatic-model.js?v=59f25c4c';
 export const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -394,6 +394,226 @@ function serviceAssembly(c, state) {
   );
 }
 
+// Original line drawings for the instrument and logic families, FluidSIM 5 pp.440–465,480.
+function deviceSymbol(c, state, mini) {
+  const t = TYPES[c.type],
+    type = c.type,
+    d = state.devices?.[c.id] || {},
+    p = (i) => state.pressure?.[c.id + ':' + i] ?? 0;
+  const circle = (x, y, r, on = false) =>
+    `<circle cx="${x}" cy="${y}" r="${r}" fill="${on ? LIVE : '#fff'}"/>`;
+  const text = (x, y, str, size = 11) =>
+    `<text x="${x}" y="${y}" text-anchor="middle" fill="#16566c" stroke="none" font-size="${size}">${str}</text>`;
+  const read = (str, y = 57) => (mini ? '' : text(0, y, str));
+  const frame = (x, y, w, h) =>
+    `<rect x="${x}" y="${y}" width="${w}" height="${h}" stroke-dasharray="12 3 2 3"/>`;
+  const spring = path('M18 -16h4l3 -8 5 16 5 -16 5 16 5 -8');
+  const contact = path('M-15 -9h4l9 -4m-2 4h4');
+  if (type === 'peConverter')
+    return (
+      path(
+        'M0 -40V-24M0 24V40M-24 -24H24V24H-24ZM-24 -12H-34M-24 12H-34M24 0H38M0 -20L9 -11L0 -2L-9 -11ZM0 -18V-4M-9 6H9M-10 16h5l10 -4M5 16h5',
+      ) +
+      text(-43, -9, 'p1') +
+      text(-43, 15, 'p2') +
+      circle(0, 6, 3, state.pswitch?.[c.label?.toUpperCase()])
+    );
+  if (type === 'differentialGauge')
+    return (
+      path('M-40 0H40') +
+      circle(0, 0, 21) +
+      arrow(3, 3, -11, -11) +
+      read((p(0) - p(1)).toFixed(2) + ' bar', 38)
+    );
+  if (type === 'pressureIndicator')
+    return path('M0 40V20') + circle(0, 0, 20, d.on) + path('M-14 -14L14 14M-14 14L14 -14');
+  if (type === 'vacuumSwitch' || type === 'diffPressureSwitch') {
+    const diff = type === 'diffPressureSwitch';
+    return (
+      path('M-18 -18H18V18H-18ZM-18 18L18 -18') +
+      (diff
+        ? path('M-40 -20H-30V-9H-18M-40 20H-30V9H-18M0 -18V-35M0 18V35') +
+          spring +
+          arrow(29, 1, 40, -28) +
+          text(-10, -5, 'p')
+        : path('M18 0H40M18 -18V-38') + arrow(34, -20, -2, -36) + contact + text(10, 14, 'P')) +
+      circle(3, 13, 2, d.signal)
+    );
+  }
+  if (t.meter || c.sp1 !== undefined) {
+    const sensor = c.sp1 !== undefined,
+      flow = t.meter,
+      dual = type === 'pressureSensorDual';
+    let s = '';
+    if (flow)
+      s =
+        `<g transform="translate(${sensor ? -20 : 0} 0)">` +
+        path('M0 -40V40') +
+        circle(0, 0, 20) +
+        path('M-14 -14Q4 0 -14 14M14 -14Q-4 0 14 14') +
+        (type === 'flowMeterTotal' ? path('M-10 8V-8L0 0L10 -8V8') : '') +
+        '</g>';
+    if (sensor)
+      s +=
+        `<g transform="translate(${flow ? 20 : 0} 0)">` +
+        path(
+          'M-20 -20H20V40H-20ZM-20 -20L20 20H-20M-20 -20V-40M-12 29L-5 35M5 26V36M11 26V36M2 29H14M2 33H14M0 -10H5L13 -14M12 -10H16',
+        ) +
+        arrow(-37, -22, -4, -38) +
+        text(-10, 14, flow ? 'q' : 'p', 14) +
+        circle(7, -4, 3, d.signal) +
+        (dual || flow ? circle(15, -4, 3, d.signalB) : '') +
+        '</g>';
+    if (!flow) s += dual ? path('M-40 -20H-30V-9H-20M-40 20H-30V9H-20') : path('M-40 0H-20');
+    const total = type === 'flowMeterTotal' || c.modeA === 'Volume';
+    return (
+      s +
+      read(
+        flow
+          ? '≈ ' + (total ? d.total || 0 : d.flow || 0).toFixed(2) + (total ? ' l' : ' l/min')
+          : p(0).toFixed(2) + (dual ? ' / ' + p(1).toFixed(2) : '') + ' bar',
+        69,
+      )
+    );
+  }
+  if (t.nozzle) {
+    const pulse = type === 'ejectorPulse';
+    return (
+      (pulse
+        ? path(
+            'M-44 -47H44V40H-44ZM0 -60V-38M-10 -38H10A9 9 0 0 1 10 -20H-10A9 9 0 0 1 -10 -38M0 -20V-10M-34 20V-5H34V31H0M-22 -14H22V4H-22ZM-8 -10L-13 -5L-8 0M8 -10L13 -5L8 0',
+          )
+        : '') +
+      `<g transform="translate(0 ${pulse ? 20 : 0})">` +
+      path('M-60 0H46V-5L54 0L46 5V0M-16 -10Q0 1 16 -10M-16 10Q0 -1 16 10M0 5V40') +
+      (pulse ? '' : path('M-43 -21H43V21H-43Z')) +
+      '</g>'
+    );
+  }
+  if (type === 'suctionCup')
+    return (
+      path('M0 -40V-10L-28 18L-22 24L-28 30M0 -10L28 18L22 24L28 30') +
+      (d.workpiece ? path('M-31 33H31V39H-31Z') : '') +
+      read(d.held ? 'held' : 'dropped', 55)
+    );
+  if (type === 'vacuumSecurityValve')
+    return (
+      path(
+        'M0 -60V-34M-36 -45H36V52H-36ZM-17 -34H17V0H-17ZM0 0V8L-24 30L0 52L24 30L0 8M0 52V60M0 -12H10',
+      ) +
+      arrow(0, -12, 0, -30) +
+      path('M-24 30H24', '3 3')
+    );
+  if (t.compensator)
+    return (
+      path('M0 -40V-20M0 20V40M-20 -20H20V20H-20Z') +
+      path('M-40 0H-20M20 12H50V20H60', '4 4') +
+      spring +
+      arrow(t.opening ? -11 : 0, 20, t.opening ? -11 : 0, -20) +
+      (type.endsWith('Adj') ? arrow(25, 2, 41, -32) : '')
+    );
+  if (type === 'ringSensor')
+    return (
+      path('M60 0H-42V-20H40V20H-42V0M20 -40V-10H-22L-40 -4M20 20V10H-22L-40 4') +
+      arrow(-12, 0, 35, 0) +
+      (d.object ? circle(-34, 0, 6, true) : '')
+    );
+  if (type === 'pneumaticCounter')
+    return (
+      path(
+        'M-80 0H-70L-58 -7V7L-70 0M-58 0H-50M-50 -20H50V20H-50ZM-16 -20V20M16 -20V20M40 -40V-20M40 20V40M50 0H58L70 -7V7L58 0M70 0H80M28 -18L33 13',
+      ) +
+      circle(-33, 0, 14) +
+      text(-33, 4, d.remaining ?? c.preset, 9) +
+      text(0, 4, c.preset, 9)
+    );
+  if (type === 'quickstepper')
+    return (
+      path('M-146 -50H134V50H-146Z') +
+      t.ports
+        .map(([x, y], i) =>
+          i < 4
+            ? line(x, y, -128, y)
+            : line(x, y, x, Math.sign(y) * 28) +
+              circle(x, Math.sign(y) * 24, 4, i === 3 + d.step && d.on),
+        )
+        .join('') +
+      text(0, 4, 'Quickstepper  ·  ' + (d.step || 1))
+    );
+  const valve32 =
+    path(
+      'M-22 -12H22V12H-22ZM0 -12V12M-6 12V4M-10 4H-2M6 12V4M2 4H10M-34 0L-42 -5V5ZM-34 0H-22M22 0l3 -6 4 12 4 -12 4 12 3 -6',
+    ) +
+    arrow(-16, 12, -16, -12) +
+    arrow(6, -12, 16, 12);
+  const tank = path('M-70 -28H-48A8 8 0 0 1 -48 -12H-70A8 8 0 0 1 -70 -28');
+  if (t.stepper) {
+    const first = type === 'stepperTAB';
+    return (
+      frame(-94, -69, 188, 138) +
+      text(-78, -55, type.slice(-3), 9) +
+      path(
+        'M0 -80V-10M-100 20H100M-100 60H100M-100 40H-53V-31H52M0 10V20M100 0H88V-64H-53V-56M-80 80V-49H-71M-53 -42V-31M0 -31V-64',
+      ) +
+      // Double-piloted memory spool with the auxiliary operators at either end.
+      path(
+        'M-20 -10H20V10H-20ZM0 -10V10M-5 10V4M-9 4H-1M5 10V4M1 4H9M-20 -7H-29V-4H-20M20 -7H29V-4H20M-20 0H-29L-36 -4V4L-29 0M20 0H29L36 -4V4L29 0',
+      ) +
+      arrow(-15, 10, -15, -10) +
+      arrow(5, -10, 15, 10) +
+      '<g transform="translate(-50 -49) scale(.53)">' +
+      valve32 +
+      '</g>' +
+      circle(52, -31, 9, d.on) +
+      path('M46 -37L58 -25M58 -37L46 -25') +
+      (first
+        ? path('M-100 0H-70V35H-27V60M-52 35V0H-36M36 0H62V40H100')
+        : path('M-100 0H-36M36 0H56V35M30 60V35H78V40H100')) +
+      `<g transform="translate(${first ? -52 : 56} 35)">` +
+      path('M-19 -8H19V8H-19ZM-19 0H19M-6 -5L-11 0L-6 5M6 -5L11 0L6 5') +
+      '</g>'
+    );
+  }
+  if (type === 'twoHandZSB')
+    return (
+      frame(-90, -45, 180, 90) +
+      path(
+        'M-100 20H-35V0M100 20H-35M-40 -60V-20H100M-58 -29H-22V-11H-58ZM-58 11H-22V29H-58ZM-50 -25L-55 -20L-50 -15M-50 15L-55 20L-50 25M-40 -11V11M-12 0H36L46 -10L56 0L46 10L36 0M56 0H64L74 -10L84 0L74 10L64 0M74 10V20',
+      ) +
+      '<g transform="translate(-35 0) scale(.7)">' +
+      valve32 +
+      '</g>' +
+      '<g transform="translate(60 20) scale(.8 1)">' +
+      tank +
+      '</g>' +
+      path('M-80 20V-37H75V-20M74 -10V10', '3 3') +
+      circle(46, 0, 4, d.on)
+    );
+  return (
+    frame(-88, -36, 176, 70) +
+    path('M40 -40V-12M40 12V40M60 40V12M-28 0H-8') +
+    '<g transform="translate(34 0)">' +
+    (type === 'timeDelayGroupNO'
+      ? path(
+          'M-22 -12H22V12H-22ZM0 -12V12M-16 12V4M-20 4H-12M16 12V4M12 4H20M-34 0L-42 -5V5ZM-34 0H-22M22 0l3 -6 4 12 4 -12 4 12 3 -6',
+        ) +
+        arrow(-16, -12, -6, 12) +
+        arrow(6, 12, 6, -12)
+      : valve32) +
+    '</g>' +
+    (t.delayGroup
+      ? tank +
+        path(
+          'M-100 0H-8M-60 0V-12M-74 -7H-46V29H-74ZM-69 -5Q-58 0 -69 5M-51 -5Q-62 0 -51 5M-70 0V18H-50V0M-62 13L-57 18L-62 23',
+        ) +
+        arrow(-67, 10, -54, -9)
+      : path(
+          'M-60 40V14M-74 -14H-46V14H-74ZM-74 -6H-46M-60 -14V-18L-70 -20L-50 -23L-70 -26L-50 -29L-60 -31M-46 0H-28M-60 24H-80V-6H-74',
+        ) + arrow(-77, -17, -44, -33)) +
+    circle(74, -22, 4, d.on)
+  );
+}
+
 export function symbol(c, state = {}, mini = false) {
   const t = TYPES[c.type];
   let s = serviceSymbol(c, state);
@@ -581,6 +801,7 @@ export function symbol(c, state = {}, mini = false) {
         `<g transform="translate(0 14)">${checkSymbol(-24, 24, 0, true)}</g>`;
   }
   if (TYPES[c.type].electric) s = electricSymbol(c, state, mini);
+  if (t.device || c.type === 'peConverter') s = deviceSymbol(c, state, mini);
   const ports = mini
     ? ''
     : TYPES[c.type].ports
@@ -588,7 +809,7 @@ export function symbol(c, state = {}, mini = false) {
         .filter(([, , , p]) => portEnabled(c, p))
         .map(
           ([x, y, label, p]) =>
-            `<g data-port="${c.id}:${p}"><circle cx="${x}" cy="${y}" r="14" fill="transparent" stroke="none"/>${c.type === 'tubeNode' || c.type === 'wireNode' ? '' : `<circle cx="${x}" cy="${y}" r="5" fill="#fff" stroke="#217b91"/>${c.type === 'distributor' && p ? '' : portText(x, y, label)}`}</g>`,
+            `<g data-port="${c.id}:${p}"><circle cx="${x}" cy="${y}" r="14" fill="transparent" stroke="none"/>${c.type === 'tubeNode' || c.type === 'wireNode' ? '' : `<circle cx="${x}" cy="${y}" r="5" fill="#fff" stroke="#217b91"/>${c.type === 'distributor' && p ? '' : c.type === 'quickstepper' && p >= 4 ? `<text x="${x}" y="${y < 0 ? -44 : 48}" font-size="9" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke" fill="#365c6b">${label}</text>` : portText(x, y, label)}`}</g>`,
         )
         .join('');
   // Plugged ports: a closing bar across the end of the port (FluidSIM terminator).

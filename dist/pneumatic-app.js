@@ -1,4 +1,4 @@
-import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=8dcce6da';
+import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=5d54abc9';
 import {
   TYPES,
   MOVERS,
@@ -17,6 +17,8 @@ import {
   valveProblems,
   valveMissing,
   FIELDS,
+  groupDelay,
+  operateDevice,
   backupUnreadable,
   emptyDoc,
   example,
@@ -31,8 +33,8 @@ import {
   setPortNaming,
   getPortNaming,
   PORT_NAMING_KEY,
-} from './pneumatic-model.js?v=1c10f87c';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=bae5aa31';
+} from './pneumatic-model.js?v=59f25c4c';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=8d2ad8ed';
 import {
   wireRoute,
   routePath,
@@ -46,7 +48,13 @@ import {
 const $ = (id) => document.getElementById(id),
   svg = $('canvas'),
   STORE = 'relaylab-pneumatic-v1',
-  colors = { supply: '#007fb6', vent: '#c27b20', trapped: '#8c6bb1', leak: '#d54444' };
+  colors = {
+    vacuum: '#8e6bd1',
+    supply: '#007fb6',
+    vent: '#c27b20',
+    trapped: '#8c6bb1',
+    leak: '#d54444',
+  };
 let showPressure = false,
   board = null,
   branching = false;
@@ -129,7 +137,7 @@ const hasSwitches = () => doc.components.some(isSwitch);
 // Potential colours of the control circuit while simulating (+24 V red, 0 V blue).
 const POTENTIAL = { '+': '#cf3b31', 0: '#2a66c0' };
 import { cutaways } from './cutaway-buttons.js?v=08198851';
-import { sideState } from './pneumatic-model.js?v=1c10f87c';
+import { sideState } from './pneumatic-model.js?v=59f25c4c';
 const LIB = Object.fromEntries(LIBRARY().map((e) => [e.key, e]));
 const how = cutaways(
   'air',
@@ -295,6 +303,7 @@ const FIELD_LABELS = {
   pistonArea: 'Piston area (cm²) · พื้นที่ลูกสูบ',
   ringArea: 'Piston ring area (cm²) · พื้นที่ด้านก้านสูบ',
   pressure: 'Operating pressure (bar) · ความดันใช้งาน',
+  hysteresis: 'Hysteresis (bar) · ส่วนต่างก่อนคืนสวิตช์',
   setting: 'Switching pressure (bar) · ความดันที่ทำให้สลับ',
   delay: 'Delay (s) · เวลาหน่วง',
   preset: 'Preset (counts) · จำนวนนับที่ตั้ง',
@@ -373,7 +382,8 @@ function properties() {
   if (tube && !running) return tubeProperties(tube);
   const c = doc.components.find((c) => c.id === selection),
     cylinders = c && !running && FIELDS[c.type].sensor ? cylinderLabels(doc.components) : null,
-    k = c && !running ? JSON.stringify([c, locked, cylinders]) : '';
+    k =
+      c && (!running || TYPES[c.type].meter) ? JSON.stringify([c, locked, cylinders, running]) : '';
   if (k === propsKey) return; // unchanged: keep the form (and any focus) as it is
   propsKey = k;
   if (!k) {
@@ -382,59 +392,78 @@ function properties() {
   }
   const t = TYPES[c.type],
     roller = MECHANICAL.includes(c.leftAct) || MECHANICAL.includes(c.rightAct) || !!t.mech,
-    rows = Object.entries(FIELDS[c.type])
-      .filter(
-        ([name, f]) =>
-          f.kind !== 'fixed' &&
-          !f.hidden &&
-          (roller || !name.startsWith('sensor')) &&
-          // a solenoid name only on a side driven by a solenoid
-          (!/^(left|right)Coil$/.test(name) || c[name.replace('Coil', 'Act')] === 'solenoid'),
-      )
-      .map(([name, f]) => {
-        const lab = esc(
-            name === 'startPos' && c.type === 'semiRotary'
-              ? 'Start angle (°) · มุมเริ่มต้น'
-              : FIELD_LABELS[name] || name,
-          ),
-          dis = locked ? 'disabled' : '';
-        if (name === 'text')
-          return `<label class="prop"><span>${lab}</span><textarea rows="4" data-field="text" maxlength="${f.max}" ${dis}>${esc(c.text)}</textarea></label>`;
-        if (f.kind === 'plugs') {
-          // One row per working port: open to atmosphere, plugged or marked as an exhaust (only
-          // when no tube is on it).
-          const ports = TYPES[c.type].ports
-            .map((q, i) => [q, i])
-            .filter(([q, i]) => q[2] !== 'pilot' && !(t.pilotCheck && i === 2));
-          return `<div class="prop"><span>${lab}</span><div class="plug-grid">${ports
-            .map(([q, i]) => {
-              const tubed = doc.wires.some(
-                (w) => key(...w.a) === key(c.id, i) || key(...w.b) === key(c.id, i),
-              );
-              return `<label><b>${esc(q[2])}</b><select data-plug="${i}" ${dis || (tubed ? 'disabled' : '')}><option value="">${tubed ? 'Tube connected · ต่อท่อแล้ว' : 'Open · เปิดสู่บรรยากาศ'}</option><option value="plug" ${c.plugs?.[i] === 'plug' && !tubed ? 'selected' : ''}>Plug · อุดปิด</option><option value="exhaust" ${c.plugs?.[i] === 'exhaust' && !tubed ? 'selected' : ''}>Exhaust · ทางระบายลม ▽</option></select></label>`;
-            })
-            .join('')}</div></div>`;
-        }
-        if (name === 'sensor')
-          return `<label class="prop"><span>${lab}</span><select data-field="sensor" ${dis}>${cylinderOptions(cylinders, c.sensor)}</select></label>`;
-        if (f.kind === 'enum')
-          return `<label class="prop"><span>${lab}</span><select data-field="${name}" ${dis}>${f.values.map((v) => `<option value="${v}" ${c[name] === v ? 'selected' : ''}>${esc(f.labels?.[v] || v)}</option>`).join('')}</select></label>`;
-        if (f.kind === 'bool')
-          return `<label class="prop check"><input type="checkbox" data-field="${name}" ${c[name] ? 'checked' : ''} ${dis}><span>${lab}</span></label>`;
-        if (f.kind === 'number')
-          return `<label class="prop"><span>${lab}</span><input type="number" data-field="${name}" min="${f.min}" max="${f.max}" step="${f.step || 0.1}" value="${Math.round(c[name] * 10) / 10}" ${dis}></label>`;
-        return `<label class="prop"><span>${lab}</span><input data-field="${name}" maxlength="${f.max}" value="${esc(c[name])}" placeholder="${esc(tag(c))}" ${dis}></label>`;
-      });
+    rows = running
+      ? []
+      : Object.entries(FIELDS[c.type])
+          .filter(
+            ([name, f]) =>
+              f.kind !== 'fixed' &&
+              !f.hidden &&
+              (roller || !name.startsWith('sensor')) &&
+              // a solenoid name only on a side driven by a solenoid
+              (!/^(left|right)Coil$/.test(name) || c[name.replace('Coil', 'Act')] === 'solenoid'),
+          )
+          .map(([name, f]) => {
+            const lab = esc(
+                name === 'startPos' && c.type === 'semiRotary'
+                  ? 'Start angle (°) · มุมเริ่มต้น'
+                  : t.device && f.hint
+                    ? (name === 'label' && c.sp1 !== undefined
+                        ? 'Out A'
+                        : name === 'outB'
+                          ? 'Out B'
+                          : name) +
+                      ' · ' +
+                      f.hint +
+                      (f.unit ? ' (' + f.unit + ')' : '')
+                    : FIELD_LABELS[name] || f.hint || name,
+              ),
+              dis = locked || f.readOnly ? 'disabled' : '';
+            if (name === 'text')
+              return `<label class="prop"><span>${lab}</span><textarea rows="4" data-field="text" maxlength="${f.max}" ${dis}>${esc(c.text)}</textarea></label>`;
+            if (f.kind === 'plugs') {
+              // One row per working port: open to atmosphere, plugged or marked as an exhaust (only
+              // when no tube is on it).
+              const ports = TYPES[c.type].ports
+                .map((q, i) => [q, i])
+                .filter(([q, i]) => q[2] !== 'pilot' && !(t.pilotCheck && i === 2));
+              return `<div class="prop"><span>${lab}</span><div class="plug-grid">${ports
+                .map(([q, i]) => {
+                  const tubed = doc.wires.some(
+                    (w) => key(...w.a) === key(c.id, i) || key(...w.b) === key(c.id, i),
+                  );
+                  return `<label><b>${esc(q[2])}</b><select data-plug="${i}" ${dis || (tubed ? 'disabled' : '')}><option value="">${tubed ? 'Tube connected · ต่อท่อแล้ว' : 'Open · เปิดสู่บรรยากาศ'}</option><option value="plug" ${c.plugs?.[i] === 'plug' && !tubed ? 'selected' : ''}>Plug · อุดปิด</option><option value="exhaust" ${c.plugs?.[i] === 'exhaust' && !tubed ? 'selected' : ''}>Exhaust · ทางระบายลม ▽</option></select></label>`;
+                })
+                .join('')}</div></div>`;
+            }
+            if (name === 'sensor')
+              return `<label class="prop"><span>${lab}</span><select data-field="sensor" ${dis}>${cylinderOptions(cylinders, c.sensor)}</select></label>`;
+            if (f.kind === 'enum')
+              return `<label class="prop"><span>${lab}</span><select data-field="${name}" ${dis}>${f.values.map((v) => `<option value="${v}" ${c[name] === v ? 'selected' : ''}>${esc(f.labels?.[v] || v)}</option>`).join('')}</select></label>`;
+            if (f.kind === 'bool')
+              return `<label class="prop check"><input type="checkbox" data-field="${name}" ${c[name] ? 'checked' : ''} ${dis}><span>${lab}</span></label>`;
+            if (f.kind === 'number')
+              return `<label class="prop"><span>${lab}</span><input type="number" data-field="${name}" min="${f.min}" max="${f.max}" step="${f.step || 0.1}" value="${c[name]}" ${dis}></label>`;
+            return `<label class="prop"><span>${lab}</span><input data-field="${name}" maxlength="${f.max}" value="${esc(c[name])}" placeholder="${esc(tag(c))}" ${dis}></label>`;
+          });
   $('properties').innerHTML =
     `<h3>Properties · ${esc(tag(c))}</h3><p class="pneu-sub"><b>${esc(t.name)}</b><br>${esc(portWords(c.type, t.hint))}</p>` +
     (valveMissing(c).length
       ? `<p class="pneu-sub warn-note">ยังต้องกำหนด: ${esc(valveMissing(c).join(' · '))}</p>`
       : '') +
+    (t.delayGroup ? '<p>เวลาหน่วง ' + groupDelay(c).toFixed(2) + ' s</p>' : '') +
+    (['flowMeterTotal', 'flowSensor'].includes(c.type)
+      ? '<button data-reset-volume>Reset · ล้างปริมาตรสะสม</button>'
+      : '') +
     rows.join('') +
-    (NODE.has(c.type)
+    (running || NODE.has(c.type)
       ? ''
       : `<div class="prop-buttons"><button data-groupact="dup" ${locked ? 'disabled' : ''}>Duplicate · ทำสำเนา</button></div>`);
 }
+$('properties').addEventListener('click', (e) => {
+  if (e.target.closest('[data-reset-volume]') && sim.devices?.[selection])
+    sim.devices[selection].total = 0;
+});
 $('properties').addEventListener('change', (e) => {
   if (e.target.matches('[data-line]')) {
     const tube = doc.wires.find((w) => w.id === selection);
@@ -624,7 +653,10 @@ function drawing(exporting = false) {
       return `<g data-wire="${w.id}">${exporting ? '' : `<path d="${d}" fill="none" stroke="transparent" stroke-width="${16 / view.scale}"/>`}<path d="${d}" fill="none" stroke="${selection === w.id && !exporting ? '#0a9a81' : color}" stroke-width="${selection === w.id && !exporting ? 4 : 2.5}" ${w.line === 'pilot' ? 'stroke-dasharray="10 5"' : ''}/>${
         // Air on the move (as the current flow on the electrical page): light pulses run along
         // a pressurised tube from the supply side while the simulation runs.
-        running && !exporting && net.wireStates[w.id] === 'supply' && net.wireFlow?.[w.id]
+        running &&
+        !exporting &&
+        (net.wireStates[w.id] === 'supply' || net.exhaustFlow?.[w.id]) &&
+        net.wireFlow?.[w.id]
           ? `<path class="air-flow${net.wireFlow[w.id] < 0 ? ' rev' : ''}" d="${d}" fill="none" pointer-events="none" style="animation-delay:${flowPhase}s"/>`
           : ''
       }</g>`;
@@ -975,9 +1007,11 @@ function load(d, isExample = false) {
   if (!locked) save();
   else saveState('Example · not saved · ตัวอย่างไม่ถูกบันทึก');
   status(
-    locked
-      ? `ตัวอย่างอ่านอย่างเดียว · เริ่มจำลอง แล้ว${hasSwitches() ? 'กดสวิตช์ S1.2 ค้าง' : 'กดปุ่มวาล์วค้าง'}เพื่อทดลอง`
-      : 'เลือกอุปกรณ์เพื่อวาง หรือแตะพอร์ตเพื่อต่อท่อ',
+    locked && doc.components.some((c) => TYPES[c.type].stepper)
+      ? 'ตัวอย่างอ่านอย่างเดียว · เริ่มจำลองเพื่อดูลำดับอัตโนมัติ'
+      : locked
+        ? `ตัวอย่างอ่านอย่างเดียว · เริ่มจำลอง แล้ว${hasSwitches() ? 'กดสวิตช์ S1.2 ค้าง' : 'กดปุ่มวาล์วค้าง'}เพื่อทดลอง`
+        : 'เลือกอุปกรณ์เพื่อวาง หรือแตะพอร์ตเพื่อต่อท่อ',
   );
 }
 // Releasing lets momentary actuators (push button, plain lever) go; detents stay latched.
@@ -997,6 +1031,10 @@ function actuate(control, preferSide) {
   let [id, side] = control.split(':');
   const c = doc.components.find((c) => c.id === id);
   if (!c) return;
+  if (TYPES[c.type].device) {
+    operateDevice(c, sim);
+    return;
+  }
   if ((isValve(c) || isSwitch(c)) && !side) {
     // Tapping the symbol: use the side that was tapped, or the only manual side.
     const sides = manualSides(c);
@@ -1570,7 +1608,7 @@ $('catalog').innerHTML = LIBRARY()
   .map((e) =>
     // Library previews get their own arrow marker id: the library can be hidden, and a marker
     // inside a hidden panel would make the canvas arrows disappear.
-    `<button class="component-card" data-add="${e.key}" title="${esc(portWords(e.type, e.hint))}"><small>＋</small><svg viewBox="-145 -75 345 150" aria-hidden="true">${defs}<g class="preview">${symbol({ type: e.type, id: 'preview', ...defaultsFor(e.type, true), ...e.preset }, {}, true)}</g></svg><span>${esc(e.type === 'distributor' ? e.name + ' · ' + e.th : e.name)}</span></button>`.replace(
+    `<button class="component-card" data-add="${e.key}" title="${esc(portWords(e.type, e.hint))}"><small>＋</small><svg viewBox="-145 -75 345 150" aria-hidden="true">${defs}<g class="preview">${symbol({ type: e.type, id: 'preview', ...defaultsFor(e.type, true), ...e.preset }, {}, true)}</g></svg><span>${esc(['distributor', 'flowMeter', 'flowMeterTotal'].includes(e.type) ? e.name + ' · ' + e.th : e.name)}</span></button>`.replace(
       /airArrow/g,
       'airArrowLib',
     ),
@@ -2164,7 +2202,7 @@ $('boardBtn').onclick = async () => {
   $('boardLabels').setAttribute('aria-pressed', 'true');
   $('boardRun').disabled = !doc.components.length;
   try {
-    const { openBoard } = await import('./pneumatic-board3d.js?v=5994e47c');
+    const { openBoard } = await import('./pneumatic-board3d.js?v=574a8c3c');
     if (generation !== boardGeneration || !boardDialog.open) return;
     board = openBoard($('boardHost'), {
       doc,
