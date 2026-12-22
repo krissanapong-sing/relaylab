@@ -323,7 +323,7 @@ function saveState(text, problem = false) {
 }
 const tag = (c) => c.label || '';
 const NODE = new Set(['tubeNode']);
-import { cutaways } from './cutaway-buttons.js?v=08198851';
+import { cutaways } from './cutaway-buttons.js?v=f1b80b3a';
 // Parts that show a live reading next to their tag while simulating.
 const READOUT = [
   'gauge',
@@ -337,7 +337,7 @@ const READOUT = [
 const LIB = Object.fromEntries(LIBRARY().map((e) => [e.key, e]));
 const how = cutaways(
   'oil',
-  ['valve43', 'relief', 'powerUnit', 'double', 'oneWay'],
+  ['valve43', 'relief', 'powerUnit', 'double', 'oneWay', 'single'],
   (k) => createPart(k, 'preview', 0, 0),
   (c) =>
     sim?.running && doc.components.includes(c)

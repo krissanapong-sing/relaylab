@@ -137,7 +137,73 @@ one NO (13–14) and one NC (11–12 / 21–22) on the armature, coil terminals 
 Live: coil state from the page's engine (relay tags on Motor Control, `relay` on Pneumatics).
 Use the terminal numbers the page already shows.
 
+## 8. Shuttle valve, OR (Pneumatics `shuttle`, ports X, Y → A)
+
+Construction (Festo TP 101): a bore with a seat at each inlet and a free ball (or disc) between them;
+outlet A in the middle. The ball is pushed onto the seat of the inlet without air.
+
+| State | Ball | Passages | Thai step |
+| --- | --- | --- | --- |
+| No air | where it was | none | ไม่มีลมเข้าทั้งสองทาง ลูกบอลอยู่ที่เดิม ทาง A ไม่มีลม |
+| Air at X | pushed to the Y seat | X–A | ลมเข้าที่ X ดันลูกบอลไปปิดทาง Y ลมจาก X ไหลไปที่ A |
+| Air at Y | pushed to the X seat | Y–A | ลมเข้าที่ Y ดันลูกบอลไปปิดทาง X ลมจาก Y ไหลไปที่ A (เข้าทางใดทางหนึ่งก็ได้ คือฟังก์ชัน OR) |
+
+Live: `state.logic[id]` (X, Y or both) and the port pressures. With air at both inlets the higher
+pressure holds the ball (FluidSIM 5 pp. 435–436).
+
+## 9. Two-pressure valve, AND (Pneumatics `twoPressure`, ports X, Y → A)
+
+Construction (Festo TP 101): a spool with a seal at each end in a bore; outlet A in the middle. Air at
+one inlet alone pushes the spool so that the seal closes that same inlet.
+
+| State | Spool | Passages | Thai step |
+| --- | --- | --- | --- |
+| Air at one inlet | pushed across, seals that inlet | none | ลมเข้าทางเดียว (X หรือ Y) ดันแกนเลื่อนไปปิดทางเข้านั้นเอง ทาง A ไม่มีลม |
+| Air at both | one inlet sealed | the other inlet–A | ลมเข้าทั้ง X และ Y แกนเลื่อนปิดได้เพียงทางเดียว ลมอีกทางผ่านไปที่ A (ฟังก์ชัน AND) |
+| Different pressures | lower side open | lower inlet–A | ถ้าแรงดันสองทางไม่เท่ากัน ลมทางที่แรงดันต่ำกว่าเป็นทางที่ผ่านไปที่ A |
+
+Live: `state.logic[id]`: Y = spool towards Y (X sealed, A joined to Y), X = the other way.
+
+## 10. Quick exhaust valve (Pneumatics `quickExhaust`, ports P → A, exhaust R)
+
+Construction (Festo TP 101): a flexible disc seal between the inlet P and a large exhaust R, outlet A
+beside the seal.
+
+| State | Seal | Passages | Thai step |
+| --- | --- | --- | --- |
+| Air at P | pressed onto the exhaust seat | P–A | ลมจาก P ดันแผ่นซีลปิดทางระบาย R ลมไหลผ่านขอบซีลไปที่ A |
+| P exhausted | pushed back onto the P seat | A–R | ตัดลมที่ P ลมใน A ดันแผ่นซีลกลับไปปิด P และเปิดทาง R ลมจึงระบายออกได้เร็วโดยไม่ต้องย้อนผ่านวาล์ว |
+
+Live: `state.logic[id]` (P or R) and the port pressures.
+
+## 11. Time delay valve, normally closed (Pneumatics `timeDelay`)
+
+Construction (Festo TP 101, FluidSIM 5 p. 449): a pilot-operated 3/2 valve, a one-way flow control
+valve and a small air reservoir in one body. The pilot signal fills the reservoir through the
+throttle; the 3/2 valve switches when the reservoir pressure is high enough.
+
+| State | Reservoir | 3/2 valve | Thai step |
+| --- | --- | --- | --- |
+| No pilot | empty | P closed, A–R | ยังไม่มีสัญญาณนำ ถังเล็กไม่มีลม วาล์ว 3/2 ปิดทาง P และ A ระบายออกที่ R |
+| Pilot on, filling | pressure rises | unchanged | มีสัญญาณนำ ลมไหลผ่านวาล์วปรับอัตราไหลเข้าถังเล็กทีละน้อย ยิ่งหรี่มากยิ่งใช้เวลานาน |
+| Time reached | full enough | P–A | เมื่อแรงดันในถังสูงพอ (ครบเวลาหน่วง) ลิ้นวาล์ว 3/2 เลื่อน ทาง P ต่อกับ A |
+| Pilot off | exhausts through the check valve | back to rest | ตัดสัญญาณนำ ลมในถังระบายออกเร็วผ่านเช็กวาล์ว วาล์วกลับตำแหน่งเดิมเกือบทันที |
+
+Live: `state.timer[id]` ÷ the set delay gives the reservoir fill; `state.valve[id]` gives the cell.
+
+## 12. Single-acting cylinder (Pneumatics `single`, Hydraulics `single`)
+
+Construction: barrel with one port A at the cap end, piston with seal, rod; a return spring on the rod
+side (Pneumatics, and Hydraulics when Return = Spring); otherwise the load pushes it back.
+
+| State | Piston | Thai step |
+| --- | --- | --- |
+| A pressurised | moves out | จ่ายลมหรือน้ำมันเข้าที่ A แรงดัน × พื้นที่ลูกสูบชนะแรงสปริงหรือแรงภาระ ลูกสูบจึงเคลื่อนออก |
+| A exhausted | moves back | ระบาย A ออก สปริง (หรือแรงภายนอกในงานไฮดรอลิก) ดันลูกสูบกลับ อากาศหรือน้ำมันไหลออกทาง A |
+| At the end | stopped | ลูกสูบสุดระยะ ค้างอยู่ตราบที่ยังมีแรงดันที่ A |
+
+Live: Pneumatics `state.position[id]` (0–1) and `state.motion[id]`; Hydraulics `x[id]`, `v[id]`.
+
 ## Out of the first set (later)
-Shuttle (OR) and two-pressure (AND) valves, pilot-operated check, pressure-compensated flow
-control, pressure reducing valve, solenoid valve with pilot stage, limit switch, proximity sensors,
-timer relay, overload relay, RCD.
+Pilot-operated check, pressure-compensated flow control, pressure reducing valve, solenoid valve
+with pilot stage, limit switch, proximity sensors, timer relay, overload relay, RCD.
