@@ -191,7 +191,8 @@ test('3D code only loads inside the board button handler', () => {
   const html = read('pneumatics.html'),
     app = read('pneumatic-app.js');
   assert.doesNotMatch(html, /pneumatic-(board|parts)3d|three\.module|OrbitControls/);
-  assert.doesNotMatch(app, /^import .*from .*3d|from ['"].*3d\.js/m);
+  // Module paths only (a version stamp such as ?v=5e3dd509 may contain "3d").
+  assert.doesNotMatch(app, /^import [^;]*?from ['"][^'"?]*3d[^'"?]*\.js/m);
   assert.match(
     app,
     /\$\('boardBtn'\)\.onclick = async [\s\S]*?await import\('\.\/pneumatic-board3d\.js/,
