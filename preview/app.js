@@ -68,7 +68,7 @@ import {
 } from './wire-routing.js?v=cc7fc65c';
 import { setupEquipment } from './wiring-view-76.js?v=3e3b1afc';
 // Fundamentals Electrical and Motor Control share this editor; the page's <body data-subject> picks one.
-import { cutaways } from './cutaway-buttons.js?v=08198851';
+import { cutaways } from './cutaway-buttons.js?v=f1b80b3a';
 // Wire junction dots: small and in the wire colour, like the Pneumatics page (screen px).
 const JUNCTION_R = 3;
 const subject = subjectOf(document.body.dataset.subject);

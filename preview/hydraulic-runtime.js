@@ -1,11 +1,14 @@
-import { initialHydraulicState, stepHydraulic, valvePassages } from './hydraulic-sim.js?v=79291269';
-import { TYPES } from './hydraulic-model.js?v=ba5ccdd8';
+import { initialHydraulicState, stepHydraulic, valvePassages } from './hydraulic-sim.js?v=7d0a1a11';
+import { TYPES } from './hydraulic-model.js?v=2a8029ae';
 
 export const manual = (kind) => ['Lever', 'Pushbutton', 'Solenoid'].includes(kind);
 export const colours = { high: '#ed3949', pressure: '#ef8819', return: '#248bf2', idle: '#84939f' };
 export function reliefSetting(doc) {
   return doc.components.reduce(
-    (max, c) => (['powerUnit', 'relief'].includes(c.type) ? Math.max(max, c.pressure) : max),
+    (max, c) =>
+      ['powerUnit', 'relief', 'reliefPilot', 'reliefPilotY'].includes(c.type)
+        ? Math.max(max, c.pressure)
+        : max,
     0,
   );
 }
@@ -25,12 +28,22 @@ function portRates(c, s) {
   switch (c.type) {
     case 'tank':
     case 'accumulator':
+    case 'accumulator2':
+    case 'pressureIndicator':
+    case 'differentialGauge':
       return null;
+    case 'pumpVariable':
+      return { P: -q, T: q };
+    case 'semiRotary': {
+      const rate = ((s.n[id] || 0) * c.displacement) / 1000;
+      return { A: rate, B: -rate };
+    }
     case 'powerUnit':
       return { P: (s.flow[id + ':relief'] || 0) - q, T: null };
     case 'pump':
       return { P: -q, T: q };
     case 'relief':
+    case 'reliefPilot':
       return { P: q, T: -q };
     case 'sequence':
     case 'reducing':
@@ -40,14 +53,30 @@ function portRates(c, s) {
       return { A: rate, B: -rate };
     }
     case 'single':
-    case 'double': {
+    case 'double':
+    case 'doubleCushion':
+    case 'throughRod': {
       const rate = (s.v[id] || 0) * Math.PI * 0.015;
       return {
-        A: rate * c.bore ** 2,
+        A:
+          rate *
+          (c.type === 'throughRod' ? c.bore ** 2 - Math.min(c.rod, c.bore - 1) ** 2 : c.bore ** 2),
         B: -rate * (c.bore ** 2 - Math.min(c.rod || 0, c.bore - 1) ** 2),
       };
     }
     default: {
+      // Parts built from named passages (element ids "id:from>to").
+      const passages = Object.keys(s.flow).filter((k) => k.startsWith(id + ':') && k.includes('>'));
+      if (passages.length) {
+        const rates = {};
+        for (const k of passages) {
+          const [a, b] = k.slice(id.length + 1).split('>'),
+            rate = s.flow[k] || 0;
+          rates[a] = (rates[a] || 0) + rate;
+          rates[b] = (rates[b] || 0) - rate;
+        }
+        return rates;
+      }
       if (!c.type.startsWith('valve')) return { A: q, B: -q };
       const rates = {};
       for (const [a, b] of valvePassages(c, s.cell[id])) {

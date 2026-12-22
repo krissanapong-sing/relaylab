@@ -17,8 +17,8 @@ import {
   portEnabled,
   portLabel,
   key,
-} from './hydraulic-model.js?v=ba5ccdd8';
-import { symbol, targets, esc } from './hydraulic-symbols.js?v=540675ed';
+} from './hydraulic-model.js?v=2a8029ae';
+import { symbol, targets, esc } from './hydraulic-symbols.js?v=f8d73167';
 import {
   wireRoute,
   routePath,
@@ -29,14 +29,14 @@ import {
   simplifyRoute,
   snapToGrid,
 } from './wire-routing.js?v=cc7fc65c';
-import { EXAMPLES, exampleSession } from './hydraulic-examples.js?v=dfef02b6';
+import { EXAMPLES, exampleSession } from './hydraulic-examples.js?v=4c234fe9';
 import {
   simulation,
   reliefSetting,
   flowingPipes,
   colours,
   pipeColour,
-} from './hydraulic-runtime.js?v=e882d105';
+} from './hydraulic-runtime.js?v=079c600f';
 const examples = exampleSession();
 const $ = (id) => document.getElementById(id),
   svg = $('canvas');
@@ -126,16 +126,27 @@ function paintSimulation() {
   const parts = $('scene').querySelectorAll('[data-part]');
   doc.components.forEach((c, i) => {
     const id = c.id;
-    if (!s.cell[id] && !(id in s.x) && c.type !== 'gauge' && c.type !== 'motor') return;
+    if (!s.cell[id] && !(id in s.x) && !READOUT.includes(c.type)) return;
     const el = parts[i];
     const reading =
       c.type === 'gauge'
         ? (s.pressure?.[key(id, 0)] || 0).toFixed(1) + ' bar'
         : c.type === 'motor'
           ? Math.round(s.n[id] || 0) + ' rpm'
-          : id in s.x
-            ? s.x[id].toFixed(1) + ' mm'
-            : '';
+          : c.type === 'semiRotary'
+            ? Math.round(s.angle[id] || 0) + '°'
+            : c.type === 'differentialGauge'
+              ? ((s.pressure?.[key(id, 0)] || 0) - (s.pressure?.[key(id, 1)] || 0)).toFixed(1) +
+                ' bar'
+              : c.type === 'pressureIndicator'
+                ? (s.pressure?.[key(id, 0)] || 0) > c.pressure
+                  ? 'ON'
+                  : 'OFF'
+                : c.type === 'flowMeter'
+                  ? Math.abs(s.flow?.[id] || 0).toFixed(1) + ' L/min'
+                  : id in s.x
+                    ? s.x[id].toFixed(1) + ' mm'
+                    : '';
     const stamp = [
       reading,
       s.angle[id],
@@ -149,7 +160,7 @@ function paintSimulation() {
     if (reading) {
       const label = el.querySelector('.part-tag');
       label.textContent = tag(c) + ' · ' + reading;
-      if (c.type === 'motor' || c.type === 'gauge') label.setAttribute('x', -58);
+      if (READOUT.includes(c.type)) label.setAttribute('x', -58);
     }
   });
   $('clock').textContent = s.t.toFixed(2) + ' s';
@@ -312,12 +323,21 @@ function saveState(text, problem = false) {
 }
 const tag = (c) => c.label || '';
 const NODE = new Set(['tubeNode']);
-import { cutaways } from './cutaway-buttons.js?v=08198851';
+import { cutaways } from './cutaway-buttons.js?v=f1b80b3a';
+// Parts that show a live reading next to their tag while simulating.
+const READOUT = [
+  'gauge',
+  'motor',
+  'semiRotary',
+  'differentialGauge',
+  'pressureIndicator',
+  'flowMeter',
+];
 
 const LIB = Object.fromEntries(LIBRARY().map((e) => [e.key, e]));
 const how = cutaways(
   'oil',
-  ['valve43', 'relief', 'powerUnit', 'double', 'oneWay'],
+  ['valve43', 'relief', 'powerUnit', 'double', 'oneWay', 'single'],
   (k) => createPart(k, 'preview', 0, 0),
   (c) =>
     sim?.running && doc.components.includes(c)
