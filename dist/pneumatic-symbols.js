@@ -6,7 +6,7 @@ import {
   portLabel,
   restPosition,
   sideState,
-} from './pneumatic-model.js?v=58045f8f';
+} from './pneumatic-model.js?v=23067d71';
 export const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
