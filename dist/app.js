@@ -68,19 +68,40 @@ import {
 } from './wire-routing.js?v=cc7fc65c';
 import { setupEquipment } from './wiring-view-76.js?v=4b501911';
 // Fundamentals Electrical and Motor Control share this editor; the page's <body data-subject> picks one.
-import { cutaways } from './cutaway-buttons.js?v=f1b80b3a';
+import { cutaways } from './cutaway-buttons.js?v=6200ce71';
 // Wire junction dots: small and in the wire colour, like the Pneumatics page (screen px).
 const JUNCTION_R = 3;
 const subject = subjectOf(document.body.dataset.subject);
 function cutawayType(type) {
   if (type.startsWith('sim_contactor')) return 'contactor';
-  return type === 'sim_coil' ? 'coil' : type;
+  if (type === 'sim_coil') return 'coil';
+  if (type === 'ton' || type === 'sim_coilDelayOn') return 'timerOn';
+  if (type === 'toff' || type === 'sim_coilDelayOff') return 'timerOff';
+  if (/^(sim_)?overload\d?p?$/.test(type)) return 'overload';
+  if (/^sim_rc(bo|cb)Breaker/.test(type)) return 'rcd';
+  if (/^(sim_(tm)?[bB]reaker\dp|(sim_)?motorBreaker\d?p?|breaker\d?)$/.test(type)) return 'mcb';
+  return type;
+}
+// Protective devices and switches carry their open/closed frame: an overload is closed in
+// frame 0, a breaker in frame 1.
+function contactsClosed(part) {
+  const frame = Number(rt.frames[part.id] ?? rt.manual[part.id] ?? part.initial ?? 0);
+  const contact = catalog[part.type].reference?.contacts?.[0];
+  if (!contact) return !!(rt.manual[part.id] ?? part.initial);
+  return contact.enableFrames?.split(',').map(Number)[frame] === 1;
 }
 const how = cutaways(
   'motor',
-  subject.title === 'Motor Control' ? ['coil', 'contactor'] : [],
+  subject.title === 'Motor Control'
+    ? ['coil', 'contactor', 'timerOn', 'timerOff', 'overload', 'rcd', 'mcb']
+    : ['rcd', 'mcb'],
   (type) => ({ type: cutawayType(type) }),
-  (c) => (running && doc.components.some((p) => p.id === c.id) ? { s: rt } : null),
+  (c) => {
+    // A trip stops the simulation: keep the card open so that it shows the tripped state.
+    const part =
+      (running || paused || rt.faults.length) && doc.components.find((p) => p.id === c.id);
+    return part ? { s: rt, net: { part, closed: contactsClosed(part) } } : null;
+  },
 );
 const pageGroups = subjectGroups(subject, categoryOrder);
 const examples = allExamples.filter(([key]) => subject.examples(key));
