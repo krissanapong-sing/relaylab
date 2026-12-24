@@ -136,7 +136,7 @@ const electricWire = (w) => isElectric(partOf(w.a[0]));
 const hasSwitches = () => doc.components.some(isSwitch);
 // Potential colours of the control circuit while simulating (+24 V red, 0 V blue).
 const POTENTIAL = { '+': '#cf3b31', 0: '#2a66c0' };
-import { cutaways } from './cutaway-buttons.js?v=f1b80b3a';
+import { cutaways } from './cutaway-buttons.js?v=a4c9f647';
 import { sideState } from './pneumatic-model.js?v=23067d71';
 const LIB = Object.fromEntries(LIBRARY().map((e) => [e.key, e]));
 const how = cutaways(
@@ -152,6 +152,29 @@ const how = cutaways(
     'quickExhaust',
     'timeDelay',
     'single',
+    // third set
+    'regulator2',
+    'regulator2Adjustable',
+    'regulatorGauge',
+    'regulator3',
+    'regulator3Adjustable',
+    'serviceUnit',
+    'serviceDetailed',
+    'limitNO',
+    'limitNC',
+    'limitCO',
+    'limitRollCO',
+    'proxMagnetic',
+    'proxInductive',
+    'proxCapacitive',
+    'proxOptical',
+    'reedNO',
+    'reedNC',
+    'reedCO',
+    'pilotCheck',
+    'pilotCheckSpring',
+    'timerOn',
+    'timerOff',
   ],
   (k) => ({
     id: 'preview',
@@ -171,7 +194,21 @@ const how = cutaways(
           },
         }
       : null,
-  (c, d) => defs + symbol(c, { valve: { [c.id]: d.cell }, position: { [c.id]: d.move } }),
+  (c, d) => {
+    const name = (c.label || '').toUpperCase(),
+      e = d.symbol || {};
+    return (
+      defs +
+      symbol(c, {
+        valve: { [c.id]: d.cell },
+        position: { [c.id]: d.move },
+        emech: { [c.id]: e.emech },
+        powered: { [c.id]: e.powered },
+        relay: { [name]: e.relay },
+        tacc: { [name]: e.tacc || 0 },
+      })
+    );
+  },
 );
 function save() {
   if (locked || autosaveBlocked) return;
