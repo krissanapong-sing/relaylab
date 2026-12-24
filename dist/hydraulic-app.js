@@ -323,7 +323,7 @@ function saveState(text, problem = false) {
 }
 const tag = (c) => c.label || '';
 const NODE = new Set(['tubeNode']);
-import { cutaways } from './cutaway-buttons.js?v=a4c9f647';
+import { cutaways } from './cutaway-buttons.js?v=6200ce71';
 // Parts that show a live reading next to their tag while simulating.
 const READOUT = [
   'gauge',

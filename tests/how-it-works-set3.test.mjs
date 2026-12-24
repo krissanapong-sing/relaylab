@@ -175,3 +175,24 @@ test('breakers and overload show the contact position and the residual-current f
     2,
   );
 });
+
+test('a pressurised line without consumption is shown as balanced, a moving cylinder as flow', () => {
+  const d = emptyDoc();
+  d.components = [
+    part('c1', 'source'),
+    part('c2', 'regulator2', { pressure: 3 }),
+    part('c3', 'single', { label: 'A', stroke: 400 }),
+  ];
+  d.wires = [
+    { id: 'w1', a: ['c1', 0], b: ['c2', 0] },
+    { id: 'w2', a: ['c2', 1], b: ['c3', 0] },
+  ];
+  const doc = validateDoc(d),
+    s = initialState(doc);
+  const moving = card(doc, s, run(doc, s, 0.08), 'c2');
+  assert.ok((s.position.c3 || 0) < 1);
+  assert.deepEqual(moving.paths, ['12']);
+  const still = card(doc, s, run(doc, s, 4), 'c2');
+  assert.equal(s.position.c3, 1);
+  assert.deepEqual([still.step, still.paths, still.text], [1, [], 'Balanced']);
+});

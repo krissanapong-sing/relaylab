@@ -136,7 +136,7 @@ const electricWire = (w) => isElectric(partOf(w.a[0]));
 const hasSwitches = () => doc.components.some(isSwitch);
 // Potential colours of the control circuit while simulating (+24 V red, 0 V blue).
 const POTENTIAL = { '+': '#cf3b31', 0: '#2a66c0' };
-import { cutaways } from './cutaway-buttons.js?v=a4c9f647';
+import { cutaways } from './cutaway-buttons.js?v=6200ce71';
 import { sideState } from './pneumatic-model.js?v=23067d71';
 const LIB = Object.fromEntries(LIBRARY().map((e) => [e.key, e]));
 const how = cutaways(
