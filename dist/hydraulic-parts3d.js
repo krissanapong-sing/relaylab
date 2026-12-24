@@ -432,9 +432,22 @@ export function buildPart(c, kit, scales = {}) {
   const wide = isValve(c) || CYLINDERS.includes(c.type);
   kit.box(root, dark, 0, 0, 4, wide ? 138 : 72, wide ? 64 : 88, 8);
   kit.box(root, steel, 0, 0, 9, wide ? 132 : 68, wide ? 60 : 84, 4);
+  // A mirrored part is built in a reflected group (names and couplings stay outside it), so
+  // port A stays at the cap end of a cylinder. The valve swaps its own two sides.
+  const reflect = isMirrored(c) && !isValve(c);
+  if (reflect) {
+    p.root = new T.Group();
+    p.root.scale.x = -1;
+    root.add(p.root);
+  }
   const place = (
     CYLINDERS.includes(c.type) ? cylinder : isValve(c) ? valve : (BUILDERS[c.type] ?? inline)
   )(p);
+  if (reflect) {
+    const end = p.root.userData.strokeEnd;
+    if (end) root.userData.strokeEnd = V(-end.x, end.y, end.z);
+    p.root = root;
+  }
   const upright = UPRIGHT.includes(c.type),
     turned = upright && c.rotation === 180;
   localPorts(c).forEach(([px, py, letter], i) => {

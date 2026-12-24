@@ -125,3 +125,51 @@ test('the page loads the board only when it is opened', () => {
   assert.match(html, /id="boardDialog"/);
   assert.doesNotMatch(html, /three\.module/);
 });
+
+test('a mirrored cylinder is reflected: port A at the cap end, rod out to the other side', () => {
+  const kit = createKit();
+  for (const type of ['single', 'double', 'doubleCushion', 'throughRod'])
+    for (const mirrored of [false, true]) {
+      const c = { ...createPart(type, 'c1', 0, 0), mirrored },
+        p = buildPart(c, kit),
+        side = mirrored ? -1 : 1,
+        tip = () => {
+          p.root.updateMatrixWorld(true);
+          return p.root.getObjectByName('rod-tip').getWorldPosition(new Vector3()).x * side;
+        };
+      p.update({ x: { c1: 0 } });
+      const rest = tip();
+      p.update({ x: { c1: c.stroke } });
+      assert.ok(tip() > rest + 90, type + ' extends');
+      assert.ok(p.ports[0].x * side < 0 && rest > 0, type + ' port A opposite the rod');
+      assert.ok(p.root.userData.strokeEnd.x * side > 0);
+    }
+  kit.dispose();
+});
+
+test('a suction filter sits between the tank and the pump, not on the return manifold', () => {
+  const at = (type, id) => createPart(type, id, 0, 0);
+  const port = (type, name) => TYPES[type].ports.findIndex((p) => p[2] === name);
+  const doc = {
+    components: [
+      at('tank', 't'),
+      at('filter', 'f'),
+      at('pump', 'p'),
+      at('relief', 'r'),
+      at('tank', 't2'),
+    ],
+    wires: [
+      { id: 'w1', a: ['t', 0], b: ['f', 0] },
+      { id: 'w2', a: ['f', 1], b: ['p', port('pump', 'T')] },
+      { id: 'w3', a: ['p', port('pump', 'P')], b: ['r', 0] },
+      { id: 'w4', a: ['r', 1], b: ['t2', 0] },
+    ],
+  };
+  const board = buildBoard(doc),
+    ends = Object.fromEntries(board.lines.map((l) => [l.w.id, [l.a, l.b]]));
+  assert.deepEqual(ends.w1[0], ['@pack', 'tankOut']);
+  assert.deepEqual(ends.w2[1], ['@pack', 'pumpIn']);
+  assert.equal(ends.w4[1][0], '@return');
+  for (const l of board.lines) assert.ok(board.byPort(l.a).distanceTo(board.byPort(l.b)) > 10);
+  board.dispose();
+});

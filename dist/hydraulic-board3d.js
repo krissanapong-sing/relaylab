@@ -15,8 +15,8 @@ import {
   V,
 } from './realism3d.js?v=38fbf7f1';
 import { rack, tubeCurve, openViewer } from './board-viewer3d.js?v=50cffe1c';
-import { buildPart, coupling, FRONT, PACK } from './hydraulic-parts3d.js?v=20555de8';
-import { key, portLabel } from './hydraulic-model.js?v=2a8029ae';
+import { buildPart, coupling, FRONT, PACK } from './hydraulic-parts3d.js?v=04b0fc4c';
+import { TYPES, key, portLabel } from './hydraulic-model.js?v=2a8029ae';
 import {
   colours,
   flowingPipes,
@@ -33,26 +33,45 @@ const nice = (value) => [60, 100, 160, 250, 400, 700].find((n) => n >= value) ??
 function plumbing(doc) {
   const byId = new Map(doc.components.map((c) => [c.id, c]));
   const inPack = ([id]) => PACK.includes(byId.get(id)?.type);
+  // Suction side: from a pump's T port through filters, tees and hoses back to the tank. It has
+  // its own couplings on the pack and never touches the return manifold.
+  const PASSIVE = /^(filter|junction|tubeNode|hose|cooler|heater|shutoff|flowMeter)$/,
+    suction = new Set();
+  const walk = (end, path) => {
+    for (const w of doc.wires) {
+      const far = key(...w.a) === key(...end) ? w.b : key(...w.b) === key(...end) ? w.a : null;
+      if (!far || path.includes(w)) continue;
+      const part = byId.get(far[0]);
+      if (part.type === 'tank') [...path, w].forEach((v) => suction.add(v));
+      else if (PASSIVE.test(part.type))
+        TYPES[part.type].ports.forEach((_, i) => {
+          if (i !== far[1]) walk([far[0], i], [...path, w]);
+        });
+    }
+  };
+  for (const c of doc.components)
+    if (/^pump/.test(c.type)) walk([c.id, TYPES[c.type].ports.findIndex((p) => p[2] === 'T')], []);
   let taps = 0;
   const lines = [],
     feeds = [];
-  const resolve = (end) => {
+  const resolve = (end, w) => {
     if (!inPack(end)) return end;
     if (portLabel(byId.get(end[0]), end[1]) === 'P') {
       const port = key(...end);
       if (!feeds.includes(port)) feeds.push(port);
       return ['@pack', port];
     }
+    if (suction.has(w)) return ['@pack', byId.get(end[0]).type === 'tank' ? 'tankOut' : 'pumpIn'];
     return [RETURN, taps++];
   };
   for (const w of doc.wires) {
     // The suction line from the tank to the pump runs inside the pack.
-    const suction = [w.a, w.b].every(
+    const inside = [w.a, w.b].every(
       (end) => inPack(end) && portLabel(byId.get(end[0]), end[1]) === 'T',
     );
-    if (!suction) lines.push({ w, a: resolve(w.a), b: resolve(w.b) });
+    if (!inside) lines.push({ w, a: resolve(w.a, w), b: resolve(w.b, w) });
   }
-  return { lines, taps, feeds };
+  return { lines, taps, feeds, suction: lines.some((l) => suction.has(l.w)) };
 }
 function layout(components, taps) {
   const xs = components.map((c) => c.x),
@@ -79,7 +98,7 @@ function layout(components, taps) {
   return { width, height, rail: 0, positions };
 }
 // Tank with sight glass, filler cap, electric motor, bell housing and pump, and its outlets.
-function powerPack(scene, k, units, feeds, width) {
+function powerPack(scene, k, units, feeds, suction, width) {
   const { box, round } = k,
     body = new T.Group();
   body.name = 'power-pack';
@@ -127,6 +146,14 @@ function powerPack(scene, k, units, feeds, width) {
     body.add(holder);
     coupling({ ...k, root: holder, ports: {} }, port, 0, 0, 30);
   });
+  // Tank outlet (low) and pump inlet (high) for a suction line with a filter in it.
+  const suctionPorts = suction ? { tankOut: V(-52, 48, z0 - 12), pumpIn: V(-52, 98, z0 - 12) } : {};
+  for (const [port, at] of Object.entries(suctionPorts)) {
+    const holder = new T.Group();
+    holder.position.copy(at);
+    body.add(holder);
+    coupling({ ...k, root: holder, ports: {} }, port, 0, 0, 14, steel);
+  }
   const inlet = V(wide / 2 - 30, 60, 76);
   round(body, brass, inlet.x, inlet.y, inlet.z, 13, 16, 'z', 6);
   round(body, 0x248bf2, inlet.x, inlet.y, inlet.z + 9, 12, 5);
@@ -134,9 +161,13 @@ function powerPack(scene, k, units, feeds, width) {
   body.updateMatrixWorld(true);
   return {
     root: body,
-    outlets: Object.fromEntries(
-      feeds.map((port, i) => [port, body.localToWorld(spot(i).add(V(0, 0, FRONT)))]),
-    ),
+    outlets: Object.fromEntries([
+      ...Object.entries(suctionPorts).map(([port, at]) => [
+        port,
+        body.localToWorld(at.clone().add(V(0, 0, FRONT))),
+      ]),
+      ...feeds.map((port, i) => [port, body.localToWorld(spot(i).add(V(0, 0, FRONT)))]),
+    ]),
     inlet: body.localToWorld(inlet.clone().add(V(0, 0, 12))),
     extra: wide + 150,
     fan,
@@ -154,7 +185,7 @@ export function buildBoard(input, quality = 'low') {
   const components = input.components.filter((c) => c.type !== 'text'),
     packParts = components.filter((c) => PACK.includes(c.type)),
     panelParts = components.filter((c) => !PACK.includes(c.type));
-  const { lines: runs, taps, feeds } = plumbing({ ...input, components });
+  const { lines: runs, taps, feeds, suction } = plumbing({ ...input, components });
   const relief = reliefSetting(input),
     flows = packParts.reduce((q, c) => q + (Number(c.flow) || 0), 0);
   const scales = { scale: nice((relief || 80) * 1.2), flowScale: Math.max(10, flows * 1.2) };
@@ -181,7 +212,7 @@ export function buildBoard(input, quality = 'low') {
   };
   for (const c of panelParts) add(c);
   if (taps) add({ id: RETURN, type: '@return', taps });
-  const pack = packParts.length ? powerPack(scene, kit, packParts, feeds, width) : null;
+  const pack = packParts.length ? powerPack(scene, kit, packParts, feeds, suction, width) : null;
   if (pack) {
     parts.set('@pack', { root: pack.root, c: {}, ports: pack.outlets, update: () => false });
     labels.push(...[pack.label].filter(Boolean));

@@ -1872,7 +1872,7 @@ $('boardBtn').onclick = async () => {
   $('boardLabels').setAttribute('aria-pressed', 'true');
   $('boardRun').disabled = !doc.components.length;
   try {
-    const { openBoard } = await import('./hydraulic-board3d.js?v=d9d6cb98');
+    const { openBoard } = await import('./hydraulic-board3d.js?v=0a136437');
     if (generation !== boardGeneration || !boardDialog.open) return;
     board = openBoard($('boardHost'), {
       doc,
