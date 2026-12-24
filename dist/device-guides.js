@@ -361,6 +361,22 @@ const S = {
     'IET Wiring Matters · TT earthing considerations',
     'https://electrical.theiet.org/wiring-matters/years/2021/87-september-2021/tt-earthing-considerations/',
   ],
+  meaEarth: [
+    'การไฟฟ้านครหลวง (MEA) · วิธีติดตั้งระบบสายดินที่ถูกต้อง',
+    'https://testmeaor.mea.or.th/content/detail/123/310/217',
+  ],
+  diwEarth: [
+    'กรมโรงงานอุตสาหกรรม · คู่มือความปลอดภัยระบบไฟฟ้า หัวข้อ 2.4 การต่อลงดิน',
+    'https://www.diw.go.th/safety/wp-content/uploads/2021/07/electrical_systemV.63.pdf',
+  ],
+  eigTN: [
+    'Electrical Installation Guide · TN system, principle (fault current path)',
+    'https://www.electrical-installation.org/enwiki/TN_system_-_Principle',
+  ],
+  eigTT: [
+    'Electrical Installation Guide · Characteristics of TT, TN and IT systems',
+    'https://www.electrical-installation.org/enwiki/Characteristics_of_TT,_TN_and_IT_systems',
+  ],
   ietRod: [
     'IET · Inspection and testing of earth electrodes',
     'https://electrical.theiet.org/media/1160/inspection-and-testing-of-earth-electrodes.pdf',
@@ -842,7 +858,7 @@ const guides = {
       'นำสาย N ของวงจรใต้ RCD ไปเข้าบัส N ที่ไม่ผ่าน RCD ทำให้ RCD ทริป',
     ],
     tryIt: 'เปิดวงจร House distribution แล้วไล่สาย N ของแต่ละวงจรไปที่บัสบาร์',
-    sources: [S.ietCU, S.eigResidential, S.seColours],
+    sources: [S.meaEarth, S.ietCU, S.eigResidential, S.seColours],
   },
   connection: {
     title: 'จุดต่อสาย และลูกศรต่อข้าม (Connection, Arrow)',
@@ -1342,7 +1358,7 @@ const guides = {
       'ต่อสายดินกับท่อน้ำหรือท่อแก๊สแทนหลักดิน',
       'ข้อต่อหลักดินหลวมหรือเป็นสนิมจนความต้านทานสูง',
     ],
-    sources: [S.ietTT, S.ietRod, S.eigRcd],
+    sources: [S.meaEarth, S.diwEarth, S.eigTN, S.eigTT, S.ietTT, S.ietRod, S.abbMcb],
   },
 
   // ---- Home wiring ----
@@ -1362,7 +1378,7 @@ const guides = {
       'ใช้ลูกย่อยพิกัดใหญ่กว่าสาย',
     ],
     tryIt: 'เปิดตัวอย่าง B6 House distribution ปิดลูกย่อยทีละตัวระหว่างจำลอง ดูว่าวงจรไหนดับ',
-    sources: [S.ietCU, S.eigResidential],
+    sources: [S.meaEarth, S.eigTN, S.ietCU, S.eigResidential],
   },
   fluorescent: {
     title: 'หลอดฟลูออเรสเซนต์ บัลลาสต์ และสตาร์ตเตอร์',
