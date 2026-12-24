@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="bright.css?v=34831d36" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="dark.css?v=2e8393c9" />
-    <link rel="stylesheet" href="hydraulics.css?v=00fb5a23" />
+    <link rel="stylesheet" href="hydraulics.css?v=590ba19f" />
     <script>
       try{if(localStorage.getItem('relaylab.theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}
     </script>
@@ -28,6 +28,7 @@
           />
         </g>
         <g id="ui-rotate"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 3v5h-5" /></g>
+        <g id="ui-cube"><path d="M12 2 3 7v10l9 5 9-5V7z M3 7l9 5 9-5 M12 12v10" /></g>
         <g id="ui-dup">
           <rect x="8" y="8" width="12" height="12" rx="2" />
           <path d="M15 4H6a2 2 0 0 0-2 2v9" />
@@ -199,6 +200,18 @@
             <use href="#ui-rotate" />
           </svg>
         </button>
+        <button
+          id="boardBtn"
+          title="3D board · แผงฝึก 3 มิติ"
+          aria-label="3D board · แผงฝึก 3 มิติ"
+          aria-haspopup="dialog"
+          aria-controls="boardDialog"
+          aria-expanded="false"
+        >
+          <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <use href="#ui-cube" />
+          </svg>
+        </button>
         <button id="duplicateBtn" title="ทำสำเนา Ctrl+D" aria-label="ทำสำเนา">
           <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
             <use href="#ui-dup" />
@@ -364,6 +377,29 @@
         </div>
       </aside>
     </main>
+    <dialog id="boardDialog" aria-labelledby="boardHeading">
+      <header>
+        <div><strong id="boardHeading">3D board</strong><span id="boardTitle"></span></div>
+        <button id="boardRun">Run</button>
+        <button id="boardReset" title="เริ่มการจำลองใหม่">Reset</button>
+        <button id="boardLabels" aria-pressed="true" title="แสดงหรือซ่อนชื่ออุปกรณ์">Labels</button>
+        <button id="boardQuality" title="Switch between High and Low quality">Quality</button>
+        <button id="boardView" title="จัดมุมมองให้เห็นทั้งแผง">Reset view</button>
+        <button id="boardClose" title="กลับไปแก้ไขวงจร" aria-label="Close 3D board">✕</button>
+      </header>
+      <div id="boardHost"></div>
+      <footer>
+        <a style="color:inherit" href="./credits3d.html" target="_blank" rel="noopener"
+          >3D credits</a
+        >
+        <span id="boardHint" role="status"></span>
+        <div class="board-key">
+          <span style="--pipe:#ed3949">High pressure</span
+          ><span style="--pipe:#ef8819">Pressure</span> <span style="--pipe:#248bf2">Return</span
+          ><span style="--pipe:#84939f">Idle</span>
+        </div>
+      </footer>
+    </dialog>
     <dialog id="examplesDialog" class="hyd-dialog" aria-labelledby="examplesHeading">
       <button class="close" data-close aria-label="Close">×</button>
       <h2 id="examplesHeading">Examples</h2>
@@ -394,7 +430,7 @@
       </p>
     </dialog>
     <input id="file" type="file" accept=".hydraulic.json,.json" hidden />
-    <script type="module" src="hydraulic-app.js?v=46d1a35c"></script>
+    <script type="module" src="hydraulic-app.js?v=dd6042a3"></script>
     <script>
       (()=>{const b=document.getElementById('themeBtn');if(!b)return;const sync=()=>{const d=document.documentElement.dataset.theme==='dark';b.setAttribute('aria-pressed',String(d));b.title=b.ariaLabel=d?'Day mode':'Night mode';};sync();b.onclick=()=>{const d=document.documentElement.dataset.theme!=='dark';if(d)document.documentElement.dataset.theme='dark';else delete document.documentElement.dataset.theme;try{localStorage.setItem('relaylab.theme',d?'dark':'light')}catch{}sync();};})();
     </script>
