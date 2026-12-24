@@ -1,7 +1,8 @@
-import { commercialState, commercialEdges } from './commercial-devices.js?v=e792efde';
-import { buildingEdges, solveBuilding } from './building-engine.js?v=83dbd406';
-import { catalog, coilTypes, kind } from './catalog.js?v=c9c56505';
-import { checkProtection } from './protection-checks.js?v=5dae8bf4';
+import { commercialState, commercialEdges } from './commercial-devices.js?v=a2261f90';
+import { buildingEdges, solveBuilding } from './building-engine.js?v=7287f1ba';
+import { catalog, coilTypes, kind } from './catalog.js?v=911ea0e0';
+import { resolveBond } from './earthing.js?v=8c974017';
+import { checkProtection } from './protection-checks.js?v=a52dff44';
 import { advancePlant, plantContacts, solvePlant, equipment } from './plant-model.js?v=a4237a3a';
 const sourceNames = {
   positive: 'DC+',
@@ -298,7 +299,7 @@ function graph(doc, rt, tags, instrumentOutputs) {
       }
     if (!changed) break;
   }
-  const faults = [];
+  const faults = resolveBond(doc, { adj, potentials, sourceSeeds });
   for (const [node, p] of Object.entries(potentials))
     if (p.size > 1) faults.push({ node, message: 'ลัดวงจร: ' + [...p].join(' ↔ ') });
   const powered = {},
@@ -547,6 +548,15 @@ export function step(doc, rt, dt = 0) {
     instrumentOutputs = nextOutputs;
     if (outputsStable && solved.faults.length) {
       faults = solved.faults;
+      // A tripped RCD is open: show the circuit behind it without supply.
+      const trips = faults.filter((f) => f.trip).map((f) => [f.trip, 0]);
+      if (trips.length)
+        solved = graph(
+          doc,
+          { ...rt, time, manual: { ...rt.manual, ...Object.fromEntries(trips) } },
+          tags,
+          instrumentOutputs,
+        );
       break;
     }
     const next = Object.create(null);

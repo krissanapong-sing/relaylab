@@ -12,6 +12,9 @@ Primary reference: the user-supplied 232-page teaching PDF, เอกสาร�
 
 The DSD Level 1 preparation context is described in chapter 8 (page 202). These examples are teaching aids, not an official DSD examination or certification. The public DSD curriculum PDF search result (https://mlearning.dsd.go.th/administrator/public/uploads/docs/7863.pdf) could not be fetched, so no claim of complete official curriculum coverage is made.
 
+## N–PE bond
+One bond between N and PE at the main board, on the supply side of the first circuit breaker of the main switch, and nowhere else (also not in a sub-board): Metropolitan Electricity Authority, https://testmeaor.mea.or.th/content/detail/123/310/217. In TN systems an earth fault is a phase-to-neutral short circuit and the path through earth electrodes is disregarded: https://www.electrical-installation.org/enwiki/TN_system_-_Principle. The simulator cannot recognise a sub-board that has no main switch or RCD ahead of it, so it does not report a second bond there.
+
 ## Simulation scope
 - Logical connectivity only, no impedance/current solver, cable sizing, protection trip curves, earth resistance, or physical installation assessment.
 - MCB/RCCB/RCBO models retain their existing manually controlled contact behavior.

@@ -147,6 +147,7 @@ export function buildingExample(kind, builder) {
       { x: 920, y: 700 },
       { x: 800, y: 700 },
     ]);
+    wire(cu, 1, cu, 4); // N–PE bond at the supply side of the main switch (TN-C-S)
   } else {
     const sw = add(kind === 'homeDimmer' ? 'dimmerSwitch' : 'oneWaySwitch', 340, 260, 'S1'),
       h = add('incandescentLamp', 340, 460, 'H1');

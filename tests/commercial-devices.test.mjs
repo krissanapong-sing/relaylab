@@ -59,6 +59,11 @@ test('RM17 switches both independent poles and releases on loss or reversal', ()
   rt = run(rt);
   assert.deepEqual(pin(4), ['DC+']);
   assert.deepEqual(pin(7), ['DC-']);
+  // Data sheet: phase failure is detected for two or more phases cut, not for a single one.
+  wires.shift();
+  rt = run(rt);
+  assert.equal(rt.powered[device.id], true);
+  assert.match(rt.motorStates[device.id], /ขาด 1 เฟส/);
   wires.shift();
   rt = run(rt);
   assert.equal(rt.powered[device.id], false);

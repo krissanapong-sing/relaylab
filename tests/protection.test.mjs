@@ -96,3 +96,76 @@ test('a contact named after a device that is not on the sheet is reported', () =
   c.tag = 'KM1';
   assert.ok(!has(run(doc([w(l1, 0, c, 0), w(c, 1, k, 0), w(k, 1, nn, 0)])), 'ไม่มีอุปกรณ์ชื่อ'));
 });
+
+// Technical accuracy check, 24 Dec 2026.
+const socketBoard = (extra) => {
+  fresh();
+  const p = {
+    l: add('l1'),
+    n: add('neutral'),
+    rod: add('earthRod'),
+    cu: add('consumerUnit', 'Q0'),
+    r: add('sim_rccbBreaker2p', 'F1'),
+    x: add('socketOutlet', 'X1'),
+    h: add('sim_lamp', 'H1'),
+  };
+  const d = doc([
+    w(p.l, 0, p.cu, 0),
+    w(p.n, 0, p.cu, 1),
+    w(p.rod, 0, p.cu, 4),
+    w(p.cu, 2, p.r, 0),
+    w(p.cu, 3, p.r, 2),
+    w(p.r, 1, p.x, 0),
+    w(p.r, 3, p.x, 1),
+    w(p.cu, 5, p.x, 2),
+    ...extra(p),
+  ]);
+  return { ...p, rt: run(d, { [p.cu.id]: 1, [p.r.id]: 1 }) };
+};
+
+test('the N–PE bond before the main switch is correct wiring', () => {
+  for (const bond of [(p) => w(p.cu, 1, p.cu, 4), (p) => w(p.n, 0, p.rod, 0)]) {
+    const { rt, x } = socketBoard((p) => [bond(p)]);
+    assert.deepEqual(rt.faults, []);
+    assert.match(rt.buildingStates[x.id], /ต่อครบ/);
+    assert.deepEqual(rt.potentials[x.id + ':1'], ['N']);
+    assert.deepEqual(rt.potentials[x.id + ':2'], ['PE']);
+  }
+});
+
+test('N–PE joined after the main switch, after the RCCB or at the socket is a fault', () => {
+  const main = (p) => w(p.cu, 1, p.cu, 4);
+  assert.ok(has(socketBoard((p) => [w(p.cu, 3, p.cu, 5)]).rt, 'หลัง Q0'));
+  for (const bonds of [
+    (p) => [w(p.r, 3, p.cu, 5)],
+    (p) => [main(p), w(p.r, 3, p.cu, 5)],
+    (p) => [main(p), w(p.x, 1, p.x, 2)],
+  ])
+    assert.ok(has(socketBoard(bonds).rt, 'หลัง F1'));
+  assert.ok(has(socketBoard((p) => [main(p), w(p.x, 1, p.x, 2)]).rt, 'ที่ X1'));
+});
+
+test('a phase to PE is still a short circuit when N and PE are bonded', () => {
+  const { rt } = socketBoard((p) => [w(p.cu, 1, p.cu, 4), w(p.cu, 0, p.cu, 5)]);
+  assert.ok(has(rt, 'ลัดวงจร: '));
+});
+
+test('leakage to PE behind an RCCB trips it and leaves the circuit dead', () => {
+  for (const bond of [true, false]) {
+    const { rt, r, h, x } = socketBoard((p) => [
+      w(p.r, 1, p.h, 0),
+      w(p.h, 1, p.cu, 5),
+      ...(bond ? [w(p.cu, 1, p.cu, 4)] : []),
+    ]);
+    assert.ok(has(rt, 'F1 ตัดวงจร: ไฟรั่วลงดิน'), JSON.stringify(rt.faults));
+    assert.equal(rt.frames[r.id], 0);
+    assert.equal(rt.powered[h.id], false);
+    assert.equal(rt.powered[x.id], false);
+  }
+});
+
+test('leakage upstream of the RCCB does not trip it', () => {
+  const { rt } = socketBoard((p) => [w(p.cu, 2, p.h, 0), w(p.h, 1, p.cu, 5)]);
+  assert.ok(!has(rt, 'F1 ตัดวงจร'));
+  assert.ok(has(rt, 'H1 ใช้ PE เป็นสายกลับ'));
+});

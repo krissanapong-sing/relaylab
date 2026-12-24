@@ -169,3 +169,34 @@ test('older files without H2 settings still open and get the defaults', () => {
   const ok = validateDoc(JSON.parse(JSON.stringify(d)));
   assert.equal(one(ok, 'double').bore, 40);
 });
+
+test('accumulator: stored oil follows Boyle with absolute pressure', () => {
+  for (const [p0, pmax] of [
+    [5, 20],
+    [20, 60],
+  ]) {
+    const parts = [],
+      make = (type, id) => {
+        const c = createPart(type, id, 0, 0, parts);
+        parts.push(c);
+        return c;
+      },
+      pu = make('powerUnit', 'c1'),
+      acc = make('accumulator', 'c2');
+    Object.assign(pu, { pressure: pmax, flow: 1 });
+    Object.assign(acc, { precharge: p0, volume: 1 });
+    const d = {
+      ...example('double'),
+      components: parts,
+      wires: [{ id: 'w1', a: ['c1', 0], b: ['c2', 0], points: [] }],
+    };
+    let s = initialHydraulicState(d),
+      volume = 0;
+    for (let i = 0; i < 6000; i++) {
+      s = stepHydraulic(d, s, 0.02, { running: true });
+      volume += ((s.flow.c1 - (s.flow['c1:relief'] || 0)) * 0.02) / 60;
+    }
+    const ideal = 1 - (p0 + 1.013) / (s.pressure['c2:0'] + 1.013);
+    near(volume / ideal, 1, 0.015, `${p0}→${pmax} bar stored volume`);
+  }
+});
