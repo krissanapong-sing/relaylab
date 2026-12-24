@@ -34,16 +34,15 @@ export function setupEquipment(options) {
   const layout = document.createElement('select');
   layout.id = 'benchLayout';
   layout.setAttribute('aria-label', '3D layout · การจัดวาง');
-  layout.add(new Option('Panel · ตู้จริง', 'panel'));
-  layout.add(new Option('Diagram · ตามแบบ', 'diagram'));
+  // Motor Control opens as a control cabinet, Fundamentals Electrical as an installed room.
   const motor = document.body.dataset.subject === 'motor';
-  layout.hidden = !motor;
-  const layoutKey = 'relaylab.motor3d.layout';
-  if (!motor) layout.value = 'diagram';
-  else
-    try {
-      if (localStorage.getItem(layoutKey) === 'diagram') layout.value = 'diagram';
-    } catch {}
+  if (motor) layout.add(new Option('Panel · ตู้จริง', 'panel'));
+  else layout.add(new Option('Wall · ติดตั้งจริง', 'wall'));
+  layout.add(new Option('Diagram · ตามแบบ', 'diagram'));
+  const layoutKey = motor ? 'relaylab.motor3d.layout' : 'relaylab.fundamentals3d.layout';
+  try {
+    if (localStorage.getItem(layoutKey) === 'diagram') layout.value = 'diagram';
+  } catch {}
   portsBtn.after(layout, qualityBtn, credits);
   let showPorts = true;
   try {
@@ -153,7 +152,7 @@ export function setupEquipment(options) {
     update();
     try {
       const { createBench, qualityFor, rememberQuality } =
-        await import('./wiring-bench-76.js?v=0386d1ac');
+        await import('./wiring-bench-76.js?v=40238574');
       if (request !== generation || !dialog.open) return;
       // "How it works" panel: opens beside the bench when a part with a card is selected.
       const panel = document.createElement('aside');

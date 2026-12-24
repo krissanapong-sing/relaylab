@@ -1,3 +1,17 @@
+import {
+  steps as moreSteps,
+  names as moreNames,
+  moreKind,
+  stepText,
+  moreLive,
+  moreState,
+  moreControls,
+  moreLocal,
+  moreReadings,
+  moreNote,
+  moreDrawings,
+  moreSymbol,
+} from './how-it-works-more.js?v=172e6ba2';
 // Verbatim teaching steps from docs/how-it-works/spec.md.
 export const steps = {
   valve32: [
@@ -59,6 +73,7 @@ export const steps = {
     'ระบาย A ออก สปริง (หรือแรงภายนอกในงานไฮดรอลิก) ดันลูกสูบกลับ อากาศหรือน้ำมันไหลออกทาง A',
     'ลูกสูบสุดระยะ ค้างอยู่ตราบที่ยังมีแรงดันที่ A',
   ],
+  ...moreSteps,
 };
 const centres = {
   Closed: [],
@@ -86,9 +101,12 @@ const names = {
   quickExhaust: 'Quick exhaust valve',
   timeDelay: 'Time delay valve',
   single: 'Single-acting cylinder',
+  ...moreNames,
 };
 export const mechanism = (type) =>
   ({ flowControl: 'oneWay', powerUnit: 'relief', coil: 'relay', contactor: 'relay' })[type] || type;
+// A part of the third set (how-it-works-more.js) or a mechanism of the first two sets.
+const cardOf = (c) => moreKind(c) || mechanism(c.type);
 const clamp = (n) => Math.min(1, Math.max(0, n));
 const rest = (c) => (c.leftSpring && !c.rightSpring ? 0 : 1);
 export function liveState(page, c, s, doc = {}, net = {}) {
@@ -103,6 +121,7 @@ export function liveState(page, c, s, doc = {}, net = {}) {
     live: true,
     colours: net.pipeColour ? pressure.map((p) => net.pipeColour(p, true, net.relief)) : null,
   };
+  if (moreKind(c)) return moreLive(page, c, s, doc, net, common);
   switch (mechanism(c.type)) {
     case 'relay':
       return { on: !!(air ? s.relay?.[c.label?.toUpperCase()] : s.tags?.[c.tag]) };
@@ -665,6 +684,7 @@ const drawings = {
 
 // Connected groups are written in flow order. A multi-port centre is one group.
 export function drawingState(c, s = {}, previous = {}) {
+  if (moreKind(c)) return moreState(c, s, previous);
   const type = mechanism(c.type),
     cell = s.cell ?? (type === 'valve43' ? 'C' : rest(c));
   const result = (step, paths, move) => ({ step, paths, move, cell });
@@ -837,8 +857,9 @@ function relaySymbol(c, d) {
       .join('')
   );
 }
-function iso(c, d, symbol) {
-  const type = mechanism(c.type);
+function iso(c, d, symbol, page) {
+  const type = cardOf(c),
+    own = moreSymbol(c, d, page, { line, rect, label, circle });
   const part =
     type === 'relief'
       ? { ...c, type }
@@ -854,12 +875,13 @@ function iso(c, d, symbol) {
           }
         : c;
   const svg =
-    type === 'relay'
+    own ||
+    (type === 'relay'
       ? relaySymbol(c, d)
       : symbol(part, d)
           .replaceAll('airArrow', 'hi-air')
           .replaceAll('data-act=', 'data-hi-side=')
-          .replaceAll('data-port=', 'data-hi-port=');
+          .replaceAll('data-port=', 'data-hi-port='));
   const w =
     type === 'valve43' ? 284 : type === 'double' ? 185 : type.startsWith('valve') ? 175 : 160;
   const h = type === 'valve43' ? 70 : type === 'relay' ? 58 : 72;
@@ -870,6 +892,7 @@ const defs = `<defs>
 <marker id="hi-arrow" orient="auto-start-reverse" markerWidth="4" markerHeight="4" refX="3.5" refY="2"><path fill="${ink}" stroke="none" d="M0 0L4 2L0 4Z"/></marker>
 </defs>`;
 function readings(c, s, d, page) {
+  if (moreKind(c)) return moreReadings(c, s, page);
   const type = mechanism(c.type);
   if (type === 'relief') return 'P ' + s.p.toFixed(1) + ' bar   ·   Setting ' + c.pressure + ' bar';
   if (!s.live) return '';
@@ -908,6 +931,7 @@ function readings(c, s, d, page) {
 }
 function controls(c, type) {
   const button = (key, text) => `<button type="button" data-try="${key}">${text}</button>`;
+  if (moreKind(c)) return moreControls(c, button);
   switch (type) {
     case 'valve32':
       return button('press', 'Press') + button('release', 'Release');
@@ -961,6 +985,7 @@ function controls(c, type) {
   }
 }
 function localState(c, key, prior) {
+  if (moreKind(c)) return moreLocal(c, key, prior);
   const r = rest(c);
   switch (mechanism(c.type)) {
     case 'valve32':
@@ -1025,12 +1050,33 @@ function localState(c, key, prior) {
       };
   }
 }
+Object.assign(
+  drawings,
+  moreDrawings({
+    rect,
+    circle,
+    line,
+    label,
+    motion,
+    spring,
+    arrow,
+    wash,
+    portColour,
+    hatch,
+    steel,
+    seal,
+    paper,
+    ink,
+  }),
+);
+
 // Port names follow the page's naming toggle (Pneumatics sets globalThis.relaylabPortWords:
 // ISO numbers or the course book letters); other pages keep the letters.
 const portWords = (type, text) => (globalThis.relaylabPortWords || ((t, x) => x))(type, text);
 export function openCutaway(page, part, read, symbol) {
   document.getElementById('hi-panel')?.remove();
-  const type = mechanism(part.type),
+  const type = cardOf(part),
+    words = (text) => (moreKind(part) ? stepText(part, text, page) : portWords(part.type, text)),
     live = !!read?.(),
     c = live ? part : { ...part };
   const panel = document.createElement('section');
@@ -1042,7 +1088,7 @@ export function openCutaway(page, part, read, symbol) {
  <div class="hi-art"><svg viewBox="0 0 560 224" stroke="${ink}" stroke-width="2" stroke-linejoin="round">${defs}<g class="hi-section"></g></svg>
  <div class="hi-iso"><span></span><div></div></div></div>
  <output></output><div class="hi-controls">${live ? '' : controls(c, type)}</div>
- <ol>${steps[type].map((text, i) => (type === 'valve52' && i === 2 && (c.leftSpring || c.rightSpring) ? '' : `<li>${portWords(part.type, text)}</li>`)).join('')}</ol><footer></footer>`;
+ <ol>${steps[type].map((text, i) => (type === 'valve52' && i === 2 && (c.leftSpring || c.rightSpring) ? '' : words(text) === null ? '' : `<li>${words(text)}</li>`)).join('')}</ol><footer></footer>`;
   if (live && document.querySelector('.inspector-floating #hi-inspect'))
     document.getElementById('collapseInspector')?.click();
   document.body.append(panel);
@@ -1096,6 +1142,10 @@ export function openCutaway(page, part, read, symbol) {
     const key = [
       d.cell,
       d.step,
+      d.text,
+      d.dead,
+      s.plastic,
+      d.paths.join(),
       live && type === 'double' ? '' : d.move.toFixed(3),
       c.centre,
       c.opening,
@@ -1118,19 +1168,20 @@ export function openCutaway(page, part, read, symbol) {
         chambers[1].setAttribute('width', 184 - x);
         chambers[1].setAttribute('x', 134 + x);
         isoBox.lastElementChild.textContent = positionText(c, d, page);
-        isoBox.firstElementChild.innerHTML = iso(c, d, symbol);
+        isoBox.firstElementChild.innerHTML = iso(c, d, symbol, page);
       }
       return;
     }
     last = key;
     art.dataset.passages = d.paths.join(',');
     const old = Array.from(art.querySelectorAll('.hi-move'), (g) => g.style.transform);
-    art.innerHTML = drawings[type](c, d, s, palette(page));
+    art.innerHTML = drawings[type](c, d, s, palette(page), page);
     art.querySelectorAll('.hi-move').forEach((g, i) => {
       if (
         old[i] &&
         old[i] !== g.style.transform &&
-        (!live || !['double', 'relief', 'single', 'timeDelay'].includes(type))
+        (!live ||
+          !['double', 'relief', 'single', 'timeDelay', 'reducing', 'compensated'].includes(type))
       )
         g.animate([{ transform: old[i] }, { transform: g.style.transform }], {
           duration: 200,
@@ -1142,32 +1193,37 @@ export function openCutaway(page, part, read, symbol) {
       c.centre,
       d.step,
       type === 'double' || type === 'single' ? d.move.toFixed(2) : '',
+      d.text,
+      d.dead,
     ].join('/');
     if (lastISO !== isoKey) {
       lastISO = isoKey;
-      isoBox.firstElementChild.innerHTML = iso(c, d, symbol);
+      isoBox.firstElementChild.innerHTML = iso(c, d, symbol, page);
       isoBox.lastElementChild.textContent =
-        type === 'double' || type === 'single'
-          ? positionText(c, d, page)
-          : type === 'relay'
-            ? d.move
-              ? 'NO ✓ · NC —'
-              : 'NO — · NC ✓'
-            : type === 'oneWay'
-              ? s.q === 0
-                ? '—'
-                : d.paths
-                    .map((x) => x.split(' ')[0].split('').join(' → '))
-                    .slice(0, 1)
-                    .join('')
-              : type === 'valve43' && d.cell === 'C'
-                ? c.centre
-                : d.paths.map((x) => x.split('').join(' → ')).join('   ·   ') || 'Closed';
+        d.text !== undefined
+          ? d.text
+          : type === 'double' || type === 'single'
+            ? positionText(c, d, page)
+            : type === 'relay'
+              ? d.move
+                ? 'NO ✓ · NC —'
+                : 'NO — · NC ✓'
+              : type === 'oneWay'
+                ? s.q === 0
+                  ? '—'
+                  : d.paths
+                      .map((x) => x.split(' ')[0].split('').join(' → '))
+                      .slice(0, 1)
+                      .join('')
+                : type === 'valve43' && d.cell === 'C'
+                  ? c.centre
+                  : d.paths.map((x) => x.split('').join(' → ')).join('   ·   ') || 'Closed';
       panel
         .querySelectorAll('li')
         .forEach((li, i) => li.setAttribute('aria-current', i === d.step));
-      note.textContent =
-        type === 'oneWay'
+      note.textContent = moreKind(c)
+        ? d.note || moreNote(c)
+        : type === 'oneWay'
           ? 'Pneumatics · หรี่ลมออก (meter-out) เพื่อให้ความเร็วสม่ำเสมอ ส่วนตัวอย่าง Hydraulics หรี่น้ำมันเข้า (meter-in) น้ำมันส่วนเกินไหลผ่านวาล์วนิรภัย'
           : type === 'valve43' && d.cell === 'C'
             ? notes[c.centre] || ''
