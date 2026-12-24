@@ -17,7 +17,7 @@ One bond between N and PE at the main board, on the supply side of the first cir
 
 ## Simulation scope
 - Logical connectivity only, no impedance/current solver, cable sizing, protection trip curves, earth resistance, or physical installation assessment.
-- MCB/RCCB/RCBO models retain their existing manually controlled contact behavior.
+- MCB, RCCB and RCBO contacts can be switched by hand. RCCB and RCBO also trip on leakage from L to PE and when the current of a load does not return through the same device. No residual current or trip time is calculated.
 - Main unit is a two-pole main switch plus a separate uninterrupted PE pass-through. Branch breakers and busbars are external components in the example.
 - Energy meter has separate L and N pass-throughs. It does not calculate or display a measured kWh value.
 - Dimmer cycles OFF/DIM/FULL. Incandescent brightness is an illustrative state, not measured power or a phase-angle waveform.

@@ -1,4 +1,4 @@
-import { guideCard } from './device-guides.js?v=635592e4';
+import { guideCard } from './device-guides.js?v=7858e751';
 import { exampleGuideCard } from './example-guides.js?v=91520950';
 import { conductorClass, conductorCSS, conductorPath } from './wire-colors.js?v=ba5e9a69';
 import { createSound } from './sound.js?v=9d0fedc5';
@@ -66,7 +66,7 @@ import {
   addDogleg,
   snapToGrid,
 } from './wire-routing.js?v=cc7fc65c';
-import { setupEquipment } from './wiring-view-76.js?v=a355109d';
+import { setupEquipment } from './wiring-view-76.js?v=68c2992f';
 // Fundamentals Electrical and Motor Control share this editor; the page's <body data-subject> picks one.
 import { cutaways } from './cutaway-buttons.js?v=6200ce71';
 // Wire junction dots: small and in the wire colour, like the Pneumatics page (screen px).
@@ -499,7 +499,7 @@ function confirmReplace(next) {
 function showExamples() {
   modal(
     'วงจรตัวอย่างเพื่อศึกษา',
-    `<p class="modal-note">ชุดวงจรฝึกที่จัดทำใหม่ ไม่ใช่ข้อสอบรับรองของกรมพัฒนาฝีมือแรงงาน<br>ฝึกการต่อสายและลำดับทำงาน ไม่คำนวณกระแสจริง พิกัดสาย เวลาทริป หรือความต้านทานหลักดิน · RCCB/RCBO ในคลังยังเป็นการสลับหน้าสัมผัสด้วยมือ</p><div class="examples-grid">${examples.map(([key, , title, description]) => `<button class="example-card" data-example="${key}"><span><b>${title}</b><small>${esc(description)}</small></span></button>`).join('')}</div><p class="modal-note">วงจรตัวอย่างสำหรับศึกษาและฝึกทดลอง ไม่ใช่ผลงานที่สร้างเองสำหรับส่งงาน<br>แตะเลือกวงจร แล้วกดเริ่มจำลอง · ปุ่มกดจะทำงานขณะกดค้าง · สวิตช์แตะเพื่อสลับสถานะ<br>ตัวอย่างสตาร์–เดลตาแสดงเฉพาะวงจรควบคุม</p>`,
+    `<p class="modal-note">ชุดวงจรฝึกที่จัดทำใหม่ ไม่ใช่ข้อสอบรับรองของกรมพัฒนาฝีมือแรงงาน<br>ฝึกการต่อสายและลำดับทำงาน ไม่คำนวณกระแสจริง พิกัดสาย เวลาทริป หรือความต้านทานหลักดิน<br>RCCB/RCBO เปิด–ปิดด้วยมือได้ และทริปเองเมื่อมีไฟรั่วลง PE หรือกระแส L กับ N ไม่กลับผ่านตัวเดียวกัน</p><div class="examples-grid">${examples.map(([key, , title, description]) => `<button class="example-card" data-example="${key}"><span><b>${title}</b><small>${esc(description)}</small></span></button>`).join('')}</div><p class="modal-note">วงจรตัวอย่างสำหรับศึกษาและฝึกทดลอง ไม่ใช่ผลงานที่สร้างเองสำหรับส่งงาน<br>แตะเลือกวงจร แล้วกดเริ่มจำลอง · ปุ่มกดจะทำงานขณะกดค้าง · สวิตช์แตะเพื่อสลับสถานะ<br>ตัวอย่างสตาร์–เดลตามีทั้งวงจรควบคุมและวงจรกำลัง</p>`,
     'CIRCUIT EXAMPLES',
   );
   document
