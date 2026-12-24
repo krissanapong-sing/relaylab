@@ -325,7 +325,7 @@ function saveState(text, problem = false) {
 }
 const tag = (c) => c.label || '';
 const NODE = new Set(['tubeNode']);
-import { cutaways } from './cutaway-buttons.js?v=a4c9f647';
+import { cutaways } from './cutaway-buttons.js?v=6200ce71';
 // Parts that show a live reading next to their tag while simulating.
 const READOUT = [
   'gauge',
@@ -1882,7 +1882,7 @@ $('boardBtn').onclick = async () => {
   $('boardLabels').setAttribute('aria-pressed', 'true');
   $('boardRun').disabled = !doc.components.length;
   try {
-    const { openBoard } = await import('./hydraulic-board3d.js?v=d9d6cb98');
+    const { openBoard } = await import('./hydraulic-board3d.js?v=0a136437');
     if (generation !== boardGeneration || !boardDialog.open) return;
     board = openBoard($('boardHost'), {
       doc,

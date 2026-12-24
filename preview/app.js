@@ -68,7 +68,7 @@ import {
 } from './wire-routing.js?v=cc7fc65c';
 import { setupEquipment } from './wiring-view-76.js?v=4b501911';
 // Fundamentals Electrical and Motor Control share this editor; the page's <body data-subject> picks one.
-import { cutaways } from './cutaway-buttons.js?v=a4c9f647';
+import { cutaways } from './cutaway-buttons.js?v=6200ce71';
 // Wire junction dots: small and in the wire colour, like the Pneumatics page (screen px).
 const JUNCTION_R = 3;
 const subject = subjectOf(document.body.dataset.subject);
@@ -97,7 +97,9 @@ const how = cutaways(
     : ['rcd', 'mcb'],
   (type) => ({ type: cutawayType(type) }),
   (c) => {
-    const part = running && doc.components.find((p) => p.id === c.id);
+    // A trip stops the simulation: keep the card open so that it shows the tripped state.
+    const part =
+      (running || paused || rt.faults.length) && doc.components.find((p) => p.id === c.id);
     return part ? { s: rt, net: { part, closed: contactsClosed(part) } } : null;
   },
 );

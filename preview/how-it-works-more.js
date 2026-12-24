@@ -164,9 +164,40 @@ export function stepText(c, text, page) {
 export const ownText = (c) => !!moreKind(c);
 
 const clamp = (n) => Math.min(1, Math.max(0, n));
-// Signed flow through a two-port air part from the tube at one of its ports (+ = port 0 → 1).
-function airFlow(id, doc, net) {
-  for (const w of doc.wires || []) {
+// Signed flow through a two-port air part (+ = port 0 → 1). wireFlow gives the direction the
+// supply comes from, also on a closed line under pressure, so air counts as flowing only while
+// something behind port 1 uses it: a moving drive, a filling reservoir or an open end.
+function airFlow(id, doc, net, s) {
+  const wires = doc.wires || [],
+    parts = new Map((doc.components || []).map((c) => [c.id, c]));
+  const seen = new Set([id]),
+    queue = [];
+  const follow = (from, port) => {
+    for (const w of wires)
+      for (const [a, b] of [
+        [w.a, w.b],
+        [w.b, w.a],
+      ])
+        if (a[0] === from && (port === undefined || a[1] === port) && !seen.has(b[0])) {
+          seen.add(b[0]);
+          queue.push(b[0]);
+        }
+  };
+  follow(id, 1);
+  let used = net.ports?.[id + ':1'] === 'leak';
+  while (queue.length && !used) {
+    const next = queue.pop(),
+      type = parts.get(next)?.type || '';
+    if (s.motion?.[next] || (type === 'airMotor' && s.speed?.[next])) used = true;
+    if (type.startsWith('reservoir'))
+      used ||= Object.values(s.tankInfo || {}).some(
+        (t) => t.fin > 0 && !t.instant && t.members?.some((k) => k.startsWith(next + ':')),
+      );
+    // A supply is upstream; do not walk through it into other branches.
+    if (!/^(source|compressor|distributor|service)/.test(type)) follow(next);
+  }
+  if (!used) return 0;
+  for (const w of wires) {
     const near = w.a[0] === id ? 'a' : w.b[0] === id ? 'b' : null;
     if (!near || w[near][1] > 1) continue;
     const dir = net.wireFlow?.[w.id];
@@ -180,7 +211,7 @@ export function moreLive(page, c, s, doc, net, common) {
   switch (moreKind(c)) {
     case 'regulator':
     case 'service':
-      return { ...common, p1: p[0], p2: p[1], q: airFlow(id, doc, net) };
+      return { ...common, p1: p[0], p2: p[1], q: airFlow(id, doc, net, s) };
     case 'limit':
       return { live: true, on: !!s.emech?.[id] };
     case 'reed':
@@ -194,7 +225,7 @@ export function moreLive(page, c, s, doc, net, common) {
       };
     case 'pilotCheck':
       return page === 'air'
-        ? { ...common, q: airFlow(id, doc, net), pilot: !!s.pilot?.[id + ':2'] }
+        ? { ...common, q: airFlow(id, doc, net, s), pilot: !!s.pilot?.[id + ':2'] }
         : { ...common, q: s.flow?.[id] || 0, pilot: p[2] * 3 > p[1] && p[2] > 0.1 };
     case 'timerOn':
     case 'timerOff': {
@@ -330,7 +361,7 @@ export function moreState(c, s, previous) {
     case 'compensated': {
       const dp = s.dp || 0,
         q = s.q || 0;
-      if (q <= 1e-6) return r(-1, [], 0, { text: '—' });
+      if (q < 0.05) return r(-1, [], 0, { text: '—' });
       return r(dp < 5 - 1e-6 ? 0 : 1, ['AB'], dp < 5 ? 0 : 1 - Math.sqrt(5 / dp) * 0.85, {
         text: q.toFixed(1) + ' L/min',
       });

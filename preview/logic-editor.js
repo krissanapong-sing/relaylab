@@ -10,7 +10,7 @@ import {
   freeId,
   newBlock,
   removeBlock,
-} from './logic-module.js?v=f8ee73b4';
+} from './logic-module.js?v=6b4aa4ac';
 
 const option = (value, text, selected) =>
   `<option value="${value}" ${value === selected ? 'selected' : ''}>${text}</option>`;
@@ -104,12 +104,18 @@ export function openLogicEditor(read, save) {
         .querySelectorAll('.lm-rows :is(select, input, button)')
         .forEach((el) => (el.disabled = true));
   }
-  function change(edit) {
+  // typed: a number typed in a row already shows its value, so the rows stay as they are and a
+  // tap on the next button is not lost.
+  function change(edit, typed = false) {
     const s = read();
     if (!s || s.locked || s.running) return;
     const program = structuredClone(s.part.program),
       next = edit(program) ?? program;
     if (save(next) === false) state = '';
+    else if (typed) {
+      const { part, locked, running } = read();
+      state = JSON.stringify([part.program, part.label, locked || running]);
+    }
     paint();
   }
   const blockOf = (program, el) =>
@@ -119,20 +125,25 @@ export function openLogicEditor(read, save) {
   dialog.onchange = (e) => {
     const el = e.target,
       d = el.dataset;
-    change((p) => {
-      const b = blockOf(p, el);
-      if ('type' in d) {
-        // Keep the signals that still have a pin.
-        const next = newBlock(b.id, el.value);
-        next.in = next.in.map((_, i) => b.in[i] ?? '');
-        if (next.time && b.time) next.time = b.time;
-        Object.keys(b).forEach((k) => delete b[k]);
-        Object.assign(b, next);
-      } else if ('pin' in d) b.in[d.pin] = keepNot(b.in[d.pin], el.value);
-      else if ('out' in d) p.out[d.out] = keepNot(p.out[d.out], el.value);
-      else if ('time' in d) b.time = Number(el.value);
-      else if ('preset' in d) b.preset = Number(el.value);
-    });
+    // The New block menu only chooses what the button will add.
+    if (!['type', 'pin', 'out', 'time', 'preset'].some((name) => name in d)) return;
+    change(
+      (p) => {
+        const b = blockOf(p, el);
+        if ('type' in d) {
+          // Keep the signals that still have a pin.
+          const next = newBlock(b.id, el.value);
+          next.in = next.in.map((_, i) => b.in[i] ?? '');
+          if (next.time && b.time) next.time = b.time;
+          Object.keys(b).forEach((k) => delete b[k]);
+          Object.assign(b, next);
+        } else if ('pin' in d) b.in[d.pin] = keepNot(b.in[d.pin], el.value);
+        else if ('out' in d) p.out[d.out] = keepNot(p.out[d.out], el.value);
+        else if ('time' in d) b.time = Number(el.value);
+        else if ('preset' in d) b.preset = Number(el.value);
+      },
+      'time' in d || 'preset' in d,
+    );
   };
   dialog.onclick = (e) => {
     const el = e.target.closest('button');
