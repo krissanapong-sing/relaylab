@@ -361,6 +361,22 @@ const S = {
     'IET Wiring Matters · TT earthing considerations',
     'https://electrical.theiet.org/wiring-matters/years/2021/87-september-2021/tt-earthing-considerations/',
   ],
+  meaEarth: [
+    'การไฟฟ้านครหลวง (MEA) · วิธีติดตั้งระบบสายดินที่ถูกต้อง',
+    'https://testmeaor.mea.or.th/content/detail/123/310/217',
+  ],
+  diwEarth: [
+    'กรมโรงงานอุตสาหกรรม · คู่มือความปลอดภัยระบบไฟฟ้า หัวข้อ 2.4 การต่อลงดิน',
+    'https://www.diw.go.th/safety/wp-content/uploads/2021/07/electrical_systemV.63.pdf',
+  ],
+  eigTN: [
+    'Electrical Installation Guide · TN system, principle (fault current path)',
+    'https://www.electrical-installation.org/enwiki/TN_system_-_Principle',
+  ],
+  eigTT: [
+    'Electrical Installation Guide · Characteristics of TT, TN and IT systems',
+    'https://www.electrical-installation.org/enwiki/Characteristics_of_TT,_TN_and_IT_systems',
+  ],
   ietRod: [
     'IET · Inspection and testing of earth electrodes',
     'https://electrical.theiet.org/media/1160/inspection-and-testing-of-earth-electrodes.pdf',
@@ -838,11 +854,11 @@ const guides = {
       'วงจรที่อยู่ใต้ RCD ต้องใช้บัส N ที่ผ่าน RCD ตัวนั้น',
     ],
     mistakes: [
-      'ต่อ N กับ PE เข้าบัสบาร์เดียวกันในตู้ย่อย',
+      'เชื่อม N กับ PE ในตู้ย่อยหรือหลัง RCD (เชื่อมได้จุดเดียวที่ตู้เมน ก่อนเมนสวิตช์)',
       'นำสาย N ของวงจรใต้ RCD ไปเข้าบัส N ที่ไม่ผ่าน RCD ทำให้ RCD ทริป',
     ],
     tryIt: 'เปิดวงจร House distribution แล้วไล่สาย N ของแต่ละวงจรไปที่บัสบาร์',
-    sources: [S.ietCU, S.eigResidential, S.seColours],
+    sources: [S.meaEarth, S.ietCU, S.eigResidential, S.seColours],
   },
   connection: {
     title: 'จุดต่อสาย และลูกศรต่อข้าม (Connection, Arrow)',
@@ -1225,7 +1241,7 @@ const guides = {
     formula: 'V₂ ÷ V₁ = N₂ ÷ N₁ · 400 V × (230 ÷ 400) = 230 V',
     note: 'ในแบบจำลอง H1–H2 ต้องได้ไฟระหว่างเฟส 400 V ขาออก X1 จะเป็น L และ X2 เป็น N ของวงจรควบคุม ถ้าป้อนเพียง L–N 230 V จะไม่จ่ายออก',
     mistakes: [
-      'ป้อนไฟ 230 V เข้าขั้ว 400 V แล้วคาดว่าได้ 230 V ออก (จะได้ราว 133 V เท่านั้น)',
+      'ป้อนไฟ 230 V เข้าขั้ว 400 V แล้วคาดว่าได้ 230 V ออก (จะได้ราว 132 V เท่านั้น)',
       'ไม่ใส่ฟิวส์หรือเบรกเกอร์ป้องกันด้านทุติยภูมิ',
     ],
     sources: [S.abbTrafo, S.murrTrafo, S.eatonSTI],
@@ -1328,16 +1344,21 @@ const guides = {
   },
   earthRod: {
     title: 'หลักดิน (Earth Electrode)',
-    what: 'แท่งโลหะที่ตอกลงดิน เป็นจุดต่อระหว่างระบบสายดินของอาคารกับดิน ทำให้โครงโลหะของอุปกรณ์มีศักย์ใกล้ดินและให้กระแสลัดลงดินไหลกลับได้',
+    what: 'แท่งโลหะที่ตอกลงดิน เป็นจุดต่อระหว่างระบบสายดินของอาคารกับดิน ช่วยให้โครงโลหะของอุปกรณ์มีศักย์ใกล้เคียงกับดิน และเป็นจุดอ้างอิงศักย์ดินของระบบ',
     how: [
       'สายต่อหลักดินเชื่อมหลักดินกับขั้วต่อสายดินหลักหรือบัสบาร์ PE ในตู้',
       'สาย PE จากตู้แยกไปยังโครงโลหะและขั้วดินของเต้ารับทุกจุด',
-      'เมื่อไฟรั่วลงโครง กระแสไหลผ่าน PE และหลักดิน ทำให้ RCD หรืออุปกรณ์ป้องกันตัดวงจร',
+      'ระบบ TN-C-S (มาตรฐาน วสท.): เมื่อไฟรั่วลงโครง กระแสส่วนใหญ่กลับแหล่งจ่ายทาง PE และจุดเชื่อม N–PE ที่ตู้เมน ไม่ใช่ผ่านดิน กระแสจึงสูงพอให้เบรกเกอร์ตัด',
+      'ระบบ TT: กระแสรั่วกลับผ่านหลักดินและเนื้อดิน กระแสต่ำจนเบรกเกอร์มักไม่ตัด จึงต้องใช้ RCD',
     ],
     ordered: true,
-    note: 'ค่าความต้านทานดินขึ้นกับชนิดดินและความลึกที่ตอก ต้องวัดตรวจสอบหลังติดตั้ง ในระบบ TT ต้องใช้ RCD ร่วมด้วย',
-    mistakes: ['ต่อสายดินกับท่อน้ำหรือท่อแก๊สแทนหลักดิน', 'ข้อต่อหลักดินหลวมหรือเป็นสนิมจนความต้านทานสูง'],
-    sources: [S.ietTT, S.ietRod, S.eigRcd],
+    note: 'ค่าความต้านทานดินขึ้นกับชนิดดินและความลึกที่ตอก ต้องวัดตรวจสอบหลังติดตั้ง · ตัวอย่าง 230 V ผ่านหลักดิน 5 Ω ได้เพียง 46 A แต่ MCB 16 A ชนิด C ต้องใช้ 80–160 A จึงตัดทันที',
+    mistakes: [
+      'คิดว่ามีหลักดินแล้วเบรกเกอร์จะตัดเมื่อไฟรั่ว โดยไม่ได้เชื่อม N–PE ที่ตู้เมน',
+      'ต่อสายดินกับท่อน้ำหรือท่อแก๊สแทนหลักดิน',
+      'ข้อต่อหลักดินหลวมหรือเป็นสนิมจนความต้านทานสูง',
+    ],
+    sources: [S.meaEarth, S.diwEarth, S.eigTN, S.eigTT, S.ietTT, S.ietRod, S.abbMcb],
   },
 
   // ---- Home wiring ----
@@ -1346,6 +1367,7 @@ const guides = {
     what: 'ตู้แผงย่อยในบ้านที่รับไฟจากมิเตอร์ แล้วแยกจ่ายออกเป็นวงจรย่อย เช่น แสงสว่าง เต้ารับ แอร์ โดยแต่ละวงจรมีอุปกรณ์ป้องกันของตัวเอง',
     how: [
       'เมนสวิตช์หรือเมนเบรกเกอร์ 2 ขั้วตัดทั้ง L และ N ของทั้งบ้าน',
+      'ระบบ TN-C-S เชื่อม N กับ PE จุดเดียวที่ตู้เมน ด้านไฟเข้าก่อนเมนสวิตช์และ RCD',
       'บัสบาร์ L ป้อนไฟเข้าเบรกเกอร์ลูกย่อยทุกตัว บัสบาร์ N และบัสบาร์ PE รวมสายของทุกวงจร',
       'วงจรที่เสี่ยงไฟดูด เช่น เต้ารับ ใช้ RCD 30 mA หรือ RCBO ป้องกันเพิ่ม',
     ],
@@ -1356,7 +1378,7 @@ const guides = {
       'ใช้ลูกย่อยพิกัดใหญ่กว่าสาย',
     ],
     tryIt: 'เปิดตัวอย่าง B6 House distribution ปิดลูกย่อยทีละตัวระหว่างจำลอง ดูว่าวงจรไหนดับ',
-    sources: [S.ietCU, S.eigResidential],
+    sources: [S.meaEarth, S.eigTN, S.ietCU, S.eigResidential],
   },
   fluorescent: {
     title: 'หลอดฟลูออเรสเซนต์ บัลลาสต์ และสตาร์ตเตอร์',

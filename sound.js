@@ -1,6 +1,6 @@
 // Simulation sounds, synthesised with Web Audio (no sound files to download).
 // Off by default so a room of 30-40 iPads stays quiet until a student opts in.
-import { catalog, coilTypes } from './catalog.js?v=c9c56505';
+import { catalog, coilTypes } from './catalog.js?v=911ea0e0';
 
 const KEY = 'relaylab.sound';
 const isBuzzer = (c) => /buzzer|bell|ring|siren|horn/i.test(c.type);

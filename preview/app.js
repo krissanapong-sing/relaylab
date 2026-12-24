@@ -1,4 +1,4 @@
-import { guideCard } from './device-guides.js?v=39ffc5df';
+import { guideCard } from './device-guides.js?v=635592e4';
 import { exampleGuideCard } from './example-guides.js?v=91520950';
 import { conductorClass, conductorCSS, conductorPath } from './wire-colors.js?v=ba5e9a69';
 import { createSound } from './sound.js?v=9d0fedc5';
@@ -46,7 +46,7 @@ import {
   overlappingWires,
   insertWireJunction,
 } from './editor-geometry.js?v=d6f4d233';
-import { initialRuntime, step, validateDocument } from './engine.js?v=ea7fe2b4';
+import { initialRuntime, step, validateDocument } from './engine.js?v=09c3db6d';
 import { symbol, icon, escapeHTML as esc } from './symbols.js?v=eaf7cedb';
 import { contactTerminalTags } from './terminal-numbers.js?v=c4ccdba3';
 import { example, examples as allExamples } from './examples.js?v=f19286c4';
@@ -66,7 +66,7 @@ import {
   addDogleg,
   snapToGrid,
 } from './wire-routing.js?v=cc7fc65c';
-import { setupEquipment } from './wiring-view-76.js?v=8e15b8a9';
+import { setupEquipment } from './wiring-view-76.js?v=a355109d';
 // Fundamentals Electrical and Motor Control share this editor; the page's <body data-subject> picks one.
 import { cutaways } from './cutaway-buttons.js?v=6200ce71';
 // Wire junction dots: small and in the wire colour, like the Pneumatics page (screen px).

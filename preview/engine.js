@@ -1,7 +1,7 @@
 import { commercialState, commercialEdges } from './commercial-devices.js?v=a2261f90';
 import { buildingEdges, solveBuilding } from './building-engine.js?v=7287f1ba';
 import { catalog, coilTypes, kind } from './catalog.js?v=911ea0e0';
-import { resolveBond } from './earthing.js?v=e5643ec3';
+import { resolveBond } from './earthing.js?v=8c974017';
 import { checkProtection } from './protection-checks.js?v=a52dff44';
 import { advancePlant, plantContacts, solvePlant, equipment } from './plant-model.js?v=a4237a3a';
 const sourceNames = {

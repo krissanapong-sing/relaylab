@@ -1,6 +1,8 @@
 // N–PE bond of a TN-C-S installation (EIT/วสท., IEC 60364): one connection between N and PE at the
 // main board, on the supply side of the main switch and of every RCD. That bond is correct wiring,
 // not a short circuit; the same connection anywhere further downstream is a wiring mistake.
+// Source: Metropolitan Electricity Authority, วิธีติดตั้งระบบสายดินที่ถูกต้อง, items 1–4
+// (https://testmeaor.mea.or.th/content/detail/123/310/217).
 import { catalog } from './catalog.js?v=911ea0e0';
 
 const key = (c, i) => c.id + ':' + i;

@@ -29,6 +29,7 @@ const BAR = 1e5,
   PILOT_RATIO = 3, // pilot check: X area : seat area
   BAND = 2 * BAR, // regulating band of reducing / sequence valves
   DP_COMP = 5 * BAR, // compensated flow control: Δp needed to hold the set flow
+  P_ATM = 1.013, // bar
   P_MAX = 700 * BAR,
   P_MIN = -0.9 * BAR,
   SUB_DT = 0.0005;
@@ -422,11 +423,14 @@ export function stepHydraulic(doc, prev, dt, inputs = {}) {
     if (t === 'accumulator' || t === 'accumulator2') {
       // Gas-charged: stores oil above the pre-charge pressure (isothermal gas law).
       const P = net(c, 0),
-        p0 = c.precharge * BAR,
+        p0 = (c.precharge + P_ATM) * BAR, // absolute: the gas law does not hold for gauge pressure
         v0 = c.volume / 1000;
       // Several accumulators on one line add up (their compliances are in parallel).
       const before = extraC.get(P),
-        own = (p) => (p > p0 ? (v0 * p0) / (p * p) : 0);
+        own = (p) => {
+          const abs = p + P_ATM * BAR;
+          return abs > p0 ? (v0 * p0) / (abs * abs) : 0;
+        };
       extraC.set(P, before ? (p) => before(p) + own(p) : own);
     }
   }

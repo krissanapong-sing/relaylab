@@ -1,4 +1,4 @@
-import { buildingCatalog } from './building-catalog.js?v=068d4eaa';
+import { buildingCatalog } from './building-catalog.js?v=7300171a';
 const line = (d) => `<path d="${d}"/>`;
 export function buildingSymbol(
   c,

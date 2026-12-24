@@ -65,7 +65,9 @@ export function solveBuilding(
       return s?.size === 1 ? [...s][0] : null;
     },
     phase = (s) => /^L[123]$/.test(s || ''),
-    ln = (a, b) => (phase(a) && b === 'N') || (a === 'N' && phase(b));
+    // A two-terminal load lights on L–PE too; protection-checks.js reports it as a fault.
+    ln = (a, b) => (phase(a) && b === 'N') || (a === 'N' && phase(b)),
+    lights = (a, b) => ln(a, b) || (phase(a) && b === 'PE') || (a === 'PE' && phase(b));
   const without = (a, b, blocked) => {
     const seen = new Set(),
       q = [a];
@@ -180,7 +182,7 @@ export function solveBuilding(
       frames[c.id] = powered[c.id] ? 1 : 0;
     }
     if (c.type === 'incandescentLamp') {
-      powered[c.id] = ln(at(c, 0), at(c, 1));
+      powered[c.id] = lights(at(c, 0), at(c, 1));
       frames[c.id] = powered[c.id] ? 2 : 0;
       if (powered[c.id] && [0, 1].some((i) => phase(at(c, i)) && !fullFeed.has(key(c, i))))
         frames[c.id] = 1;
@@ -245,7 +247,7 @@ export function solveBuilding(
     }
     if (c.type === 'earthRod') states[c.id] = 'หลักดิน · อ้างอิง PE';
     if (c.type === 'ceilingFan') {
-      powered[c.id] = ln(at(c, 0), at(c, 1));
+      powered[c.id] = lights(at(c, 0), at(c, 1));
       frames[c.id] = powered[c.id] ? 1 : 0;
       states[c.id] = powered[c.id] ? 'กำลังหมุน' : 'หยุด · ต้องมี L และ N';
     }
