@@ -46,7 +46,8 @@ let sim = null,
   previous,
   probe,
   lastPlot,
-  lastWarnings = '';
+  lastWarnings = '',
+  board = null; // open 3D board
 const holds = new Map();
 for (const el of document.querySelectorAll('[data-colour]'))
   el.style.setProperty('--colour', colours[el.dataset.colour]);
@@ -62,6 +63,7 @@ function simulationControls() {
   $('legend').hidden = !sim;
   $('resetBtn').disabled = !sim;
   document.body.classList.toggle('simulating', !!sim);
+  $('boardRun').textContent = label;
 }
 function resetSimulation() {
   cancelAnimationFrame(frame);
@@ -103,7 +105,7 @@ function tick(now) {
   const dt = (now - previous) / 1000;
   previous = now;
   sim.advance(dt, Number($('speed').value));
-  paintSimulation();
+  if (!board) paintSimulation();
   frame = requestAnimationFrame(tick);
 }
 function paintSimulation() {
@@ -323,7 +325,7 @@ function saveState(text, problem = false) {
 }
 const tag = (c) => c.label || '';
 const NODE = new Set(['tubeNode']);
-import { cutaways } from './cutaway-buttons.js?v=f1b80b3a';
+import { cutaways } from './cutaway-buttons.js?v=a4c9f647';
 // Parts that show a live reading next to their tag while simulating.
 const READOUT = [
   'gauge',
@@ -337,7 +339,17 @@ const READOUT = [
 const LIB = Object.fromEntries(LIBRARY().map((e) => [e.key, e]));
 const how = cutaways(
   'oil',
-  ['valve43', 'relief', 'powerUnit', 'double', 'oneWay', 'single'],
+  [
+    'valve43',
+    'relief',
+    'powerUnit',
+    'double',
+    'oneWay',
+    'single',
+    'pilotCheck',
+    'flowControl',
+    'reducing',
+  ],
   (k) => createPart(k, 'preview', 0, 0),
   (c) =>
     sim?.running && doc.components.includes(c)
@@ -1857,3 +1869,69 @@ if (startupWarning) saveState(startupWarning, true);
 controls();
 render();
 fit();
+
+// 3D training board: view and play; the circuit is edited in 2D.
+const boardDialog = $('boardDialog');
+let boardGeneration = 0;
+$('boardBtn').onclick = async () => {
+  const generation = ++boardGeneration;
+  boardDialog.showModal();
+  $('boardBtn').setAttribute('aria-expanded', 'true');
+  $('boardTitle').textContent = doc.title;
+  $('boardHint').textContent = 'กำลังเตรียมแผงฝึก…';
+  $('boardLabels').setAttribute('aria-pressed', 'true');
+  $('boardRun').disabled = !doc.components.length;
+  try {
+    const { openBoard } = await import('./hydraulic-board3d.js?v=d9d6cb98');
+    if (generation !== boardGeneration || !boardDialog.open) return;
+    board = openBoard($('boardHost'), {
+      doc,
+      qualityButton: $('boardQuality'),
+      press(control) {
+        const [id, side] = control.split(':');
+        sim?.press(
+          doc.components.find((c) => c.id === id),
+          side,
+          'board',
+        );
+      },
+      release: () => sim?.release('board'),
+      read: () => ({
+        state: sim?.state,
+        running: !!sim?.running,
+        pressed: sim?.pressed,
+      }),
+    });
+    boardFrame();
+    $('boardHint').textContent = doc.components.length
+      ? 'กด Run แล้วกดปุ่มหรือคันโยกที่วาล์ว · ลากเพื่อหมุน ใช้สองนิ้วเลื่อนและซูม'
+      : 'กลับไปวางอุปกรณ์ในวงจร 2D หรือเปิดตัวอย่างก่อน';
+  } catch (err) {
+    if (generation !== boardGeneration) return;
+    console.error(err);
+    $('boardHint').textContent = 'เปิดแผงฝึกไม่ได้ โปรดตรวจสอบการเชื่อมต่อและการรองรับ WebGL';
+  }
+};
+function boardFrame() {
+  if (!board) return;
+  board.frame();
+  requestAnimationFrame(boardFrame);
+}
+$('boardRun').onclick = () => $('runBtn').click();
+$('boardReset').onclick = () => $('resetBtn').click();
+$('boardLabels').onclick = () => {
+  if (!board) return;
+  const on = $('boardLabels').getAttribute('aria-pressed') !== 'true';
+  $('boardLabels').setAttribute('aria-pressed', String(on));
+  board.labels(on);
+};
+$('boardView').onclick = () => board?.reset();
+$('boardClose').onclick = () => boardDialog.close();
+boardDialog.addEventListener('close', () => {
+  boardGeneration++;
+  sim?.release('board');
+  board?.dispose();
+  board = null;
+  $('boardBtn').setAttribute('aria-expanded', 'false');
+  render();
+});

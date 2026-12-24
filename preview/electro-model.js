@@ -4,6 +4,8 @@
 // to +24 V and the other to 0 V through closed contacts and wires. It does not calculate
 // current, voltage drop or coil power; two loads in series do not work.
 
+import { INPUTS, OUTPUTS, freshMemory, scan } from './logic-module.js?v=f8ee73b4';
+
 // Parts. Ports are [x, y, terminal name]; every part is drawn upright (current path from
 // +24 V at the top to 0 V at the bottom), so its terminals sit at y −40 and +40.
 const upright = (a, b) => [
@@ -402,6 +404,22 @@ export const ELECTRIC = {
     ports: upright('11', '12'),
     hint: 'หน้าสัมผัส NC ของเคาน์เตอร์ · แยกเมื่อนับครบ',
   },
+  // Programmable: 8 inputs that read +24 V, 4 outputs that switch +24 V, and a program of
+  // function blocks (logic-module.js) edited in its own window.
+  logicModule: {
+    group: 'Logic Module',
+    th: 'โมดูลลอจิก (โปรแกรมได้)',
+    name: 'Logic Module',
+    short: 'A',
+    logic: true,
+    ports: [
+      [-220, -20, '+'],
+      [-220, 20, '−'],
+      ...Array.from({ length: INPUTS }, (_, i) => [-140 + i * 40, -60, 'I' + (i + 1)]),
+      ...Array.from({ length: OUTPUTS }, (_, i) => [-120 + i * 80, 60, 'Q' + (i + 1)]),
+    ],
+    hint: 'ต่อ + กับ 24 V และ − กับ 0 V · อินพุต I1–I8 เป็น 1 เมื่อมีไฟ +24 V · เอาต์พุต Q1–Q4 จ่าย +24 V ตามโปรแกรม · กด Edit program เพื่อต่อบล็อกฟังก์ชัน',
+  },
   wireNode: {
     group: 'Electrical Supply & Switches',
     hidden: true,
@@ -424,6 +442,7 @@ export const ELECTRIC_GROUPS = [
   'Relays & Coils',
   'Electrical Sensors',
   'Timers & Counters',
+  'Logic Module',
 ];
 // Default names, as in the course book: switches S1, relays K1, solenoids Y1, lamps H1.
 export const ELECTRIC_LABELS = {
@@ -468,6 +487,7 @@ export const ELECTRIC_LABELS = {
   counterReset: 'C1',
   contactCtNO: 'C1',
   contactCtNC: 'C1',
+  logicModule: 'A1',
 };
 export const isSensor = (c) => !!ELECTRIC[c?.type]?.sensor;
 export const isElectric = (c) => !!ELECTRIC[c?.type];
@@ -495,6 +515,7 @@ export function solveElectric(doc, state) {
   state.relay ??= {};
   if (!parts.length) {
     state.relay = {};
+    state.short = false;
     state.coil = {};
     state.powered = {};
     state.wire = {};
@@ -516,7 +537,8 @@ export function solveElectric(doc, state) {
   for (const w of doc.wires) if (byId.has(w.a[0]) && byId.has(w.b[0])) join(k(...w.a), k(...w.b));
   const wired = new Map(parent);
   const loads = parts.filter((c) => ELECTRIC[c.type].load),
-    sensors = parts.filter(isSensor);
+    sensors = parts.filter(isSensor),
+    modules = parts.filter((c) => ELECTRIC[c.type].logic);
   // One solution of the circuit for given relay positions.
   const evaluate = (relay) => {
     parent.clear();
@@ -525,7 +547,7 @@ export function solveElectric(doc, state) {
     // so a coil transition can never bridge NC and NO.
     for (const c of parts) {
       const t = ELECTRIC[c.type];
-      if (t.load || (!t.changeover && t.ports.length !== 2)) continue;
+      if (t.load || t.logic || (!t.changeover && t.ports.length !== 2)) continue;
       const operated = contactOperated(c, state, relay);
       if (t.changeover) join(k(c.id, 0), k(c.id, operated ? 2 : 1));
       else if (c.type.endsWith('NC') ? !operated : operated) join(k(c.id, 0), k(c.id, 1));
@@ -550,6 +572,14 @@ export function solveElectric(doc, state) {
         ) {
           sensing[c.id] = more = true;
           join(k(c.id, 0), k(c.id, 2));
+        }
+      // A logic module with its supply on switches +24 V to the outputs of its last scan.
+      for (const c of modules)
+        if (!sensing[c.id] && plus.has(find(k(c.id, 0))) && zero.has(find(k(c.id, 1)))) {
+          sensing[c.id] = more = true;
+          state.lm?.[c.id]?.q.forEach((on, i) => {
+            if (on) join(k(c.id, 0), k(c.id, 2 + INPUTS + i));
+          });
         }
       if (!more) break;
       rails();
@@ -658,6 +688,14 @@ export function solveElectric(doc, state) {
         `เซนเซอร์ ${name(c) || c.type} ไม่มีไฟเลี้ยง: ยังไม่ได้ต่อขั้ว ${missing.map(([, t]) => t).join(' และ ')} · เซนเซอร์จะไม่ส่งสัญญาณแม้ตรวจพบวัตถุ`,
       );
   }
+  for (const c of modules)
+    if (![0, 1].every((p) => used.has(`${c.id}:${p}`)))
+      warnings.push(
+        `โมดูลลอจิก ${name(c) || ''} ไม่มีไฟเลี้ยง: ต่อขั้ว + กับ +24 V และขั้ว − กับ 0 V · โปรแกรมจะไม่ทำงาน`,
+      );
+    else if (!c.program?.out.some(Boolean))
+      warnings.push(`โมดูลลอจิก ${name(c) || ''} ยังไม่มีโปรแกรม: กด Edit program แล้วต่อสัญญาณไปที่ Q`);
+  state.short = !!result.short;
   state.relay = result.relay;
   state.powered = result.powered;
   if (restarted.size) {
@@ -780,4 +818,19 @@ export function advanceElectric(doc, state, dt) {
     state.cin[n] = on;
   }
   for (const [n, on] of by((c) => c.type === 'counterReset')) if (on) state.count[n] = 0;
+  // Logic modules: one scan per step, with the inputs of the last solution. Without its supply
+  // a module forgets everything. During a short circuit it is left as it was, so the fault
+  // stays shown until the student corrects it.
+  state.lm ??= {};
+  if (state.short) return;
+  for (const c of doc.components)
+    if (ELECTRIC[c.type]?.logic)
+      state.lm[c.id] = powered[c.id]
+        ? scan(
+            c.program,
+            Array.from({ length: INPUTS }, (_, i) => state.wire?.[`${c.id}:${2 + i}`] === '+'),
+            state.lm[c.id] ?? freshMemory(),
+            dt,
+          )
+        : freshMemory();
 }

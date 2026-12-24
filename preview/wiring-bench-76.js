@@ -1,4 +1,5 @@
 import { panelLayout, drawCabinet, cabinetRoute, doorAngle } from './panel-layout.js?v=42adcd46';
+import { wallLayout, wallRoute, drawWall } from './wall-layout.js?v=c4075075';
 import { fitParts } from './camera-fit3d.js?v=1a2eee4a';
 import {
   createKit,
@@ -90,7 +91,7 @@ export function breakerClosed(id, value, faults) {
 // A sight line between the plate and the open door keeps both inside faces visible.
 // Fit the projected corners of the actual assemblies, including floor-mounted loads.
 export function fitCabinet(camera, cabinet) {
-  const direction = V(0.62, 0.31, 1).normalize(),
+  const direction = V(...(cabinet.direction ?? [0.62, 0.31, 1])).normalize(),
     right = V(0, 1, 0).cross(direction).normalize(),
     up = direction.clone().cross(right);
   const bounds = new T.Box3();
@@ -566,7 +567,9 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
     high = kit.high,
     shadow = contactShadows(kit);
   const building = options.building;
-  const panel = options.layout === 'panel' && !building;
+  // Panel: the control cabinet of Motor Control. Wall: the room of Fundamentals Electrical.
+  const wall = options.layout === 'wall' && building,
+    panel = wall || (options.layout === 'panel' && !building);
   const parts = new Map(),
     ports = new Map(),
     wires = [],
@@ -1591,12 +1594,13 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
         !catalog[c.type].nodeLabels?.[index];
       device.terminals.push({ key, index, main, line, label: pe ? 'PE' : label });
     }
-    cabinet = panelLayout([...entries.values()], doc.wires);
+    cabinet = (wall ? wallLayout : panelLayout)([...entries.values()], doc.wires);
     const frame = new T.Group(),
       door = new T.Group();
     scene.add(frame, door);
-    drawCabinet(cabinet, frame, door, kit, legend);
-    cabinet.roots = [frame, door];
+    if (wall) drawWall(cabinet, frame, door, kit, legend);
+    else drawCabinet(cabinet, frame, door, kit, legend);
+    cabinet.roots = wall ? [frame] : [frame, door];
     if (incoming.size) {
       const pos = cabinet.positions.get(strip.c.id);
       strip.g.position.set(pos.x, pos.y, pos.z);
@@ -1756,7 +1760,11 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
           }
           return V(p.x + dx, lift, p.z + dz);
         });
-    let vertices = panel ? cabinetRoute(cabinet, w, i, ends, a, b, V) : [a, ...shifted, b];
+    let vertices = wall
+      ? wallRoute(cabinet, w, i, a, b, V)
+      : panel
+        ? cabinetRoute(cabinet, w, i, ends, a, b, V)
+        : [a, ...shifted, b];
     vertices = vertices.filter((p, j, all) => !j || p.distanceToSquared(all[j - 1]) > 0.000001);
     const path = new T.CurvePath();
     let last = vertices[0];
@@ -1772,7 +1780,7 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
       last = v;
     }
     path.add(new T.LineCurve3(last, b));
-    cableSleeves(scene, vertices, building, box, cyl);
+    cableSleeves(scene, vertices, building && !wall, box, cyl);
     // Sample each straight once and each bend twice, independent of run length.
     // Uniform arc-length sampling would cut across corners on long duct runs.
     if (panel) {
