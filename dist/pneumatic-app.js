@@ -1,4 +1,4 @@
-import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=5e3dd509';
+import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=d6444925';
 import {
   TYPES,
   MOVERS,
@@ -33,8 +33,8 @@ import {
   setPortNaming,
   getPortNaming,
   PORT_NAMING_KEY,
-} from './pneumatic-model.js?v=23067d71';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=3ce3eeaa';
+} from './pneumatic-model.js?v=2c444142';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=8ce418c9';
 import {
   wireRoute,
   routePath,
@@ -137,7 +137,7 @@ const hasSwitches = () => doc.components.some(isSwitch);
 // Potential colours of the control circuit while simulating (+24 V red, 0 V blue).
 const POTENTIAL = { '+': '#cf3b31', 0: '#2a66c0' };
 import { cutaways } from './cutaway-buttons.js?v=6200ce71';
-import { sideState } from './pneumatic-model.js?v=23067d71';
+import { sideState } from './pneumatic-model.js?v=2c444142';
 const LIB = Object.fromEntries(LIBRARY().map((e) => [e.key, e]));
 const how = cutaways(
   'air',
@@ -323,6 +323,10 @@ function controls() {
           `<button data-control="${control}" ${running ? '' : 'disabled'}><b>${esc(tag(c))}</b><span>${text}</span></button>`;
         if (TYPES[c.type].supply || c.type === 'startupValve')
           return [btn(c.id, sourceLabel(c.id))];
+        if (TYPES[c.type].logic)
+          return [
+            `<button data-logic-open="${c.id}"><b>${esc(tag(c))}</b><span>Program · ดูโปรแกรม</span></button>`,
+          ];
         if (!isValve(c) && !isSwitch(c)) return [];
         return manualSides(c).map((side) => btn(c.id + ':' + side, manualLabel(c, side)));
       })
@@ -386,7 +390,34 @@ function tubeProperties(w) {
       : `<label class="prop"><span>Line · ชนิดเส้น</span><select data-line ${dis}><option value="working">Working line · เส้นงาน</option><option value="pilot" ${w.line === 'pilot' ? 'selected' : ''}>Pilot line · เส้นไพลอต</option></select></label>`) +
     `<div class="prop-buttons"><button data-tube="bend" ${dis}>Add bend · เพิ่มจุดหักมุม</button><button data-tube="auto" ${dis}>Auto route · จัด${thShort}อัตโนมัติ</button><button data-tube="delete" ${dis}>Delete · ลบ${thShort}</button></div>`;
 }
+// Program window of a logic module, loaded when it is first opened.
+async function openLogic(id) {
+  const { openLogicEditor } = await import('./logic-editor.js?v=fc636284');
+  openLogicEditor(
+    () => {
+      const part = doc.components.find((c) => c.id === id);
+      return part && { part, locked, running, live: running || sim.time ? sim.lm?.[id] : null };
+    },
+    (program) => {
+      if (!editable()) return false;
+      try {
+        const checked = validateDoc({
+          ...doc,
+          components: doc.components.map((c) => (c.id === id ? { ...c, program } : c)),
+        });
+        snapshot();
+        doc = checked;
+        changed();
+        return true;
+      } catch (err) {
+        status(err.message, true);
+        return false;
+      }
+    },
+  );
+}
 $('properties').addEventListener('click', (e) => {
+  if (e.target.closest('[data-logic]')) openLogic(selection);
   const b = e.target.closest('[data-tube]'),
     w = doc.wires.find((w) => w.id === selection);
   if (!b || !w || !editable() || running) return;
@@ -431,7 +462,9 @@ function properties() {
   const c = doc.components.find((c) => c.id === selection),
     cylinders = c && !running && FIELDS[c.type].sensor ? cylinderLabels(doc.components) : null,
     k =
-      c && (!running || TYPES[c.type].meter) ? JSON.stringify([c, locked, cylinders, running]) : '';
+      c && (!running || TYPES[c.type].meter || TYPES[c.type].logic)
+        ? JSON.stringify([c, locked, cylinders, running])
+        : '';
   if (k === propsKey) return; // unchanged: keep the form (and any focus) as it is
   propsKey = k;
   if (!k) {
@@ -446,6 +479,7 @@ function properties() {
           .filter(
             ([name, f]) =>
               f.kind !== 'fixed' &&
+              f.kind !== 'program' &&
               !f.hidden &&
               (roller || !name.startsWith('sensor')) &&
               // a solenoid name only on a side driven by a solenoid
@@ -504,6 +538,9 @@ function properties() {
       ? '<button data-reset-volume>Reset · ล้างปริมาตรสะสม</button>'
       : '') +
     rows.join('') +
+    (t.logic
+      ? `<div class="prop-buttons"><button data-logic>${running || locked ? 'Program · ดูโปรแกรม' : 'Edit program · แก้โปรแกรม'}</button></div>`
+      : '') +
     (running || NODE.has(c.type)
       ? ''
       : `<div class="prop-buttons"><button data-groupact="dup" ${locked ? 'disabled' : ''}>Duplicate · ทำสำเนา</button></div>`);
@@ -1012,6 +1049,9 @@ function bounds() {
             : [];
         }),
       ...doc.components.filter((c) => c.type === 'distributor').map((c) => portPoint(c, c.outlets)),
+      ...doc.components
+        .filter((c) => c.type === 'logicModule')
+        .flatMap((c) => [portPoint(c, 0), { x: c.x + 200, y: c.y }]),
       ...doc.wires.flatMap((w) => w.points || []),
     ],
     xs = pts.map((c) => c.x),
@@ -1607,6 +1647,10 @@ svg.addEventListener(
   },
   { passive: false },
 );
+$('controls').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-logic-open]');
+  if (b) openLogic(b.dataset.logicOpen);
+});
 $('controls').addEventListener('pointerdown', (e) => {
   const b = e.target.closest('[data-control]');
   if (!b || !running) return;
@@ -2252,7 +2296,7 @@ $('boardBtn').onclick = async () => {
   $('boardLabels').setAttribute('aria-pressed', 'true');
   $('boardRun').disabled = !doc.components.length;
   try {
-    const { openBoard } = await import('./pneumatic-board3d.js?v=fda5e8ea');
+    const { openBoard } = await import('./pneumatic-board3d.js?v=2a3d5976');
     if (generation !== boardGeneration || !boardDialog.open) return;
     board = openBoard($('boardHost'), {
       doc,

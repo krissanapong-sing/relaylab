@@ -1,7 +1,7 @@
 import { stage, contactShadows, chrome } from './realism3d.js?v=38fbf7f1';
 import { rack, tubeCurve, openViewer, bindHold } from './board-viewer3d.js?v=50cffe1c';
 import * as T from './vendor/three.module.min.js';
-import { sensorMounts, mountDevice, warnUnlinked } from './pneumatic-mounts3d.js?v=9d446ee8';
+import { sensorMounts, mountDevice, warnUnlinked } from './pneumatic-mounts3d.js?v=a2f20163';
 import {
   TYPES,
   MECHANICAL,
@@ -10,7 +10,7 @@ import {
   portEnabled,
   isElectric,
   key,
-} from './pneumatic-model.js?v=23067d71';
+} from './pneumatic-model.js?v=2c444142';
 import {
   createKit,
   buildPart,
@@ -23,7 +23,7 @@ import {
   rubber,
   white,
   brass,
-} from './pneumatic-parts3d.js?v=92bb6ec5';
+} from './pneumatic-parts3d.js?v=6e8f0796';
 
 // Work in panel millimetres. Keep sheet coordinates proportional within each bay.
 function layout(components, mounts) {
@@ -46,7 +46,8 @@ function layout(components, mounts) {
     const reach = Math.max(0, ...devices.filter((m) => m.rotary).map((m) => Math.abs(m.offset.x)));
     const margin = Math.max(81, reach + 24, ...devices.map((m) => Math.abs(m.offset.y) + 56));
     const padding = Math.max(devices.length ? 440 : 356, 2 * (reach + 86));
-    const bay = Math.max(control ? 240 : 425, span + (control ? 154 : padding));
+    const module = control && parts.some((c) => c.type === 'logicModule');
+    const bay = Math.max(control ? 240 : 425, span + (module ? 320 : control ? 154 : padding));
     const tall = Math.max(2 * margin + 203, (Math.max(...ys) - top) * scale + margin * 2);
     if (control) rail = bay;
     for (const c of parts) {

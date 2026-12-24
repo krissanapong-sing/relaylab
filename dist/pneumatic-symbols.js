@@ -6,7 +6,7 @@ import {
   portLabel,
   restPosition,
   sideState,
-} from './pneumatic-model.js?v=23067d71';
+} from './pneumatic-model.js?v=2c444142';
 export const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -183,9 +183,8 @@ function valve(c, state, mini) {
 }
 // Port name beside its circle, on the outer side so it never sits on the symbol: above a
 // side port (left of a left port, right of a right port), beside a top or bottom port.
-function portText(x, y, label) {
+function portText(x, y, label, side = Math.abs(x) > Math.abs(y)) {
   if (!label) return '';
-  const side = Math.abs(x) > Math.abs(y);
   const [tx, ty, anchor] = side
     ? [x + (x < 0 ? -4 : 4), y - 9, x < 0 ? 'end' : 'start']
     : [x + 9, y + (y < 0 ? -7 : 16), 'start'];
@@ -809,7 +808,7 @@ export function symbol(c, state = {}, mini = false) {
         .filter(([, , , p]) => portEnabled(c, p))
         .map(
           ([x, y, label, p]) =>
-            `<g data-port="${c.id}:${p}"><circle cx="${x}" cy="${y}" r="14" fill="transparent" stroke="none"/>${c.type === 'tubeNode' || c.type === 'wireNode' ? '' : `<circle cx="${x}" cy="${y}" r="5" fill="#fff" stroke="#217b91"/>${c.type === 'distributor' && p ? '' : c.type === 'quickstepper' && p >= 4 ? `<text x="${x}" y="${y < 0 ? -44 : 48}" font-size="9" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke" fill="#365c6b">${label}</text>` : portText(x, y, label)}`}</g>`,
+            `<g data-port="${c.id}:${p}"><circle cx="${x}" cy="${y}" r="14" fill="transparent" stroke="none"/>${c.type === 'tubeNode' || c.type === 'wireNode' ? '' : `<circle cx="${x}" cy="${y}" r="5" fill="#fff" stroke="#217b91"/>${c.type === 'distributor' && p ? '' : c.type === 'quickstepper' && p >= 4 ? `<text x="${x}" y="${y < 0 ? -44 : 48}" font-size="9" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke" fill="#365c6b">${label}</text>` : portText(x, y, label, t.logic ? p < 2 : undefined)}`}</g>`,
         )
         .join('');
   // Plugged ports: a closing bar across the end of the port (FluidSIM terminator).
@@ -851,6 +850,7 @@ function electricSymbol(c, state, mini) {
       `<text x="10" y="${top ? -2 : 6}" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="13" font-weight="bold" stroke="none" fill="${top ? '#b8322a' : '#245fae'}">${top ? '+24 V' : '0 V'}</text>`
     );
   }
+  if (TYPES[t].logic) return logicSymbol(c, state, mini);
   if (TYPES[t].sensor) return sensorSymbol(c, state, mini);
   const on = !mini && state.powered?.[c.id];
   if (TYPES[t].timer || TYPES[t].counter) return timerCounterSymbol(c, state, mini, on);
@@ -976,6 +976,33 @@ function timerCounterSymbol(c, state, mini, on) {
     const count = mini ? 0 : state.count?.[n] || 0;
     g += text(0, 3.5, 'CTR', 'middle', 9) + text(20, 4, `${count} / ${Number(c.preset) || 1}`);
   } else g += text(0, 4, 'R', 'middle', 11);
+  return g;
+}
+// Logic module: a box with its supply on the left, inputs on top, outputs at the bottom and a
+// lamp for each of them; the display shows how many blocks its program has.
+function logicSymbol(c, state, mini) {
+  const live = mini ? null : state.lm?.[c.id],
+    on = !mini && !!state.powered?.[c.id],
+    n = c.program?.blocks.length ?? 0;
+  const text = (x, y, v, size, weight = 400, fill = '#355761') =>
+    `<text x="${x}" y="${y}" text-anchor="middle" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="${size}" font-weight="${weight}" stroke="none" fill="${fill}">${v}</text>`;
+  let g =
+    '<rect x="-200" y="-40" width="400" height="80" rx="4" fill="#fff"/>' +
+    `<rect x="-60" y="-13" width="120" height="26" rx="3" fill="${on ? LIVE : '#eef3f5'}"/>` +
+    text(0, 4.5, on ? 'RUN' : n ? n + (n === 1 ? ' block' : ' blocks') : 'No program', 12, 600) +
+    text(-128, 5, 'LOGIC', 12, 700);
+  TYPES.logicModule.ports.forEach(([x, y, port], i) => {
+    if (i < 2) {
+      g += line(x, y, -200, y);
+      return;
+    }
+    const input = port[0] === 'I',
+      lit = input ? live?.inputs[i - 2] : live?.q[port[1] - 1],
+      s = input ? -1 : 1;
+    g +=
+      line(x, y, x, 40 * s) +
+      `<circle cx="${x + 10}" cy="${31 * s}" r="3.5" fill="${lit ? '#1fae74' : '#fff'}" stroke-width="1.2"/>`;
+  });
   return g;
 }
 // 3-wire proximity sensor (course book ch. 2 and 4): a square with the diamond of a
