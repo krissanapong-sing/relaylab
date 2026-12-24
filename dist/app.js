@@ -49,7 +49,7 @@ import {
 import { initialRuntime, step, validateDocument } from './engine.js?v=ea7fe2b4';
 import { symbol, icon, escapeHTML as esc } from './symbols.js?v=eaf7cedb';
 import { contactTerminalTags } from './terminal-numbers.js?v=c4ccdba3';
-import { example, examples as allExamples } from './examples.js?v=a8377844';
+import { example, examples as allExamples } from './examples.js?v=f19286c4';
 import {
   subjectOf,
   subjectGroups,
