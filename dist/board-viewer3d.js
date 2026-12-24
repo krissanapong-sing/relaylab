@@ -1,0 +1,276 @@
+// Shared by the Pneumatics and Hydraulics 3D training boards: the aluminium rack, hose curves,
+// the camera, pointer handling and the render loop.
+import { fitParts } from './camera-fit3d.js?v=1a2eee4a';
+import {
+  studio,
+  qualityFor,
+  rememberQuality,
+  steel,
+  dark,
+  blue,
+  rubber,
+  white,
+  chrome,
+  V,
+} from './realism3d.js?v=38fbf7f1';
+import * as T from './vendor/three.module.min.js';
+import { OrbitControls } from './vendor/OrbitControls.js';
+
+export function rack(scene, k, { width: w, height: h, rail }) {
+  const { box, round } = k,
+    mid = 100 + h / 2;
+  box(scene, dark, 0, mid, -15, w, h, 18);
+  for (let y = 100; y < h + 100; y += 25) {
+    const strip = Math.min(21, h + 100 - y);
+    box(scene, steel, 0, y + strip / 2, -3, w, strip, 6);
+    box(scene, chrome, 0, y + strip - 0.6, 0, w - 4, 1.2, 1);
+  }
+  for (const d of [-1, 1]) {
+    const x = d * (w / 2 + 11);
+    box(scene, dark, x, mid - 41, -11, 24, h + 110, 35);
+    box(scene, steel, x, mid - 41, 7, 15, h + 95, 4);
+    box(scene, rubber, x, mid - 41, 9, 4, h + 90, 1);
+    for (const z of [-85, 85]) {
+      round(scene, rubber, x, 4, z, 16, 8, 'y');
+      round(scene, chrome, x, 28, z, 7, 6, 'y', 6);
+    }
+    box(scene, rubber, x, 12, 8, 39, 10, 216);
+    box(scene, steel, x, 21, 8, 34, 12, 199);
+    for (const y of [104, 96 + h]) round(scene, white, x, y, 11, 5, 4, 'z', 6);
+    box(scene, blue, x, h + 110, -11, 25, 9, 36);
+  }
+  for (const y of [94, 106 + h]) box(scene, dark, 0, y, -9, w, 13, 27);
+  if (rail) {
+    const x = (w - rail) / 2;
+    box(scene, 0x405769, x, mid, 1, rail - 18, h - 22, 4);
+    box(scene, 0x152131, x, mid, 3, rail - 31, h - 35, 2);
+    for (const y of [135, h + 65]) {
+      box(scene, steel, x, y, 6, rail - 50, 12, 5);
+      for (let i = 0; i < rail - 64; i += 22) box(scene, dark, w / 2 - 34 - i, y, 9, 10, 4, 2);
+    }
+  }
+}
+export function tubeCurve(a, b, bow = 55, sag = 0) {
+  // Both control points are ahead of the clearance plane, including on long runs.
+  const z = Math.max(a.z, b.z) + bow;
+  return new T.CubicBezierCurve3(a.clone(), V(a.x, a.y - sag, z), V(b.x, b.y - sag, z), b.clone());
+}
+// Use the same momentary and detent rules as the diagram. Capture before OrbitControls.
+export function bindHold(surface, pick, press, release) {
+  let held = null;
+  const abort = new AbortController(),
+    options = { capture: true, signal: abort.signal };
+  function end(e) {
+    if (held === null || (e.pointerId !== undefined && e.pointerId !== held)) return;
+    held = null;
+    release();
+  }
+  surface.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (e.button !== 0 || e.isPrimary === false || held !== null) return;
+      const id = pick(e);
+      if (!id) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      held = e.pointerId;
+      press(id);
+    },
+    options,
+  );
+  for (const type of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture'])
+    surface.addEventListener(type, end, options);
+  surface.addEventListener(
+    'pointermove',
+    (e) => {
+      if (held === null) return;
+      const r = surface.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
+        end(e);
+    },
+    options,
+  );
+  surface.ownerDocument?.defaultView?.addEventListener('blur', end, options);
+  return () => {
+    end({});
+    abort.abort();
+  };
+}
+
+// build(doc, quality) returns the board: the pneumatic or the hydraulic one.
+export function openViewer(host, { build, doc, read, press, release, qualityButton }) {
+  const renderer = new T.WebGLRenderer({ antialias: true });
+
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.76;
+  const surface = renderer.domElement;
+  host.replaceChildren(surface);
+  let quality = qualityFor(navigator);
+  let board = build(doc, quality);
+  const { centre, span, height } = board;
+  const environment = studio(board.scene, renderer);
+  let labelsVisible = true;
+  function applyQuality() {
+    renderer.setPixelRatio(Math.min(devicePixelRatio, quality === 'high' ? 1.5 : 1));
+    if (qualityButton)
+      qualityButton.textContent = quality === 'high' ? 'Quality - High' : 'Quality - Low';
+  }
+  applyQuality();
+  const camera = new T.PerspectiveCamera(38, 1, 1, Math.max(span, height) * 40);
+  const controls = new OrbitControls(camera, surface);
+  controls.minPolarAngle = 0.35;
+  controls.maxPolarAngle = Math.PI / 2;
+  controls.minAzimuthAngle = -1.17;
+  controls.maxAzimuthAngle = 1.17;
+  controls.minDistance = 120;
+  let dirty = true;
+  let targetDepth = centre.z;
+  function cameraChanged() {
+    const target = controls.target;
+    const old = target.clone();
+    target.x = T.MathUtils.clamp(target.x, centre.x - span * 0.47, centre.x + span * 0.47);
+    target.y = T.MathUtils.clamp(target.y, 45, height - 25);
+    target.z = targetDepth;
+    camera.position.add(target.clone().sub(old));
+    dirty = true;
+  }
+  controls.addEventListener('change', cameraChanged);
+  function reset() {
+    const w = Math.max(1, host.clientWidth),
+      h = Math.max(1, host.clientHeight);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+    const fit = fitParts(
+      camera,
+      [...board.parts.values()].map((p) => p.root),
+      true,
+    );
+    const distance =
+      fit?.distance ??
+      (Math.max(span / camera.aspect, height) * 0.56) / Math.tan((camera.fov * Math.PI) / 360) + 90;
+    controls.target.copy(fit?.target ?? centre);
+    targetDepth = controls.target.z;
+    if (!fit) camera.position.copy(centre).add(V(distance * 0.14, distance * 0.125, distance));
+    controls.minDistance = Math.min(120, distance * 0.75);
+    controls.maxDistance = Math.max(distance * 1.8, span * 2);
+    board.scene.fog.near = controls.maxDistance + span;
+    board.scene.fog.far = board.scene.fog.near + span * 3;
+
+    controls.update();
+    dirty = true;
+  }
+  const observer = new ResizeObserver(reset);
+  observer.observe(host);
+  reset();
+  const ray = new T.Raycaster(),
+    mouse = new T.Vector2();
+  function pointRay(e) {
+    const rect = surface.getBoundingClientRect();
+    mouse.set(
+      ((e.clientX - rect.left) * 2) / rect.width - 1,
+      1 - ((e.clientY - rect.top) * 2) / rect.height,
+    );
+    ray.setFromCamera(mouse, camera);
+    return rect;
+  }
+  function pick(e) {
+    if (!read().running) return;
+    const rect = pointRay(e);
+    const hit = ray.intersectObjects(board.buttons, false)[0];
+    if (hit) return hit.object.userData.control;
+    // Also allow a 44 CSS pixel tap area when zoomed out.
+    let best = 22,
+      id;
+    for (const m of board.buttons) {
+      const v = m.getWorldPosition(new T.Vector3()).project(camera);
+      const d = Math.hypot(((v.x - mouse.x) * rect.width) / 2, ((v.y - mouse.y) * rect.height) / 2);
+      if (d < best) {
+        best = d;
+        id = m.userData.control;
+      }
+    }
+    return id;
+  }
+  const unbind = bindHold(surface, pick, (id) => board.press(id, press, read().sim), release);
+  const warnings = () => [...board.parts.values()].map((p) => p.warning).filter(Boolean);
+  let badges = warnings();
+  if (qualityButton)
+    qualityButton.onclick = () => {
+      quality = quality === 'high' ? 'low' : 'high';
+      rememberQuality(quality);
+      const next = build(doc, quality);
+      next.scene.environment = environment.texture;
+      next.scene.fog = board.scene.fog;
+      board.dispose();
+      board = next;
+      badges = warnings();
+      for (const label of board.labels) label.visible = labelsVisible;
+      applyQuality();
+      dirty = true;
+    };
+  let tip, hideTip;
+  function tooltip(e) {
+    if (e.type === 'pointermove' && e.pointerType === 'touch') return;
+    const rect = pointRay(e);
+    const text = ray.intersectObjects(badges, false)[0]?.object.userData.tooltip || '';
+    if (e.pointerType === 'mouse') {
+      if (surface.title !== text) surface.title = text;
+      return;
+    }
+    // A touch screen has no native hover tooltip.
+    clearTimeout(hideTip);
+    tip?.remove();
+    if (!text) return;
+    tip = document.createElement('div');
+    tip.setAttribute('role', 'tooltip');
+    tip.textContent = text;
+    Object.assign(tip.style, {
+      position: 'fixed',
+      pointerEvents: 'none',
+      background: '#102f43',
+      color: '#fff',
+      borderRadius: '6px',
+      padding: '6px 12px',
+      left: rect.left + rect.width / 2 + 'px',
+      transform: 'translateX(-50%)',
+      top: rect.top + 12 + 'px',
+    });
+    host.append(tip);
+    hideTip = setTimeout(() => tip.remove(), 3500);
+  }
+  if (badges.length) {
+    surface.addEventListener('pointermove', tooltip);
+    surface.addEventListener('pointerdown', tooltip);
+  }
+  return {
+    reset,
+    labels(on) {
+      labelsVisible = on;
+      for (const label of board.labels) label.visible = on;
+      dirty = true;
+    },
+    frame() {
+      if (board.update(read()) || dirty) {
+        renderer.render(board.scene, camera);
+        dirty = false;
+      }
+    },
+    dispose() {
+      unbind();
+      surface.removeEventListener('pointermove', tooltip);
+      surface.removeEventListener('pointerdown', tooltip);
+      clearTimeout(hideTip);
+      tip?.remove();
+      observer.disconnect();
+      controls.removeEventListener('change', cameraChanged);
+      controls.dispose();
+      board.dispose();
+      if (qualityButton) qualityButton.onclick = null;
+      environment.dispose();
+      renderer.dispose();
+      renderer.forceContextLoss();
+      surface.remove();
+    },
+  };
+}
