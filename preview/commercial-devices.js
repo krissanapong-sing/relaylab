@@ -19,7 +19,7 @@ const specs = [
     'RM17TG20',
     ['L1', 'L2', 'L3'],
     ['11', '12', '14', '21', '22', '24'],
-    'รับไฟจากสามเฟส 208–480 VAC · จำลองเฟสขาดและลำดับเฟส · เมื่อเฟสถูกต้อง 11–14 และ 21–24 ปิด',
+    'รับไฟจากสามเฟส 208–480 VAC · ตรวจลำดับเฟส และเฟสขาดตั้งแต่ 2 เฟส · เมื่อเฟสถูกต้อง 11–14 และ 21–24 ปิด',
     'https://www.se.com/th/en/product/RM17TG20/',
     'https://www.digikey.co.th/en/products/detail/schneider-electric/RM17TG20/16614581',
   ],
@@ -62,9 +62,16 @@ export const commercialCatalog = Object.fromEntries(
 );
 export function commercialState(c, phase, blocked) {
   if (c.type === 'rm17') {
-    const seq = [phase(0), phase(1), phase(2)].join('/');
-    const on = ['L1/L2/L3', 'L2/L3/L1', 'L3/L1/L2'].includes(seq);
-    return { on, text: on ? 'เฟสปกติ' : 'เฟสขาดหรือผิดลำดับ' };
+    const phases = [phase(0), phase(1), phase(2)].map((p) => (/^L[123]$/.test(p || '') ? p : null)),
+      live = phases.filter(Boolean),
+      lost = 3 - live.length;
+    if (lost >= 2) return { on: false, text: `เฟสขาด ${lost} เฟส` };
+    // The data sheet specifies phase failure detection for two or more phases cut, so a single lost
+    // phase is not detected by this model of relay.
+    if (lost === 1 && new Set(live).size === 2)
+      return { on: true, text: 'ขาด 1 เฟส · รุ่นนี้ตรวจไม่พบ (ตรวจได้เมื่อขาด 2 เฟสขึ้นไป)' };
+    const on = ['L1/L2/L3', 'L2/L3/L1', 'L3/L1/L2'].includes(phases.join('/'));
+    return { on, text: on ? 'เฟสปกติ' : 'ผิดลำดับเฟส' };
   }
   if (c.type === 'e3z') {
     const lit = phase(0) === 'DC+' && phase(1) === 'DC-' && !blocked;

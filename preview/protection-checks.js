@@ -1,6 +1,6 @@
 // Safety checks that turn silent mis-wiring into visible faults (expert review, Dec 2026).
 // Supply model: TN-C-S as taught with the EIT/วสท. standard — N and PE bonded at the main board.
-import { catalog, coilTypes } from './catalog.js?v=c9c56505';
+import { catalog, coilTypes } from './catalog.js?v=911ea0e0';
 
 const key = (c, i) => c.id + ':' + i;
 const phase = (p) => /^L[123]$/.test(p || '');
@@ -9,12 +9,14 @@ const RCD = /^(sim_)?rc(bo|cb)Breaker(2p|4p)$/;
 const NO_LOAD = new Set(['socketOutlet', 'panelVoltmeter', 'voltSelector', 'surgeProtector']);
 // Terminals that are the protective earth of a building device.
 const PE_TERMINAL = { socketOutlet: [2], surgeProtector: [2] };
+const EARTH_LOAD = new Set(['incandescentLamp', 'ledLampAC', 'emergencyLamp', 'ceilingFan']);
 const CONTACT_KINDS = new Set(['no', 'nc', 'contact2', 'contact3', 'contact4']);
 
 export function checkProtection(doc, { adj, potentials, powered, faults, kind, sourceSeeds }) {
   const single = (k) => (potentials[k]?.size === 1 ? [...potentials[k]][0] : null);
-  const push = (node, message) => {
-    if (!faults.some((f) => f.message === message)) faults.push({ node, message });
+  const push = (node, message, trip) => {
+    if (!faults.some((f) => f.message === message))
+      faults.push(trip ? { node, message, trip } : { node, message });
   };
 
   // 1. A PE terminal that carries a phase: the appliance body would be live.
@@ -28,14 +30,22 @@ export function checkProtection(doc, { adj, potentials, powered, faults, kind, s
         );
     }
 
-  // 2. A coil or load that only works because PE is used as its return conductor.
-  for (const c of doc.components) {
-    if (!powered[c.id] || NO_LOAD.has(c.type) || PE_TERMINAL[c.type]) continue;
+  // A load between a phase and PE carries its whole current to earth. Building loads that need L–N
+  // stay off there in the model, but the leakage is the same.
+  const toEarth = (c) => {
+    if (NO_LOAD.has(c.type) || PE_TERMINAL[c.type]) return null;
+    if (!powered[c.id] && !EARTH_LOAD.has(c.type)) return null;
     const a = single(key(c, 0)),
       b = single(key(c, 1));
-    if ((phase(a) && b === 'PE') || (a === 'PE' && phase(b)))
+    return phase(a) && b === 'PE' ? [0, 1] : a === 'PE' && phase(b) ? [1, 0] : null;
+  };
+
+  // 2. A coil or load that only works because PE is used as its return conductor.
+  for (const c of doc.components) {
+    const leak = toEarth(c);
+    if (leak)
       push(
-        key(c, a === 'PE' ? 0 : 1),
+        key(c, leak[1]),
         `${c.tag || c.type} ใช้ PE เป็นสายกลับ · ต้องต่อกลับที่ N (สายดินมีไว้ป้องกัน ไม่ใช่ให้กระแสไหลประจำ)`,
       );
   }
@@ -82,7 +92,19 @@ export function checkProtection(doc, { adj, potentials, powered, faults, kind, s
       nEdge = block(pairs.slice(-1)),
       none = new Set();
     for (const c of doc.components) {
-      if (!powered[c.id] || NO_LOAD.has(c.type) || c === rcd) continue;
+      if (c === rcd) continue;
+      const leak = toEarth(c);
+      if (leak) {
+        const l = key(c, leak[0]);
+        if (reaches(l, phaseSrc, none) && !reaches(l, phaseSrc, lineEdges))
+          push(
+            key(rcd, 0),
+            `${rcd.tag || 'RCD'} ตัดวงจร: ไฟรั่วลงดิน · กระแสของ ${c.tag || c.type} ไหลออกทาง L แล้วลง PE ไม่กลับทาง N ผ่านอุปกรณ์`,
+            rcd.id,
+          );
+        continue;
+      }
+      if (!powered[c.id] || NO_LOAD.has(c.type)) continue;
       const terms = (catalog[c.type]?.terminals || []).map((_, i) => key(c, i));
       const l = terms.find((t) => phase(single(t))),
         n = terms.find((t) => single(t) === 'N');
@@ -97,6 +119,7 @@ export function checkProtection(doc, { adj, potentials, powered, faults, kind, s
               ? 'ไหลไปทางสาย L ผ่านอุปกรณ์ แต่กลับทางสาย N นอกอุปกรณ์'
               : 'ไหลกลับทาง N ผ่านอุปกรณ์ แต่สาย L ไม่ผ่าน') +
             ' · ต่อทั้ง L และ N ของโหลดผ่าน RCCB/RCBO ตัวเดียวกัน',
+          rcd.id,
         );
     }
   }
