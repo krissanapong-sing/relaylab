@@ -131,7 +131,7 @@ export function plantExample(kind, builder) {
     wire(dc[0], 0, load, 3);
     wire(load, 4, tower, 2);
     wire(dc[0], 0, load, 5);
-    wire(load, 6, tower, 0);
+    wire(load, 6, tower, 1); // yellow: red is kept for emergencies (IEC 60204-1)
   }
   return d;
 }

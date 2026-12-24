@@ -1,4 +1,4 @@
-import { guideBody, guideTitle } from './device-guides.js?v=db7dcfb6';
+import { guideBody, guideTitle } from './device-guides.js?v=39ffc5df';
 export function setupEquipment(options) {
   const { read, run, stop, exportSVG } = options;
   const id = (name) => document.getElementById(name);

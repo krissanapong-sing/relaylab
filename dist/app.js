@@ -1,7 +1,7 @@
-import { guideCard } from './device-guides.js?v=db7dcfb6';
-import { exampleGuideCard } from './example-guides.js?v=90438359';
+import { guideCard } from './device-guides.js?v=39ffc5df';
+import { exampleGuideCard } from './example-guides.js?v=91520950';
 import { conductorClass, conductorCSS, conductorPath } from './wire-colors.js?v=ba5e9a69';
-import { createSound } from './sound.js?v=9d3b5030';
+import { createSound } from './sound.js?v=9d0fedc5';
 const sound = createSound();
 const conductorStyle = document.createElement('style');
 conductorStyle.textContent = conductorCSS;
@@ -26,7 +26,7 @@ import {
   isLinkedButton,
   buttonMembers,
   copySelection,
-} from './split-button.js?v=5da15523';
+} from './split-button.js?v=5de7b829';
 import { targetOptions, equipment, sensorType } from './plant-model.js?v=a4237a3a';
 import {
   catalog,
@@ -39,17 +39,17 @@ import {
   listedCatalog,
   upgradeDocument,
   referenceSymbols,
-} from './catalog.js?v=c9c56505';
+} from './catalog.js?v=911ea0e0';
 import {
   nearestPort,
   nearestWire,
   overlappingWires,
   insertWireJunction,
-} from './editor-geometry.js?v=83540eff';
-import { initialRuntime, step, validateDocument } from './engine.js?v=b2daf509';
-import { symbol, icon, escapeHTML as esc } from './symbols.js?v=176456e9';
+} from './editor-geometry.js?v=d6f4d233';
+import { initialRuntime, step, validateDocument } from './engine.js?v=ea7fe2b4';
+import { symbol, icon, escapeHTML as esc } from './symbols.js?v=eaf7cedb';
 import { contactTerminalTags } from './terminal-numbers.js?v=c4ccdba3';
-import { example, examples as allExamples } from './examples.js?v=51880eca';
+import { example, examples as allExamples } from './examples.js?v=a8377844';
 import {
   subjectOf,
   subjectGroups,
@@ -66,7 +66,7 @@ import {
   addDogleg,
   snapToGrid,
 } from './wire-routing.js?v=cc7fc65c';
-import { setupEquipment } from './wiring-view-76.js?v=4b501911';
+import { setupEquipment } from './wiring-view-76.js?v=8e15b8a9';
 // Fundamentals Electrical and Motor Control share this editor; the page's <body data-subject> picks one.
 import { cutaways } from './cutaway-buttons.js?v=6200ce71';
 // Wire junction dots: small and in the wire colour, like the Pneumatics page (screen px).

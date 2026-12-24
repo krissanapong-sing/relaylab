@@ -47,7 +47,8 @@ A single cylinder extends with supply and returns with exhaust. A double cylinde
 - Cylinders have load force (N), max. stroke (mm), piston and ring area (cm²), as in FluidSIM-P 3.6.
   Stroke time is no longer set directly (`travelTime` stays readable in old files but is hidden).
 - Speed is calibrated against FluidSIM-P 3.6 (State Diagram, 1 ms): with no load a default
-  cylinder (100 mm, 3.14 / 2.72 cm²) extends in 98 ms and retracts in 81 ms at any pressure.
+  cylinder (100 mm, 3.14 / 2.72 cm²) extends in 98 ms and retracts in 81 ms at any pressure;
+  the model gives 99 ms and 86 ms (retract about 6 % slower).
   v = 320 cm³/s ÷ driven area × min(1, 1.37·(1−r)^0.8), r = load ÷ (10·p·A); stall when r ≥ 1.
   Checked points: 50 N at 3 bar → 0.763 m/s, 75 N at 3 bar → 0.379 m/s, 50 N at 6 bar → no effect.
 - Every port has a pressure in bar. Gauges show it; the `bar` button shows it beside every port.

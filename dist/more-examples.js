@@ -342,6 +342,12 @@ export function moreExample(kind, builder) {
       [420, 560],
       [420, 320],
     ]);
+    // N–PE bond at the supply side of the main switch, before the RCCB (TN-C-S).
+    wire(q0, 1, q0, 4, [
+      [320, 200],
+      [420, 200],
+      [420, 280],
+    ]);
     title(400, 'ตู้ไฟบ้าน · เมน → RCCB 30 mA → MCB → เต้ารับ · SPD ลง PE · หลักดิน');
   }
   return d;
