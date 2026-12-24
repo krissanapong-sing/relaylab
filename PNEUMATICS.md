@@ -54,3 +54,13 @@ A single cylinder extends with supply and returns with exhaust. A double cylinde
   A moving cylinder's driving line sits at the pressure the load needs; it rises to supply at the end.
 - New Pressure Sequence Valve: a 3/2 valve that switches when its pilot pressure reaches the setting.
 - Not yet calibrated: throttle opening → speed (still linear); FluidSIM meter-out to be measured.
+
+## Logic module (December 2026)
+
+- `logicModule` (24 V control circuit): inputs I1–I8 read +24 V, outputs Q1–Q4 switch +24 V, supply + and −.
+- Program of up to 24 function blocks (`dist/logic-module.js`): AND, OR, NOT, NAND, NOR, XOR, RS latch
+  (reset dominant), on-delay, off-delay, pulse, clock, up counter. Any input can be negated.
+- One scan per simulation step (20 ms). Without its supply the module resets; an output joined to 0 V is
+  reported as a short circuit.
+- The program is edited with menus in its own window (`dist/logic-editor.js`), which also shows the
+  live states while the circuit runs. Example: "Electro: Logic Module" (`epG1`).

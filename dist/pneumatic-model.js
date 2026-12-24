@@ -1,6 +1,7 @@
 // Teaching model: connectivity, supply/exhaust and trapped chambers, with a simple physical
 // layer (pressure in bar, load force, stroke, areas) calibrated against FluidSIM-P 3.6 speeds.
 // Not a compressible-flow or sizing calculation.
+import { emptyProgram, readProgram } from './logic-module.js?v=f8ee73b4';
 import {
   ELECTRIC,
   ELECTRIC_GROUPS,
@@ -9,8 +10,8 @@ import {
   solveElectric,
   advanceElectric,
   solenoidWarnings,
-} from './electro-model.js?v=94787e8c';
-export { isElectric, isSwitch } from './electro-model.js?v=94787e8c';
+} from './electro-model.js?v=0870aadd';
+export { isElectric, isSwitch } from './electro-model.js?v=0870aadd';
 // Library categories, in the order they are listed (as on the electrical page).
 export const GROUPS = [
   'Supply & Service',
@@ -1151,6 +1152,7 @@ for (const [type, t] of Object.entries(ELECTRIC))
       ...(t.mech ? SENSOR : {}),
       ...(t.timer ? { delay: DELAY } : {}),
       ...(t.counter === 'count' ? { preset: PRESET } : {}),
+      ...(t.logic ? { program: { kind: 'program', default: emptyProgram() } } : {}),
     };
 for (const [type, t] of Object.entries(TYPES)) {
   if (FIELDS[type]) continue;
@@ -1213,7 +1215,8 @@ export function defaultsFor(type, fresh = false) {
   );
 }
 function readField(f, value) {
-  if (value === undefined) return f.default;
+  if (value === undefined) return f.kind === 'program' ? structuredClone(f.default) : f.default;
+  if (f.kind === 'program') return readProgram(value);
   if (f.kind === 'text')
     return typeof value === 'string' && value.length <= f.max && f.pattern.test(value)
       ? value
@@ -2097,6 +2100,8 @@ function solveCached(doc, state) {
   const sig = JSON.stringify([
       state.valve,
       state.coil,
+      state.short, // its warning comes with the solution
+
       state.active,
       state.activeRight,
       state.off,
@@ -2803,6 +2808,11 @@ export const EXAMPLES = {
     th: 'นิวแมติกส์ไฟฟ้า · เคาน์เตอร์ C1: โยก S1.2 ค้าง กระบอกสูบเข้า–ออกเอง ทุกครั้งที่ชน S1.3 นับ 1 · ครบ 3 ครั้ง หน้าสัมผัส C1 (NC) ตัดวงจร หยุดที่ตำแหน่งเริ่มต้น · กด S2 รีเซ็ต',
     electric: true,
   },
+  epG1: {
+    title: 'Electro: Logic Module',
+    th: 'นิวแมติกส์ไฟฟ้า · โมดูลลอจิกแทนรีเลย์และไทม์เมอร์: กด S1.2 กระบอกสูบออก ถึง S1.3 รอ 2 วินาทีแล้วกลับเอง · กด S1.1 (NC) เพื่อให้กลับทันที · แตะโมดูลแล้วกด Program เพื่อดูโปรแกรมขณะทำงาน',
+    electric: true,
+  },
   cascade: {
     title: 'Cascade A+ B+ B− A−',
     th: 'ลำดับนี้มีสัญญาณซ้อน แก้ด้วยวงจรคาสเคด 2 กลุ่ม (วาล์ว 0V1 เลือกสายกลุ่ม G1/G2) · เปลี่ยนปุ่ม 0S1 เป็นคันโยกค้างตำแหน่งเพื่อทำงานต่อเนื่อง',
@@ -3166,11 +3176,77 @@ function electroExample(d, type, part, w) {
   });
   return d;
 }
+// Logic module A1 in place of relays and timer: start S1.2, stop S1.1 (NC), limit switch S1.3
+// at the end of the stroke; Q1 switches Y1.2 and Q2 the lamp H1.
+function logicExample(d, part, w) {
+  d.components = [
+    part('c1', 'source', 440, 500),
+    part('c2', 'valve52', 440, 350, {
+      leftAct: 'solenoid',
+      leftCoil: 'Y1.2',
+      rightSpring: true,
+      label: '1.1',
+    }),
+    part('c3', 'double', 420, 150, { label: '1.0' }),
+    part('c4', 'supply24', 760, 60),
+    part('c5', 'supply0', 760, 580),
+    part('c6', 'logicModule', 1040, 320, {
+      label: 'A1',
+      program: {
+        blocks: [
+          { id: 1, type: 'ton', in: ['I3'], time: 2 },
+          { id: 2, type: 'or', in: ['B1', '!I2', '', ''] },
+          { id: 3, type: 'rs', in: ['I1', 'B2'] },
+        ],
+        out: ['B3', 'B3', '', ''],
+      },
+    }),
+    part('c7', 'pushNO', 900, 160, { label: 'S1.2' }),
+    part('c8', 'pushNC', 1000, 160, { label: 'S1.1' }),
+    part('c9', 'limitNO', 1100, 160, { label: 'S1.3', ...AT_END }),
+    part('c10', 'solenoid', 920, 480, { label: 'Y1.2' }),
+    part('c11', 'lamp', 1000, 480, { label: 'H1' }),
+    part('c12', 'wireNode', 780, 80),
+    part('c13', 'wireNode', 900, 80),
+    part('c14', 'wireNode', 1000, 80),
+    part('c15', 'wireNode', 780, 560),
+    part('c16', 'wireNode', 920, 560),
+  ];
+  const at = (x, y) => ({ x, y }),
+    q = (name) => TYPES.logicModule.ports.findIndex((v) => v[2] === name);
+  let n = 0;
+  const wire = (a, b, ...points) =>
+    d.wires.push({ ...w('w' + ++n, a, b), ...(points.length ? { points } : {}) });
+  wire(['c1', 0], ['c2', 0]);
+  wire(['c2', pi('valve52', 'A')], ['c3', 0]);
+  wire(['c2', pi('valve52', 'B')], ['c3', 1]);
+  // +24 V rail, supply of the module, inputs
+  wire(['c4', 0], ['c12', 0]);
+  wire(['c12', 0], ['c13', 0]);
+  wire(['c13', 0], ['c14', 0]);
+  wire(['c12', 0], ['c6', q('+')], at(780, 300));
+  wire(['c13', 0], ['c7', 0]);
+  wire(['c14', 0], ['c8', 0]);
+  wire(['c14', 0], ['c9', 0], at(1100, 80));
+  wire(['c7', 1], ['c6', q('I1')]);
+  wire(['c8', 1], ['c6', q('I2')], at(1000, 220), at(940, 220));
+  wire(['c9', 1], ['c6', q('I3')], at(1100, 240), at(980, 240));
+  // outputs, 0 V rail
+  wire(['c6', q('Q1')], ['c10', 0]);
+  wire(['c6', q('Q2')], ['c11', 0]);
+  wire(['c5', 0], ['c15', 0]);
+  wire(['c6', q('−')], ['c15', 0], at(780, 340));
+  wire(['c15', 0], ['c16', 0]);
+  wire(['c10', 1], ['c16', 0]);
+  wire(['c11', 1], ['c16', 0], at(1000, 560));
+  return d;
+}
 function circuit(type) {
   const d = emptyDoc();
   d.title = EXAMPLES[type].title;
   const part = (id, t, x, y, f = {}) => ({ id, type: t, x, y, ...defaultsFor(t), ...f });
   const w = (id, a, b) => ({ id, a, b });
+  if (type === 'epG1') return logicExample(d, part, w);
   if (EXAMPLES[type].electric) return electroExample(d, type, part, w);
   if (type === 'single' || type === 'double') {
     const v = type === 'single' ? 'valve32' : 'valve52';

@@ -97,7 +97,9 @@ const reference = JSON.parse(
 );
 const valueAt = (events, i) => events.findLast(([t]) => t <= i)[1];
 test('10 seconds at 1× matches the pre-manifold cylinder, valve and electrical traces', () => {
-  assert.deepEqual(Object.keys(reference).sort(), Object.keys(EXAMPLES).sort());
+  // epG1 (logic module, Dec 2026) is newer than the reference; see logic-module.test.mjs.
+  const recorded = Object.keys(EXAMPLES).filter((name) => name !== 'epG1');
+  assert.deepEqual(Object.keys(reference).sort(), recorded.sort());
   for (const name of Object.keys(reference)) {
     const actual = trace(name),
       expected = reference[name];

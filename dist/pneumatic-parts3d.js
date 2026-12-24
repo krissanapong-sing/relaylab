@@ -8,7 +8,7 @@ import {
   portEnabled,
   sideState,
   tagOf,
-} from './pneumatic-model.js?v=23067d71';
+} from './pneumatic-model.js?v=3e55cc02';
 
 import {
   steel,
@@ -371,6 +371,25 @@ function electrical(p) {
     });
   }
 }
+// Logic module: a DIN-rail case with a display, input lamps on top and output lamps below.
+function logicModule(p) {
+  const { root, c, box, round } = p;
+  box(root, white, 0, 0, 18, 238, 74, 30);
+  box(root, dark, 0, 0, 34, 226, 30, 5);
+  box(root, 0x9fc7a8, -34, 0, 37, 84, 22, 2);
+  for (const x of [38, 56, 74, 92]) box(root, steel, x, 0, 38, 12, 10, 4);
+  const run = indicator(p, -96, 0, 38);
+  const lamps = [];
+  for (let i = 0; i < 8; i++) lamps.push(indicator(p, (-140 + i * 40) * 0.58, 20, 35, 0x54ff9a, 3));
+  for (let i = 0; i < 4; i++)
+    lamps.push(indicator(p, (-120 + i * 80) * 0.58, -20, 35, 0xffb53a, 3));
+  round(root, chrome, 108, 0, 37, 4, 3, 'z', 6);
+  p.live.push((s) => {
+    const m = s.lm?.[c.id];
+    run(!!s.powered?.[c.id]);
+    lamps.forEach((lamp, i) => lamp(i < 8 ? m?.inputs[i] : m?.q[i - 8]));
+  });
+}
 function block(p) {
   p.box(p.root, blue, 0, 0, 19, 55, 42, 24);
 }
@@ -390,6 +409,7 @@ const builders = {
   gauge: (p) => dial(p, 0, 4, 30),
   exhaust: silencer,
   pressureSwitch,
+  logicModule,
   single: cylinder,
   double: cylinder,
   semiRotary: rotary,
@@ -467,8 +487,26 @@ export function buildPart(c, kit, mounted = false, mountDevice) {
       TYPES[c.type].linear ||
       isValve(c) ||
       ['single', 'double'].includes(c.type);
-    kit.box(root, dark, 0, 0, 4, wide ? 130 : electric ? 56 : 64, electric ? 74 : 54, 8);
-    kit.box(root, steel, 0, 0, 9, wide ? 124 : electric ? 53 : 61, electric ? 70 : 50, 4);
+    kit.box(
+      root,
+      dark,
+      0,
+      0,
+      4,
+      c.type === 'logicModule' ? 270 : wide ? 130 : electric ? 56 : 64,
+      electric ? 74 : 54,
+      8,
+    );
+    kit.box(
+      root,
+      steel,
+      0,
+      0,
+      9,
+      c.type === 'logicModule' ? 264 : wide ? 124 : electric ? 53 : 61,
+      electric ? 70 : 50,
+      4,
+    );
   }
   if (!mounted)
     (
@@ -515,7 +553,11 @@ export function buildPart(c, kit, mounted = false, mountDevice) {
           ? 20
           : c.type === 'exhaust'
             ? 17
-            : -Math.sign(y) * (electric ? 28 : cyl ? 21 : isValve(c) ? 17 : 24);
+            : c.type === 'logicModule' && i < 2
+              ? i
+                ? -12
+                : 12
+              : -Math.sign(y) * (electric ? 28 : cyl ? 21 : isValve(c) ? 17 : 24);
     fitting(p, i, px, py, electric);
   });
   const name = tagOf(c) || { supply24: '+24 V', supply0: '0 V' }[c.type] || c.id;
