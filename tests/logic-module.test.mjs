@@ -239,3 +239,28 @@ test('an output joined straight to 0 V is a short circuit', () => {
   const net = run(validateDoc(doc), initialState(doc), 0.1);
   assert.ok(net.warnings.some((w) => /ลัดวงจร/.test(w)));
 });
+
+test('a dense program is still drawn at once', () => {
+  const program = {
+    blocks: Array.from({ length: 24 }, (_, i) => ({
+      id: i + 1,
+      type: 'and',
+      in: [1, 2, 3, 4].map((n) => (i + 1 + n <= 24 ? 'B' + (i + 1 + n) : '')),
+    })),
+    out: ['B1', '', '', ''],
+  };
+  const start = performance.now();
+  for (let i = 0; i < 10; i++) diagram(program);
+  assert.ok(performance.now() - start < 500);
+  const ring = one('or', ['B1', 'I1', '', '']);
+  assert.doesNotMatch(diagram(ring), /NaN|undefined/);
+});
+
+test('a supply with + and − swapped is named', () => {
+  const doc = example('epG1');
+  for (const w of doc.wires)
+    if (w.b[0] === 'c6' && w.b[1] === 0) w.b = ['c6', 1];
+    else if (w.a[0] === 'c6' && w.a[1] === 1) w.a = ['c6', 0];
+  const net = run(doc, initialState(doc), 0.1);
+  assert.ok(net.warnings.some((w) => /สลับขั้ว/.test(w)));
+});

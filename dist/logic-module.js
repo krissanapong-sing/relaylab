@@ -226,15 +226,14 @@ const label = (x, y, t, anchor = 'middle', size = 12, fill = INK, weight = 400) 
 export function diagram(program, live = null) {
   const map = new Map(program.blocks.map((b) => [b.id, b])),
     depth = new Map();
-  const depthOf = (b, stack = []) => {
+  // Each block is worked out once; a connection back to a block still in work is feedback.
+  const depthOf = (b) => {
     if (depth.has(b.id)) return depth.get(b.id);
+    depth.set(b.id, 0);
     let d = 1;
-    for (const v of b.in) {
-      const from = v.includes('B') && map.get(Number(v.replace(/\D/g, '')));
-      if (from && from !== b && !stack.includes(from.id))
-        d = Math.max(d, depthOf(from, [...stack, b.id]) + 1);
-    }
-    if (!stack.length) depth.set(b.id, d);
+    for (const v of b.in)
+      if (v.includes('B')) d = Math.max(d, depthOf(map.get(Number(v.replace(/\D/g, '')))) + 1);
+    depth.set(b.id, d);
     return d;
   };
   program.blocks.forEach((b) => depthOf(b));
