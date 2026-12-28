@@ -2,7 +2,13 @@
 
 **Ready for guided introductory labs with a lecturer. Hold off on automated marking of winding selection and phase supervision.** The 18 supplied sequences behaved as described. A learner can nevertheless earn a normal running indication with incorrect winding connections. Until corrected, mark the terminal map alongside the observed outcome. Use RM17TG20 to demonstrate sequence reversal and identify the generic relay's limitation first.
 
-Reviewed motor.html on main `40e00ce`. Report and reproduction files only. Baseline npm ci and npm run check passed (532). npm start served the site locally. Course context from docs/how-it-works/spec.md and BUILDING-WIRING.md. Priorities assume a lecturer circulating among 30–40 Thai students on 6 January 2027.
+Reviewed motor.html on main `40e00ce`. Report and reproduction files only. After npm ci, both baseline and final npm run check passed 532/532 with no skips. npm start served the site locally. Course context from docs/how-it-works/spec.md and BUILDING-WIRING.md. Priorities assume a lecturer circulating among 30–40 Thai students on 6 January 2027.
+
+### Review boundary
+
+Main includes [PR #67](https://github.com/krissanapong-sing/relaylab/pull/67). Compared the findings against FE-01 through FE-14 in [PR #66](https://github.com/krissanapong-sing/relaylab/pull/66). None is carried forward. The regression tests in tests/review-fundamentals.test.mjs passed. MC05 concerns overloadChangeover, a different symbol from the roller and emergency variants.
+
+A short pauses simulation (dist/app.js:1482–1487). Cases D1 and D21 evaluate the reported fault. Automatic MCB operation is outside the simulation model. The breaker Try state in C is a standalone teaching illustration.
 
 ## Errors and top five fixes
 
