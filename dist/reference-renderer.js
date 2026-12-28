@@ -1,4 +1,4 @@
-import { catalog } from './catalog.js?v=70c0ec0f';
+import { catalog } from './catalog.js?v=69e9bb87';
 const esc = (s) =>
   String(s ?? '').replace(
     /[&<>"']/g,

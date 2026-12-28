@@ -1,8 +1,8 @@
 import { draftGuard, hideConflict, showConflict } from './draft-guard.js?v=ee82e645';
-import { guideCard } from './device-guides.js?v=d6c899b0';
+import { guideCard } from './device-guides.js?v=dc3b22ea';
 import { exampleGuideCard } from './example-guides.js?v=5e7d3e6d';
 import { conductorClass, conductorCSS, conductorPath } from './wire-colors.js?v=ba5e9a69';
-import { createSound } from './sound.js?v=96dbdaf7';
+import { createSound } from './sound.js?v=3d240889';
 const sound = createSound();
 const conductorStyle = document.createElement('style');
 conductorStyle.textContent = conductorCSS;
@@ -14,7 +14,7 @@ import {
 } from './group-selection.js?v=1fd10517';
 import { groupFaults } from './fault-display.js?v=d76514ed';
 import { matchesCatalogSearch } from './catalog-search.js?v=0c0fed6a';
-import { runtimeSummary } from './runtime-display.js?v=14f6ac0c';
+import { runtimeSummary } from './runtime-display.js?v=c4d63eb8';
 import {
   crossingPlan,
   bridgeArc,
@@ -27,7 +27,7 @@ import {
   isLinkedButton,
   buttonMembers,
   copySelection,
-} from './split-button.js?v=2dcd02bc';
+} from './split-button.js?v=8f59b798';
 import { targetOptions, equipment, sensorType } from './plant-model.js?v=a4237a3a';
 import {
   catalog,
@@ -40,17 +40,17 @@ import {
   listedCatalog,
   upgradeDocument,
   referenceSymbols,
-} from './catalog.js?v=70c0ec0f';
+} from './catalog.js?v=69e9bb87';
 import {
   nearestPort,
   nearestWire,
   overlappingWires,
   insertWireJunction,
-} from './editor-geometry.js?v=372cd031';
-import { initialRuntime, step, validateDocument } from './engine.js?v=5d4fbf77';
-import { symbol, icon, escapeHTML as esc } from './symbols.js?v=5dc5ffd3';
+} from './editor-geometry.js?v=c3682a5d';
+import { initialRuntime, step, validateDocument } from './engine.js?v=1c051d1c';
+import { symbol, icon, escapeHTML as esc } from './symbols.js?v=37ef20d1';
 import { contactTerminalTags } from './terminal-numbers.js?v=c4ccdba3';
-import { example, examples as allExamples } from './examples.js?v=6c689aa3';
+import { example, examples as allExamples } from './examples.js?v=4da9fe44';
 import {
   subjectOf,
   subjectGroups,
@@ -67,7 +67,7 @@ import {
   addDogleg,
   snapToGrid,
 } from './wire-routing.js?v=cc7fc65c';
-import { setupEquipment } from './wiring-view-76.js?v=41bac38a';
+import { setupEquipment } from './wiring-view-76.js?v=fe44f20a';
 // Fundamentals Electrical and Motor Control share this editor; the page's <body data-subject> picks one.
 import { cutaways } from './cutaway-buttons.js?v=d2d3b9d5';
 // Wire junction dots: small and in the wire colour, like the Pneumatics page (screen px).
@@ -1154,7 +1154,7 @@ function propertiesBase() {
   const input = (key, type = 'text', attrs = '') =>
     `<input data-prop="${key}" type="${type}" value="${esc(c[key])}" ${attrs} ${disabled ? 'disabled' : ''}>`;
   $('properties').innerHTML =
-    `<div class="inspector-hero">${icon(c.type, 18)}<div><b>${d.name}</b><small>${d.group}</small>${d.nodeLabels?.length ? `<small class="hero-terminals">Terminals: ${d.nodeLabels.map(esc).join(' · ')}</small>` : ''}</div></div>${disabled ? `<div class="runtime-state ${summary.active ? '' : 'off'}">${summary.active ? '●' : '○'} ${esc(summary.text)}${summary.terminals?.length ? `<div class="terminal-potentials">${summary.terminals.map((p) => `${esc(p.label || 'ขั้ว')}: ${p.potentials.length ? p.potentials.map(esc).join(' / ') : '–'}`).join(' · ')}</div>` : ''}${rt.devices[c.id]?.count !== undefined ? ' · นับ ' + rt.devices[c.id].count : ''}${rt.devices[c.id]?.since !== undefined && rt.devices[c.id]?.input && ['ton', 'toff', 'pulse', 'flasher', 'tontoff'].includes(kind(c)) ? ' · ' + Math.max(0, rt.time - rt.devices[c.id].since).toFixed(1) + ' s' : ''}</div>` : ''}<div class="property-fields">${field('Tag', input('tag', 'text', 'maxlength="100"'), 'หน้าสัมผัสและคอยล์ที่มีแท็กตรงกันจะทำงานร่วมกัน')}${field(kind(c) === 'text' ? 'Text' : 'Description', input('label', 'text', 'maxlength="1000"'))}${['ton', 'toff', 'pulse', 'flasher', 'tontoff'].includes(kind(c)) || (d.reference?.info.type === 'relayContact' && d.reference.info.timerType) ? field('Delay / half-period (s)', input('delay', 'number', 'min="0.05" max="86400" step="0.1"')) : ''}${c.type === 'counter' ? field('Preset count', input('preset', 'number', 'min="1" max="99999" step="1"')) : ''}${field(kind(c) === 'text' ? 'Text color' : 'Active color', input('color', 'color'), kind(c) === 'text' ? '' : 'สีที่แสดงเมื่ออุปกรณ์ทำงาน')}${kind(c) === 'text' ? field('Font size', input('fontSize', 'number', 'min="10" max="72"')) : ''}${interactive.has(c.type) ? field('Initial state', `<select data-prop="initial" ${disabled ? 'disabled' : ''}><option value="false" ${!c.initial ? 'selected' : ''}>${c.type === 'overloadChangeover' ? 'ปกติ · 11–12' : c.type === 'e3z' ? 'ลำแสงโล่ง' : 'ไม่ทำงาน / เปิดหน้าสัมผัส'}</option><option value="true" ${c.initial ? 'selected' : ''}>${c.type === 'overloadChangeover' ? 'ตัดแล้ว · 11–13' : c.type === 'e3z' ? 'บังลำแสง' : 'ทำงาน / ปิดหน้าสัมผัส'}</option></select>`, c.type === 'overloadChangeover' ? 'ปกติ 11–12 ต่อถึงกัน · แตะระหว่างจำลองเพื่อตัดเป็น 11–13 และแตะอีกครั้งเพื่อรีเซ็ต' : ['buttonNC', 'limitNC'].includes(c.type) ? 'อุปกรณ์ NC: ไม่ทำงาน = หน้าสัมผัสปิด' : 'เซนเซอร์และการทริปควบคุมด้วยมือในโหมดจำลอง') : ''}</div><details class="position-fields"><summary>Position X / Y</summary><div class="pair">${input('x', 'number', 'step="20"')}${input('y', 'number', 'step="20"')}</div></details>${!disabled ? '<div class="selected-tools"><button data-act="rotate" title="หมุน 90°" aria-label="หมุน 90°"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-rotate"/></svg></button><button data-act="duplicate" title="ทำสำเนา" aria-label="ทำสำเนา"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-dup"/></svg></button><button data-act="delete" class="tool-delete" title="ลบ" aria-label="ลบ"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-del"/></svg></button></div>' : ''}`;
+    `<div class="inspector-hero">${icon(c.type, 18)}<div><b>${d.name}</b><small>${d.group}</small>${d.nodeLabels?.length ? `<small class="hero-terminals">Terminals: ${d.nodeLabels.map(esc).join(' · ')}</small>` : ''}</div></div>${disabled ? `<div class="runtime-state ${summary.active ? '' : 'off'}">${summary.active ? '●' : '○'} ${esc(summary.text)}${summary.terminals?.length ? `<div class="terminal-potentials">${summary.terminals.map((p) => `${esc(p.label || 'ขั้ว')}: ${p.potentials.length ? p.potentials.map(esc).join(' / ') : '–'}`).join(' · ')}</div>` : ''}${rt.devices[c.id]?.count !== undefined ? ' · นับ ' + rt.devices[c.id].count : ''}${rt.devices[c.id]?.since !== undefined && rt.devices[c.id]?.input && ['ton', 'toff', 'pulse', 'flasher', 'tontoff'].includes(kind(c)) ? ' · ' + Math.max(0, rt.time - rt.devices[c.id].since).toFixed(1) + ' s' : ''}</div>` : ''}<div class="property-fields">${field('Tag', input('tag', 'text', 'maxlength="100"'), 'หน้าสัมผัสและคอยล์ที่มีแท็กตรงกันจะทำงานร่วมกัน')}${field(kind(c) === 'text' ? 'Text' : 'Description', input('label', 'text', 'maxlength="1000"'))}${['ton', 'toff', 'pulse', 'flasher', 'tontoff'].includes(kind(c)) || (d.reference?.info.type === 'relayContact' && d.reference.info.timerType) ? field('Delay / half-period (s)', input('delay', 'number', 'min="0.05" max="86400" step="0.1"')) : ''}${c.type === 'counter' ? field('Preset count', input('preset', 'number', 'min="1" max="99999" step="1"')) : ''}${field(kind(c) === 'text' ? 'Text color' : 'Active color', input('color', 'color'), kind(c) === 'text' ? '' : 'สีที่แสดงเมื่ออุปกรณ์ทำงาน')}${kind(c) === 'text' ? field('Font size', input('fontSize', 'number', 'min="10" max="72"')) : ''}${interactive.has(c.type) ? field('Initial state', `<select data-prop="initial" ${disabled ? 'disabled' : ''}><option value="false" ${!c.initial ? 'selected' : ''}>${c.type === 'overloadChangeover' ? 'ปกติ · 11–12' : c.type === 'e3z' ? 'ลำแสงโล่ง' : 'ไม่ทำงาน / เปิดหน้าสัมผัส'}</option><option value="true" ${c.initial ? 'selected' : ''}>${c.type === 'overloadChangeover' ? 'ตัดแล้ว · 11–14' : c.type === 'e3z' ? 'บังลำแสง' : 'ทำงาน / ปิดหน้าสัมผัส'}</option></select>`, c.type === 'overloadChangeover' ? 'ปกติ 11–12 ต่อถึงกัน · แตะระหว่างจำลองเพื่อตัดเป็น 11–14 และแตะอีกครั้งเพื่อรีเซ็ต' : ['buttonNC', 'limitNC'].includes(c.type) ? 'อุปกรณ์ NC: ไม่ทำงาน = หน้าสัมผัสปิด' : 'เซนเซอร์และการทริปควบคุมด้วยมือในโหมดจำลอง') : ''}</div><details class="position-fields"><summary>Position X / Y</summary><div class="pair">${input('x', 'number', 'step="20"')}${input('y', 'number', 'step="20"')}</div></details>${!disabled ? '<div class="selected-tools"><button data-act="rotate" title="หมุน 90°" aria-label="หมุน 90°"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-rotate"/></svg></button><button data-act="duplicate" title="ทำสำเนา" aria-label="ทำสำเนา"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-dup"/></svg></button><button data-act="delete" class="tool-delete" title="ลบ" aria-label="ลบ"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-del"/></svg></button></div>' : ''}`;
   document.querySelectorAll('[data-prop]').forEach(
     (el) =>
       (el.onchange = () => {

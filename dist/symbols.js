@@ -1,7 +1,7 @@
 import { plantSymbol } from './plant-symbols.js?v=289bc633';
 import { buildingSymbol } from './building-symbols.js?v=49ac850f';
-import { catalog } from './catalog.js?v=70c0ec0f';
-import { referenceSymbol } from './reference-renderer.js?v=bd60e6fc';
+import { catalog } from './catalog.js?v=69e9bb87';
+import { referenceSymbol } from './reference-renderer.js?v=9a766d1a';
 import { applicationPicture } from './load-pictures.js?v=8ed9260e';
 export const escapeHTML = (s) =>
   String(s ?? '').replace(
@@ -148,7 +148,7 @@ export function symbol(
     body += [
       [20, -40, '11'],
       [-20, 40, '12'],
-      [60, 40, '13'],
+      [60, 40, '14'],
     ]
       .map(
         ([x, y, n]) => `<text class="tiny" x="${x + 8}" y="${y < 0 ? y + 12 : y - 8}">${n}</text>`,
