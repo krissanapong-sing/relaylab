@@ -1,7 +1,7 @@
 import { plantSymbol } from './plant-symbols.js?v=289bc633';
-import { buildingSymbol } from './building-symbols.js?v=a73e7de4';
-import { catalog } from './catalog.js?v=911ea0e0';
-import { referenceSymbol } from './reference-renderer.js?v=0982eba1';
+import { buildingSymbol } from './building-symbols.js?v=49ac850f';
+import { catalog } from './catalog.js?v=70c0ec0f';
+import { referenceSymbol } from './reference-renderer.js?v=bd60e6fc';
 import { applicationPicture } from './load-pictures.js?v=8ed9260e';
 export const escapeHTML = (s) =>
   String(s ?? '').replace(

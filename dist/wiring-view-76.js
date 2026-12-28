@@ -1,4 +1,4 @@
-import { guideBody, guideTitle } from './device-guides.js?v=7858e751';
+import { guideBody, guideTitle } from './device-guides.js?v=d6c899b0';
 export function setupEquipment(options) {
   const { read, run, stop, exportSVG } = options;
   const id = (name) => document.getElementById(name);
@@ -152,7 +152,7 @@ export function setupEquipment(options) {
     update();
     try {
       const { createBench, qualityFor, rememberQuality } =
-        await import('./wiring-bench-76.js?v=40238574');
+        await import('./wiring-bench-76.js?v=3b842621');
       if (request !== generation || !dialog.open) return;
       // "How it works" panel: opens beside the bench when a part with a card is selected.
       const panel = document.createElement('aside');

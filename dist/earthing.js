@@ -3,7 +3,7 @@
 // not a short circuit; the same connection anywhere further downstream is a wiring mistake.
 // Source: Metropolitan Electricity Authority, วิธีติดตั้งระบบสายดินที่ถูกต้อง, items 1–4
 // (https://testmeaor.mea.or.th/content/detail/123/310/217).
-import { catalog } from './catalog.js?v=911ea0e0';
+import { catalog } from './catalog.js?v=70c0ec0f';
 
 const key = (c, i) => c.id + ':' + i;
 // Terminals that belong to the N or the PE conductor whatever is wired to them.
@@ -25,6 +25,9 @@ const PASSIVE = new Set([
   'energyMeter',
   'currentTransformer',
   'panelAmmeter',
+  // A jumper at these has its own message below.
+  'socketOutlet',
+  'surgeProtector',
 ]);
 const SWITCHED = { consumerUnit: [[1, 3]], consumerUnit6: [[1, 9]] };
 

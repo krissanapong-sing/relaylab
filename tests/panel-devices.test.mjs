@@ -79,7 +79,7 @@ test('voltmeter selector walks through phase-neutral and phase-phase readings', 
       .map((s, i) => wire(src, s, vs, i))
       .concat([wire(vs, 4, vm, 0), wire(vs, 5, vm, 1)]),
   );
-  const expected = [0, 230, 230, 230, 400, 400, 400];
+  const expected = [-1, 230, 230, 230, 400, 400, 400]; // OFF: the meter is not connected
   expected.forEach((volts, pos) => {
     const r = run(doc, { [vs.id]: pos });
     assert.equal(r.frames[vm.id], volts, 'position ' + pos);

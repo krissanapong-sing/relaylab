@@ -132,8 +132,9 @@ for (const [quality, limit] of [
   );
 }
 
-test('a breaker flips on its own terminal fault and returns to the manual setting on reset', () => {
-  const faults = [{ node: 'q10:0' }];
+test('a breaker handle drops on its own trip, not on another fault at its terminals', () => {
+  const faults = [{ node: 'q10:0', trip: 'q10' }];
+  assert.equal(breakerClosed('q10', true, [{ node: 'q10:0' }]), true);
   assert.equal(breakerClosed('q1', true, faults), true);
   assert.equal(breakerClosed('q10', true, faults), false);
   assert.equal(breakerClosed('q10', true, []), true);

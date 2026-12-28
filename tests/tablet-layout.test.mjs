@@ -311,7 +311,7 @@ test(
         child.kill();
         await closed;
       }
-      rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+      rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     });
     const results = JSON.parse(await promise);
     assert.ok(Array.isArray(results) && results.length === 8, JSON.stringify(results));

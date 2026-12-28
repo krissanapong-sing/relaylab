@@ -1,14 +1,14 @@
 import { applyExampleLayout } from './example-layouts.js?v=175f0fad';
 import { plantExample, plantExamples } from './plant-examples.js?v=d0be046c';
 import { buildingExample, buildingExamples } from './building-examples.js?v=6b7cdebc';
-import { component } from './catalog.js?v=911ea0e0';
+import { component } from './catalog.js?v=70c0ec0f';
 import {
   moreExample,
   moreBuildingExamples,
   moreNumberedExamples,
   moreExampleKinds,
 } from './more-examples.js?v=157cddbd';
-import { upgradeExample } from './example-upgrades.js?v=81eacd6d';
+import { upgradeExample } from './example-upgrades.js?v=d9b3e8c2';
 const create = (name) => ({
   format: 'relaylab',
   version: 1,
