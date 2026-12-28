@@ -14,7 +14,7 @@ import {
   V,
 } from './realism3d.js?v=38fbf7f1';
 import * as T from './vendor/three.module.min.js';
-import { OrbitControls } from './vendor/OrbitControls.js';
+import { orbitControls } from './orbit-controls3d.js?v=eafb7846';
 
 export function rack(scene, k, { width: w, height: h, rail }) {
   const { box, round } = k,
@@ -117,7 +117,7 @@ export function openViewer(host, { build, doc, read, press, release, qualityButt
   }
   applyQuality();
   const camera = new T.PerspectiveCamera(38, 1, 1, Math.max(span, height) * 40);
-  const controls = new OrbitControls(camera, surface);
+  const controls = orbitControls(camera, surface);
   controls.minPolarAngle = 0.35;
   controls.maxPolarAngle = Math.PI / 2;
   controls.minAzimuthAngle = -1.17;

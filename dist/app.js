@@ -1,6 +1,6 @@
-import { readCircuit } from './circuit-file.js?v=e5dad6b0';
+import { readCircuit } from './circuit-file.js?v=582c1732';
 import { draftGuard, hideConflict, showConflict } from './draft-guard.js?v=ee82e645';
-import { guideCard } from './device-guides.js?v=dc3b22ea';
+import { guideCard } from './device-guides.js?v=95aefb69';
 import { exampleGuideCard } from './example-guides.js?v=66be384b';
 import { conductorClass, conductorCSS, conductorPath } from './wire-colors.js?v=ba5e9a69';
 import { createSound } from './sound.js?v=3d240889';
@@ -68,7 +68,7 @@ import {
   addDogleg,
   snapToGrid,
 } from './wire-routing.js?v=cc7fc65c';
-import { setupEquipment } from './wiring-view-76.js?v=fe44f20a';
+import { setupEquipment } from './wiring-view-76.js?v=b55a0b16';
 // Fundamentals Electrical and Motor Control share this editor; the page's <body data-subject> picks one.
 import { cutaways } from './cutaway-buttons.js?v=d2d3b9d5';
 // Wire junction dots: small and in the wire colour, like the Pneumatics page (screen px).
@@ -257,6 +257,13 @@ try {
   const saved = localStorage.getItem(subject.storageKey);
   doc = saved ? validateDocument(JSON.parse(saved)) : example(subject.startExample);
 } catch {
+  // Keep a draft that cannot be read: the next autosave would write over it.
+  try {
+    localStorage.setItem(
+      subject.storageKey + '.unreadable',
+      localStorage.getItem(subject.storageKey),
+    );
+  } catch {}
   doc = example(subject.startExample);
 }
 doc = upgradeDocument(doc);
@@ -2056,6 +2063,7 @@ function exportSVG(opts = {}) {
   clone.setAttribute('viewBox', `${b.x} ${b.y} ${b.w} ${b.h}`);
   clone.setAttribute('width', b.w);
   clone.setAttribute('height', b.h);
+  clone.setAttribute('font-family', 'Inter, IBM Plex Sans Thai, sans-serif');
   clone.querySelector('#gridBg')?.remove();
   clone.querySelector('#overlayLayer')?.remove();
   const exportPlan = crossingPlan(doc.wires, portMap(), 1);

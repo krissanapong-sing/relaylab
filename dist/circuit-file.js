@@ -10,6 +10,7 @@ const SUBJECT = {
 export const fileName = (title, ending) =>
   (String(title || '')
     .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 60) || 'RelayLab') + ending;
 export function readCircuit(text, here) {

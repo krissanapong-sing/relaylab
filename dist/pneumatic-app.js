@@ -1,5 +1,5 @@
-import { fileName, readCircuit } from './circuit-file.js?v=e5dad6b0';
-import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=548c75c7';
+import { fileName, readCircuit } from './circuit-file.js?v=582c1732';
+import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=f106e510';
 import {
   TYPES,
   MOVERS,
@@ -34,8 +34,8 @@ import {
   setPortNaming,
   getPortNaming,
   PORT_NAMING_KEY,
-} from './pneumatic-model.js?v=1ca0045b';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=940208da';
+} from './pneumatic-model.js?v=317b38d2';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=3cc30e44';
 import {
   wireRoute,
   routePath,
@@ -142,7 +142,7 @@ const hasSwitches = () => doc.components.some(isSwitch);
 const POTENTIAL = { '+': '#cf3b31', 0: '#2a66c0' };
 import { draftGuard, hideConflict, showConflict } from './draft-guard.js?v=ee82e645';
 import { cutaways } from './cutaway-buttons.js?v=d2d3b9d5';
-import { sideState } from './pneumatic-model.js?v=1ca0045b';
+import { sideState } from './pneumatic-model.js?v=317b38d2';
 const LIB = Object.fromEntries(LIBRARY().map((e) => [e.key, e]));
 const how = cutaways(
   'air',
@@ -2297,7 +2297,7 @@ $('pngSaveBtn').onclick = async () => {
       u = URL.createObjectURL(
         new Blob(
           [
-            `<svg xmlns="http://www.w3.org/2000/svg" width="${b.w}" height="${b.h + 50}" viewBox="${b.x} ${b.y - 50} ${b.w} ${b.h + 50}"><rect x="${b.x}" y="${b.y - 50}" width="${b.w}" height="${b.h + 50}" fill="white"/><text x="${b.x + 20}" y="${b.y - 15}" fill="#294856" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="18">${esc(doc.title)} · RelayLab</text>${drawing(true).join('')}</svg>`,
+            `<svg xmlns="http://www.w3.org/2000/svg" font-family="Inter, IBM Plex Sans Thai, sans-serif" width="${b.w}" height="${b.h + 50}" viewBox="${b.x} ${b.y - 50} ${b.w} ${b.h + 50}"><rect x="${b.x}" y="${b.y - 50}" width="${b.w}" height="${b.h + 50}" fill="white"/><text x="${b.x + 20}" y="${b.y - 15}" fill="#294856" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="18">${esc(doc.title)} · RelayLab</text>${drawing(true).join('')}</svg>`,
           ],
           { type: 'image/svg+xml' },
         ),
@@ -2314,7 +2314,7 @@ $('pngSaveBtn').onclick = async () => {
       canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
       const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
       if (!blob) throw Error();
-      download(blob, 'relaylab-pneumatic.png');
+      download(blob, fileName(doc.title, '.png'));
       status('ส่งออกภาพ PNG แล้ว');
     } finally {
       URL.revokeObjectURL(u);
@@ -2376,7 +2376,7 @@ $('boardBtn').onclick = async () => {
   $('boardLabels').setAttribute('aria-pressed', 'true');
   $('boardRun').disabled = !doc.components.length;
   try {
-    const { openBoard } = await import('./pneumatic-board3d.js?v=da340d79');
+    const { openBoard } = await import('./pneumatic-board3d.js?v=2a3c70c7');
     if (generation !== boardGeneration || !boardDialog.open) return;
     board = openBoard($('boardHost'), {
       doc,

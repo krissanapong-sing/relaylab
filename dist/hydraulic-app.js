@@ -327,7 +327,7 @@ function saveState(text, problem = false) {
 const tag = (c) => c.label || '';
 const NODE = new Set(['tubeNode']);
 import { draftGuard, hideConflict, showConflict } from './draft-guard.js?v=ee82e645';
-import { fileName, readCircuit } from './circuit-file.js?v=e5dad6b0';
+import { fileName, readCircuit } from './circuit-file.js?v=582c1732';
 import { cutaways } from './cutaway-buttons.js?v=d2d3b9d5';
 // Parts that show a live reading next to their tag while simulating.
 const READOUT = [
@@ -1817,7 +1817,7 @@ $('pngSaveBtn').onclick = async () => {
       u = URL.createObjectURL(
         new Blob(
           [
-            `<svg xmlns="http://www.w3.org/2000/svg" width="${b.w}" height="${b.h + 50}" viewBox="${b.x} ${b.y - 50} ${b.w} ${b.h + 50}"><rect x="${b.x}" y="${b.y - 50}" width="${b.w}" height="${b.h + 50}" fill="white"/><text x="${b.x + 20}" y="${b.y - 15}" fill="#294856" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="18">${esc(doc.title)} · RelayLab</text>${drawing(true)}</svg>`,
+            `<svg xmlns="http://www.w3.org/2000/svg" font-family="Inter, IBM Plex Sans Thai, sans-serif" width="${b.w}" height="${b.h + 50}" viewBox="${b.x} ${b.y - 50} ${b.w} ${b.h + 50}"><rect x="${b.x}" y="${b.y - 50}" width="${b.w}" height="${b.h + 50}" fill="white"/><text x="${b.x + 20}" y="${b.y - 15}" fill="#294856" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="18">${esc(doc.title)} · RelayLab</text>${drawing(true)}</svg>`,
           ],
           { type: 'image/svg+xml' },
         ),
@@ -1834,7 +1834,7 @@ $('pngSaveBtn').onclick = async () => {
       canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
       const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
       if (!blob) throw Error();
-      download(blob, 'relaylab-hydraulic.png');
+      download(blob, fileName(doc.title, '.png'));
       status('ส่งออกภาพ PNG แล้ว');
     } finally {
       URL.revokeObjectURL(u);
@@ -1915,7 +1915,7 @@ $('boardBtn').onclick = async () => {
   $('boardLabels').setAttribute('aria-pressed', 'true');
   $('boardRun').disabled = !doc.components.length;
   try {
-    const { openBoard } = await import('./hydraulic-board3d.js?v=3239e689');
+    const { openBoard } = await import('./hydraulic-board3d.js?v=5beed5fb');
     if (generation !== boardGeneration || !boardDialog.open) return;
     board = openBoard($('boardHost'), {
       doc,
