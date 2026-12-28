@@ -463,7 +463,8 @@ const guides = {
       ],
     ],
     mistakes: ['ใช้ปุ่ม NO เป็นปุ่ม STOP ทำให้กดหยุดแล้วไม่มีผล', 'ต่อปุ่ม STOP ขนานแทนต่ออนุกรม'],
-    tryIt: 'เปิดวงจร Start/Stop กด S1 ค้างไว้แล้วปล่อย สังเกตว่าหลอดยังติดอยู่เพราะอะไร',
+    tryIt:
+      'ที่หน้า Motor Control กด Examples แล้วเปิด Start/Stop กด S1 ค้างไว้แล้วปล่อย สังเกตว่าหลอดยังติดอยู่เพราะอะไร',
     sources: [S.seButtons, S.abbPilot, S.siemensAux],
   },
   contactor: {
@@ -507,7 +508,8 @@ const guides = {
       'สับสนระหว่าง TON กับ TOFF จึงเลือกผิดชนิดในวงจรสตาร์-เดลต้า',
       'ลืมว่าตัวตั้งเวลาต้องมีไฟเลี้ยงคอยล์ตลอดช่วงนับเวลา (TON)',
     ],
-    tryIt: 'เปิดวงจรสตาร์-เดลต้า ดูเวลาในแถบล่าง แล้วจับเวลาตั้งแต่ KM1 ดึงจนถึงตอนสลับจาก KM2 เป็น KM3',
+    tryIt:
+      'ที่หน้า Motor Control กด Examples แล้วเปิด สตาร์-เดลต้า ดูเวลาในแถบล่าง แล้วจับเวลาตั้งแต่ KM1 ดึงจนถึงตอนสลับจาก KM2 เป็น KM3',
     sources: [S.omronTimer, S.omronTimerCls, S.rsTimer, S.abbTimerBlock],
   },
   overload: {
@@ -533,7 +535,7 @@ const guides = {
       'ตั้งกระแสสูงกว่าพิกัดมอเตอร์ จนป้องกันไม่ได้',
     ],
     tryIt:
-      'เปิดวงจร Start / Stop เริ่มจำลองแล้วกด S1 จากนั้นแตะ F2 ในวงจรกำลังเพื่อจำลองการทริป สังเกตว่า 95–96 เปิด คอนแทคเตอร์ปลด และมอเตอร์หยุด',
+      'ที่หน้า Motor Control กด Examples แล้วเปิด Start / Stop เริ่มจำลองแล้วกด S1 จากนั้นแตะ F2 ในวงจรกำลังเพื่อจำลองการทริป สังเกตว่า 95–96 เปิด คอนแทคเตอร์ปลด และมอเตอร์หยุด',
     sources: [S.seLRD, S.seLRDset, S.abbOlr, S.siemensOlr, S.otbStarter],
   },
   mcb: {
@@ -594,7 +596,8 @@ const guides = {
       'ในวงจรกลับทางหมุน สลับทั้ง 3 เฟส ทำให้ทิศการหมุนเหมือนเดิม',
       'ไม่มีอินเตอร์ล็อก KM1 กับ KM2 ถ้าต่อพร้อมกันจะเกิดลัดวงจรระหว่างเฟส',
     ],
-    tryIt: 'เปิดวงจร Forward / Reverse ดูว่าสายเฟสคู่ไหนสลับกันที่ KM2 และลองกด S1 กับ S2 พร้อมกัน',
+    tryIt:
+      'ที่หน้า Motor Control กด Examples แล้วเปิด Forward / Reverse ดูว่าสายเฟสคู่ไหนสลับกันที่ KM2 และลองกด S1 กับ S2 พร้อมกัน',
     sources: [S.siuMotor, S.isuMotor, S.jcbMotor],
   },
   houseSwitch: {
@@ -617,7 +620,7 @@ const guides = {
       'ต่อสายเดินคู่เข้า COM ทำให้ไฟติดได้จากสวิตช์ตัวเดียว',
     ],
     tryIt:
-      'เปิดวงจร Two-way lighting ในโหมด 3D สลับ S1 และ S2 ทีละตัว แล้วใช้ "ตามสาย" ไล่ดูว่าไฟเดินผ่านสายเดินคู่เส้นไหน',
+      'ที่หน้า Fundamentals Electrical กด Examples แล้วเปิด Two-way lighting ในโหมด 3D สลับ S1 และ S2 ทีละตัว แล้วใช้ "ตามสาย" ไล่ดูว่าไฟเดินผ่านสายเดินคู่เส้นไหน',
     sources: [S.bcSwitching, S.bcSpdt, S.bcSingle],
   },
   socket: {
@@ -665,7 +668,8 @@ const guides = {
       'หน้าสัมผัส NC เปิด และ NO ปิด จนกว่าวัตถุจะเคลื่อนออก',
     ],
     ordered: true,
-    terminals: 'ตาม EN 50013 หน้าสัมผัส NC ใช้ 11–12 และ NO ใช้ 13–14',
+    terminals:
+      'ตาม EN 50013 หน้าสัมผัส NC ใช้ 11–12 และ NO ใช้ 13–14 · แบบเปลี่ยนทางใช้ 11 เป็นขั้วร่วม 11–12 = NC, 11–14 = NO',
     extra: [
       [
         'งานความปลอดภัย',
@@ -677,7 +681,7 @@ const guides = {
       'ใช้หน้าสัมผัส NO หยุดเครื่องที่ปลายทาง ถ้าสายขาดเครื่องจะไม่หยุด',
     ],
     tryIt:
-      'เปิดตัวอย่าง P3 Chain Hoist Control กดปุ่ม UP ค้างไว้จนรอกถึงบนสุด แล้วดูว่าหน้าสัมผัส TOP ในตัวรอกปิดและไฟทาวเวอร์สีเขียวติด',
+      'ที่หน้า Motor Control กด Examples แล้วเปิด P3 Chain Hoist Control กดปุ่ม UP ค้างไว้จนรอกถึงบนสุด แล้วดูว่าหน้าสัมผัส TOP ในตัวรอกปิดและไฟทาวเวอร์สีเขียวติด',
     sources: [S.omronLimit, S.omronD4B],
   },
   fuse: {
@@ -804,7 +808,8 @@ const guides = {
     terminals:
       'หน้าสัมผัสหน่วงเวลาใช้หลักหน่วย 5–6 (NC) และ 7–8 (NO): NC 55–56, NO 67–68, เปลี่ยนทาง 55–56–58 · รีเลย์ตั้งเวลาแบบติดราง (multifunction) มักใช้ 15–16–18 · แท็กต้องตรงกับคอยล์ตั้งเวลา',
     mistakes: ['ใช้หน้าสัมผัสหน่วงเปิดในงานที่ต้องหน่วงตอนปิด', 'ตั้งแท็กไม่ตรงกับคอยล์ตั้งเวลา หน้าสัมผัสจึงไม่ทำงาน'],
-    tryIt: 'เปิดวงจร Off-delay run-on fan ปิด S1 แล้วดูว่าหน้าสัมผัส KT1 ยังปิดอยู่อีก 5 วินาที',
+    tryIt:
+      'ที่หน้า Motor Control กด Examples แล้วเปิด Off-delay run-on fan สับ S1 ไปที่ ON แล้วกลับ OFF ดูว่าหน้าสัมผัส KT1 ยังต่ออยู่อีก 5 วินาที',
     sources: [S.omronTimer, S.abbTimerBlock, S.rsTimer],
   },
   rcbo: {
@@ -812,7 +817,7 @@ const guides = {
     what: 'อุปกรณ์ตัวเดียวที่รวม MCB กับ RCD ป้องกันได้ทั้งกระแสเกิน ลัดวงจร และไฟรั่วลงดิน มักใช้แยกป้องกันทีละวงจร',
     how: [
       'ส่วน MCB: ตัดด้วยความร้อนเมื่อกระแสเกินนาน และตัดด้วยแม่เหล็กทันทีเมื่อลัดวงจร',
-      'ส่วน RCD: เปรียบเทียบกระแสใน L กับ N ถ้าต่างกันเกินค่าตั้ง เช่น 30 mA แสดงว่ามีกระแสรั่วลงดิน จึงตัดวงจร',
+      'ส่วน RCD: รวมกระแสของทุกสายที่ผ่านแกน แบบ 2 ขั้วคือ L กับ N แบบ 4 ขั้วคือ L1 L2 L3 และ N ถ้าผลรวมไม่เป็นศูนย์และเกินค่าตั้ง เช่น 30 mA แสดงว่ามีกระแสรั่ว จึงตัดวงจร',
       'เมื่อวงจรหนึ่งรั่ว จะตัดเฉพาะวงจรนั้น วงจรอื่นยังใช้ได้',
     ],
     mistakes: [
@@ -852,7 +857,8 @@ const guides = {
       'ใช้มอเตอร์ป้าย 230 V Δ / 400 V Y ในระบบ 400 V แบบสตาร์–เดลตา ขดลวดจะได้แรงดันเกินตอนเดลตา',
       'ให้คอนแทคเตอร์สตาร์และเดลตาต่อพร้อมกัน ทำให้ลัดวงจร',
     ],
-    tryIt: 'เปิดวงจร Star / Delta control แล้วไล่สายจาก KM3 ไปที่ W2 U2 V2',
+    tryIt:
+      'ที่หน้า Motor Control กด Examples แล้วเปิด Star / Delta control แล้วไล่สายจาก KM3 ไปที่ W2 U2 V2',
     sources: [S.eepStarDelta, S.iaeiStarters, S.isuMotor],
   },
   multiSpeedMotor: {
@@ -883,7 +889,8 @@ const guides = {
       'เชื่อม N กับ PE ในตู้ย่อยหรือหลัง RCD (เชื่อมได้จุดเดียวที่ตู้เมน ก่อนเมนสวิตช์)',
       'นำสาย N ของวงจรใต้ RCD ไปเข้าบัส N ที่ไม่ผ่าน RCD ทำให้ RCD ทริป',
     ],
-    tryIt: 'เปิดวงจร House distribution แล้วไล่สาย N ของแต่ละวงจรไปที่บัสบาร์',
+    tryIt:
+      'ที่หน้า Fundamentals Electrical กด Examples แล้วเปิด House distribution แล้วไล่สาย N ของแต่ละวงจรไปที่บัสบาร์',
     sources: [S.meaEarth, S.diwEarth, S.ietCU, S.eigResidential, S.seColours],
   },
   connection: {
@@ -1029,7 +1036,8 @@ const guides = {
     ],
     ordered: true,
     mistakes: ['ลืมรีเซ็ตเคาน์เตอร์หลังครบรอบ ทำให้เอาต์พุตค้าง', 'สัญญาณเข้ามีการเด้งของหน้าสัมผัส ทำให้นับเกินจริง'],
-    tryIt: 'เปิดตัวอย่าง P1 Five-Box Conveyor Counter เริ่มจำลอง แล้วดูค่าบนเคาน์เตอร์เพิ่มทีละชิ้นจนสายพานหยุด',
+    tryIt:
+      'ที่หน้า Motor Control กด Examples แล้วเปิด P1 Five-Box Conveyor Counter เริ่มจำลอง แล้วดูค่าบนเคาน์เตอร์เพิ่มทีละชิ้นจนสายพานหยุด',
     sources: [S.omronCounter, S.omronCounterPdf],
   },
 
@@ -1128,7 +1136,8 @@ const guides = {
     ordered: true,
     formula: 'P = V × I = V² ÷ R · ฮีตเตอร์ 2,000 W ที่ 230 V กินกระแสราว 8.7 A',
     mistakes: ['ให้หน้าสัมผัสเทอร์โมสตัทตัดกระแสฮีตเตอร์โดยตรงเกินพิกัด แทนที่จะสั่งผ่านคอนแทคเตอร์'],
-    tryIt: 'เปิดตัวอย่าง P7 Thermostatic Oven Control ดูว่าฮีตเตอร์หยุดที่ 65 °C แล้วกลับมาทำงานที่ 48 °C',
+    tryIt:
+      'ที่หน้า Motor Control กด Examples แล้วเปิด P7 Thermostatic Oven Control ดูว่าฮีตเตอร์หยุดที่ 65 °C แล้วกลับมาทำงานที่ 48 °C',
     sources: [S.openstaxHeat, S.openstaxPower],
   },
   liftMagnet: {
@@ -1141,7 +1150,8 @@ const guides = {
     ],
     ordered: true,
     mistakes: ['ใช้แม่เหล็กยกของโดยไม่มีไฟสำรอง', 'คาดว่าดูดอะลูมิเนียมหรือสเตนเลสบางชนิดได้'],
-    tryIt: 'เปิดตัวอย่าง P1 Five-Box Conveyor Counter ดูว่าแม่เหล็กทำงานเฉพาะเมื่อเซนเซอร์พร็อกซิมิตีเห็นชิ้นเหล็ก',
+    tryIt:
+      'ที่หน้า Motor Control กด Examples แล้วเปิด P1 Five-Box Conveyor Counter ดูว่าแม่เหล็กทำงานเฉพาะเมื่อเซนเซอร์พร็อกซิมิตีเห็นชิ้นเหล็ก',
     sources: [S.abbLiftMag],
   },
   damper: {
@@ -1154,7 +1164,8 @@ const guides = {
     ],
     ordered: true,
     mistakes: ['สั่งพัดลมก่อนแดมเปอร์เปิดสุด ทำให้แรงดันในท่อสูงเกิน'],
-    tryIt: 'เปิดตัวอย่าง P2 AHU Damper and Fan แตะสวิตช์เปิดแดมเปอร์ แล้วดูว่าพัดลมเริ่มหลังหน้าสัมผัสเปิดสุดทำงาน',
+    tryIt:
+      'ที่หน้า Motor Control กด Examples แล้วเปิด P2 AHU Damper and Fan แตะสวิตช์เปิดแดมเปอร์ แล้วดูว่าพัดลมเริ่มหลังหน้าสัมผัสเปิดสุดทำงาน',
     sources: [S.belimoTF],
   },
 
@@ -1175,7 +1186,8 @@ const guides = {
     ],
     note: 'E3Z-T81 เป็นรุ่นลำแสงตรง ไฟเลี้ยง DC เลือก Light-ON หรือ Dark-ON ได้ด้วยการต่อสาย',
     mistakes: ['ติดตั้งตัวส่งกับตัวรับไม่ตรงแนว', 'เลือกโหมดสลับกัน ทำให้นับตอนไม่มีวัตถุ'],
-    tryIt: 'เปิดตัวอย่าง P4 Rolling Door with Safety Beam แตะเซนเซอร์เพื่อจำลองสิ่งกีดขวาง แล้วดูว่าคำสั่งลงถูกตัด',
+    tryIt:
+      'ที่หน้า Motor Control กด Examples แล้วเปิด P4 Rolling Door with Safety Beam แตะเซนเซอร์เพื่อจำลองสิ่งกีดขวาง แล้วดูว่าคำสั่งลงถูกตัด',
     sources: [S.omronPhoto, S.omronPhotoTerms],
   },
   proximity: {
@@ -1189,7 +1201,8 @@ const guides = {
     ordered: true,
     note: 'เหล็กตรวจจับได้ไกลที่สุด อะลูมิเนียมและทองแดงได้ระยะสั้นกว่า วัสดุที่ไม่ใช่โลหะตรวจจับไม่ได้ (ต้องใช้แบบคาปาซิทีฟ)',
     mistakes: ['ติดตั้งห่างเกินระยะตรวจจับที่ระบุ', 'ใช้ตรวจจับกล่องกระดาษหรือพลาสติก'],
-    tryIt: 'เปิดตัวอย่าง P1 Five-Box Conveyor Counter สังเกตว่าเซนเซอร์ตอบเฉพาะชิ้นงานเหล็ก',
+    tryIt:
+      'ที่หน้า Motor Control กด Examples แล้วเปิด P1 Five-Box Conveyor Counter สังเกตว่าเซนเซอร์ตอบเฉพาะชิ้นงานเหล็ก',
     sources: [S.omronProxGuide, S.omronEddy, S.omronProx],
   },
   level: {
@@ -1207,7 +1220,8 @@ const guides = {
       ['ปั๊มสูบออก (empty)', 'NO: ถังเต็มหน้าสัมผัสต่อ ปั๊มทำงาน'],
     ],
     mistakes: ['ใช้ลูกลอยตัวเดียวคุมปั๊มโดยตรง ทำให้ปั๊มเปิด–ปิดรัวรอบจุดตั้ง', 'ให้ลูกลอยตัดกระแสปั๊มเกินพิกัดหน้าสัมผัส'],
-    tryIt: 'เปิดตัวอย่าง P6 Tank Level and Flow Control ดูว่าปั๊มเติมถึง 80% แล้วหยุด และเริ่มใหม่เมื่อเหลือ 25%',
+    tryIt:
+      'ที่หน้า Motor Control กด Examples แล้วเปิด P6 Tank Level and Flow Control ดูว่าปั๊มเติมถึง 80% แล้วหยุด และเริ่มใหม่เมื่อเหลือ 25%',
     sources: [S.apgFloat, S.otbSump],
   },
   flow: {
@@ -1223,7 +1237,8 @@ const guides = {
       'ติดตั้งใกล้ข้องอหรือวาล์วเกินไป ทำให้ใบพายสั่น รุ่น F61 กำหนดท่อตรงอย่างน้อย 5 เท่าของเส้นผ่านศูนย์กลางท่อทั้งก่อนและหลัง',
       'ตัดใบพายยาวจนชนผนังท่อ',
     ],
-    tryIt: 'เปิดตัวอย่าง P6 Tank Level and Flow Control ดูไฟแสดงการไหลติดเฉพาะตอนปั๊มทำงาน',
+    tryIt:
+      'ที่หน้า Motor Control กด Examples แล้วเปิด P6 Tank Level and Flow Control ดูไฟแสดงการไหลติดเฉพาะตอนปั๊มทำงาน',
     sources: [S.otbFlow, S.jciFlow],
   },
   thermostat: {
@@ -1237,7 +1252,8 @@ const guides = {
     ordered: true,
     note: 'ส่วนต่างที่กว้างขึ้นทำให้เครื่องเปิด–ปิดน้อยครั้งลงแต่อุณหภูมิแกว่งมากขึ้น',
     mistakes: ['ตั้งส่วนต่างแคบมาก ทำให้คอนแทคเตอร์ทำงานถี่'],
-    tryIt: 'เปิดตัวอย่าง P7 Thermostatic Oven Control ค่าตั้ง 65 °C และกลับมาทำงานที่ 48 °C คือส่วนต่าง 17 °C',
+    tryIt:
+      'ที่หน้า Motor Control กด Examples แล้วเปิด P7 Thermostatic Oven Control ค่าตั้ง 65 °C และกลับมาทำงานที่ 48 °C คือส่วนต่าง 17 °C',
     sources: [S.danfossKP, S.danfossKP2],
   },
   pressure: {
@@ -1253,7 +1269,8 @@ const guides = {
     formula:
       'สวิตช์แรงดันสูง: แรงดันเริ่มใหม่ = cut-out − differential · สวิตช์แรงดันต่ำ: แรงดันเริ่มใหม่ = cut-out + differential',
     mistakes: ['ต่อหน้าสัมผัสผิดชุด (เพิ่มขึ้นแล้วตัด / เพิ่มขึ้นแล้วต่อ) ทำให้ปั๊มทำงานกลับด้าน'],
-    tryIt: 'เปิดตัวอย่าง P5 Duplex Booster Pump Control แตะเกจเพื่อเพิ่มความต้องการน้ำ แล้วดูปั๊มตัวที่สองช่วย',
+    tryIt:
+      'ที่หน้า Motor Control กด Examples แล้วเปิด P5 Duplex Booster Pump Control แตะเกจเพื่อเพิ่มความต้องการน้ำ แล้วดูปั๊มตัวที่สองช่วย',
     sources: [S.danfossKP, S.danfossKP2],
   },
 
@@ -1406,7 +1423,8 @@ const guides = {
       'ต่อ N ของวงจรที่อยู่ใต้ RCD ไปที่บัสบาร์ N ที่ไม่ผ่าน RCD ทำให้ RCD ทริปเอง',
       'ใช้ลูกย่อยพิกัดใหญ่กว่าสาย',
     ],
-    tryIt: 'เปิดตัวอย่าง B6 House distribution ปิดลูกย่อยทีละตัวระหว่างจำลอง ดูว่าวงจรไหนดับ',
+    tryIt:
+      'ที่หน้า Fundamentals Electrical กด Examples แล้วเปิด B6 House distribution สับลูกย่อยไปที่ OFF ทีละตัวระหว่างจำลอง ดูว่าวงจรไหนดับ',
     sources: [S.meaEarth, S.diwEarth, S.eigTN, S.ietCU, S.eigResidential],
   },
   fluorescent: {
@@ -1420,7 +1438,8 @@ const guides = {
     ],
     ordered: true,
     mistakes: ['ต่อหลอดตรงเข้าไฟโดยไม่มีบัลลาสต์ กระแสพุ่งจนหลอดเสีย', 'ต่อสตาร์ตเตอร์อนุกรมแทนต่อคร่อมหลอด'],
-    tryIt: 'เปิดตัวอย่าง B5 Fluorescent lamp ไล่สายจากสวิตช์ ผ่านบัลลาสต์ ไส้หลอดข้างหนึ่ง สตาร์ตเตอร์ แล้วไส้อีกข้าง',
+    tryIt:
+      'ที่หน้า Fundamentals Electrical กด Examples แล้วเปิด B5 Fluorescent lamp ไล่สายจากสวิตช์ ผ่านบัลลาสต์ ไส้หลอดข้างหนึ่ง สตาร์ตเตอร์ แล้วไส้อีกข้าง',
     sources: [S.bcBallast, S.hyperFluor],
   },
   photoSwitch: {
@@ -1588,6 +1607,18 @@ const table = (rows) =>
     .map((r) => `<tr>${r.map((v) => `<td>${esc(v)}</td>`).join('')}</tr>`)
     .join('')}</tbody></table>`;
 
+// What one variant does when the shared card describes another contact arrangement.
+const variantNotes = {
+  sim_emergencyNO:
+    'ตัวที่เลือกมีเฉพาะหน้าสัมผัส NO 13–14 กดแล้ววงจรนี้ต่อ ใช้ส่งสัญญาณแจ้งสถานะเท่านั้น การหยุดเครื่องต้องใช้หน้าสัมผัส NC 11–12 ตามคำอธิบายด้านล่าง',
+  sim_emergencyCON:
+    'ตัวที่เลือกเป็นแบบเปลี่ยนทาง 11 เป็นขั้วร่วม กดแล้ว 11–12 (NC) ตัด และ 11–14 (NO) ต่อ ใช้ 11–12 ในวงจรหยุด',
+  sim_rollerCON: 'ตัวที่เลือกเป็นแบบเปลี่ยนทาง 11 เป็นขั้วร่วม เมื่อถูกกด 11–12 (NC) ตัด และ 11–14 (NO) ต่อ',
+};
+for (const kind of ['rcbo', 'rccb'])
+  variantNotes[`sim_${kind}Breaker4p`] =
+    'ตัวที่เลือกเป็นแบบ 4 ขั้ว สาย L1 L2 L3 และ N ผ่านแกนเดียวกันทั้งหมด ผลรวมกระแสทุกเส้น (คิดทิศทาง) เป็นศูนย์ = ปกติ การเทียบเฉพาะ L กับ N ใช้ได้กับแบบ 2 ขั้วเท่านั้น';
+
 // The card body (no wrapper), or '' when the type has no card yet.
 export function guideBody(type) {
   const g = guides[guideKey(type)];
@@ -1595,6 +1626,7 @@ export function guideBody(type) {
   const list = (items, ordered) =>
     `<${ordered ? 'ol' : 'ul'}>${items.map((i) => `<li>${esc(i)}</li>`).join('')}</${ordered ? 'ol' : 'ul'}>`;
   return [
+    variantNotes[type] ? `<p class="guide-note"><b>รุ่นที่เลือก</b> ${esc(variantNotes[type])}</p>` : '',
     `<p class="guide-what">${esc(g.what)}</p>`,
     g.how ? `<h4>ทำงานอย่างไร</h4>${list(g.how, g.ordered)}` : '',
     g.formula ? `<p class="guide-formula">${esc(g.formula)}</p>` : '',

@@ -12,7 +12,7 @@ import {
   rememberQuality,
 } from './realism3d.js?v=38fbf7f1';
 import { mountPanel, dressDevice, cableSleeves } from './electrical-finish.js?v=726e90b5';
-import { buildElectricalPart } from './electrical-parts.js?v=b4c1868a';
+import { buildElectricalPart } from './electrical-parts.js?v=f83f7bbb';
 import { buildPlantPart, updatePlantPart } from './plant-parts.js?v=49989a0d';
 import * as T from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
@@ -83,10 +83,10 @@ export function physicalDevices(components, catalog, kind, coilTypes) {
   }
   return { members, owner, warnings };
 }
-// Trips are reported against a terminal by the solver. Keep the manual setting
-// intact so resetting a fault restores the original position.
+// The handle drops only when the solver trips this device, as in the 2D symbol; another fault on
+// its terminals just pauses the simulation. The manual setting is kept, so a reset restores it.
 export function breakerClosed(id, value, faults) {
-  return Boolean(value) && !faults.some((f) => f.node?.startsWith(id + ':'));
+  return Boolean(value) && !faults.some((f) => f.trip === id);
 }
 // A sight line between the plate and the open door keeps both inside faces visible.
 // Fit the projected corners of the actual assemblies, including floor-mounted loads.
@@ -390,12 +390,15 @@ export function createBench(host, options) {
       if (p.needle) p.needle.rotation.y = p.needleAngle(frame);
       if (p.dial) p.dial.rotation.y = p.dialZero - (Number(value) || 0) * p.dialStep;
       if (p.lens || p.lenses) {
+        const dim = p.c.type === 'incandescentLamp' && frame === 1; // through a dimmer at DIM
         const lit = on && (kind(p.c) !== 'blinkLamp' || Math.floor(rt.time * 2) % 2 === 0);
         for (const lens of p.lenses || [p.lens])
-          lens.material = material(lit ? 0xffde65 : 0x9a9580);
-        if (p.glow) p.glow.intensity = lit ? 6 : 0;
+          lens.material = material(lit ? (dim ? 0xc7ad5c : 0xffde65) : 0x9a9580);
+        if (p.glow) p.glow.intensity = lit ? (dim ? 2 : 6) : 0;
       }
       if (p.breaker) p.handle.rotation.x = breakerClosed(id, value, rt.faults) ? -0.5 : 0.5;
+      else if (p.handle && p.c.type === 'dimmerSwitch')
+        p.handle.rotation.y = (Number(value) - 1) * Math.PI * 0.3; // OFF · DIM · FULL
       else if (p.handle) p.handle.rotation.y = value ? Math.PI * 0.3 : -Math.PI * 0.3;
       if (p.actuator && p.momentary)
         p.actuator.position.y = value ? (p.actuatorDown ?? 0.69) : (p.actuatorUp ?? 0.8);

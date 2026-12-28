@@ -60,6 +60,17 @@ export const commercialCatalog = Object.fromEntries(
     },
   ]),
 );
+// Ideal panel-meter reading for the two potentials at its terminals. TN-C-S (EIT/วสท.): N and PE are
+// bonded at the main board, so PE sits at N potential: L–PE reads 230 V and N–PE reads 0 V.
+// null = no single potential at a terminal (not connected to a source, or shorted): not a measured 0 V.
+export const acReading = (a, b) => {
+  if (!a || !b) return null;
+  const phase = (p) => /^L[123]$/.test(p),
+    earthy = (p) => p === 'N' || p === 'PE';
+  if (!(phase(a) || earthy(a)) || !(phase(b) || earthy(b))) return 0;
+  if (a === b || (earthy(a) && earthy(b))) return 0;
+  return phase(a) && phase(b) ? 400 : 230;
+};
 export function commercialState(c, phase, blocked) {
   if (c.type === 'rm17') {
     const phases = [phase(0), phase(1), phase(2)].map((p) => (/^L[123]$/.test(p || '') ? p : null)),
@@ -86,11 +97,10 @@ export function commercialState(c, phase, blocked) {
     black = phase(1),
     ac = c.instrumentMode === 'ac';
   const dc = (p) => p === 'DC+' || p === 'DC-';
-  const mains = (p) => ['L1', 'L2', 'L3', 'N'].includes(p);
+  const mains = (p) => ['L1', 'L2', 'L3', 'N', 'PE'].includes(p);
   let value;
   if (dc(red) && dc(black)) value = ac || red === black ? 0 : red === 'DC+' ? 24 : -24;
-  if (mains(red) && mains(black))
-    value = !ac || red === black ? 0 : [red, black].includes('N') ? 230 : 400;
+  if (mains(red) && mains(black)) value = ac ? acReading(red, black) : 0; // the same reading as the panel voltmeter
   return {
     on: value !== undefined,
     text: (value === undefined ? '—' : value.toFixed(1)) + ' V ' + (ac ? 'AC' : 'DC'),

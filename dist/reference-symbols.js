@@ -1110,7 +1110,7 @@ export const referenceSymbols = {
         nodes: [
           { id: '0', tag: '11', direction: '0', type: 'contact', dx: '0.0', dy: '-60.0' },
           { id: '1', tag: '12', direction: '2', type: 'contact', dx: '-30.0', dy: '60.0' },
-          { id: '2', tag: '13', direction: '2', type: 'contact', dx: '30.0', dy: '60.0' },
+          { id: '2', tag: '14', direction: '2', type: 'contact', dx: '30.0', dy: '60.0' },
         ],
       },
       {
@@ -6189,7 +6189,7 @@ export const referenceSymbols = {
         nodes: [
           { id: '0', tag: '11', direction: '0', type: 'contact', dx: '0.0', dy: '-60.0' },
           { id: '1', tag: '12', direction: '2', type: 'contact', dx: '-30.0', dy: '60.0' },
-          { id: '2', tag: '13', direction: '2', type: 'contact', dx: '30.0', dy: '60.0' },
+          { id: '2', tag: '14', direction: '2', type: 'contact', dx: '30.0', dy: '60.0' },
         ],
       },
       {
@@ -6197,7 +6197,7 @@ export const referenceSymbols = {
         nodes: [
           { id: '0', tag: '11', direction: '0', type: 'contact', dx: '0.0', dy: '-60.0' },
           { id: '1', tag: '12', direction: '2', type: 'contact', dx: '-30.0', dy: '60.0' },
-          { id: '2', tag: '13', direction: '2', type: 'contact', dx: '30.0', dy: '60.0' },
+          { id: '2', tag: '14', direction: '2', type: 'contact', dx: '30.0', dy: '60.0' },
         ],
       },
       {
@@ -6205,7 +6205,7 @@ export const referenceSymbols = {
         nodes: [
           { id: '0', tag: '11', direction: '0', type: 'contact', dx: '0.0', dy: '-60.0' },
           { id: '1', tag: '12', direction: '2', type: 'contact', dx: '-30.0', dy: '60.0' },
-          { id: '2', tag: '13', direction: '2', type: 'contact', dx: '30.0', dy: '60.0' },
+          { id: '2', tag: '14', direction: '2', type: 'contact', dx: '30.0', dy: '60.0' },
         ],
       },
       {
@@ -6213,7 +6213,7 @@ export const referenceSymbols = {
         nodes: [
           { id: '0', tag: '11', direction: '0', type: 'contact', dx: '0.0', dy: '-60.0' },
           { id: '1', tag: '12', direction: '2', type: 'contact', dx: '-30.0', dy: '60.0' },
-          { id: '2', tag: '13', direction: '2', type: 'contact', dx: '30.0', dy: '60.0' },
+          { id: '2', tag: '14', direction: '2', type: 'contact', dx: '30.0', dy: '60.0' },
         ],
       },
       {
@@ -6221,7 +6221,7 @@ export const referenceSymbols = {
         nodes: [
           { id: '0', tag: '11', direction: '0', type: 'contact', dx: '0.0', dy: '-60.0' },
           { id: '1', tag: '12', direction: '2', type: 'contact', dx: '-30.0', dy: '60.0' },
-          { id: '2', tag: '13', direction: '2', type: 'contact', dx: '30.0', dy: '60.0' },
+          { id: '2', tag: '14', direction: '2', type: 'contact', dx: '30.0', dy: '60.0' },
         ],
       },
       {
@@ -6229,7 +6229,7 @@ export const referenceSymbols = {
         nodes: [
           { id: '0', tag: '11', direction: '0', type: 'contact', dx: '0.0', dy: '-60.0' },
           { id: '1', tag: '12', direction: '2', type: 'contact', dx: '-30.0', dy: '60.0' },
-          { id: '2', tag: '13', direction: '2', type: 'contact', dx: '30.0', dy: '60.0' },
+          { id: '2', tag: '14', direction: '2', type: 'contact', dx: '30.0', dy: '60.0' },
         ],
       },
     ],

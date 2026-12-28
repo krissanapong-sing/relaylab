@@ -129,12 +129,12 @@ test('12 metered board: selector readings, CT ammeter and control transformer la
     vm = find(d, 'P1'),
     am = find(d, 'P2'),
     h = find(d, 'H1');
-  const readings = [0, 230, 230, 230, 400, 400, 400].map((_, pos) => {
+  const readings = [-1, 230, 230, 230, 400, 400, 400].map((_, pos) => {
     const rt = initialRuntime();
     rt.manual[vs.id] = pos;
     return step(d, rt).frames[vm.id];
   });
-  assert.deepEqual(readings, [0, 230, 230, 230, 400, 400, 400]);
+  assert.deepEqual(readings, [-1, 230, 230, 230, 400, 400, 400]);
   const rt = step(d, initialRuntime());
   assert.equal(rt.powered[am.id], true);
   assert.equal(rt.powered[h.id], true);
