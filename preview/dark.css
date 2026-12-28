@@ -342,7 +342,7 @@ html[data-theme='dark'] #emptyState button:not(#firstComponent) {
 }
 
 /* Inspector details */
-html[data-theme='dark'] :is(.runtime-state, .runtime-state.off, .inspector-hero svg) {
+html[data-theme='dark'] :is(.runtime-state, .runtime-state.off) {
   background: var(--surface2) !important;
   border-color: var(--border) !important;
   color: var(--text) !important;
@@ -436,4 +436,15 @@ html[data-theme='dark'] #componentLayer :is(rect[fill='#e0e7e7'], rect[fill='#df
 }
 html[data-theme='dark'] #componentLayer text[style*='fill:#536579'] {
   fill: #b4c3cb !important;
+}
+/* A running motor turns yellow: its letters go dark, and the PE lead gets a green that shows. */
+html[data-theme='dark'] #componentLayer .motor-pe path {
+  stroke: #5fbf87;
+}
+html[data-theme='dark']
+  #componentLayer
+  .symbol.energized
+  > circle[r='26']
+  ~ :is(.symbol-letter, .tiny[y='16']) {
+  fill: #17251f !important;
 }

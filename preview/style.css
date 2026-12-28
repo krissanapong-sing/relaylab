@@ -256,7 +256,7 @@ h2 > span {
   border: 1px solid #d9e0dd;
   border-radius: 3px;
   padding: 1px 4px;
-  color: #9aa7a1;
+  color: #66736d;
 }
 .categories {
   display: flex;
@@ -509,7 +509,7 @@ h2 > span {
 }
 .inspector-bottom p {
   font-size: 10px;
-  color: #8d9d91;
+  color: #5f6f66;
   line-height: 1.8;
   margin: 0 0 10px;
 }
@@ -567,7 +567,7 @@ h2 > span {
 }
 .inspector-hero small {
   font-size: 9px;
-  color: #9ca99e;
+  color: #66736d;
   display: block;
   margin-top: 5px;
 }
@@ -3040,7 +3040,7 @@ html[data-theme='dark'] .guide-try b {
 }
 .inspector-bottom.compact .version {
   font-size: 10px;
-  color: #8d9d91;
+  color: #5f6f66;
 }
 
 .canvas-controls .sound-btn {

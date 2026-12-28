@@ -621,3 +621,36 @@ html[data-theme='dark'] #boardDialog {
   display: inline-block;
   margin-right: 5px;
 }
+
+html[data-theme='dark'] :is(.prop, .plug-grid label) {
+  color: var(--muted);
+}
+@media (max-width: 600px) {
+  /* Two toolbar rows fit only without Duplicate (it is also in Properties). */
+  .hydraulics-page .toolbar #duplicateBtn {
+    display: none;
+  }
+  #boardDialog header {
+    gap: 8px;
+    padding: 10px 12px;
+  }
+  #boardDialog header button {
+    padding: 0 10px;
+  }
+}
+/* A long option text must not make a field wider than the panel. */
+.prop:not(.check) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.prop:not(.check) > :is(select, input, textarea) {
+  width: 100%;
+  min-width: 0;
+}
+/* The circuit name and the saved note share the 56 px header. */
+.hydraulics-page .project-title input {
+  min-height: 0;
+  height: auto;
+}
+.hydraulics-page .panel-heading {
+  padding-inline: 14px 10px;
+}
