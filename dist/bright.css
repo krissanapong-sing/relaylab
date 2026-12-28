@@ -336,7 +336,7 @@
   color: #65509a;
 }
 .version {
-  color: #737e94;
+  color: #5f6a80;
 }
 .property-empty {
   color: #718197;
@@ -1316,4 +1316,16 @@ button:disabled {
 /* a tab never shrinks below its label (the row scrolls sideways instead) */
 .topbar .mode-switch a {
   flex-shrink: 0;
+}
+/* Long card names must not push the second library column out of the panel. */
+.component-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+/* iPad portrait: New and Simulation options are also in Menu; without them and the word "Menu"
+   the panel and full-area buttons fit on the row. */
+@media (min-width: 601px) and (max-width: 940px) {
+  body[data-subject] .toolbar :is(.file-actions, #simOptionsBtn),
+  body[data-subject] #moreMenu summary span {
+    display: none !important;
+  }
 }
