@@ -311,7 +311,14 @@ test(
         child.kill();
         await closed;
       }
-      rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+      // Chrome's helper processes can still write here after the main one exits. A leftover
+      // temp folder says nothing about the page, so it must not fail the layout test.
+      try {
+        rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+      } catch (e) {
+        if (!['ENOTEMPTY', 'EBUSY', 'EPERM'].includes(e.code)) throw e;
+        t.diagnostic(`Temp folder not removed: ${e.code}`);
+      }
     });
     const results = JSON.parse(await promise);
     assert.ok(Array.isArray(results) && results.length === 8, JSON.stringify(results));
