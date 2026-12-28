@@ -1,9 +1,9 @@
-import { commercialState, commercialEdges } from './commercial-devices.js?v=5f2326d0';
-import { buildingEdges, solveBuilding } from './building-engine.js?v=4158b425';
-import { catalog, coilTypes, kind } from './catalog.js?v=70c0ec0f';
-import { resolveBond } from './earthing.js?v=b6bd200c';
+import { commercialState, commercialEdges } from './commercial-devices.js?v=186e2fd9';
+import { buildingEdges, solveBuilding } from './building-engine.js?v=437101c4';
+import { catalog, coilTypes, kind } from './catalog.js?v=69e9bb87';
+import { resolveBond } from './earthing.js?v=cb1fdd01';
 import { supplySystems } from './supply-systems.js?v=9622e551';
-import { checkProtection } from './protection-checks.js?v=5ae766c8';
+import { checkProtection } from './protection-checks.js?v=ebc1cf9d';
 import { advancePlant, plantContacts, solvePlant, equipment } from './plant-model.js?v=a4237a3a';
 const sourceNames = {
   positive: 'DC+',
@@ -383,6 +383,18 @@ function graph(doc, rt, tags, instrumentOutputs) {
           bottom = validPhaseSet([3, 4, 5]),
           lowerJoined = reach(key(c, 3), key(c, 4)) && reach(key(c, 4), key(c, 5)),
           upperJoined = reach(key(c, 0), key(c, 1)) && reach(key(c, 1), key(c, 2));
+        // Terminals of a winding end that carry any potential: they are not floating.
+        const names = d.reference.nodes[0].nodes.map((n) => n.tag),
+          live = (ids) => ids.filter((i) => potentials[key(c, i)]?.size),
+          list = (ids) => ids.map((i) => names[i]).join(', '),
+          links = (ids) =>
+            ids.filter((i) => ids.some((j) => j !== i && reach(key(c, i), key(c, j))));
+        // Two-speed motors: feeding one set of ends while the other set is live is never a speed.
+        const bothFed = (idle) =>
+          faults.push({
+            node: key(c, live(idle)[0]),
+            message: `${c.tag || d.name}: มีไฟที่ ${list(live(idle))} ขณะป้อนไฟที่ ${list([0, 1, 2, 3, 4, 5].filter((i) => !idle.includes(i)))} · ห้ามป้อนสองชุดพร้อมกัน ปลดสายที่ ${list(live(idle))}`,
+          });
         let state = 0;
         if (k === 'motor3') state = top ? direction([0, 1, 2]) : 0;
         if (k === 'motorStar') {
@@ -403,9 +415,10 @@ function graph(doc, rt, tags, instrumentOutputs) {
               : 'หยุด / ต่อขดลวดยังไม่ครบ';
         }
         if (k === 'motorTwoSpeeds') {
-          state =
-            top && !bottom ? direction([0, 1, 2]) : bottom && !top ? direction([3, 4, 5]) + 2 : 0;
-          if (top && bottom) state = 5;
+          const spare = top ? [3, 4, 5] : [0, 1, 2],
+            clash = (top || bottom) && live(spare).length > 0;
+          state = clash ? 5 : top ? direction([0, 1, 2]) : bottom ? direction([3, 4, 5]) + 2 : 0;
+          if (clash) bothFed(spare);
           motorStates[c.id] =
             state === 5
               ? 'จ่ายไฟสองชุดพร้อมกัน'
@@ -416,10 +429,23 @@ function graph(doc, rt, tags, instrumentOutputs) {
                   : 'หยุด';
         }
         if (k === 'motorDahlander') {
-          const low = top && [3, 4, 5].every((i) => !phaseAt(i)),
-            high = bottom && upperJoined;
+          const spare = top ? [3, 4, 5] : [0, 1, 2],
+            clash = (top || bottom) && live(spare).length > 0,
+            low = top && !clash && !links([3, 4, 5]).length,
+            high = bottom && !clash && upperJoined;
+          if (clash) bothFed(spare);
           state = low ? direction([0, 1, 2]) : high ? direction([3, 4, 5]) + 2 : 0;
-          motorStates[c.id] = low ? 'ความเร็วต่ำ Δ' : high ? 'ความเร็วสูง YY' : 'หยุด / ตรวจการต่อขดลวด';
+          motorStates[c.id] = low
+            ? 'ความเร็วต่ำ Δ'
+            : high
+              ? 'ความเร็วสูง YY'
+              : clash
+                ? 'หยุด · มีไฟทั้งสองชุดพร้อมกัน'
+                : top
+                  ? `หยุด · ความเร็วต่ำต้องปล่อย U2 V2 W2 ลอย · ${list(links([3, 4, 5]))} ต่อถึงกันอยู่`
+                  : bottom
+                    ? 'หยุด · ความเร็วสูงต้องลัด U1 V1 W1 เข้าด้วยกัน'
+                    : 'หยุด / ตรวจการต่อขดลวด';
         }
         on = state > 0 && state < 5;
         frames[c.id] = state;

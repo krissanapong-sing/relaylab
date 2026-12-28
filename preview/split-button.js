@@ -1,4 +1,4 @@
-import { component } from './catalog.js?v=70c0ec0f';
+import { component } from './catalog.js?v=69e9bb87';
 
 export function isLinkedButton(c) {
   return !!c?.buttonPair && ['sim_buttonNO', 'sim_buttonNC'].includes(c.type);

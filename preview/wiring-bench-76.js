@@ -384,7 +384,12 @@ export function createBench(host, options) {
       if (p.rotor) {
         if (!running && !paused) p.rotor.rotation.x = 0;
         else if (on && !rt.faults.length)
-          p.rotor.rotation.x += dt * 5 * ([2, 4].includes(frame) ? -1 : 1);
+          p.rotor.rotation.x +=
+            dt *
+            5 *
+            ([2, 4].includes(frame) ? -1 : 1) *
+            // High speed of a two-speed motor: half the poles, twice the speed.
+            (frame > 2 && /motor(TwoSpeeds|Dahlander)/.test(kind(p.c)) ? 2 : 1);
       }
       if (p.spin && on && running && !rt.faults.length) p.spin.rotation.y += dt * 9;
       if (p.needle) p.needle.rotation.y = p.needleAngle(frame);

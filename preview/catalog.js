@@ -1,4 +1,4 @@
-import { commercialCatalog } from './commercial-devices.js?v=5f2326d0';
+import { commercialCatalog } from './commercial-devices.js?v=186e2fd9';
 import { equipment } from './plant-model.js?v=a4237a3a';
 import { buildingCatalog } from './building-catalog.js?v=7300171a';
 import { referenceSymbols } from './reference-symbols.js?v=f2649314';
@@ -192,7 +192,7 @@ catalog.wireJunction = {
 };
 catalog.overloadChangeover = {
   type: 'overloadChangeover',
-  name: 'Overload Changeover Contact 11–12–13',
+  name: 'Overload Changeover Contact 11–12–14',
   englishName: 'Overload changeover contact manual trip',
   group: 'Protections',
   shape: 'overloadChangeover',
@@ -204,7 +204,7 @@ catalog.overloadChangeover = {
     [-20, 40],
     [60, 40],
   ],
-  nodeLabels: ['11', '12', '13'],
+  nodeLabels: ['11', '12', '14'],
   width: 180,
   height: 120,
   listed: true,
