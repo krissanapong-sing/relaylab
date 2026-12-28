@@ -543,7 +543,7 @@ function properties() {
                   const tubed = doc.wires.some(
                     (w) => key(...w.a) === key(c.id, i) || key(...w.b) === key(c.id, i),
                   );
-                  return `<label><b>${esc(q[2])}</b><select data-plug="${i}" ${dis || (tubed ? 'disabled' : '')}><option value="">${tubed ? 'Tube connected · ต่อท่อแล้ว' : 'Open · เปิดสู่บรรยากาศ'}</option><option value="plug" ${c.plugs?.[i] === 'plug' && !tubed ? 'selected' : ''}>Plug · อุดปิด</option><option value="exhaust" ${c.plugs?.[i] === 'exhaust' && !tubed ? 'selected' : ''}>Exhaust · ทางระบายลม ▽</option></select></label>`;
+                  return `<label><b>${esc(portLabel(c, i))}</b><select data-plug="${i}" ${dis || (tubed ? 'disabled' : '')}><option value="">${tubed ? 'Tube connected · ต่อท่อแล้ว' : 'Open · เปิดสู่บรรยากาศ'}</option><option value="plug" ${c.plugs?.[i] === 'plug' && !tubed ? 'selected' : ''}>Plug · อุดปิด</option><option value="exhaust" ${c.plugs?.[i] === 'exhaust' && !tubed ? 'selected' : ''}>Exhaust · ทางระบายลม ▽</option></select></label>`;
                 })
                 .join('')}</div></div>`;
             }
