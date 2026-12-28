@@ -1,7 +1,7 @@
 // Teaching model: connectivity, supply/exhaust and trapped chambers, with a simple physical
 // layer (pressure in bar, load force, stroke, areas) calibrated against FluidSIM-P 3.6 speeds.
 // Not a compressible-flow or sizing calculation.
-import { emptyProgram, readProgram } from './logic-module.js?v=6b4aa4ac';
+import { emptyProgram, readProgram } from './logic-module.js?v=f8037210';
 import {
   ELECTRIC,
   ELECTRIC_GROUPS,
@@ -10,8 +10,8 @@ import {
   solveElectric,
   advanceElectric,
   solenoidWarnings,
-} from './electro-model.js?v=b2501e72';
-export { isElectric, isSwitch } from './electro-model.js?v=b2501e72';
+} from './electro-model.js?v=68ac5152';
+export { isElectric, isSwitch } from './electro-model.js?v=68ac5152';
 // Library categories, in the order they are listed (as on the electrical page).
 export const GROUPS = [
   'Supply & Service',
