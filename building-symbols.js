@@ -133,7 +133,7 @@ export function buildingSymbol(
   }
   if (t === 'panelVoltmeter' || t === 'panelAmmeter') {
     const volts = t === 'panelVoltmeter',
-      f = volts ? Math.min(1, (frame || 0) / 500) : frame ? 0.6 : 0,
+      f = volts ? Math.min(1, Math.max(0, frame || 0) / 500) : frame ? 0.6 : 0,
       a = Math.PI * (0.85 - 0.7 * f),
       nx = (26 * Math.cos(a)).toFixed(1),
       ny = (26 - 26 * Math.sin(a)).toFixed(1);
@@ -142,7 +142,7 @@ export function buildingSymbol(
       line('M-20 -40V-26 M20 -40V-26 M-24 14A30 30 0 0 1 24 14') +
       `<path d="M0 26L${nx} ${ny}" stroke="${on ? '#c2382f' : 'currentColor'}"/><circle cx="0" cy="26" r="2.5" fill="currentColor"/>` +
       `<text x="0" y="0" text-anchor="middle" font-size="14" font-weight="700">${volts ? 'V' : 'A'}</text>` +
-      text(0, 50, volts ? (frame ? frame + ' V' : '0 V') : frame ? 'I > 0' : '0 A');
+      text(0, 50, volts ? (frame < 0 ? '— V' : (frame || 0) + ' V') : frame ? 'I > 0' : '0 A');
   }
   if (t === 'currentTransformer') {
     body =

@@ -8,7 +8,7 @@ export function cutaways(page, types, libraryPart, read, symbol) {
     b.dataset.how = c.type;
     b.textContent = 'How it works · หลักการทำงาน';
     b.onclick = async () => {
-      const { openCutaway } = await import('./how-it-works.js?v=a59264dd');
+      const { openCutaway } = await import('./how-it-works.js?v=e098b013');
       openCutaway(page, c, library ? null : () => read(c), symbol);
     };
     return b;

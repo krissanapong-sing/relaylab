@@ -1,8 +1,9 @@
-import { commercialState, commercialEdges } from './commercial-devices.js?v=a2261f90';
-import { buildingEdges, solveBuilding } from './building-engine.js?v=7287f1ba';
-import { catalog, coilTypes, kind } from './catalog.js?v=911ea0e0';
-import { resolveBond } from './earthing.js?v=8c974017';
-import { checkProtection } from './protection-checks.js?v=d0f1f430';
+import { commercialState, commercialEdges } from './commercial-devices.js?v=5f2326d0';
+import { buildingEdges, solveBuilding } from './building-engine.js?v=4158b425';
+import { catalog, coilTypes, kind } from './catalog.js?v=70c0ec0f';
+import { resolveBond } from './earthing.js?v=b6bd200c';
+import { supplySystems } from './supply-systems.js?v=9622e551';
+import { checkProtection } from './protection-checks.js?v=5ae766c8';
 import { advancePlant, plantContacts, solvePlant, equipment } from './plant-model.js?v=a4237a3a';
 const sourceNames = {
   positive: 'DC+',
@@ -214,24 +215,15 @@ function graph(doc, rt, tags, instrumentOutputs) {
     }
   };
   sourceSeeds.forEach(([node, name]) => propagate(node, name));
-  const timedSwitches = doc.components.filter((c) =>
-    ['photoSwitch', 'timeSwitch', 'pirSwitch'].includes(c.type),
-  );
-  for (let pass = 0; pass < timedSwitches.length; pass++)
-    for (const c of timedSwitches)
-      if (
-        (rt.manual[c.id] ?? c.initial) &&
-        potentials[key(c, 0)]?.size === 1 &&
-        [...potentials[key(c, 0)]].some((p) => /^L[123]$/.test(p)) &&
-        potentials[key(c, 1)]?.size === 1 &&
-        potentials[key(c, 1)].has('N')
-      ) {
-        edge(key(c, 0), key(c, 2));
-        reverse.get(key(c, 0)).add(key(c, 2));
-        reverse.get(key(c, 2)).add(key(c, 0));
-        sourceSeeds.forEach(([node, name]) => propagate(node, name));
-      }
-
+  // Sources that depend on other sources: DC supplies, control transformers and the outputs of
+  // timed switches. Any of them can feed another, so they are worked out together.
+  const derived = [], // [terminal, potential] of every energised output
+    secondaries = []; // [X1, X2] of every energised control transformer
+  const mains = sourceSeeds.filter(([, n]) => !/^DC/.test(n)).map(([k]) => k);
+  let sameSystem = supplySystems(adj, reverse, mains, secondaries);
+  const single = (k) => (potentials[k]?.size === 1 ? [...potentials[k]][0] : null),
+    isPhase = (p) => /^L[123]$/.test(p || '');
+  const AC = ['L1', 'L2', 'L3', 'N', 'PE'];
   const across = (a, b) => {
     for (const x of potentials[a] || [])
       for (const y of potentials[b] || [])
@@ -239,67 +231,74 @@ function graph(doc, rt, tags, instrumentOutputs) {
           x !== y &&
           ((x === 'DC+' && y === 'DC-') ||
             (x === 'DC-' && y === 'DC+') ||
-            (['L1', 'L2', 'L3', 'N', 'PE'].includes(x) &&
-              ['L1', 'L2', 'L3', 'N', 'PE'].includes(y) &&
+            (AC.includes(x) &&
+              AC.includes(y) &&
               // TN-C-S: N and PE are bonded at the main board, so there is no voltage between them.
-              !(['N', 'PE'].includes(x) && ['N', 'PE'].includes(y))))
+              !(['N', 'PE'].includes(x) && ['N', 'PE'].includes(y)) &&
+              sameSystem(a, b)))
         )
           return true;
     return false;
   };
-  const supplies = doc.components.filter((c) =>
-      ['powerSupply', 'powerSupply2'].includes(catalog[c.type].reference?.info.type),
-    ),
-    enabledSupplies = new Set();
-  for (let i = 0; i <= supplies.length; i++) {
-    let changed = false;
-    for (const c of supplies)
-      if (!enabledSupplies.has(c.id)) {
-        const t = catalog[c.type].reference.info.type,
-          enabled =
-            t === 'powerSupply2'
-              ? across(key(c, 0), key(c, 2))
-              : across(key(c, 0), key(c, 2)) || across(key(c, 4), key(c, 2));
-        if (enabled) {
-          enabledSupplies.add(c.id);
-          changed = true;
-          const outputs =
-            t === 'powerSupply2'
-              ? [
-                  [1, 'DC+'],
-                  [3, 'DC-'],
-                ]
-              : [
-                  [1, 'DC+'],
-                  [3, 'DC+'],
-                  [5, 'DC-'],
-                  [7, 'DC-'],
-                ];
-          outputs.forEach(([i, p]) => propagate(key(c, i), p));
-        }
-      }
-    if (!changed) break;
+  const enabledSupplies = new Set(),
+    done = new Set();
+  const energise = (outputs) => {
+    derived.push(...outputs);
+    outputs.forEach(([k, name]) => propagate(k, name));
+  };
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const c of doc.components) {
+      if (done.has(c.id)) continue;
+      const t = catalog[c.type].reference?.info.type,
+        at = (i) => key(c, i);
+      if (['photoSwitch', 'timeSwitch', 'pirSwitch'].includes(c.type)) {
+        if (
+          !(rt.manual[c.id] ?? c.initial) ||
+          !isPhase(single(at(0))) ||
+          single(at(1)) !== 'N' ||
+          !sameSystem(at(0), at(1))
+        )
+          continue;
+        edge(at(0), at(2));
+        reverse.get(at(0)).add(at(2));
+        reverse.get(at(2)).add(at(0));
+        [...sourceSeeds, ...derived].forEach(([k, name]) => propagate(k, name));
+      } else if (t === 'powerSupply2') {
+        if (!across(at(0), at(2))) continue;
+        enabledSupplies.add(c.id);
+        energise([
+          [at(1), 'DC+'],
+          [at(3), 'DC-'],
+        ]);
+      } else if (t === 'powerSupply') {
+        if (!across(at(0), at(2)) && !across(at(4), at(2))) continue;
+        enabledSupplies.add(c.id);
+        energise([
+          [at(1), 'DC+'],
+          [at(3), 'DC+'],
+          [at(5), 'DC-'],
+          [at(7), 'DC-'],
+        ]);
+      } else if (c.type === 'controlTransformer') {
+        // A 400 V phase-to-phase primary feeds an isolated 230 V secondary: X1 = L1, X2 = N.
+        const a = single(at(0)),
+          b = single(at(1));
+        if (!isPhase(a) || !isPhase(b) || a === b || !sameSystem(at(0), at(1))) continue;
+        secondaries.push([at(2), at(3)]);
+        energise([
+          [at(2), 'L1'],
+          [at(3), 'N'],
+        ]);
+      } else continue;
+      done.add(c.id);
+      changed = true;
+      sameSystem = supplySystems(adj, reverse, mains, secondaries);
+    }
   }
-  // Control transformer: a 400 V phase-to-phase primary feeds an isolated 230 V secondary, modelled as X1 = L1 and X2 = N.
-  const transformers = doc.components.filter((c) => c.type === 'controlTransformer'),
-    fed = new Set(),
-    single = (k) => (potentials[k]?.size === 1 ? [...potentials[k]][0] : null);
-  for (let i = 0; i <= transformers.length; i++) {
-    let changed = false;
-    for (const c of transformers)
-      if (!fed.has(c.id)) {
-        const a = single(key(c, 0)),
-          b = single(key(c, 1));
-        if (/^L[123]$/.test(a || '') && /^L[123]$/.test(b || '') && a !== b) {
-          fed.add(c.id);
-          changed = true;
-          propagate(key(c, 2), 'L1');
-          propagate(key(c, 3), 'N');
-        }
-      }
-    if (!changed) break;
-  }
-  const faults = resolveBond(doc, { adj, potentials, sourceSeeds });
+  const acSeeds = [...sourceSeeds, ...derived.filter(([, n]) => !/^DC/.test(n))];
+  const faults = resolveBond(doc, { adj, potentials, sourceSeeds: acSeeds }),
+    bonded = new Set(faults.map((f) => f.node.split(':')[0]));
   for (const [node, p] of Object.entries(potentials))
     if (p.size > 1) faults.push({ node, message: 'ลัดวงจร: ' + [...p].join(' ↔ ') });
   const powered = {},
@@ -315,9 +314,11 @@ function graph(doc, rt, tags, instrumentOutputs) {
       on =
         ['L1', 'L2', 'L3'].every((p) => ps.some((s) => s.has(p))) && ps.every((p) => p.size === 1);
     }
-    const phaseAt = (i) => {
-        const p = potentials[key(c, i)];
-        return p?.size === 1 ? [...p][0] : null;
+    // A terminal in another AC system than the part's first live AC terminal supplies nothing.
+    const first = d.terminals.map((_, i) => key(c, i)).find((k) => AC.includes(single(k))),
+      phaseAt = (i) => {
+        const p = single(key(c, i));
+        return AC.includes(p) && !sameSystem(first, key(c, i)) ? null : p;
       },
       validPhaseSet = (ids) =>
         new Set(ids.map(phaseAt)).size === 3 &&
@@ -346,8 +347,7 @@ function graph(doc, rt, tags, instrumentOutputs) {
           : 'หมุนกลับทิศ'
         : 'หยุด · ต้องมี L1, L2, L3 ครบที่ U/V/W';
     } else if (d.shape === 'applicationLoad') {
-      const validPair = (first, second) =>
-        a.size === 1 && b.size === 1 && a.has(first) && b.has(second);
+      const validPair = (first, second) => phaseAt(0) === first && phaseAt(1) === second;
       on =
         d.supply === 'DC'
           ? validPair('DC+', 'DC-')
@@ -358,10 +358,6 @@ function graph(doc, rt, tags, instrumentOutputs) {
     if (k === 'motorSCL4') {
       // The manual's U1-Z1 / U2-Z2 connection is CCW viewed from the drive end.
       // Windings are loads, never graph edges: joining opposite supply nets would short them.
-      const phaseAt = (i) => {
-        const p = potentials[key(c, i)];
-        return p?.size === 1 ? [...p][0] : null;
-      };
       const [u1, u2, z1, z2] = [0, 1, 2, 3].map(phaseAt),
         valid = ([x, y]) =>
           !!x && !!y && ((/^L[123]$/.test(x) && y === 'N') || (x === 'N' && /^L[123]$/.test(y)));
@@ -485,10 +481,20 @@ function graph(doc, rt, tags, instrumentOutputs) {
     powered,
     frames,
     timedDevices,
-    sourceSeeds,
+    sourceSeeds: acSeeds,
+    sameSystem,
+    bonded,
   });
   // After solveBuilding: building loads set powered[] there.
-  checkProtection(doc, { adj, potentials, powered, faults, kind, sourceSeeds });
+  checkProtection(doc, {
+    adj,
+    potentials,
+    powered,
+    faults,
+    kind,
+    sourceSeeds: acSeeds,
+    sameSystem,
+  });
   return {
     buildingStates,
     plantDrive,

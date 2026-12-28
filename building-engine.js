@@ -1,17 +1,22 @@
+import { acReading } from './commercial-devices.js?v=5f2326d0';
+import { catalog } from './catalog.js?v=70c0ec0f';
 const key = (c, i) => c.id + ':' + i;
+// Parts that report `powered` without drawing a load current themselves.
+const NO_CURRENT = new Set([
+  'socketOutlet',
+  'surgeProtector',
+  'panelVoltmeter',
+  'panelAmmeter',
+  'voltSelector',
+  'currentTransformer',
+  'dimmerSwitch',
+  'photoSwitch',
+  'timeSwitch',
+  'pirSwitch',
+]);
 export const voltPositions = ['0', 'L1-N', 'L2-N', 'L3-N', 'L1-L2', 'L2-L3', 'L3-L1'];
 const voltPairs = [null, [0, 3], [1, 3], [2, 3], [0, 1], [1, 2], [2, 0]];
-// Ideal panel-meter reading for the two potentials at its terminals. TN-C-S (EIT/วสท.): N and PE are
-// bonded at the main board, so PE sits at N potential: L–PE reads 230 V and N–PE reads 0 V.
-// null = no single potential at a terminal (not connected to a source, or shorted): not a measured 0 V.
-export const acReading = (a, b) => {
-  if (!a || !b) return null;
-  const phase = (p) => /^L[123]$/.test(p),
-    earthy = (p) => p === 'N' || p === 'PE';
-  if (!(phase(a) || earthy(a)) || !(phase(b) || earthy(b))) return 0;
-  if (a === b || (earthy(a) && earthy(b))) return 0;
-  return phase(a) && phase(b) ? 400 : 230;
-};
+export { acReading };
 export function buildingEdges(c, rt, edge) {
   const v = Number(rt.manual[c.id] ?? c.initial ?? 0);
   if (c.type === 'intermediateSwitch') {
@@ -57,12 +62,21 @@ export function buildingEdges(c, rt, edge) {
 export function solveBuilding(
   doc,
   rt,
-  { adj, potentials, reach, powered, frames, timedDevices, sourceSeeds },
+  { adj, potentials, reach, powered, frames, timedDevices, sourceSeeds, sameSystem, bonded },
 ) {
   const states = {},
-    at = (c, i) => {
+    AC = /^(L[123]|N|PE)$/,
+    raw = (c, i) => {
       const s = potentials[key(c, i)];
       return s?.size === 1 ? [...s][0] : null;
+    },
+    // A terminal in another AC system than the part's first live terminal supplies nothing.
+    at = (c, i) => {
+      const p = raw(c, i);
+      if (!AC.test(p || '')) return p;
+      for (let j = 0; j < i; j++)
+        if (AC.test(raw(c, j) || '')) return sameSystem(key(c, j), key(c, i)) ? p : null;
+      return p;
     },
     phase = (s) => /^L[123]$/.test(s || ''),
     // A two-terminal load lights on L–PE too; protection-checks.js reports it as a fault.
@@ -154,6 +168,7 @@ export function solveBuilding(
           : 'ยังไม่มี L–N ที่ถูกต้อง';
       if (phase(at(c, 2)))
         states[c.id] = 'อันตราย: ขั้ว PE มีไฟ ' + at(c, 2) + ' · ตัวถังเครื่องใช้ไฟฟ้าจะมีไฟ';
+      else if (bonded.has(c.id)) states[c.id] = 'ต่อผิด: N เชื่อมกับ PE ที่เต้ารับ · ให้เชื่อมจุดเดียวที่ตู้เมน';
       else if (at(c, 2) && at(c, 2) !== 'PE') states[c.id] += ' · ขั้ว PE ต่อผิด';
     }
     if (c.type === 'intermediateSwitch') {
@@ -201,14 +216,17 @@ export function solveBuilding(
     }
     if (c.type === 'panelVoltmeter') {
       const r = acReading(at(c, 0), at(c, 1)),
-        open = [0, 1].filter((i) => !potentials[key(c, i)]?.size).map((i) => 'V' + (i + 1));
+        open = [0, 1].filter((i) => !potentials[key(c, i)]?.size).map((i) => 'V' + (i + 1)),
+        apart = !sameSystem(key(c, 0), key(c, 1));
       powered[c.id] = r > 0;
-      frames[c.id] = r || 0;
+      frames[c.id] = r ?? -1; // -1 = no valid reading, shown as —, not as 0 V
       states[c.id] =
         r === null
           ? open.length
             ? `วัดไม่ได้ · ${open.join(', ')} ยังไม่ได้ต่อถึงแหล่งจ่าย (ไม่ใช่ 0 V)`
-            : 'วัดไม่ได้ · ขั้วมิเตอร์อยู่บนจุดที่ลัดวงจร'
+            : apart
+              ? 'วัดไม่ได้ · V1 กับ V2 อยู่คนละระบบไฟ (ด้าน X1–X2 ของหม้อแปลงแยกจากไฟเมน)'
+              : 'วัดไม่ได้ · ขั้วมิเตอร์อยู่บนจุดที่ลัดวงจร'
           : r
             ? `${r} V AC`
             : '0 V · ไม่มีแรงดันระหว่าง V1–V2 (วัดได้จริง)';
@@ -236,14 +254,22 @@ export function solveBuilding(
     }
     if (c.type === 'surgeProtector') {
       const fed = phase(at(c, 0)) && at(c, 1) === 'N',
-        pe = at(c, 2) === 'PE';
+        pe = at(c, 2) === 'PE' && !bonded.has(c.id);
       powered[c.id] = fed && pe;
       frames[c.id] = powered[c.id] ? 1 : 0;
-      states[c.id] = fed
-        ? pe
-          ? 'พร้อมป้องกัน · ไฟแสดงสถานะสีเขียว'
-          : 'ยังไม่ได้ต่อ PE · ระบายแรงดันเกินลงดินไม่ได้'
-        : 'ยังไม่มี L–N';
+      states[c.id] = phase(raw(c, 2))
+        ? `อันตราย: ขั้ว PE มีไฟ ${raw(c, 2)} · SPD ไม่พร้อมป้องกัน`
+        : bonded.has(c.id)
+          ? 'ต่อผิด: N เชื่อมกับ PE ที่ SPD · ให้เชื่อมจุดเดียวที่ตู้เมน'
+          : fed
+            ? pe
+              ? 'พร้อมป้องกัน · ไฟแสดงสถานะสีเขียว'
+              : at(c, 2)
+                ? 'ขั้ว PE ต่อผิด · ต้องต่อกับสายดิน PE'
+                : 'ยังไม่ได้ต่อ PE · ระบายแรงดันเกินลงดินไม่ได้'
+            : ln(at(c, 0), at(c, 1))
+              ? 'สลับขั้ว L / N · ตรวจการต่อสาย'
+              : 'ยังไม่มี L–N';
     }
     if (c.type === 'earthRod') states[c.id] = 'หลักดิน · อ้างอิง PE';
     if (c.type === 'ceilingFan') {
@@ -315,25 +341,61 @@ export function solveBuilding(
     states[match.st.id] = lit ? 'เปิดหน้าสัมผัสหลังจุดหลอด' : 'อุ่นไส้หลอด';
   }
   const meters = doc.components.filter((c) => c.type === 'panelAmmeter');
+  // Working loads: current flows in every conductor that a load needs to reach its source.
+  const phaseNodes = sourceSeeds.filter(([, n]) => phase(n)).map(([k]) => k),
+    nNodes = sourceSeeds.filter(([, n]) => n === 'N' || n === 'PE').map(([k]) => k);
+  const loads = doc.components.filter(
+    (c) =>
+      (powered[c.id] && !NO_CURRENT.has(c.type)) ||
+      // On mains an emergency light charges its battery, although its lamp is off.
+      (c.type === 'emergencyLamp' && phase(at(c, 0)) && at(c, 1) === 'N'),
+  );
+  const carries = (ct) => {
+    const cut = [key(ct, 0), key(ct, 1)];
+    return loads.some((c) =>
+      (catalog[c.type]?.terminals || []).some((_, i) => {
+        const p = at(c, i),
+          targets = phase(p) ? phaseNodes : p === 'N' ? nNodes : [];
+        return (
+          targets.some((t) => reach(key(c, i), t)) &&
+          !targets.some((t) => without(key(c, i), t, cut))
+        );
+      }),
+    );
+  };
   for (const ct of doc.components.filter((c) => c.type === 'currentTransformer')) {
-    const live = phase(at(ct, 0)) || phase(at(ct, 1)),
+    const flow = carries(ct),
+      live = flow || phase(at(ct, 0)) || phase(at(ct, 1)),
       closed = reach(key(ct, 2), key(ct, 3));
-    frames[ct.id] = live ? (closed ? 1 : 2) : 0;
-    powered[ct.id] = live && closed;
+    frames[ct.id] = live && !closed ? 2 : flow ? 1 : 0;
+    powered[ct.id] = flow && closed;
     states[ct.id] = !live
       ? 'สายเมน P1–P2 ยังไม่มีไฟ'
-      : closed
-        ? 'สายเมนมีไฟ · วงจร S1–S2 ปิดครบ'
-        : 'อันตราย: S1–S2 เปิดวงจรขณะสายเมนมีไฟ · ต่อแอมมิเตอร์หรือลัด S1–S2';
-    if (live && closed)
-      for (const m of meters) if (reach(key(ct, 2), key(m, 0))) powered[m.id] = true;
+      : flow
+        ? closed
+          ? 'มีกระแสผ่าน P1–P2 · วงจร S1–S2 ปิดครบ'
+          : 'อันตราย: S1–S2 เปิดวงจรขณะสายเมนมีกระแส · ต่อแอมมิเตอร์หรือลัด S1–S2'
+        : closed
+          ? 'สายเมนมีไฟ แต่ยังไม่มีกระแสผ่าน P1–P2 · ต่อโหลดให้ครบวงจร'
+          : 'ระวัง: S1–S2 เปิดวงจร · ต่อแอมมิเตอร์หรือลัด S1–S2 ก่อนจ่ายโหลด';
+    if (!flow) continue;
+    // The meter must lie in the S1–S2 loop: one lead towards S1, the other towards S2, not bridged.
+    for (const m of meters) {
+      const leads = [key(m, 0), key(m, 1)],
+        [s1, s2] = [key(ct, 2), key(ct, 3)];
+      if (
+        !without(...leads, leads) &&
+        leads.some((a, i) => without(s1, a, leads) && without(s2, leads[1 - i], leads))
+      )
+        powered[m.id] = true;
+    }
   }
   for (const m of meters) {
     powered[m.id] = !!powered[m.id];
     frames[m.id] = powered[m.id] ? 1 : 0;
     states[m.id] = powered[m.id]
       ? 'มีกระแสจาก CT · ไม่คำนวณค่ากระแส'
-      : 'ไม่มีกระแส · ต้องต่อกับ S1–S2 ของ CT ที่สายเมนมีไฟ';
+      : 'ไม่มีกระแส · ต้องต่ออนุกรมกับ S1–S2 ของ CT ที่มีกระแสผ่าน';
   }
   return states;
 }

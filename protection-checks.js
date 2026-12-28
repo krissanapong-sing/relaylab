@@ -1,18 +1,34 @@
 // Safety checks that turn silent mis-wiring into visible faults (expert review, Dec 2026).
 // Supply model: TN-C-S as taught with the EIT/วสท. standard — N and PE bonded at the main board.
-import { catalog, coilTypes } from './catalog.js?v=911ea0e0';
+import { catalog, coilTypes } from './catalog.js?v=70c0ec0f';
 
 const key = (c, i) => c.id + ':' + i;
 const phase = (p) => /^L[123]$/.test(p || '');
 const RCD = /^(sim_)?rc(bo|cb)Breaker(2p|4p)$/;
 // Parts that draw no real load current: they never make an RCD see an imbalance.
 const NO_LOAD = new Set(['socketOutlet', 'panelVoltmeter', 'voltSelector', 'surgeProtector']);
-// Terminals that are the protective earth of a building device.
-const PE_TERMINAL = { socketOutlet: [2], surgeProtector: [2] };
+// Terminals marked PE, read from the printed terminal names, so new parts are covered as well.
+const peTerminals = (type) => {
+  const d = catalog[type],
+    names =
+      d?.nodeLabels || (d?.reference?.nodes[0]?.nodes || []).map((n) => n.tag || n.value || '');
+  return names.flatMap((n, i) => (/^PE/.test(n || '') ? [i] : []));
+};
+// Conductors of the protective earth itself: every appliance on them becomes live.
+const PE_CONDUCTOR = new Set([
+  'earthBar',
+  'consumerUnit',
+  'consumerUnit6',
+  'sim_junctionPE',
+  'earthRod',
+]);
 const EARTH_LOAD = new Set(['incandescentLamp', 'ledLampAC', 'emergencyLamp', 'ceilingFan']);
 const CONTACT_KINDS = new Set(['no', 'nc', 'contact2', 'contact3', 'contact4']);
 
-export function checkProtection(doc, { adj, potentials, powered, faults, kind, sourceSeeds }) {
+export function checkProtection(
+  doc,
+  { adj, potentials, powered, faults, kind, sourceSeeds, sameSystem },
+) {
   const single = (k) => (potentials[k]?.size === 1 ? [...potentials[k]][0] : null);
   const push = (node, message, trip) => {
     if (!faults.some((f) => f.message === message))
@@ -21,19 +37,21 @@ export function checkProtection(doc, { adj, potentials, powered, faults, kind, s
 
   // 1. A PE terminal that carries a phase: the appliance body would be live.
   for (const c of doc.components)
-    for (const i of PE_TERMINAL[c.type] || []) {
+    for (const i of peTerminals(c.type)) {
       const p = single(key(c, i));
       if (phase(p))
         push(
           key(c, i),
-          `อันตราย: ขั้ว PE ของ ${c.tag || c.type} มีไฟ ${p} · ตัวถังเครื่องใช้ไฟฟ้าจะมีไฟ ตรวจสายดิน`,
+          PE_CONDUCTOR.has(c.type)
+            ? `อันตราย: สายดินที่ ${c.tag || catalog[c.type].name} มีไฟ ${p} · ตัวถังทุกเครื่องที่ต่อสายดินนี้จะมีไฟ`
+            : `อันตราย: ขั้ว PE ของ ${c.tag || c.type} มีไฟ ${p} · ตัวถังเครื่องใช้ไฟฟ้าจะมีไฟ ตรวจสายดิน`,
         );
     }
 
   // A load between a phase and PE carries its whole current to earth. Building loads that need L–N
   // stay off there in the model, but the leakage is the same.
   const toEarth = (c) => {
-    if (NO_LOAD.has(c.type) || PE_TERMINAL[c.type]) return null;
+    if (NO_LOAD.has(c.type) || !sameSystem(key(c, 0), key(c, 1))) return null;
     if (!powered[c.id] && !EARTH_LOAD.has(c.type)) return null;
     const a = single(key(c, 0)),
       b = single(key(c, 1));

@@ -32,7 +32,7 @@ export function buildElectricalPart(c, d, g, { box, cyl, group, ring }, p) {
     p.needle = needle;
     p.needleAngle =
       type === 'panelVoltmeter'
-        ? (f) => 0.75 - 1.5 * Math.min(1, (f || 0) / 500)
+        ? (f) => 0.75 - 1.5 * Math.min(1, Math.max(0, f || 0) / 500)
         : (f) => (f ? 0.75 - 1.5 * 0.6 : 0.75);
     return 0.5;
   }
