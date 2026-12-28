@@ -17,8 +17,8 @@ import {
   portEnabled,
   portLabel,
   key,
-} from './hydraulic-model.js?v=2a8029ae';
-import { symbol, targets, esc } from './hydraulic-symbols.js?v=f1c160f9';
+} from './hydraulic-model.js?v=591b3da3';
+import { symbol, targets, esc } from './hydraulic-symbols.js?v=e2b50afe';
 import {
   wireRoute,
   routePath,
@@ -29,14 +29,14 @@ import {
   simplifyRoute,
   snapToGrid,
 } from './wire-routing.js?v=cc7fc65c';
-import { EXAMPLES, exampleSession } from './hydraulic-examples.js?v=4c234fe9';
+import { EXAMPLES, exampleSession } from './hydraulic-examples.js?v=431e4e1d';
 import {
   simulation,
   reliefSetting,
   flowingPipes,
   colours,
   pipeColour,
-} from './hydraulic-runtime.js?v=72e9ed06';
+} from './hydraulic-runtime.js?v=f98a8fe9';
 const examples = exampleSession();
 const $ = (id) => document.getElementById(id),
   svg = $('canvas');
@@ -1910,7 +1910,7 @@ $('boardBtn').onclick = async () => {
   $('boardLabels').setAttribute('aria-pressed', 'true');
   $('boardRun').disabled = !doc.components.length;
   try {
-    const { openBoard } = await import('./hydraulic-board3d.js?v=d461c264');
+    const { openBoard } = await import('./hydraulic-board3d.js?v=3239e689');
     if (generation !== boardGeneration || !boardDialog.open) return;
     board = openBoard($('boardHost'), {
       doc,

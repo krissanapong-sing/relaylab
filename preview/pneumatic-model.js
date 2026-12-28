@@ -10,8 +10,8 @@ import {
   solveElectric,
   advanceElectric,
   solenoidWarnings,
-} from './electro-model.js?v=68ac5152';
-export { isElectric, isSwitch } from './electro-model.js?v=68ac5152';
+} from './electro-model.js?v=89fd5fc0';
+export { isElectric, isSwitch } from './electro-model.js?v=89fd5fc0';
 // Library categories, in the order they are listed (as on the electrical page).
 export const GROUPS = [
   'Supply & Service',
@@ -1929,6 +1929,43 @@ export function solve(doc, state) {
       `มีกระบอกสูบชื่อ ${n} ซ้ำกัน: ลิมิตวาล์ว ลิมิตสวิตช์ และเซนเซอร์จะอ่านเฉพาะตัวแรก ตั้งชื่อให้ไม่ซ้ำ`,
     );
   for (const c of doc.components.filter(isValve)) {
+    const on = (side) => signal(c, side, state, net.ports);
+    if (on('left') && on('right'))
+      net.warnings.push(
+        `สัญญาณซ้อนที่วาล์ว ${tagOf(c)}: มีสัญญาณสั่งทั้งสองด้านพร้อมกัน วาล์วจึงค้างตำแหน่งเดิม · ตัดสัญญาณด้านหนึ่งก่อน (เช่น ปล่อยปุ่มเริ่ม ใช้ลูกกลิ้งทางเดียว หรือวงจรคาสเคด)`,
+      );
+    TYPES[c.type].ports.forEach(([, , kind, side], p) => {
+      const k = key(c.id, p);
+      if (
+        kind === 'pilot' &&
+        c[side === 'L' ? 'leftAct' : 'rightAct'] === 'pilot' &&
+        net.ports[k] === 'trapped' &&
+        state.pilot?.[k]
+      )
+        net.warnings.push(
+          `ลมค้างในท่อไพลอทของวาล์ว ${tagOf(c)}: สัญญาณจึงไม่หายไป · วาล์วที่ส่งสัญญาณต้องระบายลมได้ (3/2 ไม่ใช่ 2/2)`,
+        );
+    });
+  }
+  const wired = new Set(doc.wires.flatMap((w) => [key(...w.a), key(...w.b)]));
+  for (const c of doc.components.filter(isValve))
+    TYPES[c.type].ports.forEach(([, , name], p) => {
+      // (A valve fed through R or S with P in use as well is a real two-pressure circuit.)
+      if (/^[RS]$/.test(name) && net.ports[key(c.id, p)] === 'supply' && !wired.has(key(c.id, 0)))
+        net.warnings.push(
+          `วาล์ว ${tagOf(c)}: ลมจ่ายเข้าที่พอร์ตระบาย ${name} แต่พอร์ต P ยังว่าง · ต่อลมจ่ายเข้าพอร์ต P (1)`,
+        );
+    });
+  if (
+    doc.wires.length &&
+    doc.components.some((c) => MOVERS.includes(c.type)) &&
+    !doc.components.some((c) => TYPES[c.type].supply)
+  )
+    net.warnings.push('ยังไม่มีแหล่งจ่ายลมในวงจร: เพิ่ม Compressed air supply แล้วต่อเข้าพอร์ต P');
+  for (const c of doc.components.filter((c) => TYPES[c.type].pilotCheck === 'open'))
+    if (!doc.wires.some((w) => key(...w.a) === key(c.id, 2) || key(...w.b) === key(c.id, 2)))
+      net.warnings.push(`เช็ควาล์วนำ ${tagOf(c)}: ยังไม่ได้ต่อสัญญาณที่พอร์ต 21 ลมจึงไหลย้อนกลับไม่ได้`);
+  for (const c of doc.components.filter(isValve)) {
     const missing = valveMissing(c);
     if (missing.length)
       net.warnings.push(`วาล์ว ${tagOf(c)}: ${missing.join(' · ')} · กำหนดในแผงคุณสมบัติ`);
@@ -2265,6 +2302,46 @@ function advanceStage(c, offset, before, net, state, dt) {
       ((direction = -1), (factor = Math.min(feed(kb), exh(ka))), (ps = press(kb)));
   }
   const m = motionModel(c, direction, ps);
+  // Cylinder with the same state on both sides (multi-position stages and rotary drives aside).
+  if (!direction && a === b && c.type !== 'single' && c.type !== 'semiRotary' && !('mid' in c)) {
+    const f = { ...defaultsFor(c.type), ...c },
+      twin = c.type === 'twinSingle' || c.type === 'twinDouble' ? 2 : 1,
+      equal = c.type === 'throughRod' || !!TYPES[c.type].slide,
+      back = f.ringArea * twin,
+      front = (equal ? f.ringArea : f.pistonArea) * twin,
+      force = f.force || 0;
+    let share = 0; // part of the no-load speed
+    if (a === 'supply') {
+      // Air on both sides (pressurised centre): the full piston face is larger than the ring
+      // face, so a single-rod cylinder creeps out; only equal faces hold the position.
+      const out = 10 * press(ka) * front + Math.max(0, -force),
+        home = 10 * press(kb) * back + Math.max(0, force);
+      direction = Math.abs(out - home) < 1e-6 ? 0 : out > home ? 1 : -1;
+      const r = Math.min(out, home) / Math.max(out, home, 1e-9);
+      share = Math.min(1, 1.37 * Math.pow(Math.max(0, 1 - r), 0.8));
+      factor = Math.min(feed(ka), feed(kb));
+    } else if (a === 'vent' && force) {
+      // Both sides open to atmosphere: nothing holds the piston, so the load moves it.
+      direction = -Math.sign(force);
+      share = 1;
+      factor = Math.min(exh(ka), exh(kb));
+    }
+    if (direction) {
+      const mps = (FLOW_CM3 / front / 100) * share,
+        next = Math.max(
+          0,
+          Math.min(1, before + ((direction * mps * 1000) / strokeLength(c)) * factor * dt),
+        );
+      for (const k of [ka, kb]) delete state.chamberP[k];
+      return {
+        position: next,
+        speed: factor,
+        velocity: next !== before ? mps * factor * direction : 0,
+        force: 0,
+        load: '',
+      };
+    }
+  }
   const v = direction * m.speed * factor; // stroke fractions per second
   const position = Math.max(0, Math.min(1, before + v * dt));
   const moving = position !== before;
@@ -2574,7 +2651,48 @@ export function step(doc, state, dt) {
   }
   portPressures(doc, state, net);
   if (state.devices) advanceDevices(doc, state, net, dt);
-  return net;
+  const notes = standstill(doc, state, net);
+  return notes.length ? { ...net, warnings: [...net.warnings, ...notes] } : net;
+}
+// Why a cylinder that has air does not move: said in the words a student can act on.
+function standstill(doc, state, net) {
+  const out = [];
+  for (const c of doc.components) {
+    if (!MOVERS.includes(c.type) || c.type === 'multiPosition' || state.velocity[c.id]) continue;
+    const x = state.position[c.id] || 0,
+      port = (i) => net.ports[key(c.id, i)],
+      n = tagOf(c);
+    if (state.load[c.id] === 'stall') {
+      const f = { ...defaultsFor(c.type), ...c },
+        extend = c.type === 'reverseSingle' ? false : port(0) === 'supply',
+        area = extend && c.type !== 'throughRod' ? f.pistonArea : f.ringArea,
+        twin = c.type === 'twinSingle' || c.type === 'twinDouble' ? 2 : 1,
+        need =
+          (Math.abs(f.force) + (/[sS]ingle$/.test(c.type) && twin === 1 ? SPRING_N : 0)) /
+          (10 * area * twin);
+      if (extend ? x < 1 : x > 0)
+        out.push(
+          `${n} แรงไม่พอ: ภาระ ${Math.abs(f.force)} N ต้องใช้ความดันมากกว่า p = F/A ≈ ${need.toFixed(1)} bar · เพิ่มความดันหรือใช้ลูกสูบใหญ่ขึ้น`,
+        );
+      continue;
+    }
+    if (c.type === 'single' || c.type === 'reverseSingle') {
+      if (port(0) === 'trapped' && (c.type === 'single' ? x > 0.001 : x < 0.999))
+        out.push(
+          `${n} ค้าง: ลมถูกกักไว้ในกระบอกสูบ สปริงจึงดันกลับไม่ได้ · ต้องมีทางระบาย เช่น ใช้วาล์ว 3/2 แทน 2/2 หรือตรวจทิศเช็ควาล์ว`,
+        );
+      continue;
+    }
+    for (const [drive, other, letter, stuck] of [
+      [0, 1, 'B', x < 0.999],
+      [1, 0, 'A', x > 0.001],
+    ])
+      if (port(drive) === 'supply' && port(other) === 'trapped' && stuck)
+        out.push(
+          `${n} ไม่เคลื่อนที่: ลมด้าน ${letter} ระบายออกไม่ได้ · ตรวจพอร์ตระบายที่ถูกอุดและวาล์วที่ปิดทางกลับ`,
+        );
+  }
+  return out;
 }
 export function validateDoc(raw) {
   if (
