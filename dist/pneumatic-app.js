@@ -1,4 +1,4 @@
-import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=d6444925';
+import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=76c77bd5';
 import {
   TYPES,
   MOVERS,
@@ -33,8 +33,8 @@ import {
   setPortNaming,
   getPortNaming,
   PORT_NAMING_KEY,
-} from './pneumatic-model.js?v=2c444142';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=8ce418c9';
+} from './pneumatic-model.js?v=85e44790';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=cb787e6e';
 import {
   wireRoute,
   routePath,
@@ -102,6 +102,9 @@ if (!storage) {
       ? 'อ่านงานที่บันทึกไว้ไม่ได้ และสำรองไม่ได้ · ปิดบันทึกอัตโนมัติเพื่อไม่ให้งานเดิมหาย กรุณาส่งออกไฟล์เก็บไว้'
       : 'อ่านงานที่บันทึกไว้ไม่ได้ สามารถเปิดไฟล์สำรองได้';
   }
+const guard = draftGuard(storage, STORE);
+// Student work that New circuit or Open file would replace: on the sheet, or saved while an example is open.
+const workAtRisk = () => (locked ? guard.hasWork() : doc.components.length > 0);
 sim = initialState(doc);
 net = solve(doc, sim);
 const uid = (p) => {
@@ -136,8 +139,9 @@ const electricWire = (w) => isElectric(partOf(w.a[0]));
 const hasSwitches = () => doc.components.some(isSwitch);
 // Potential colours of the control circuit while simulating (+24 V red, 0 V blue).
 const POTENTIAL = { '+': '#cf3b31', 0: '#2a66c0' };
+import { draftGuard, hideConflict, showConflict } from './draft-guard.js?v=ee82e645';
 import { cutaways } from './cutaway-buttons.js?v=6200ce71';
-import { sideState } from './pneumatic-model.js?v=2c444142';
+import { sideState } from './pneumatic-model.js?v=85e44790';
 const LIB = Object.fromEntries(LIBRARY().map((e) => [e.key, e]));
 const how = cutaways(
   'air',
@@ -218,8 +222,33 @@ function save() {
     saveState('บันทึกอัตโนมัติไม่ได้: ' + err.message, true);
     return;
   }
+  const other = guard.conflict(JSON.stringify(doc));
+  if (other) {
+    saveState('ยังไม่ได้บันทึก · งานนี้ถูกบันทึกจากอีกแท็บ', true);
+    showConflict({
+      openLatest: () => {
+        const mine = JSON.stringify(doc);
+        guard.sync();
+        load(validateDoc(JSON.parse(storage.getItem(STORE))));
+        history.push(mine);
+        controls();
+      },
+      keepThis: () => {
+        const latest = storage.getItem(STORE);
+        guard.sync();
+        save();
+        history.push(latest);
+        future = [];
+        controls();
+        status('บันทึกงานในแท็บนี้แล้ว');
+      },
+    });
+    return false;
+  }
+  hideConflict();
   try {
     storage.setItem(STORE, JSON.stringify(doc));
+    guard.sync();
     saveState('Auto-saved · บันทึกในเบราว์เซอร์แล้ว');
   } catch {
     saveState('บันทึกอัตโนมัติไม่ได้ กรุณาส่งออกไฟล์เก็บไว้', true);
@@ -392,7 +421,7 @@ function tubeProperties(w) {
 }
 // Program window of a logic module, loaded when it is first opened.
 async function openLogic(id) {
-  const { openLogicEditor } = await import('./logic-editor.js?v=fc636284');
+  const { openLogicEditor } = await import('./logic-editor.js?v=c9931a3d');
   openLogicEditor(
     () => {
       const part = doc.components.find((c) => c.id === id);
@@ -1827,20 +1856,23 @@ $('exampleList').innerHTML = Object.entries(EXAMPLES)
 document.querySelectorAll('[data-example]').forEach(
   (b) =>
     (b.onclick = () => {
-      if (!locked) save();
       $('examplesDialog').close();
+      // An example would replace the sheet: choose between the two tabs' work first.
+      if (!locked && save() === false) return;
       load(example(b.dataset.example), true);
     }),
 );
 $('newBtn').onclick = () => {
-  if (!locked && doc.components.length && !confirm('เริ่มวงจรใหม่แทนงานของฉัน? ควรส่งออกไฟล์เก็บไว้ก่อน'))
-    return;
+  if (workAtRisk() && !confirm('เริ่มวงจรใหม่แทนงานของฉัน? ควรส่งออกไฟล์เก็บไว้ก่อน')) return;
+  if (locked) guard.sync(); // the confirmation above was about the stored draft
   load(emptyDoc());
 };
 $('draftBtn').onclick = () => {
   $('examplesDialog').close();
+  if (!locked) return; // already on the sheet
   try {
     const data = storage.getItem(STORE);
+    guard.sync();
     load(data ? validateDoc(JSON.parse(data)) : emptyDoc());
   } catch {
     status('เปิดงานในเบราว์เซอร์ไม่ได้ กรุณาเปิดไฟล์สำรอง');
@@ -2196,7 +2228,8 @@ $('file').onchange = async () => {
   try {
     if (f.size > 1000000) throw Error('ไฟล์ใหญ่เกิน 1 MB');
     const d = validateDoc(JSON.parse(await f.text()));
-    if (!locked && doc.components.length && !confirm('เปิดไฟล์นี้แทนงานของฉัน?')) return;
+    if (workAtRisk() && !confirm('เปิดไฟล์นี้แทนงานของฉัน?')) return;
+    if (locked) guard.sync(); // the confirmation above was about the stored draft
     load(d);
     status('เปิดไฟล์วงจรนิวเมติกส์แล้ว');
   } catch (e) {
@@ -2296,7 +2329,7 @@ $('boardBtn').onclick = async () => {
   $('boardLabels').setAttribute('aria-pressed', 'true');
   $('boardRun').disabled = !doc.components.length;
   try {
-    const { openBoard } = await import('./pneumatic-board3d.js?v=2a3d5976');
+    const { openBoard } = await import('./pneumatic-board3d.js?v=a52d2a61');
     if (generation !== boardGeneration || !boardDialog.open) return;
     board = openBoard($('boardHost'), {
       doc,

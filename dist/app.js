@@ -1,3 +1,4 @@
+import { draftGuard, hideConflict, showConflict } from './draft-guard.js?v=ee82e645';
 import { guideCard } from './device-guides.js?v=7858e751';
 import { exampleGuideCard } from './example-guides.js?v=91520950';
 import { conductorClass, conductorCSS, conductorPath } from './wire-colors.js?v=ba5e9a69';
@@ -46,7 +47,7 @@ import {
   overlappingWires,
   insertWireJunction,
 } from './editor-geometry.js?v=d6f4d233';
-import { initialRuntime, step, validateDocument } from './engine.js?v=09c3db6d';
+import { initialRuntime, step, validateDocument } from './engine.js?v=577c81a8';
 import { symbol, icon, escapeHTML as esc } from './symbols.js?v=eaf7cedb';
 import { contactTerminalTags } from './terminal-numbers.js?v=c4ccdba3';
 import { example, examples as allExamples } from './examples.js?v=f19286c4';
@@ -244,6 +245,12 @@ const blank = () => ({
   wires: [],
 });
 adoptHouseWiring(subject, localStorage, catalog);
+const guard = draftGuard(
+  {
+    getItem: (k) => localStorage.getItem(k),
+  },
+  subject.storageKey,
+);
 try {
   const saved = localStorage.getItem(subject.storageKey);
   doc = saved ? validateDocument(JSON.parse(saved)) : example(subject.startExample);
@@ -427,12 +434,46 @@ function flushPersistence() {
   if (!saveTimer) return;
   clearTimeout(saveTimer);
   saveTimer = null;
+  if (guard.conflict(snapshot())) {
+    // An example never replaces work that another tab has saved.
+    if (doc.sourceExample) {
+      hideConflict();
+      $('saveStatus').textContent = 'Example · not saved';
+      return;
+    }
+    $('saveStatus').textContent = 'Not saved · changed in another tab';
+    askWhichDraft();
+    return;
+  }
+  hideConflict();
   try {
     localStorage.setItem(subject.storageKey, snapshot());
+    guard.sync();
     $('saveStatus').textContent = 'Saved in this browser';
   } catch {
     $('saveStatus').textContent = 'Save failed · download a file to keep your work';
   }
+}
+function askWhichDraft() {
+  const latest = () =>
+    upgradeDocument(validateDocument(JSON.parse(localStorage.getItem(subject.storageKey))));
+  showConflict({
+    openLatest: () => {
+      const mine = doc.sourceExample ? null : snapshot(),
+        d = latest();
+      guard.sync();
+      load(d);
+      if (mine) history.push(mine);
+      render();
+    },
+    keepThis: () => {
+      history.push(JSON.stringify(latest()));
+      future = [];
+      guard.sync();
+      persist();
+      render();
+    },
+  });
 }
 function persist() {
   clearTimeout(saveTimer);

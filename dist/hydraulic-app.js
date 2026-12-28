@@ -290,6 +290,7 @@ if (!storage) {
       ? 'อ่านงานที่บันทึกไว้ไม่ได้ และสำรองไม่ได้ · ปิดบันทึกอัตโนมัติเพื่อไม่ให้งานเดิมหาย กรุณาส่งออกไฟล์เก็บไว้'
       : 'อ่านงานที่บันทึกไว้ไม่ได้ สามารถเปิดไฟล์สำรองได้';
   }
+const guard = draftGuard(storage, STORE);
 export function backupUnreadable(storage, storeKey) {
   try {
     const raw = storage.getItem(storeKey);
@@ -325,6 +326,7 @@ function saveState(text, problem = false) {
 }
 const tag = (c) => c.label || '';
 const NODE = new Set(['tubeNode']);
+import { draftGuard, hideConflict, showConflict } from './draft-guard.js?v=ee82e645';
 import { cutaways } from './cutaway-buttons.js?v=6200ce71';
 // Parts that show a live reading next to their tag while simulating.
 const READOUT = [
@@ -370,8 +372,34 @@ const how = cutaways(
 );
 function save() {
   if (examples.locked || autosaveBlocked) return;
+  if (guard.conflict(JSON.stringify(doc))) {
+    saveState('ยังไม่ได้บันทึก · งานนี้ถูกบันทึกจากอีกแท็บ', true);
+    showConflict({
+      openLatest: () => {
+        const mine = JSON.stringify(examples.restore()?.doc ?? doc);
+        guard.sync();
+        load(validateDoc(JSON.parse(storage.getItem(STORE))));
+        history.push(mine);
+        controls();
+      },
+      keepThis: () => {
+        const latest = storage.getItem(STORE),
+          draft = examples.restore();
+        if (draft) load(draft.doc, { restored: draft });
+        guard.sync();
+        save();
+        history.push(latest);
+        future = [];
+        controls();
+        status('บันทึกงานในแท็บนี้แล้ว');
+      },
+    });
+    return;
+  }
+  hideConflict();
   try {
     examples.save(storage, doc);
+    guard.sync();
     saveState('Auto-saved · บันทึกในเบราว์เซอร์แล้ว');
   } catch {
     saveState('บันทึกอัตโนมัติไม่ได้ กรุณาส่งออกไฟล์เก็บไว้', true);
