@@ -27,3 +27,17 @@ Row 3. Feed L1 to upper left (0), lower left (1) to lamp L, lamp N to upper righ
 Row 6. Feed L1 to upper right (2), lower right (3) to lamp L. Connect source N to upper left (0) and directly to lamp N. Leave lower left open. Expected the same trip as row 2 since only one load conductor crosses the core. Actual lamp on, no fault. `dist/protection-checks.js:91–92,112–114` tests phase only against the left pole and neutral only against the right. Both flags become false, indistinguishable from an unrelated load.
 
 Other probes included direct L1–N short, open lamp return, socket polarity and absent PE, parallel coils without interlock, and a double cylinder at 45% travel with its exhaust either blocked by a resting 3/2 valve or looped to the opposite exhaust. Both pneumatic variants held position for 180 steps of 10 ms.
+
+## 3. Student data
+
+[Draft reproduction](drafts.mjs) runs in an isolated Chrome context with Playwright available to Node and `npm start` running. The audit used the same actions with local file routing. The script seeds a five-part draft from Double-Acting Cylinder Control. It counts native confirmation dialogs.
+
+### RL-04 · High · Pneumatics · Open file from an example silently replaces My circuit
+
+Save a nonempty draft called Work. Select the single-cylinder example, then Open file and select a different valid pneumatic file (the script uses an empty circuit called Imported). Reload. Expected the same replacement confirmation as opening from an editable nonempty draft. Actual zero prompts, Imported replaces Work in storage and Undo is disabled. `dist/pneumatic-app.js:2199–2200` skips confirmation while locked, then `1083–1085,1095` unlocks, clears both histories and autosaves. Repeated at all three sizes.
+
+### RL-05 · High · Pneumatics · Renaming in a stale tab overwrites another tab's circuit
+
+Open the same saved five-part circuit twice. In A open an empty file and confirm replacement if prompted. Leave B untouched until A has saved. In B change only the title to Stale edit and blur. Reload A. Expected the latest component list to survive or the conflict to be surfaced. Actual the five old components return and the imported draft disappears without warning. In the script check the transition from Imported to Stale edit with five parts. `dist/pneumatic-app.js:1922–1927,213–223` saves the entire in-memory document under one shared key without comparing it with the latest stored draft. Repeated at all three sizes.
+
+The title survived undo/redo, reload during Run, a Motor round trip and export/reopen. Truncated JSON and a version-0 fixture left Work intact.
