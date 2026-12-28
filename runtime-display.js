@@ -29,7 +29,7 @@ export function runtimeSummary(c, d, rt) {
   if (c.type === 'overloadChangeover')
     return {
       active: !!frame,
-      text: frame ? 'ตัดแล้ว · 11–13 ต่อถึงกัน' : 'ปกติ · 11–12 ต่อถึงกัน',
+      text: frame ? 'ตัดแล้ว · 11–14 ต่อถึงกัน' : 'ปกติ · 11–12 ต่อถึงกัน',
       terminals: d.nodeLabels.map((label, i) => ({
         label,
         potentials: rt.potentials[c.id + ':' + i] || [],
