@@ -1,3 +1,4 @@
+import { readCircuit } from './circuit-file.js?v=e5dad6b0';
 import { draftGuard, hideConflict, showConflict } from './draft-guard.js?v=ee82e645';
 import { guideCard } from './device-guides.js?v=dc3b22ea';
 import { exampleGuideCard } from './example-guides.js?v=5e7d3e6d';
@@ -27,7 +28,7 @@ import {
   isLinkedButton,
   buttonMembers,
   copySelection,
-} from './split-button.js?v=8f59b798';
+} from './split-button.js?v=6776857e';
 import { targetOptions, equipment, sensorType } from './plant-model.js?v=a4237a3a';
 import {
   catalog,
@@ -612,7 +613,6 @@ function library() {
       library();
       updateMode();
       if (!pins.library || innerWidth <= 600) togglePanel('library', false);
-      toast('แตะพื้นที่ทำงานเพื่อวาง ' + catalog[placing].name);
     };
     b.ondragstart = (e) => {
       if (doc.sourceExample) {
@@ -682,6 +682,8 @@ function fit() {
   const b = bounds(),
     r = svg.getBoundingClientRect();
   view.scale = Math.max(0.2, Math.min(1.1, Math.min((r.width - 80) / b.w, (r.height - 80) / b.h)));
+  // An empty sheet has nothing to fit: start at a size where a finger can wire the parts.
+  if (!doc.components.length) view.scale = Math.max(0.75, view.scale);
   view.x = b.x - (r.width / view.scale - b.w) / 2;
   view.y = b.y - (r.height / view.scale - b.h) / 2;
   updateView();
@@ -889,7 +891,11 @@ function isClosed(c) {
   return !!v;
 }
 const renderedMarkup = new WeakMap();
+// While the simulation runs most frames change nothing: the same markup is not parsed again.
+const layerMarkup = new WeakMap();
 function reconcile(layer, markup, attribute) {
+  if (running && layerMarkup.get(layer) === markup) return false;
+  layerMarkup.set(layer, markup);
   const temp = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   temp.innerHTML = markup;
   const existing = new Map([...layer.children].map((n) => [n.getAttribute(attribute), n]));
@@ -914,6 +920,7 @@ function reconcile(layer, markup, attribute) {
     cursor = node.nextSibling;
   }
   for (const old of existing.values()) old.remove();
+  return true;
 }
 function wireClass(w) {
   const ps = rt.potentials[w.from] || [],
@@ -963,14 +970,16 @@ function renderCanvas() {
       return `<g data-component="${esc(c.id)}" class="component ${c.type === 'wireJunction' ? 'wire-junction' : ''} ${selected.has(c.id) ? 'selected' : ''} ${d.terminals.some((_, i) => focusedFaultNodes.has(c.id + ':' + i)) ? 'fault-focused' : ''} ${(running || paused) && interactive.has(c.type) ? 'sim-interactive' : ''}" transform="translate(${c.x} ${c.y}) rotate(${c.rotation})"><rect class="selection-box" x="${-width / 2 - 9}" y="${-height / 2 - 6}" width="${width + 62}" height="${height + 12}" rx="6"/><rect class="hit-area" x="${-width / 2 - 8}" y="${-height / 2}" width="${width + 56}" height="${height}"/>${symbol(c, { on, status: rt.motorStates[c.id], count: rt.devices[c.id]?.count, process: rt.plant?.[c.id], closed: isClosed(c), frame: refFrame(c), variant: refVariant(c), labels: contactTags().get(c.id) })}${d.terminals.map(([x, y], i) => `<circle class="port-hit" cx="${x}" cy="${y}" r="${(matchMedia('(pointer:coarse)').matches ? 12 : 7) / view.scale}" data-port="${esc(c.id)}:${i}"/><rect class="port ${pending?.from === c.id + ':' + i ? 'pending' : ''}" cx="${x}" cy="${y}" data-port="${esc(c.id)}:${i}"><title>ขั้ว ${esc(terminalTag(c, i))} · ${esc(c.tag)}</title></rect>`).join('')}</g>`;
     })
     .join('');
-  reconcile($('componentLayer'), componentMarkup, 'data-component');
-  fixReferenceText();
-  keepNamesClearOfSymbols();
+  const changed = reconcile($('componentLayer'), componentMarkup, 'data-component');
+  if (changed) {
+    fixReferenceText();
+    keepNamesClearOfSymbols();
+  }
   $('overlayLayer').innerHTML = pending
     ? `<g class="wire pending"><path class="wire-path" d="${pathFor({ ...pending, to: 'pointer' }, new Map([...ports, ['pointer', pending.pointer || ports.get(pending.from)]]))}"/></g>`
     : '';
   $('overlayLayer').insertAdjacentHTML('beforeend', wireHandles() + groupOverlay());
-  updateHitTargets();
+  if (changed) updateHitTargets();
   $('counts').textContent = `${doc.components.length} components · ${doc.wires.length} wires`;
   $('docLabel').textContent = shownName(doc.name).replace(/^วงจรตัวอย่าง · /, '');
   $('exampleBadge').hidden = !doc.sourceExample;
@@ -2150,7 +2159,9 @@ $('fileInput').onchange = async (e) => {
   if (!file) return;
   try {
     if (file.size > 10 * 1024 * 1024) throw Error('ไฟล์ต้องมีขนาดไม่เกิน 10 MB');
-    const d = validateDocument(JSON.parse(await file.text()));
+    const d = validateDocument(
+      readCircuit(await file.text(), 'Fundamentals Electrical / Motor Control'),
+    );
     confirmReplace(() => d);
   } catch (err) {
     toast(err.message || 'เปิดไฟล์ไม่สำเร็จ');

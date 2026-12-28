@@ -327,6 +327,7 @@ function saveState(text, problem = false) {
 const tag = (c) => c.label || '';
 const NODE = new Set(['tubeNode']);
 import { draftGuard, hideConflict, showConflict } from './draft-guard.js?v=ee82e645';
+import { fileName, readCircuit } from './circuit-file.js?v=e5dad6b0';
 import { cutaways } from './cutaway-buttons.js?v=d2d3b9d5';
 // Parts that show a live reading next to their tag while simulating.
 const READOUT = [
@@ -858,10 +859,14 @@ function render() {
 }
 function fit() {
   const b = bounds(),
-    s = size();
-  view.scale = Math.min(1.3, Math.max(0.15, Math.min(s.w / b.w, s.h / b.h) * 0.88));
+    s = size(),
+    // On a phone the zoom bar covers the bottom of the sheet.
+    h = innerWidth <= 600 ? Math.max(120, s.h - 62) : s.h;
+  view.scale = Math.min(1.3, Math.max(0.15, Math.min(s.w / b.w, h / b.h) * 0.88));
+  // An empty sheet has nothing to fit: start at a size where a finger can wire the parts.
+  if (!doc.components.length) view.scale = Math.max(0.75, view.scale);
   view.x = b.x + b.w / 2 - s.w / view.scale / 2;
-  view.y = b.y + b.h / 2 - s.h / view.scale / 2;
+  view.y = b.y + b.h / 2 - h / view.scale / 2;
   render();
 }
 function zoom(f) {
@@ -1780,7 +1785,7 @@ $('exportBtn').onclick = () => {
   if (examples.locked) return;
   download(
     new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' }),
-    'relaylab.hydraulic.json',
+    fileName(doc.title, '.hydraulic.json'),
   );
   status('ส่งออกไฟล์วงจรแล้ว');
 };
@@ -1790,7 +1795,7 @@ $('file').onchange = async () => {
   if (!f) return;
   try {
     if (f.size > 1000000) throw Error('ไฟล์ใหญ่เกิน 1 MB');
-    const d = validateDoc(JSON.parse(await f.text()));
+    const d = validateDoc(readCircuit(await f.text(), 'Hydraulics'));
     if ((examples.locked || doc.components.length) && !confirm('เปิดไฟล์นี้แทนงานของฉัน?')) return;
     load(d);
     status('เปิดไฟล์วงจรไฮดรอลิกส์แล้ว');

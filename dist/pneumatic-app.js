@@ -1,3 +1,4 @@
+import { fileName, readCircuit } from './circuit-file.js?v=e5dad6b0';
 import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=548c75c7';
 import {
   TYPES,
@@ -754,37 +755,33 @@ function drawing(exporting = false) {
     // The scene is redrawn many times a second: a negative delay keeps the pulses moving on
     // from where they were instead of restarting.
     flowPhase = -((performance.now() / 1000) % 0.9).toFixed(3);
-  const wires = doc.wires
-    .map((w) => {
-      const d = wirePath(w, ports);
-      if (electricWire(w)) {
-        // Control-circuit wire: thin and dark; red at +24 V, blue at 0 V while simulating.
-        const pot = running || sim.time ? sim.wire?.[key(...w.a)] : '',
-          sel = selection === w.id && !exporting;
-        return `<g data-wire="${w.id}">${exporting ? '' : `<path d="${d}" fill="none" stroke="transparent" stroke-width="${16 / view.scale}"/>`}<path d="${d}" fill="none" stroke="${sel ? '#0a9a81' : POTENTIAL[pot] || '#3f4f57'}" stroke-width="${sel ? 3.5 : pot ? 2 : 1.6}"/></g>`;
-      }
-      const color = running || sim.time ? colors[net.wireStates[w.id]] : '#738f9b';
-      return `<g data-wire="${w.id}">${exporting ? '' : `<path d="${d}" fill="none" stroke="transparent" stroke-width="${16 / view.scale}"/>`}<path d="${d}" fill="none" stroke="${selection === w.id && !exporting ? '#0a9a81' : color}" stroke-width="${selection === w.id && !exporting ? 4 : 2.5}" ${w.line === 'pilot' ? 'stroke-dasharray="10 5"' : ''}/>${
-        // Air on the move (as the current flow on the electrical page): light pulses run along
-        // a pressurised tube from the supply side while the simulation runs.
-        running &&
-        !exporting &&
-        (net.wireStates[w.id] === 'supply' || net.exhaustFlow?.[w.id]) &&
-        net.wireFlow?.[w.id]
-          ? `<path class="air-flow${net.wireFlow[w.id] < 0 ? ' rev' : ''}" d="${d}" fill="none" pointer-events="none" style="animation-delay:${flowPhase}s"/>`
-          : ''
-      }</g>`;
-    })
-    .join('');
+  const wires = doc.wires.map((w) => {
+    const d = wirePath(w, ports);
+    if (electricWire(w)) {
+      // Control-circuit wire: thin and dark; red at +24 V, blue at 0 V while simulating.
+      const pot = running || sim.time ? sim.wire?.[key(...w.a)] : '',
+        sel = selection === w.id && !exporting;
+      return `<g data-wire="${w.id}">${exporting ? '' : `<path d="${d}" fill="none" stroke="transparent" stroke-width="${16 / view.scale}"/>`}<path d="${d}" fill="none" stroke="${sel ? '#0a9a81' : POTENTIAL[pot] || '#3f4f57'}" stroke-width="${sel ? 3.5 : pot ? 2 : 1.6}"/></g>`;
+    }
+    const color = running || sim.time ? colors[net.wireStates[w.id]] : '#738f9b';
+    return `<g data-wire="${w.id}">${exporting ? '' : `<path d="${d}" fill="none" stroke="transparent" stroke-width="${16 / view.scale}"/>`}<path d="${d}" fill="none" stroke="${selection === w.id && !exporting ? '#0a9a81' : color}" stroke-width="${selection === w.id && !exporting ? 4 : 2.5}" ${w.line === 'pilot' ? 'stroke-dasharray="10 5"' : ''}/>${
+      // Air on the move (as the current flow on the electrical page): light pulses run along
+      // a pressurised tube from the supply side while the simulation runs.
+      running &&
+      !exporting &&
+      (net.wireStates[w.id] === 'supply' || net.exhaustFlow?.[w.id]) &&
+      net.wireFlow?.[w.id]
+        ? `<path class="air-flow${net.wireFlow[w.id] < 0 ? ' rev' : ''}" d="${d}" fill="none" pointer-events="none" style="animation-delay:${flowPhase}s"/>`
+        : ''
+    }</g>`;
+  });
   const view2 = { ...sim, ports: net.ports };
-  const parts = doc.components
-    .map(
-      (c) =>
-        `<g data-part="${c.id}" class="part" transform="translate(${c.x} ${c.y})">${(selection === c.id || group.has(c.id)) && !exporting ? (NODE.has(c.type) ? '<circle r="11" fill="none" stroke="#10a488" stroke-width="2" pointer-events="none"/>' : '<rect class="sel-box" x="-40" y="-40" width="80" height="80" rx="7" fill="none" stroke="#10a488" stroke-dasharray="5 4" pointer-events="none"/>') : ''}${NODE.has(c.type) ? '' : partTag(c)}${NODE.has(c.type) ? '' : hitRect(c)}<g class="sym">${symbol(c, view2)}</g></g>`,
-    )
-    .join('');
+  const parts = doc.components.map(
+    (c) =>
+      `<g data-part="${c.id}" class="part" transform="translate(${c.x} ${c.y})">${(selection === c.id || group.has(c.id)) && !exporting ? (NODE.has(c.type) ? '<circle r="11" fill="none" stroke="#10a488" stroke-width="2" pointer-events="none"/>' : '<rect class="sel-box" x="-40" y="-40" width="80" height="80" rx="7" fill="none" stroke="#10a488" stroke-dasharray="5 4" pointer-events="none"/>') : ''}${NODE.has(c.type) ? '' : partTag(c)}${NODE.has(c.type) ? '' : hitRect(c)}<g class="sym">${symbol(c, view2)}</g></g>`,
+  );
   // Distance-rule marks: label each roller valve at the rod-tip position that trips it.
-  let marks = '';
+  const marks = [];
   // Limit switches and sensors on the control circuit are marked the same way (S1.3 at the end).
   for (const v of doc.components.filter((c) => (isValve(c) || TYPES[c.type].mech) && c.sensor)) {
     if (!TYPES[v.type].mech && !MECHANICAL.includes(v.leftAct) && !MECHANICAL.includes(v.rightAct))
@@ -809,7 +806,9 @@ function drawing(exporting = false) {
                 : [72, 150],
       x = cyl.x + stops[Number(end)],
       on = TYPES[v.type].mech ? sim.emech?.[v.id] : sim.mech?.[v.id];
-    marks += `<g pointer-events="none"><line x1="${x}" y1="${cyl.y - 4}" x2="${x}" y2="${cyl.y - 30}" stroke="${on ? '#0a9a81' : '#7c97a1'}" stroke-width="${on ? 2.5 : 1.5}" stroke-dasharray="3 2"/><text x="${x}" y="${cyl.y - 34}" text-anchor="middle" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="11" fill="${on ? '#0a9a81' : '#4a6b76'}">${esc(tag(v))}</text></g>`;
+    marks.push(
+      `<g pointer-events="none"><line x1="${x}" y1="${cyl.y - 4}" x2="${x}" y2="${cyl.y - 30}" stroke="${on ? '#0a9a81' : '#7c97a1'}" stroke-width="${on ? 2.5 : 1.5}" stroke-dasharray="3 2"/><text x="${x}" y="${cyl.y - 34}" text-anchor="middle" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="11" fill="${on ? '#0a9a81' : '#4a6b76'}">${esc(tag(v))}</text></g>`,
+    );
   }
   let selected = '';
   if (pending && !exporting) {
@@ -835,7 +834,7 @@ function drawing(exporting = false) {
     selected += `<rect x="${Math.min(a.x, b.x)}" y="${Math.min(a.y, b.y)}" width="${Math.abs(a.x - b.x)}" height="${Math.abs(a.y - b.y)}" fill="#10a48814" stroke="#10a488" stroke-width="${1.5 / view.scale}" stroke-dasharray="6 4" pointer-events="none"/>`;
   }
   // Pressure display (FluidSIM "show pressures"): the bar value next to every working port.
-  let pressures = '';
+  const pressures = [];
   if (showPressure && (running || sim.time) && !exporting)
     for (const c of doc.components)
       TYPES[c.type].ports.forEach((q, i) => {
@@ -843,9 +842,12 @@ function drawing(exporting = false) {
         const p = sim.pressure?.[key(c.id, i)];
         if (p === undefined) return;
         const pt = portPoint(c, i);
-        pressures += `<text x="${pt.x + 6}" y="${pt.y - 5}" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="10" font-weight="bold" fill="${p > 0 ? '#0b6f8c' : '#7c97a1'}" stroke="#fff" stroke-width="3" paint-order="stroke" pointer-events="none">${p.toFixed(1)}</text>`;
+        pressures.push(
+          `<text x="${pt.x + 6}" y="${pt.y - 5}" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="10" font-weight="bold" fill="${p > 0 ? '#0b6f8c' : '#7c97a1'}" stroke="#fff" stroke-width="3" paint-order="stroke" pointer-events="none">${p.toFixed(1)}</text>`,
+        );
       });
-  return defs + wires + parts + marks + pressures + selected;
+  // One entry per element, so that paintScene can replace a single one.
+  return [defs, ...wires, ...parts, ...marks, ...pressures, `<g>${selected}</g>`];
 }
 const READING_NAME = {
   single: 'Single-acting',
@@ -995,8 +997,8 @@ function partTag(c) {
     ? `<text class="part-tag" x="${(b?.x ?? -16) - 10}" y="5" text-anchor="end" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="14" font-weight="600" fill="#2d4f5a">${esc(tag(c))}</text>`
     : `<text class="part-tag" x="0" y="${(b?.y ?? -62) - 8}" text-anchor="middle" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="12" fill="#4a6b76">${esc(tag(c))}</text>`;
 }
-function fitPartFrames() {
-  for (const el of $('scene').querySelectorAll('[data-part]')) {
+function fitPartFrames(parts) {
+  for (const el of parts) {
     const c = doc.components.find((c) => c.id === el.dataset.part),
       sym = el.querySelector(':scope > .sym');
     if (!c || !sym || NODE.has(c.type)) continue;
@@ -1021,6 +1023,30 @@ function fitPartFrames() {
     }
   }
 }
+// Only the pieces that changed are rebuilt: redrawing every symbol many times a second made
+// larger circuits stutter on an iPad.
+let painted = [];
+const unphased = (piece) => piece.replace(/animation-delay:[^"]*/g, '');
+function paintScene(pieces) {
+  const scene = $('scene'),
+    keys = pieces.map(unphased);
+  if (painted.length !== pieces.length || scene.children.length !== pieces.length) {
+    scene.innerHTML = pieces.join('');
+    fitPartFrames(scene.querySelectorAll('[data-part]'));
+  } else {
+    const box = document.createElementNS('http://www.w3.org/2000/svg', 'g'),
+      fresh = [];
+    keys.forEach((k, i) => {
+      if (k === painted[i]) return;
+      box.innerHTML = pieces[i];
+      const node = box.firstElementChild;
+      scene.children[i].replaceWith(node);
+      if (node.dataset.part) fresh.push(node);
+    });
+    fitPartFrames(fresh);
+  }
+  painted = keys;
+}
 function render() {
   if (board) return;
   tubeBar();
@@ -1029,10 +1055,10 @@ function render() {
   properties();
   const { w, h } = size();
   svg.setAttribute('viewBox', `${view.x} ${view.y} ${w / view.scale} ${h / view.scale}`);
-  $('scene').innerHTML =
-    `<rect x="${view.x}" y="${view.y}" width="${w / view.scale}" height="${h / view.scale}" fill="${grid ? 'url(#dots)' : 'none'}"/>` +
-    drawing();
-  fitPartFrames();
+  paintScene([
+    `<rect x="${view.x}" y="${view.y}" width="${w / view.scale}" height="${h / view.scale}" fill="${grid ? 'url(#dots)' : 'none'}"/>`,
+    ...drawing(),
+  ]);
   $('zoomLabel').textContent = Math.round(view.scale * 100) + '%';
   $('timeLabel').textContent = `Time ${sim.time.toFixed(1)} s`;
   $('readings').innerHTML =
@@ -1091,10 +1117,14 @@ function bounds() {
 }
 function fit() {
   const b = bounds(),
-    s = size();
-  view.scale = Math.min(1.3, Math.max(0.15, Math.min(s.w / b.w, s.h / b.h) * 0.88));
+    s = size(),
+    // On a phone the zoom bar covers the bottom of the sheet.
+    h = innerWidth <= 600 ? Math.max(120, s.h - 62) : s.h;
+  view.scale = Math.min(1.3, Math.max(0.15, Math.min(s.w / b.w, h / b.h) * 0.88));
+  // An empty sheet has nothing to fit: start at a size where a finger can wire the parts.
+  if (!doc.components.length) view.scale = Math.max(0.75, view.scale);
   view.x = b.x + b.w / 2 - s.w / view.scale / 2;
-  view.y = b.y + b.h / 2 - s.h / view.scale / 2;
+  view.y = b.y + b.h / 2 - h / view.scale / 2;
   render();
 }
 function zoom(f) {
@@ -1332,6 +1362,22 @@ for (const type of ['pointerup', 'pointercancel'])
     },
     { capture: true },
   );
+// A finger is wider than a port: beside a part, the closest port within 22 px of the touch
+// counts. On the body of a part only a direct hit does, so the part can still be dragged.
+function touchedPort(e, p) {
+  if (e.pointerType !== 'touch' || placing || e.target.closest('[data-wire-handle]')) return null;
+  if (e.target.closest('[data-part]') && !e.target.closest('[data-port]')) return null;
+  let best = null,
+    distance = 22 / view.scale;
+  for (const c of doc.components)
+    TYPES[c.type].ports.forEach((_, i) => {
+      if (!portEnabled(c, i)) return;
+      const q = portPoint(c, i),
+        d = Math.hypot(p.x - q.x, p.y - q.y);
+      if (d < distance) [best, distance] = [key(c.id, i), d];
+    });
+  return best;
+}
 svg.addEventListener('pointerdown', (e) => {
   // On narrow screens a tap on the canvas (other than placing a part) closes the library.
   dismissFloatingPanels(
@@ -1341,9 +1387,9 @@ svg.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   svg.focus();
   const p = point(e),
-    port = e.target.closest('[data-port]'),
     part = e.target.closest('[data-part]'),
-    wire = e.target.closest('[data-wire]');
+    wire = e.target.closest('[data-wire]'),
+    port = touchedPort(e, p) || e.target.closest('[data-port]')?.dataset.port;
   if (running) {
     if (part) {
       const c = doc.components.find((c) => c.id === part.dataset.part);
@@ -1377,7 +1423,7 @@ svg.addEventListener('pointerdown', (e) => {
       return;
     }
   }
-  const nodePort = port && doc.components.find((c) => c.id === port.dataset.port.split(':')[0]);
+  const nodePort = port && doc.components.find((c) => c.id === port.split(':')[0]);
   if (NODE.has(nodePort?.type) && mode === 'select' && !pending && editable()) {
     // A branch point: select or drag it; start a tube from it in tube mode.
     selection = nodePort.id;
@@ -1396,7 +1442,7 @@ svg.addEventListener('pointerdown', (e) => {
     return;
   }
   if (mode !== 'pan' && port && editable()) {
-    const [id, n] = port.dataset.port.split(':');
+    const [id, n] = port.split(':');
     connect([id, +n]);
     return;
   }
@@ -1971,6 +2017,7 @@ $('runBtn').onclick = () => {
     return;
   }
   running = true;
+  shownWarning = nextWarning = '';
   placing = null;
   pending = null;
   selection = null;
@@ -2217,7 +2264,7 @@ $('exportBtn').onclick = () => {
   }
   download(
     new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' }),
-    'relaylab-pneumatic.json',
+    fileName(doc.title, '.pneumatic.json'),
   );
   status('ส่งออกไฟล์วงจรแล้ว');
 };
@@ -2227,7 +2274,7 @@ $('file').onchange = async () => {
   if (!f) return;
   try {
     if (f.size > 1000000) throw Error('ไฟล์ใหญ่เกิน 1 MB');
-    const d = validateDoc(JSON.parse(await f.text()));
+    const d = validateDoc(readCircuit(await f.text(), 'Pneumatics'));
     if (workAtRisk() && !confirm('เปิดไฟล์นี้แทนงานของฉัน?')) return;
     if (locked) guard.sync(); // the confirmation above was about the stored draft
     load(d);
@@ -2250,7 +2297,7 @@ $('pngSaveBtn').onclick = async () => {
       u = URL.createObjectURL(
         new Blob(
           [
-            `<svg xmlns="http://www.w3.org/2000/svg" width="${b.w}" height="${b.h + 50}" viewBox="${b.x} ${b.y - 50} ${b.w} ${b.h + 50}"><rect x="${b.x}" y="${b.y - 50}" width="${b.w}" height="${b.h + 50}" fill="white"/><text x="${b.x + 20}" y="${b.y - 15}" fill="#294856" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="18">${esc(doc.title)} · RelayLab</text>${drawing(true)}</svg>`,
+            `<svg xmlns="http://www.w3.org/2000/svg" width="${b.w}" height="${b.h + 50}" viewBox="${b.x} ${b.y - 50} ${b.w} ${b.h + 50}"><rect x="${b.x}" y="${b.y - 50}" width="${b.w}" height="${b.h + 50}" fill="white"/><text x="${b.x + 20}" y="${b.y - 15}" fill="#294856" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="18">${esc(doc.title)} · RelayLab</text>${drawing(true).join('')}</svg>`,
           ],
           { type: 'image/svg+xml' },
         ),
@@ -2370,10 +2417,28 @@ boardDialog.addEventListener('close', () => {
   $('boardBtn').setAttribute('aria-expanded', 'false');
   render();
 });
+// The reason a circuit does not work belongs on the canvas: the Properties panel, where the
+// full list stands, is closed on phones and on a new iPad.
+// A message has to last a moment: a cylinder passing a sensor must not make it flicker.
+let shownWarning = '',
+  nextWarning = '',
+  warningSince = 0;
+function showWarnings(now) {
+  const w = net.warnings,
+    text = w.length ? '⚠ ' + w[0] + (w.length > 1 ? ` (+${w.length - 1})` : '') : '';
+  if (text !== nextWarning) {
+    nextWarning = text;
+    warningSince = now;
+  }
+  if (text === shownWarning || now - warningSince < 400) return;
+  shownWarning = text;
+  status(text, !!text);
+}
 function frame(now) {
   if (running && !document.hidden) {
     const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
     net = step(doc, sim, dt * Number($('speed').value));
+    showWarnings(now);
     record();
     if (now - lastPaint > 65) {
       render();
