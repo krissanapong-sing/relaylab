@@ -251,6 +251,10 @@ h2 > span {
   border: 0;
   outline: none;
 }
+.search-box:focus-within {
+  outline: 2px solid #2a62d9;
+  outline-offset: 1px;
+}
 .search-box kbd {
   font-size: 9px;
   border: 1px solid #d9e0dd;
