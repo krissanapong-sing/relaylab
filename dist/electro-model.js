@@ -688,6 +688,13 @@ export function solveElectric(doc, state) {
         `เซนเซอร์ ${name(c) || c.type} ไม่มีไฟเลี้ยง: ยังไม่ได้ต่อขั้ว ${missing.map(([, t]) => t).join(' และ ')} · เซนเซอร์จะไม่ส่งสัญญาณแม้ตรวจพบวัตถุ`,
       );
   }
+  for (const c of [...sensors, ...modules]) {
+    const at = (p) => find(`${c.id}:${p}`);
+    if (!result.short && result.zero.has(at(0)) && result.plus.has(at(1)))
+      warnings.push(
+        `${name(c) || ELECTRIC[c.type].name} ต่อไฟเลี้ยงสลับขั้ว: + ต้องต่อกับ 24 V และ − ต่อกับ 0 V · ตอนนี้จึงไม่ทำงาน`,
+      );
+  }
   for (const c of modules)
     if (![0, 1].every((p) => used.has(`${c.id}:${p}`)))
       warnings.push(
