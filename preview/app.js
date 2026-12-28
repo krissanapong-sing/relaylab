@@ -1,8 +1,8 @@
 import { draftGuard, hideConflict, showConflict } from './draft-guard.js?v=ee82e645';
-import { guideCard } from './device-guides.js?v=7858e751';
-import { exampleGuideCard } from './example-guides.js?v=91520950';
+import { guideCard } from './device-guides.js?v=d6c899b0';
+import { exampleGuideCard } from './example-guides.js?v=5e7d3e6d';
 import { conductorClass, conductorCSS, conductorPath } from './wire-colors.js?v=ba5e9a69';
-import { createSound } from './sound.js?v=9d0fedc5';
+import { createSound } from './sound.js?v=96dbdaf7';
 const sound = createSound();
 const conductorStyle = document.createElement('style');
 conductorStyle.textContent = conductorCSS;
@@ -27,7 +27,7 @@ import {
   isLinkedButton,
   buttonMembers,
   copySelection,
-} from './split-button.js?v=5de7b829';
+} from './split-button.js?v=2dcd02bc';
 import { targetOptions, equipment, sensorType } from './plant-model.js?v=a4237a3a';
 import {
   catalog,
@@ -40,17 +40,17 @@ import {
   listedCatalog,
   upgradeDocument,
   referenceSymbols,
-} from './catalog.js?v=911ea0e0';
+} from './catalog.js?v=70c0ec0f';
 import {
   nearestPort,
   nearestWire,
   overlappingWires,
   insertWireJunction,
-} from './editor-geometry.js?v=d6f4d233';
-import { initialRuntime, step, validateDocument } from './engine.js?v=577c81a8';
-import { symbol, icon, escapeHTML as esc } from './symbols.js?v=eaf7cedb';
+} from './editor-geometry.js?v=372cd031';
+import { initialRuntime, step, validateDocument } from './engine.js?v=5d4fbf77';
+import { symbol, icon, escapeHTML as esc } from './symbols.js?v=5dc5ffd3';
 import { contactTerminalTags } from './terminal-numbers.js?v=c4ccdba3';
-import { example, examples as allExamples } from './examples.js?v=f19286c4';
+import { example, examples as allExamples } from './examples.js?v=6c689aa3';
 import {
   subjectOf,
   subjectGroups,
@@ -67,12 +67,13 @@ import {
   addDogleg,
   snapToGrid,
 } from './wire-routing.js?v=cc7fc65c';
-import { setupEquipment } from './wiring-view-76.js?v=68c2992f';
+import { setupEquipment } from './wiring-view-76.js?v=41bac38a';
 // Fundamentals Electrical and Motor Control share this editor; the page's <body data-subject> picks one.
-import { cutaways } from './cutaway-buttons.js?v=6200ce71';
+import { cutaways } from './cutaway-buttons.js?v=d2d3b9d5';
 // Wire junction dots: small and in the wire colour, like the Pneumatics page (screen px).
 const JUNCTION_R = 3;
 const subject = subjectOf(document.body.dataset.subject);
+const polesOf = (type) => Number(type.match(/(\d)p$/)?.[1]) || undefined;
 function cutawayType(type) {
   if (type.startsWith('sim_contactor')) return 'contactor';
   if (type === 'sim_coil') return 'coil';
@@ -96,7 +97,7 @@ const how = cutaways(
   subject.title === 'Motor Control'
     ? ['coil', 'contactor', 'timerOn', 'timerOff', 'overload', 'rcd', 'mcb']
     : ['rcd', 'mcb'],
-  (type) => ({ type: cutawayType(type) }),
+  (type) => ({ type: cutawayType(type), poles: polesOf(type) }),
   (c) => {
     // A trip stops the simulation: keep the card open so that it shows the tripped state.
     const part =
@@ -1055,7 +1056,7 @@ function render() {
 function properties() {
   propertiesBase();
   const c = selected.size === 1 && doc.components.find((c) => selected.has(c.id));
-  how.properties(c ? { ...c, type: cutawayType(c.type) } : null);
+  how.properties(c ? { ...c, type: cutawayType(c.type), poles: polesOf(c.type) } : null);
   if (!c) return;
   const card = guideCard(c.type);
   if (!card) return;

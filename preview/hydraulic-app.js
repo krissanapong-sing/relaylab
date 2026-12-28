@@ -327,7 +327,7 @@ function saveState(text, problem = false) {
 const tag = (c) => c.label || '';
 const NODE = new Set(['tubeNode']);
 import { draftGuard, hideConflict, showConflict } from './draft-guard.js?v=ee82e645';
-import { cutaways } from './cutaway-buttons.js?v=6200ce71';
+import { cutaways } from './cutaway-buttons.js?v=d2d3b9d5';
 // Parts that show a live reading next to their tag while simulating.
 const READOUT = [
   'gauge',

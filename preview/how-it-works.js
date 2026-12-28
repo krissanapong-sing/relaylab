@@ -11,7 +11,7 @@ import {
   moreNote,
   moreDrawings,
   moreSymbol,
-} from './how-it-works-more.js?v=172e6ba2';
+} from './how-it-works-more.js?v=3667f057';
 // Verbatim teaching steps from docs/how-it-works/spec.md.
 export const steps = {
   valve32: [
