@@ -41,3 +41,9 @@ Save a nonempty draft called Work. Select the single-cylinder example, then Open
 Open the same saved five-part circuit twice. In A open an empty file and confirm replacement if prompted. Leave B untouched until A has saved. In B change only the title to Stale edit and blur. Reload A. Expected the latest component list to survive or the conflict to be surfaced. Actual the five old components return and the imported draft disappears without warning. In the script check the transition from Imported to Stale edit with five parts. `dist/pneumatic-app.js:1922–1927,213–223` saves the entire in-memory document under one shared key without comparing it with the latest stored draft. Repeated at all three sizes.
 
 The title survived undo/redo, reload during Run, a Motor round trip and export/reopen. Truncated JSON and a version-0 fixture left Work intact.
+
+## 4. Rapid actions and 3D
+
+No additional defect reproduced. At each size, ran 15 rapid Run/Delete/Run/Reset button sequences on the first pneumatic and hydraulic examples. On an editable five-part pneumatic draft, switched on the app's dark mode, reloaded, ran, pressed Delete and checked that title, delete and library controls were disabled. Repeated Run taps and Reset preserved five parts.
+
+Opened and closed each fluid board six times per viewport, swapping viewport dimensions and back on the first open. Instrumented canvas getContext and checked isContextLost after close. All 36 WebGL contexts reported lost and no board canvas remained. Final sampled JS heaps ranged from 15 to 24 MB. The probe retains context references and these snapshots cannot rule out gradual memory growth.
