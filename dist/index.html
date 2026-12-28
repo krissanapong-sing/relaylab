@@ -10,92 +10,142 @@
     />
     <title>RelayLab — ออกแบบและจำลองวงจรฟรี</title>
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="home.css?v=dab08ec4" />
+    <link rel="stylesheet" href="home.css?v=04b9675b" />
     <script>
       try{if(localStorage.getItem('relaylab.theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}
     </script>
   </head>
   <body>
     <header class="home-top">
-      <a class="brand" href="./" aria-label="RelayLab หน้าหลัก">
-        <svg viewBox="0 0 32 32" aria-hidden="true">
-          <path d="M12 4h8M14 4v8l-7 13a3 3 0 0 0 2.6 4.5h12.8A3 3 0 0 0 25 25l-7-13V4" />
-          <path d="M10 21h12" />
-        </svg>
-        <span class="word"><b>Relay</b><span>Lab</span></span>
-      </a>
-      <button id="themeBtn" type="button" class="theme" aria-pressed="false">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="12" r="8" />
-          <path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor" />
-        </svg>
-      </button>
+      <div class="wrap">
+        <a class="brand" href="./" aria-label="RelayLab หน้าหลัก">
+          <svg viewBox="0 0 32 32" aria-hidden="true">
+            <path d="M12 4h8M14 4v8l-7 13a3 3 0 0 0 2.6 4.5h12.8A3 3 0 0 0 25 25l-7-13V4" />
+            <path d="M10 21h12" />
+          </svg>
+          <span class="word"><b>Relay</b><span>Lab</span></span>
+        </a>
+        <a class="symbols" href="symbols.html">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="6" />
+            <path d="M1 12h5M18 12h5M7.8 7.8l8.4 8.4M16.2 7.8l-8.4 8.4" />
+          </svg>
+          <span><i>ตาราง</i>สัญลักษณ์<i>ไฟฟ้า</i></span>
+        </a>
+        <button id="themeBtn" type="button" class="theme" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path class="moon" d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" />
+            <g class="sun">
+              <circle cx="12" cy="12" r="4" />
+              <path
+                d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"
+              />
+            </g>
+          </svg>
+        </button>
+      </div>
     </header>
 
-    <main>
-      <h1>เลือกวิชาที่จะเรียน</h1>
+    <main class="wrap">
+      <section class="hero" id="hero">
+        <svg
+          class="traces"
+          viewBox="0 0 640 220"
+          preserveAspectRatio="xMaxYMid slice"
+          aria-hidden="true"
+        >
+          <path
+            class="dim"
+            d="M60 40h150l40-34M0 96h170l70-62h150l30-34M20 172h190l60-52h110M130 220l56-50h180M640 60H520l-44-40V0M640 176h-90l-60 44M440 220l40-36V96h160"
+          />
+          <path d="M0 140h150l64-64h96l46 46h284" />
+          <path d="M356 122v62l36 36M470 122l58 58h112M528 0v60l-40 62" />
+          <g class="nodes">
+            <circle cx="150" cy="140" r="6" />
+            <circle cx="214" cy="76" r="6" />
+            <circle cx="356" cy="122" r="6" />
+            <circle cx="488" cy="122" r="6" />
+            <circle cx="528" cy="60" r="6" />
+            <circle cx="528" cy="180" r="6" />
+            <circle cx="590" cy="122" r="6" />
+          </g>
+        </svg>
+        <div class="hero-text">
+          <p id="heroKicker" class="kicker" hidden>ทำต่อจากครั้งที่แล้ว</p>
+          <h1 id="heroTitle">ห้องทดลองวงจร</h1>
+          <p id="heroSub">เลือกวิชาเพื่อเริ่มต่อวงจร หรือเปิดตัวอย่างเพื่อทดลองก่อน</p>
+          <a id="resume" class="resume" hidden>
+            ทำต่อ
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M13 5l7 7-7 7" /></svg>
+          </a>
+        </div>
+        <img id="heroPicture" alt="" hidden />
+      </section>
 
-      <div id="resume" class="resume" hidden></div>
+      <div class="section-head">
+        <h2>เลือกวิชาที่จะเรียน</h2>
+        <p class="note">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 4h13l3 3v13H4zM8 4v5h7V4M8.5 15l2.5 2.5 4.5-4.5" />
+          </svg>
+          วงจรบันทึกอัตโนมัติในเบราว์เซอร์นี้ แยกตามวิชา
+        </p>
+      </div>
 
       <nav class="subjects" aria-label="วิชา">
         <article class="subject" data-key="fundamentals">
           <a class="open" href="fundamentals.html">
-            <svg viewBox="0 0 64 64" aria-hidden="true">
-              <circle cx="32" cy="26" r="14" />
-              <path d="M22 16l20 20M42 16L22 36M26 44h12M27 50h10M32 40v4" />
-            </svg>
-            <b>Fundamentals Electrical</b>
-            <span>ไฟฟ้าพื้นฐาน</span>
+            <span class="picture"
+              ><img src="home/fundamentals.webp" width="960" height="720" alt=""
+            /></span>
+            <span class="text">
+              <b>Fundamentals Electrical</b>
+              <span>ไฟฟ้าพื้นฐาน</span>
+            </span>
           </a>
           <a class="examples" href="fundamentals.html#examples">เปิดตัวอย่าง</a>
         </article>
         <article class="subject" data-key="motor">
           <a class="open" href="motor.html">
-            <svg viewBox="0 0 64 64" aria-hidden="true">
-              <circle cx="32" cy="32" r="16" />
-              <path d="M24 38V26l8 9 8-9v12M8 32h8M48 32h8" />
-            </svg>
-            <b>Motor Control</b>
-            <span>การควบคุมมอเตอร์</span>
+            <span class="picture"
+              ><img src="home/motor.webp" width="960" height="720" alt=""
+            /></span>
+            <span class="text">
+              <b>Motor Control</b>
+              <span>การควบคุมมอเตอร์</span>
+            </span>
           </a>
           <a class="examples" href="motor.html#examples">เปิดตัวอย่าง</a>
         </article>
         <article class="subject" data-key="pneumatics">
           <a class="open" href="pneumatics.html">
-            <svg viewBox="0 0 64 64" aria-hidden="true">
-              <rect x="6" y="20" width="36" height="20" />
-              <path d="M18 20v20M18 30h40M12 40v10" />
-              <path d="M44 54l6-10 6 10z" />
-            </svg>
-            <b>Pneumatics</b>
-            <span>นิวแมติกส์และนิวแมติกส์ไฟฟ้า</span>
+            <span class="picture"
+              ><img src="home/pneumatics.webp" width="960" height="720" alt=""
+            /></span>
+            <span class="text">
+              <b>Pneumatics</b>
+              <span>นิวแมติกส์และนิวแมติกส์ไฟฟ้า</span>
+            </span>
           </a>
           <a class="examples" href="pneumatics.html#examples">เปิดตัวอย่าง</a>
         </article>
         <article class="subject" data-key="hydraulics">
           <a class="open" href="hydraulics.html">
-            <svg viewBox="0 0 64 64" aria-hidden="true">
-              <circle cx="32" cy="30" r="16" />
-              <path d="M32 14l-8 13h16z" fill="currentColor" />
-              <path d="M32 46v12M32 2v12M10 58h44" />
-            </svg>
-            <b>Hydraulics</b>
-            <span>ไฮดรอลิกส์</span>
+            <span class="picture"
+              ><img src="home/hydraulics.webp" width="960" height="720" alt=""
+            /></span>
+            <span class="text">
+              <b>Hydraulics</b>
+              <span>ไฮดรอลิกส์</span>
+            </span>
           </a>
           <a class="examples" href="hydraulics.html#examples">เปิดตัวอย่าง</a>
         </article>
       </nav>
-
-      <p class="note">
-        วงจรที่วาดจะบันทึกไว้ในเบราว์เซอร์ของเครื่องนี้โดยอัตโนมัติ แยกกันตามวิชา · กลับมาเปิดวิชาเดิมก็ทำต่อได้
-      </p>
     </main>
 
-    <footer class="home-foot">
-      <a href="symbols.html">ตารางสัญลักษณ์ไฟฟ้า</a>
-      <span>RelayLab · เครื่องมือช่วยสอน</span>
-    </footer>
+    <footer class="home-foot"><div class="wrap">RelayLab · เครื่องมือช่วยสอน</div></footer>
 
-    <script src="home.js?v=d864d4c0"></script>
+    <script src="home.js?v=f0569b2e"></script>
   </body>
 </html>
