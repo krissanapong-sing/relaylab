@@ -70,33 +70,39 @@ export function checkProtection(doc, { adj, potentials, powered, faults, kind, s
     new Set(sourceSeeds.filter(([, n]) => names.includes(n)).map(([node]) => node));
   const phaseSrc = sources(['L1', 'L2', 'L3']),
     nSrc = sources(['N']);
-  const reaches = (start, targets, blocked) => {
-    const seen = new Set(),
-      q = [start];
-    while (q.length) {
-      const p = q.pop();
-      if (targets.has(p)) return true;
-      if (seen.has(p)) continue;
-      seen.add(p);
-      for (const n of adj.get(p) || []) if (!blocked.has(p + '|' + n)) q.push(n);
-    }
-    return false;
+  // Signed passes through the device on the way from the source to a terminal: +1 for each pole
+  // crossed from its upper to its lower terminal, -1 the other way, 0 when a path avoids the device.
+  const passes = (start, targets, poles) => {
+    const walk = (through) => {
+      const seen = new Map([[start, 0]]),
+        q = [start];
+      while (q.length) {
+        const p = q.shift(),
+          k = seen.get(p);
+        if (targets.has(p)) return k;
+        for (const n of adj.get(p) || []) {
+          if (seen.has(n)) continue;
+          const up = poles.some(([a, b]) => p === b && n === a),
+            down = poles.some(([a, b]) => p === a && n === b);
+          if ((up || down) && !through) continue;
+          seen.set(n, k + (up ? 1 : down ? -1 : 0));
+          q.push(n);
+        }
+      }
+      return null;
+    };
+    return walk(false) ?? walk(true);
   };
-  const block = (pairs) => new Set(pairs.flatMap(([a, b]) => [a + '|' + b, b + '|' + a]));
   for (const rcd of doc.components.filter((c) => RCD.test(c.type))) {
     const poles = /4p$/.test(rcd.type) ? 4 : 2,
       pairs = Array.from({ length: poles }, (_, i) => [key(rcd, 2 * i), key(rcd, 2 * i + 1)]),
       closed = pairs.every(([a, b]) => adj.get(a)?.has(b));
     if (!closed) continue;
-    const lineEdges = block(pairs.slice(0, -1)),
-      nEdge = block(pairs.slice(-1)),
-      none = new Set();
     for (const c of doc.components) {
       if (c === rcd) continue;
       const leak = toEarth(c);
       if (leak) {
-        const l = key(c, leak[0]);
-        if (reaches(l, phaseSrc, none) && !reaches(l, phaseSrc, lineEdges))
+        if (passes(key(c, leak[0]), phaseSrc, pairs))
           push(
             key(rcd, 0),
             `${rcd.tag || 'RCD'} ตัดวงจร: ไฟรั่วลงดิน · กระแสของ ${c.tag || c.type} ไหลออกทาง L แล้วลง PE ไม่กลับทาง N ผ่านอุปกรณ์`,
@@ -109,16 +115,21 @@ export function checkProtection(doc, { adj, potentials, powered, faults, kind, s
       const l = terms.find((t) => phase(single(t))),
         n = terms.find((t) => single(t) === 'N');
       if (!l || !n) continue;
-      const lThrough = reaches(l, phaseSrc, none) && !reaches(l, phaseSrc, lineEdges),
-        nThrough = reaches(n, nSrc, none) && !reaches(n, nSrc, nEdge);
-      if (lThrough !== nThrough)
+      // The core sums the currents: they cancel only when L and N pass it the same number of times
+      // counted from the source, whichever poles they use.
+      const lPass = passes(l, phaseSrc, pairs),
+        nPass = passes(n, nSrc, pairs);
+      if (lPass === null || nPass === null) continue;
+      if (lPass !== nPass)
         push(
           key(rcd, 0),
           `${rcd.tag || 'RCD'} ตัดวงจร: กระแสไม่สมดุล · กระแสของ ${c.tag || c.type} ` +
-            (lThrough
-              ? 'ไหลไปทางสาย L ผ่านอุปกรณ์ แต่กลับทางสาย N นอกอุปกรณ์'
-              : 'ไหลกลับทาง N ผ่านอุปกรณ์ แต่สาย L ไม่ผ่าน') +
-            ' · ต่อทั้ง L และ N ของโหลดผ่าน RCCB/RCBO ตัวเดียวกัน',
+            (lPass && nPass
+              ? 'ผ่านอุปกรณ์ทิศเดียวกันทั้งสาย L และ N จึงไม่หักล้างกัน · ต่อไฟเข้า L และ N ที่ด้านเดียวกันของ RCCB/RCBO'
+              : (lPass
+                  ? 'ไหลไปทางสาย L ผ่านอุปกรณ์ แต่กลับทางสาย N นอกอุปกรณ์'
+                  : 'ไหลกลับทาง N ผ่านอุปกรณ์ แต่สาย L ไม่ผ่าน') +
+                ' · ต่อทั้ง L และ N ของโหลดผ่าน RCCB/RCBO ตัวเดียวกัน'),
           rcd.id,
         );
     }

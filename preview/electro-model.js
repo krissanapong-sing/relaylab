@@ -4,7 +4,7 @@
 // to +24 V and the other to 0 V through closed contacts and wires. It does not calculate
 // current, voltage drop or coil power; two loads in series do not work.
 
-import { INPUTS, OUTPUTS, freshMemory, scan } from './logic-module.js?v=6b4aa4ac';
+import { INPUTS, OUTPUTS, freshMemory, scan } from './logic-module.js?v=f8037210';
 
 // Parts. Ports are [x, y, terminal name]; every part is drawn upright (current path from
 // +24 V at the top to 0 V at the bottom), so its terminals sit at y −40 and +40.
