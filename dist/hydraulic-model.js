@@ -11,6 +11,7 @@ const number = (title, value, min, max) => ({ title, default: value, min, max })
 const choice = (title, values, value = values[0]) => ({ title, values, default: value });
 const pressure = number('Pressure (bar) · แรงดันที่ตั้ง', 60, 1, 700);
 const flow = number('Flow (L/min) · อัตราการไหล', 10, 0.1, 1000);
+const pumpFlow = number('Flow at 1450 rpm (L/min) · อัตราการไหลที่ 1450 รอบ', 10, 0.1, 1000);
 const opening = number('Opening (%) · ระยะเปิด', 50, 0, 100);
 const stroke = number('Stroke (mm) · ระยะชัก', 200, 1, 5000);
 // H2 simulation settings (defaults sized so a 10 L/min unit gives a visible 1–2 s stroke).
@@ -85,11 +86,18 @@ export const TYPES = {
       [0, -60, 'P'],
       [0, 60, 'T'],
     ],
-    { flow },
+    { flow: pumpFlow },
   ),
-  electricMotor: part(0, 'Electric motor', 'เปลี่ยนพลังงานไฟฟ้าเป็นแรงหมุนของเพลาเพื่อขับปั๊ม', '0M', [], {
-    speed: number('Speed (rpm) · ความเร็วรอบ', 1450, 1, 10000),
-  }),
+  electricMotor: part(
+    0,
+    'Electric motor',
+    'เปลี่ยนพลังงานไฟฟ้าเป็นแรงหมุนของเพลาเพื่อขับปั๊มที่อยู่ใกล้ที่สุด หมุนเร็วขึ้น ปั๊มจ่ายมากขึ้นตามสัดส่วน',
+    '0M',
+    [],
+    {
+      speed: number('Speed (rpm) · ความเร็วรอบ', 1450, 1, 10000),
+    },
+  ),
   tank: part(0, 'Tank (return)', 'รับน้ำมันที่ไหลกลับจากวงจรและเก็บไว้ให้ปั๊มดูดไปใช้อีกครั้ง', '0T', [
     [0, -40, 'T'],
   ]),
@@ -147,7 +155,7 @@ export const TYPES = {
   oneWay: part(
     2,
     'One-way flow control valve',
-    'หรี่การไหลในทิศทางหนึ่งและให้น้ำมันไหลกลับได้อิสระผ่านวาล์วกันกลับ',
+    'หรี่การไหลจาก A ไป B และให้น้ำมันไหลกลับจาก B ไป A ได้อิสระผ่านวาล์วกันกลับ',
     '1V',
     ab,
     { opening },
@@ -155,7 +163,7 @@ export const TYPES = {
   flowControl: part(
     2,
     '2-way flow control valve',
-    'ชดเชยความดันต่างคร่อมช่องหรี่เพื่อรักษาอัตราการไหลเมื่อโหลดเปลี่ยน',
+    'ชดเชยความดันต่างคร่อมช่องหรี่เพื่อรักษาอัตราการไหล A ไป B เมื่อโหลดเปลี่ยน ในแบบจำลองไหลย้อน B ไป A ไม่ได้ ให้ต่อเช็กวาล์วขนาน',
     '1V',
     ab,
     { flow },
@@ -244,7 +252,7 @@ export const TYPES = {
       [0, -60, 'P'],
       [0, 60, 'T'],
     ],
-    { flow, ratio: number('Flow rate ratio (%) · สัดส่วนการจ่าย', 100, 0, 100) },
+    { flow: pumpFlow, ratio: number('Flow rate ratio (%) · สัดส่วนการจ่าย', 100, 0, 100) },
   ),
   hose: part(
     5,
