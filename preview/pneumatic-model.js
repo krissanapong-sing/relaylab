@@ -473,7 +473,7 @@ export const TYPES = {
     name: 'Pressure Gauge',
     short: 'G',
     ports: [[0, 40, 'P']],
-    hint: 'แสดงว่ามีแรงดันลมที่จุดที่ต่ออยู่หรือไม่ · ไม่ทำให้ลมรั่ว',
+    hint: 'แสดงความดันลม (bar) ที่จุดที่ต่ออยู่ · ไม่ทำให้ลมรั่ว',
   },
   // Pneumatic-electric converter (course book ch. 2: pressure switch): air at X at or
   // above the setting switches the contacts of the same name on the control circuit.
