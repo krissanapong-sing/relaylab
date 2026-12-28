@@ -1,5 +1,5 @@
-import { acReading } from './commercial-devices.js?v=5f2326d0';
-import { catalog } from './catalog.js?v=70c0ec0f';
+import { acReading } from './commercial-devices.js?v=186e2fd9';
+import { catalog } from './catalog.js?v=69e9bb87';
 const key = (c, i) => c.id + ':' + i;
 // Parts that report `powered` without drawing a load current themselves.
 const NO_CURRENT = new Set([

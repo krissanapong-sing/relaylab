@@ -37,9 +37,9 @@ test('overload contact switches between NC and NO on manual trip and reset', () 
   r = step(d, r);
   assert.equal(r.powered[normal.id], true);
   assert.equal(r.powered[trip.id], false);
-  assert.deepEqual(catalog.overloadChangeover.nodeLabels, ['11', '12', '13']);
+  assert.deepEqual(catalog.overloadChangeover.nodeLabels, ['11', '12', '14']);
   assert.ok(interactive.has(overload.type));
   assert.ok(listedCatalog().some((x) => x.type === overload.type));
-  assert.match(symbol(overload), />11<.*>12<.*>13</);
+  assert.match(symbol(overload), />11<.*>12<.*>14</);
   assert.notEqual(symbol(overload, { closed: false }), symbol(overload, { closed: true }));
 });
