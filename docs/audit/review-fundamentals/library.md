@@ -116,4 +116,3 @@ Initial shows the generated tag and raw starting index, not necessarily an open 
 |sim_arrowDestination · connection|–|X1 · 0|isolated, no source|
 |sim_arrowSource · connection|–|X1 · 0|isolated, no source|
 |sim_text · —||T1 · 0|isolated, no source|
-

@@ -34,10 +34,4 @@ Run [mistakes.mjs](mistakes.mjs). Each row starts fresh. A link [a,i,b,j] joins 
 |28–31|B6 X1 and B10 F2 each with N/PE exchanged, PE removed, live PE, or direct N–PE jumper|Exchange gives specific socket text but generic SPD text. Removal explained. Live and jumped cases below.|
 |32–35|Feed L1 alone into PE bar, six-way PE-IN, main PE-IN or PE junction|No fault on any of the four, FE-10.|
 
-## Findings
-
-**FE-10 · High · Live protective terminals pass silently.** Add AC Ventilation Fan, supply L1→L and N→N, then jumper L1 to the fan PE. Run. Expected the same live-PE danger as the socket control [6]. Actual powered=true and no fault. Repeat with the eight-terminal supply L1→LV, N→C, L1→PE. Same omission. Also observed with L1 alone on the PE bar, PE inputs of both consumer units and the PE junction. `dist/protection-checks.js:11,22–30` lists just socket and SPD. Check every designated PE pin and identify the offending part and phase. This finding concerns direct phase on PE, independent of any N–PE bond.
-
-**FE-11 · High · SPD says ready on a faulted connection.** Generate B10 and add a direct F2 N–PE jumper, retaining the existing conductors. Run. Expected F2 to show the fault reported by the simulation. Actual local “พร้อมป้องกัน” and green state alongside an explicit forbidden bond fault. In a second run replace the PE wire with a jumper from F2 L to PE. The fault names live PE but F2 describes an absent conductor. B6's socket also says all three are connected on a jumper. `dist/earthing.js:68–89` reports the fault but assigns terminal names afterwards. `dist/building-engine.js:146–157,236–245` derives readiness from those names alone. Give explicit endpoint faults priority over the positive status. Repeated via the B10 and B6 loops in mistakes.mjs.
-
-6. US OSHA, [Construction eTool, Electrical Incidents — Grounding](https://www.osha.gov/etools/construction/electrical-incidents/grounding), “Equipment Ground” and exposed metal parts. Used for the energized-frame hazard only, not Thai installation rules.
+[Findings and teaching decision](report.md)
