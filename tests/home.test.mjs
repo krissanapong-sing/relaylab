@@ -38,3 +38,18 @@ test('each subject page opens its Examples list from #examples', () => {
   for (const f of ['app.js', 'pneumatic-app.js', 'hydraulic-app.js'])
     assert.match(page(f), /location\.hash === '#examples'/, f);
 });
+
+test('home pictures exist, are small enough for a classroom and carry no lesson numbers', () => {
+  const html = page('index.html'),
+    pictures = [...html.matchAll(/src="(home\/[a-z]+\.webp)"/g)].map((m) => m[1]);
+  assert.equal(pictures.length, 4);
+  const total = pictures.reduce(
+    (n, f) => n + readFileSync(new URL('../dist/' + f, import.meta.url)).length,
+    0,
+  );
+  assert.ok(total < 300000, String(total));
+  // The "continue" strip shows home/<subject>.webp.
+  for (const id of ['fundamentals', 'motor', 'pneumatics', 'hydraulics'])
+    assert.ok(pictures.includes(`home/${id}.webp`), id);
+  assert.doesNotMatch(html, />\s*0[1-4]\s*</);
+});

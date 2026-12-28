@@ -35,8 +35,8 @@
     if (n) {
       const badge = document.createElement('small');
       badge.className = 'saved';
-      badge.textContent = 'มีวงจรที่บันทึกไว้ · ' + n + ' ชิ้น';
-      card.querySelector('.open').append(badge);
+      badge.textContent = 'บันทึกไว้แล้ว · ' + n + ' ชิ้น';
+      card.querySelector('.text').append(badge);
     }
     card.querySelectorAll('a').forEach((a) =>
       a.addEventListener('click', () => {
@@ -49,17 +49,15 @@
   // "Continue": the subject opened last from this page, if it still has a saved circuit.
   const last = read(LAST);
   if (SUBJECTS[last] && counts[last]) {
-    const box = document.getElementById('resume'),
-      s = SUBJECTS[last];
-    box.innerHTML =
-      '<span>ทำต่อจากครั้งที่แล้ว</span><a href="' +
-      s.page +
-      '"><b>' +
-      s.title +
-      '</b> · ' +
-      counts[last] +
-      ' ชิ้น →</a>';
-    box.hidden = false;
+    const s = SUBJECTS[last],
+      el = (id) => document.getElementById(id);
+    el('heroKicker').hidden = false;
+    el('heroTitle').textContent = s.title;
+    el('heroSub').textContent = 'วงจรที่บันทึกไว้ · อุปกรณ์ ' + counts[last] + ' ชิ้น';
+    el('resume').href = s.page;
+    el('resume').hidden = false;
+    el('heroPicture').src = 'home/' + last + '.webp';
+    el('heroPicture').hidden = false;
   }
   const b = document.getElementById('themeBtn'),
     root = document.documentElement;
