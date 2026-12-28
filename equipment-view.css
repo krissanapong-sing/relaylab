@@ -518,3 +518,58 @@
 .bench-labels .bench-state[hidden] {
   display: none;
 }
+
+/* Night mode for the 3D window: every light surface above gets its dark pair, because the text
+   inside already turns light with the rest of the page. */
+html[data-theme='dark'] #equipmentDialog {
+  background: var(--bg);
+  color: var(--text);
+}
+html[data-theme='dark'] :is(.eq-head, .bench-guide, #benchCompare) {
+  background: var(--surface);
+  color: var(--text);
+}
+html[data-theme='dark'] .eq-head small {
+  color: var(--muted);
+}
+html[data-theme='dark'] #equipmentDialog:not(.bench-max) .bench-tools {
+  background: var(--surface2);
+}
+html[data-theme='dark'] .bench-tools {
+  border-color: var(--border);
+}
+html[data-theme='dark'] .bench-tools button:not(.primary):not([aria-pressed='true']) {
+  background: var(--surface3);
+  border-color: #46565f;
+  color: var(--text);
+}
+html[data-theme='dark'] :is(.bench-guide-head, .bench-compare-head) {
+  border-color: var(--border);
+  color: var(--accent);
+}
+html[data-theme='dark'] :is(.bench-guide-head, .bench-compare-head) button {
+  color: var(--text);
+}
+/* The diagram picture is exported on white. */
+html[data-theme='dark'] #benchDiagram {
+  background: white;
+}
+html[data-theme='dark'] .eq-state {
+  background: var(--surface3);
+  color: var(--text);
+}
+html[data-theme='dark'] .eq-state[data-state='running'] {
+  background: #18392f;
+  color: #7fe3c5;
+}
+html[data-theme='dark'] .eq-state[data-state='paused'] {
+  background: #3a2c12;
+  color: #ffcf7a;
+}
+html[data-theme='dark'] .eq-state[data-state='fault'] {
+  background: #44201d;
+  color: #ffb3a8;
+}
+#equipmentDialog .bench-group a {
+  color: inherit;
+}

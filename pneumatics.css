@@ -784,3 +784,54 @@ html[data-theme='dark'] #logicDialog :is(select, input, .lm-not, [data-remove]) 
 html[data-theme='dark'] #logicDialog :is(.lm-block, .lm-diagram) {
   border-color: #395160;
 }
+
+html[data-theme='dark'] :is(.prop, .plug-grid label) {
+  color: var(--muted);
+}
+html[data-theme='dark'] #canvas [fill='#16566c'] {
+  fill: #7cc9e4;
+}
+html[data-theme='dark'] #canvas [fill='#eef3f5'] {
+  fill: #11181c;
+}
+/* Long option texts must not push the port list out of the panel. */
+.plug-grid label {
+  grid-template-columns: 22px minmax(0, 1fr);
+}
+.plug-grid select {
+  min-width: 0;
+  width: 100%;
+}
+.pneumatics-page .canvas-controls {
+  max-width: calc(100% - 16px);
+}
+@media (max-width: 380px) {
+  .pneumatics-page .canvas-controls button {
+    min-width: 40px;
+    padding-inline: 4px;
+  }
+}
+/* Phones: the close button of the 3D board stays on the second row with the others. */
+@media (max-width: 600px) {
+  #boardDialog header {
+    gap: 8px;
+    padding: 10px 12px;
+  }
+  #boardDialog header button {
+    padding: 0 10px;
+  }
+}
+/* A long option text must not make a field wider than the panel. */
+.prop:not(.check) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.prop:not(.check) > :is(select, input, textarea) {
+  width: 100%;
+  min-width: 0;
+}
+/* The read-only note takes two lines on a phone: the status message starts below it. */
+@media (max-width: 600px) {
+  .canvas-wrap:has(#exampleBadge:not([hidden])) .pneu-status {
+    top: 64px;
+  }
+}
