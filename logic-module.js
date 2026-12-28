@@ -238,12 +238,35 @@ export function diagram(program, live = null) {
   };
   program.blocks.forEach((b) => depthOf(b));
   const last = Math.max(0, ...depth.values()) + 1,
-    COL = 200,
-    X = (d) => 70 + (d - 1) * COL,
     W = 92,
     source = new Map(),
     pins = [],
     body = [];
+  // Every signal that crosses the gap into column d gets its own vertical lane there, and the gap
+  // is made wide enough for all of them, so no lane runs through a box or on another lane.
+  const lanes = new Map();
+  for (let d = 1; d <= last; d++) {
+    const refs =
+      d === last
+        ? program.out
+        : program.blocks.filter((b) => depth.get(b.id) === d).flatMap((b) => b.in);
+    lanes.set(d, [
+      ...new Set(
+        refs
+          .filter(Boolean)
+          .map((v) => v.replace('!', ''))
+          .filter((v) =>
+            v[0] === 'I' ? d === 1 : v[0] === 'B' && depth.get(Number(v.slice(1))) === d - 1,
+          ),
+      ),
+    ]);
+  }
+  const columns = [0];
+  for (let d = 1; d <= last; d++) {
+    const from = d === 1 ? 46 : columns[d - 1] + W + 8,
+      room = 58 + 7 * (lanes.get(d).length - 1);
+    columns.push(from + Math.max(d === 1 ? 64 : 100, room));
+  }
   const value = (name) =>
     !live
       ? false
@@ -268,11 +291,6 @@ export function diagram(program, live = null) {
   ].sort();
   const box = (x, y, w, h, on, extra = '') =>
     `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="${on ? '#d9f4ea' : '#fff'}" stroke="${on ? ON : INK}" stroke-width="${on ? 2 : 1.4}"/>${extra}`;
-  used.forEach((name, i) => {
-    const y = 34 + i * 40;
-    source.set(name, { x: 46, y, d: 0 });
-    body.push(box(8, y - 12, 38, 24, value(name), label(27, y + 4, name, 'middle', 12, INK, 600)));
-  });
   let bottom = 34 + used.length * 40;
   for (let d = 1; d < last; d++) {
     let y = 16;
@@ -284,7 +302,7 @@ export function diagram(program, live = null) {
               .map((_, i) => i)
               .filter((i) => b.in[i] || i < Math.max(1, b.in.filter(Boolean).length)),
         h = 34 + shown.length * 22 + (t.time || t.count ? 16 : 0),
-        x = X(d) + 40,
+        x = columns[d],
         on = value('B' + b.id),
         m = live?.mem[b.id];
       body.push(
@@ -308,16 +326,13 @@ export function diagram(program, live = null) {
         pins.push({ ref: b.in[i], x, y: py, d });
         if (t.pins[i]) body.push(label(x + 6, py + 4, t.pins[i], 'start', 11));
       });
-      const oy = y + h / 2;
-      if (t.inverted)
-        body.push(`<circle cx="${x + W + 4}" cy="${oy}" r="4" fill="#fff" stroke="${INK}"/>`);
-      source.set('B' + b.id, { x: x + W + (t.inverted ? 8 : 0), y: oy, d });
+      source.set('B' + b.id, { x: x + W + (t.inverted ? 8 : 0), y: y + h / 2, d });
       y += h + 18;
     }
     bottom = Math.max(bottom, y);
   }
   program.out.forEach((ref, i) => {
-    const x = X(last) + 40,
+    const x = columns[last],
       y = 34 + i * 40,
       name = 'Q' + (i + 1);
     pins.push({ ref, x, y, d: last });
@@ -326,7 +341,20 @@ export function diagram(program, live = null) {
     );
   });
   bottom = Math.max(bottom, 34 + OUTPUTS * 40);
-  const lanes = new Map();
+  used.forEach((name, i) => source.set(name, { x: 46, y: 34 + i * 40, d: 0 }));
+  // A signal leaves its box a few units higher or lower when it would lie on the line into
+  // another signal's pin.
+  for (const [name, s] of source) {
+    const others = pins.filter((p) => p.d === s.d + 1 && p.ref && p.ref.replace('!', '') !== name),
+      free = (y) => others.every((p) => Math.abs(p.y - y) >= 5);
+    s.y = [0, 5, -5, 3, -3, 7, -7].map((o) => s.y + o).find(free) ?? s.y;
+    if (s.d === 0)
+      body.push(
+        box(8, s.y - 12, 38, 24, value(name), label(27, s.y + 4, name, 'middle', 12, INK, 600)),
+      );
+    else if (BLOCKS[map.get(Number(name.slice(1))).type].inverted)
+      body.push(`<circle cx="${s.x - 4}" cy="${s.y}" r="4" fill="#fff" stroke="${INK}"/>`);
+  }
   const wires = pins.map(({ ref, x, y, d }) => {
     if (!ref) return `<path d="M${x - 8} ${y}H${x}" stroke="#b9c8ce" stroke-width="1.4"/>`;
     const not = ref[0] === '!',
@@ -346,15 +374,12 @@ export function diagram(program, live = null) {
         circle
       );
     // One vertical lane per source in the gap between two columns.
-    if (!lanes.has(d)) lanes.set(d, []);
-    const list = lanes.get(d);
-    if (!list.includes(name)) list.push(name);
-    const lane = x - 52 - (list.indexOf(name) % 7) * 7; // left of the name tags
+    const lane = x - 52 - lanes.get(d).indexOf(name) * 7; // left of the name tags
     return (
       `<path d="M${from.x} ${from.y}H${lane}V${y}H${end}" stroke="${colour}" stroke-width="${on ? 2.4 : 1.6}"/>` +
       circle
     );
   });
-  const width = X(last) + 96;
+  const width = columns[last] + 56;
   return `<svg viewBox="0 0 ${width} ${bottom + 6}" width="${width}" height="${bottom + 6}" fill="none" stroke-linejoin="round" font-family="Inter, IBM Plex Sans Thai, sans-serif" role="img" aria-label="Function block diagram">${wires.join('')}${body.join('')}</svg>`;
 }

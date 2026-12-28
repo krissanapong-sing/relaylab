@@ -10,7 +10,7 @@ import {
   freeId,
   newBlock,
   removeBlock,
-} from './logic-module.js?v=6b4aa4ac';
+} from './logic-module.js?v=f8037210';
 
 const option = (value, text, selected) =>
   `<option value="${value}" ${value === selected ? 'selected' : ''}>${text}</option>`;
