@@ -3057,3 +3057,30 @@ html[data-theme='dark'] .guide-try b {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+.simulation-log .notice-row {
+  color: #7a4a08;
+  font-size: 12px;
+}
+html[data-theme='dark'] .simulation-log .notice-row {
+  color: #ffcf7a !important;
+}
+.example-badge {
+  pointer-events: none;
+}
+.example-badge button {
+  pointer-events: auto;
+  min-height: 40px;
+  margin-left: 8px;
+  padding: 4px 12px;
+  border: 1px solid #c58a2b;
+  border-radius: 8px;
+  background: #fff;
+  color: #7a4a08;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+html[data-theme='dark'] .example-badge button {
+  background: #2a2113;
+  color: #ffcf7a;
+}

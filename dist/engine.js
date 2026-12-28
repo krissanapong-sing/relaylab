@@ -3,7 +3,8 @@ import { buildingEdges, solveBuilding } from './building-engine.js?v=437101c4';
 import { catalog, coilTypes, kind } from './catalog.js?v=69e9bb87';
 import { resolveBond } from './earthing.js?v=cb1fdd01';
 import { supplySystems } from './supply-systems.js?v=9622e551';
-import { checkProtection } from './protection-checks.js?v=ebc1cf9d';
+import { circuitNotices } from './circuit-notices.js?v=a19aad1b';
+import { checkProtection, peTerminals } from './protection-checks.js?v=ab1e0d0d';
 import { advancePlant, plantContacts, solvePlant, equipment } from './plant-model.js?v=a4237a3a';
 const sourceNames = {
   positive: 'DC+',
@@ -25,6 +26,7 @@ export function initialRuntime() {
     frames: {},
     motorStates: {},
     faults: [],
+    notices: [],
     events: [],
     status: 'stopped',
   };
@@ -522,6 +524,7 @@ function graph(doc, rt, tags, instrumentOutputs) {
     sameSystem,
   });
   return {
+    notices: circuitNotices(doc, { adj, potentials, powered, kind, peTerminals }),
     buildingStates,
     plantDrive,
     potentials: Object.fromEntries(Object.entries(potentials).map(([k, v]) => [k, [...v]])),
@@ -645,6 +648,7 @@ export function step(doc, rt, dt = 0) {
     motorStates: solved?.motorStates || {},
     buildingStates: solved?.buildingStates || {},
     faults,
+    notices: faults.length ? [] : solved?.notices || [],
     events: events.slice(-120),
     status: faults.length ? 'fault' : 'running',
   };

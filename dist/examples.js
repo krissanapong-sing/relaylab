@@ -8,7 +8,7 @@ import {
   moreNumberedExamples,
   moreExampleKinds,
 } from './more-examples.js?v=157cddbd';
-import { upgradeExample } from './example-upgrades.js?v=7d67bae5';
+import { upgradeExample } from './example-upgrades.js?v=c1403648';
 const create = (name) => ({
   format: 'relaylab',
   version: 1,
@@ -44,7 +44,9 @@ function buildExample(kind = 'hold') {
     const { add, wire, d } = builder('มอเตอร์ 1 เฟส 4 ขั้ว SCL(F)');
     const l = add('sim_sourceL1', 120, 160, 'L1'),
       n = add('sim_sourceN', 120, 440, 'N'),
-      m = add('motorSCL4', 440, 300, 'M1', { color: '#fff541' });
+      m = add('motorSCL4', 440, 300, 'M1', { color: '#fff541' }),
+      pe = add('sim_sourcePE', 760, 300, 'PE', { rotation: 270 });
+    wire(pe, 0, m, 4);
     wire(l, 0, m, 0, [
       { x: 280, y: 160 },
       { x: 280, y: 260 },
@@ -72,7 +74,7 @@ function buildExample(kind = 'hold') {
     const { add, wire, d } = builder('มอเตอร์ DC · กลับทิศหมุน');
     const b = add('sim_battery', 160, 300, 'V1'),
       s = add('sim_switchCrossover', 400, 300, 'S1'),
-      m = add('sim_motorDC', 700, 300, 'H1', { color: '#fff541' });
+      m = add('sim_motorDC', 700, 300, 'M1', { color: '#fff541' });
     wire(b, 0, s, 0, [{ x: 380, y: 220 }]);
     wire(b, 1, s, 2, [
       { x: 240, y: 380 },

@@ -142,6 +142,19 @@ const upgrades = {
       [300, old.y + 180],
       [160, old.y + 180],
     ]);
+    // Electrical interlock: KM2 and KM3 together would short the three phases, so each coil
+    // runs through the other one's NC contact.
+    const coils = ['KM2', 'KM3'].map((tag) => t.byTag(tag, 'sim_coil')),
+      feeds = coils.map((c) => t.ends(c, 0)[0]);
+    t.shift(coils[0].y - 60, 120);
+    coils.forEach((c, i) => {
+      const nc = t.add('sim_contactNC', c.x, c.y - 120, coils[1 - i].tag),
+        w = feeds[i],
+        end = w.from === c.id + ':0' ? 'from' : 'to';
+      w[end] = nc.id + ':0';
+      w.points = [];
+      t.wire(nc, 1, c, 0);
+    });
     const x = 1120,
       { q } = feeder(t, x);
     const k1 = t.add('sim_contactor3p', x, 460, 'KM1'),

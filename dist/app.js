@@ -1,7 +1,7 @@
 import { readCircuit } from './circuit-file.js?v=e5dad6b0';
 import { draftGuard, hideConflict, showConflict } from './draft-guard.js?v=ee82e645';
 import { guideCard } from './device-guides.js?v=dc3b22ea';
-import { exampleGuideCard } from './example-guides.js?v=5e7d3e6d';
+import { exampleGuideCard } from './example-guides.js?v=66be384b';
 import { conductorClass, conductorCSS, conductorPath } from './wire-colors.js?v=ba5e9a69';
 import { createSound } from './sound.js?v=3d240889';
 const sound = createSound();
@@ -48,10 +48,10 @@ import {
   overlappingWires,
   insertWireJunction,
 } from './editor-geometry.js?v=c3682a5d';
-import { initialRuntime, step, validateDocument } from './engine.js?v=1c051d1c';
+import { initialRuntime, step, validateDocument } from './engine.js?v=2f36bbb1';
 import { symbol, icon, escapeHTML as esc } from './symbols.js?v=37ef20d1';
 import { contactTerminalTags } from './terminal-numbers.js?v=c4ccdba3';
-import { example, examples as allExamples } from './examples.js?v=4da9fe44';
+import { example, examples as allExamples } from './examples.js?v=0b67a65e';
 import {
   subjectOf,
   subjectGroups,
@@ -519,8 +519,46 @@ function modal(title, body, eyebrow = 'RELAYLAB') {
   $('modalContent').innerHTML = body;
   if (!$('modal').open) $('modal').showModal();
 }
+// Opening an example never costs the student's own circuit: it is set aside here and comes back
+// with "My circuit", as on the Pneumatics and Hydraulics pages.
+const MINE = subject.storageKey + '.mine';
+function setAside() {
+  try {
+    const raw = localStorage.getItem(MINE);
+    return raw ? validateDocument(JSON.parse(raw)) : null;
+  } catch {
+    return null;
+  }
+}
+function clearAside() {
+  try {
+    localStorage.removeItem(MINE);
+  } catch {}
+}
+function openExample(kind) {
+  if (!doc.sourceExample && doc.components.length) {
+    try {
+      if (setAside()) throw Error('another circuit is already set aside');
+      localStorage.setItem(MINE, snapshot());
+    } catch {
+      confirmReplace(() => example(kind));
+      return;
+    }
+    toast('เก็บงานของคุณไว้แล้ว · กดปุ่ม “งานของฉัน” เพื่อกลับไปทำต่อ');
+  }
+  if ($('modal').open) $('modal').close();
+  load(example(kind));
+}
+function openMine() {
+  const mine = setAside();
+  if (!mine) return;
+  if ($('modal').open) $('modal').close();
+  load(mine);
+  clearAside();
+}
 function confirmReplace(next) {
-  if (doc.sourceExample) {
+  const aside = doc.sourceExample ? setAside() : null;
+  if (doc.sourceExample ? !aside : !doc.components.length) {
     if ($('modal').open) $('modal').close();
     load(next());
     return;
@@ -530,24 +568,29 @@ function confirmReplace(next) {
     `<p class="help-content">งานปัจจุบันเก็บอัตโนมัติเฉพาะเบราว์เซอร์นี้ การเปิดโครงการอื่นจะเปลี่ยนงานที่บันทึกอัตโนมัติ หากต้องการเก็บหรือส่งงาน กรุณาดาวน์โหลดไฟล์ก่อน</p><div class="modal-actions"><button id="keepAndReplace">ดาวน์โหลดงานเดิมแล้วเปิด</button><button id="replace" class="primary">เปิดโครงการใหม่</button></div>`,
   );
   $('keepAndReplace').onclick = () => {
+    const d = next();
+    if (aside) openMine();
     saveFile();
     $('modal').close();
-    load(next());
+    load(d);
   };
   $('replace').onclick = () => {
     $('modal').close();
+    clearAside();
     load(next());
   };
 }
 function showExamples() {
+  const mine = doc.sourceExample ? setAside() : null;
   modal(
     'วงจรตัวอย่างเพื่อศึกษา',
-    `<p class="modal-note">ชุดวงจรฝึกที่จัดทำใหม่ ไม่ใช่ข้อสอบรับรองของกรมพัฒนาฝีมือแรงงาน<br>ฝึกการต่อสายและลำดับทำงาน ไม่คำนวณกระแสจริง พิกัดสาย เวลาทริป หรือความต้านทานหลักดิน<br>RCCB/RCBO เปิด–ปิดด้วยมือได้ และทริปเองเมื่อมีไฟรั่วลง PE หรือกระแส L กับ N ไม่กลับผ่านตัวเดียวกัน</p><div class="examples-grid">${examples.map(([key, , title, description]) => `<button class="example-card" data-example="${key}"><span><b>${title}</b><small>${esc(description)}</small></span></button>`).join('')}</div><p class="modal-note">วงจรตัวอย่างสำหรับศึกษาและฝึกทดลอง ไม่ใช่ผลงานที่สร้างเองสำหรับส่งงาน<br>แตะเลือกวงจร แล้วกดเริ่มจำลอง · ปุ่มกดจะทำงานขณะกดค้าง · สวิตช์แตะเพื่อสลับสถานะ<br>ตัวอย่างสตาร์–เดลตามีทั้งวงจรควบคุมและวงจรกำลัง</p>`,
+    `<p class="modal-note">ชุดวงจรฝึกที่จัดทำใหม่ ไม่ใช่ข้อสอบรับรองของกรมพัฒนาฝีมือแรงงาน<br>ฝึกการต่อสายและลำดับทำงาน ไม่คำนวณกระแสจริง พิกัดสาย เวลาทริป หรือความต้านทานหลักดิน<br>RCCB/RCBO เปิด–ปิดด้วยมือได้ และทริปเองเมื่อมีไฟรั่วลง PE หรือกระแส L กับ N ไม่กลับผ่านตัวเดียวกัน</p><div class="examples-grid">${mine ? `<button class="example-card" id="mineCard"><span><b>งานของฉัน · ${esc(shownName(mine.name))}</b><small>กลับไปวงจรที่สร้างไว้ (${mine.components.length} ชิ้น)</small></span></button>` : ''}${examples.map(([key, , title, description]) => `<button class="example-card" data-example="${key}"><span><b>${title}</b><small>${esc(description)}</small></span></button>`).join('')}</div><p class="modal-note">วงจรตัวอย่างสำหรับศึกษาและฝึกทดลอง ไม่ใช่ผลงานที่สร้างเองสำหรับส่งงาน<br>แตะเลือกวงจร แล้วกดเริ่มจำลอง · ปุ่มกดจะทำงานขณะกดค้าง · สวิตช์แตะเพื่อสลับสถานะ<br>ตัวอย่างสตาร์–เดลตามีทั้งวงจรควบคุมและวงจรกำลัง</p>`,
     'CIRCUIT EXAMPLES',
   );
   document
     .querySelectorAll('[data-example]')
-    .forEach((b) => (b.onclick = () => confirmReplace(() => example(b.dataset.example))));
+    .forEach((b) => (b.onclick = () => openExample(b.dataset.example)));
+  if (mine) $('mineCard').onclick = openMine;
 }
 function help() {
   modal(
@@ -983,6 +1026,7 @@ function renderCanvas() {
   $('counts').textContent = `${doc.components.length} components · ${doc.wires.length} wires`;
   $('docLabel').textContent = shownName(doc.name).replace(/^วงจรตัวอย่าง · /, '');
   $('exampleBadge').hidden = !doc.sourceExample;
+  $('mineBtn').hidden = !doc.sourceExample || running || !setAside();
   const mark = $('exampleMark');
   mark.replaceChildren();
   if (doc.sourceExample) {
@@ -1471,13 +1515,15 @@ function renderRuntime() {
   $('resetBtn').classList.toggle('idle', !running && !paused && !rt.time && !rt.faults.length);
   document.body.classList.toggle('paused', paused);
   document.body.classList.toggle('simulation-active', running || paused);
-  $('simLog').hidden = !logExpanded && !rt.faults.length;
+  const notices = running || paused ? rt.notices || [] : [];
+  $('simLog').hidden = !logExpanded && !rt.faults.length && !notices.length;
   $('logToggle').setAttribute('aria-expanded', String(!$('simLog').hidden));
   $('logToggle').classList.toggle('has-error', !!rt.faults.length);
   const errors = groupFaults(rt.faults).map(
     (f, i) =>
       `<div class="fault-row"><p class="error">⚠ ${esc(f.message)}</p>${f.nodes.length ? `<button data-fault-index="${i}">ดูจุดที่เกี่ยวข้อง (${f.nodes.length} ขั้ว)</button>` : ''}</div>`,
   );
+  errors.push(...notices.map((n) => `<p class="notice-row">ℹ ${esc(n.message)}</p>`));
   const events = rt.events
     .slice(-5)
     .reverse()
@@ -2230,6 +2276,7 @@ $('firstComponent').onclick = () => {
 };
 $('firstExample').onclick = showExamples;
 $('newBtn').onclick = () => confirmReplace(blank);
+$('mineBtn').onclick = openMine;
 $('openBtn').onclick = () => $('fileInput').click();
 $('exportBtn').onclick = showExport;
 $('pngSaveBtn').onclick = savePNG;
