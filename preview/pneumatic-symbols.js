@@ -31,8 +31,9 @@ function checkSymbol(x1, x2, y, reversed = false) {
   return (
     line(inlet, y, -12 * d, y) +
     `<path d="M${-2 * d} ${y - 8}L${-12 * d} ${y}L${-2 * d} ${y + 8}"/>` +
-    `<circle cx="${2 * d}" cy="${y}" r="5" fill="#fff"/>` +
-    line(7 * d, y, outlet, y)
+    // the ball rests in its seat (FluidSIM 5 guide p. 436)
+    `<circle cx="${-4 * d}" cy="${y}" r="5" fill="#fff"/>` +
+    line(d, y, outlet, y)
   );
 }
 // ISO 1219-1 style actuators at a valve edge (stem pointing outward).
@@ -480,8 +481,10 @@ function deviceSymbol(c, state, mini) {
     return (
       (pulse
         ? path(
-            'M-44 -47H44V40H-44ZM0 -60V-38M-10 -38H10A9 9 0 0 1 10 -20H-10A9 9 0 0 1 -10 -38M0 -20V-10M-34 20V-5H34V31H0M-22 -14H22V4H-22ZM-8 -10L-13 -5L-8 0M8 -10L13 -5L8 0',
-          )
+            'M-44 -47H44V40H-44ZM0 -60V-38M-10 -38H10A9 9 0 0 1 10 -20H-10A9 9 0 0 1 -10 -38M0 -20V-10M-34 20V-5H34V31H0M-22 -14H22V4H-22ZM-8 -10L-13 -5L-8 0M8 -10L13 -5L8 0M-13 -5H13',
+          ) +
+          circle(-9.6, -5, 2.4) +
+          '<circle cx="0" cy="-5" r="1.4" fill="#355761" stroke="none"/>'
         : '') +
       `<g transform="translate(0 ${pulse ? 20 : 0})">` +
       path('M-60 0H46V-5L54 0L46 5V0M-16 -10Q0 1 16 -10M-16 10Q0 -1 16 10M0 5V40') +
@@ -605,6 +608,7 @@ function deviceSymbol(c, state, mini) {
         path(
           'M-100 0H-8M-60 0V-12M-74 -7H-46V29H-74ZM-69 -5Q-58 0 -69 5M-51 -5Q-62 0 -51 5M-70 0V18H-50V0M-62 13L-57 18L-62 23',
         ) +
+        circle(-61.2, 18, 3) +
         arrow(-67, 10, -54, -9)
       : path(
           'M-60 40V14M-74 -14H-46V14H-74ZM-74 -6H-46M-60 -14V-18L-70 -20L-50 -23L-70 -26L-50 -29L-60 -31M-46 0H-28M-60 24H-80V-6H-74',
@@ -752,39 +756,32 @@ export function symbol(c, state = {}, mini = false) {
       line(0, 10, -22 * Math.cos(a), 10 - 22 * Math.sin(a), 'stroke="#0a9a81" stroke-width="2.4"');
   }
   if (c.type === 'shuttle' || c.type === 'quickExhaust') {
-    // As in the course book (Festo "Non-return valves"): the line runs through the housing
-    // between two seats; the ball closes the inlet without air; the outlet A comes down into
-    // the housing to the centre. The quick exhaust valve exhausts on the right (open
-    // triangle) and has the dashed control line from A.
+    // FluidSIM 5 guide pp. 435–436: one line runs from seat to seat, the outlet joins it at the dot,
+    // and the ball sits in the seat it closes: the other inlet's (shuttle), or P while the quick
+    // exhaust valve exhausts. At rest it is drawn in the left seat, as in the guide.
     const st = state.logic?.[c.id],
-      bx = c.type === 'quickExhaust' ? (st === 'R' ? -9 : 9) : st === 'Y' ? -9 : 9;
+      bx = st === (c.type === 'shuttle' ? 'X' : 'P') ? 13.6 : -13.6;
     s =
       '<rect x="-26" y="-13" width="52" height="26" fill="#fff"/>' +
-      line(-40, 0, -18, 0) +
+      line(-40, 0, c.type === 'shuttle' ? 40 : 26, 0) +
       line(0, -40, 0, 0) +
-      `<path d="M-15 -6L-21 0L-15 6"/>` +
-      `<path d="M15 -6L21 0L15 6"/>` +
+      '<path d="M-12 -8L-20 0L-12 8M12 -8L20 0L12 8"/>' +
       (c.type === 'shuttle'
-        ? line(18, 0, 40, 0)
-        : line(18, 0, 26, 0) +
-          '<path d="M26 -6L34 0L26 6"/>' +
-          '<path d="M0 -21H38V-10H26" stroke-dasharray="3 2.5"/>') +
-      `<circle cx="${bx}" cy="0" r="4.5" fill="#fff"/>` +
+        ? ''
+        : '<path d="M26 -6L34 0L26 6"/><path d="M0 -21H38V-10H26" stroke-dasharray="3 2.5"/>') +
+      `<circle class="ball" cx="${bx}" cy="0" r="4.5" fill="#fff"/>` +
       '<circle cx="0" cy="0" r="2" fill="#355761"/>';
   }
   if (c.type === 'twoPressure')
-    // Two-pressure valve (AND), course book: a double piston (bar between two plates) in the
-    // housing, seats under the plates, outlet A down to the middle.
+    // Two-pressure valve (AND), FluidSIM 5 guide p. 436: a double piston (two plates joined by a
+    // rod) between the seats of both inlets; the three lines end at the housing.
     s =
       '<rect x="-26" y="-13" width="52" height="26" fill="#fff"/>' +
-      line(-40, 0, -14, 0) +
-      line(14, 0, 40, 0) +
-      line(-14, 0, 14, 0) +
-      line(-14, -8, -14, 8) +
-      line(14, -8, 14, 8) +
-      line(-20, 4, -20, 13) +
-      line(20, 4, 20, 13) +
-      line(0, -40, 0, 0);
+      line(-40, 0, -26, 0) +
+      line(26, 0, 40, 0) +
+      line(0, -40, 0, -13) +
+      '<path d="M-19 -7V7M19 -7V7M-19 -2H19M-19 2H19"/>' +
+      '<path d="M-12 -13V-7M12 -13V-7M-12 13V7M12 13V7"/>';
   if (c.type === 'throttle' || c.type === 'flowControl') {
     // Restriction ")(" with the adjustable arrow; the one-way version adds a parallel check valve.
     const restriction = '<path d="M-8 -9Q-2 0 -8 9M8 -9Q2 0 8 9"/>' + arrow(-12, 12, 12, -12);

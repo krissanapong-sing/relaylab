@@ -15,7 +15,7 @@ import { showExport } from './export-dialog.js?v=93a31bbf';
 import { keepCode } from './circuit-code.js?v=8258b0ae';
 import { bendsAround, crosses, symbolBoxes } from './wire-avoid.js?v=d2eca98d';
 import { fileName, readCircuit } from './circuit-file.js?v=5637f078';
-import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=f6a24851';
+import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=79e938c8';
 import {
   TYPES,
   MOVERS,
@@ -51,7 +51,7 @@ import {
   getPortNaming,
   PORT_NAMING_KEY,
 } from './pneumatic-model.js?v=057d110e';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=c8e01e38';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=238d996d';
 import {
   wireRoute,
   routePath,

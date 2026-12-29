@@ -314,13 +314,16 @@ function body(c, live) {
         // p. 379: housing with a ball between two seats, outlet B on top.
         return (
           box(-40, -16, 80, 32) +
-          path('M-60 0H60M0 -40V0') +
-          circle(-14, 0, 8) +
-          path('M-30 -10L-22 0L-30 10M30 -10L22 0L30 10')
+          path('M-60 0H60M0 -40V0M-20 -11L-31 0L-20 11M20 -11L31 0L20 11') +
+          circle(-21, 0, 7) +
+          circle(0, 0, 2.5, ink)
         );
       return (
         box(-40, -16, 80, 32) +
-        path('M-60 0H-34M34 0H60M0 -40V-16M-34 -8V8M34 -8V8M-34 -4H34M-34 4H34')
+        path(
+          'M-60 0H-40M40 0H60M0 -40V-16M-31 -9V9M31 -9V9M-31 -2.5H31M-31 2.5H31' +
+            'M-19 -16V-8M19 -16V-8M-19 16V8M19 16V8',
+        )
       );
     }
     case 'nozzle': // p. 391
