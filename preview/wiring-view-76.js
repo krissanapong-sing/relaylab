@@ -1,5 +1,5 @@
 import { textForm } from './fault-display.js?v=e86907fc';
-import { guideBody, guideTitle } from './device-guides.js?v=d3ea2609';
+import { guideBody, guideTitle } from './device-guides.js?v=bb8ead93';
 export function setupEquipment(options) {
   const { read, run, stop, exportSVG } = options;
   const id = (name) => document.getElementById(name);

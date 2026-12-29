@@ -3,7 +3,7 @@
 const SUBJECT = {
   'relaylab-pneumatic': 'Pneumatics',
   'relaylab.hydraulics': 'Hydraulics',
-  relaylab: 'Fundamentals Electrical / Motor Control',
+  relaylab: 'Electrical / Motor Control',
 };
 // File name from the circuit's own name, so that a class handing in thirty files does not get
 // thirty times the same name.
