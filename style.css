@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Inter:wght@400;500;600;650;700;800&display=swap');
+@import './fonts.css?v=1bc938b6';
 :root {
   font-family: Inter, 'IBM Plex Sans Thai', sans-serif;
   color: #293e43;
@@ -89,7 +89,7 @@ button.primary {
   color: #a1d9c6;
 }
 .brand small {
-  font-size: 10px;
+  font-size: 11px;
   color: #a8bbb6;
   display: block;
   font-weight: 400;
@@ -116,7 +116,7 @@ button.primary {
   padding: 0;
 }
 .project-title span {
-  font-size: 10px;
+  font-size: 11px;
   color: #93ada6;
 }
 .top-button {
@@ -129,7 +129,7 @@ button.primary {
 }
 .free-badge {
   color: #a4e8cd;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
   border: 1px solid #3b6153;
   padding: 7px 9px;
@@ -184,7 +184,7 @@ button.primary {
   padding: 6px;
   border-radius: 5px;
   background: #fff;
-  font-size: 11px;
+  font-size: 12px;
   color: #536965;
 }
 .run-controls button.primary {
@@ -210,7 +210,7 @@ button.primary {
   padding: 24px 20px 16px;
 }
 .eyebrow {
-  font-size: 8px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 1.4px;
   color: #94a19e;
@@ -222,7 +222,7 @@ h2 {
   font-weight: 650;
 }
 h2 > span {
-  font-size: 9px;
+  font-size: 12px;
   color: #6d8b81;
   background: #edf4f0;
   border-radius: 5px;
@@ -241,12 +241,12 @@ h2 > span {
 }
 .search-box > span {
   font-size: 23px;
-  color: #8c9b95;
+  color: #5f7079;
   line-height: 18px;
 }
 .search-box input {
   width: 100%;
-  font-size: 11px;
+  font-size: 12px;
   background: none;
   border: 0;
   outline: none;
@@ -256,7 +256,7 @@ h2 > span {
   outline-offset: 1px;
 }
 .search-box kbd {
-  font-size: 9px;
+  font-size: 11px;
   border: 1px solid #d9e0dd;
   border-radius: 3px;
   padding: 1px 4px;
@@ -269,7 +269,7 @@ h2 > span {
   margin: 0 16px 15px;
 }
 .categories button {
-  font-size: 10px;
+  font-size: 12px;
   padding: 5px 9px;
   min-height: 27px;
   border: 1px solid transparent;
@@ -283,11 +283,11 @@ h2 > span {
   display: flex;
   justify-content: space-between;
   margin: 0 18px 10px;
-  font-size: 9px;
+  font-size: 11px;
   color: #8e9d98;
 }
 .library-subhead span:last-child {
-  font-size: 8px;
+  font-size: 11px;
   color: #adb7b3;
 }
 .component-list {
@@ -323,7 +323,7 @@ h2 > span {
   color: #536761;
 }
 .component-card span {
-  font-size: 9px;
+  font-size: 12px;
   line-height: 1.5;
   text-align: center;
   max-width: 96px;
@@ -345,7 +345,7 @@ h2 > span {
 .library-footer {
   border-top: 1px solid var(--line);
   padding: 13px 14px;
-  font-size: 8px;
+  font-size: 12px;
   color: #85948b;
   white-space: nowrap;
 }
@@ -368,7 +368,7 @@ h2 > span {
   justify-content: space-between;
   padding: 0 20px;
   background: #fcfdfc;
-  font-size: 10px;
+  font-size: 11px;
   border-bottom: 1px solid var(--line);
   gap: 10px;
   white-space: nowrap;
@@ -383,7 +383,7 @@ h2 > span {
 }
 .canvas-hint {
   color: #9ba8a2;
-  font-size: 9px;
+  font-size: 12px;
 }
 .divider {
   color: #c6d1ca;
@@ -447,7 +447,7 @@ h2 > span {
   border-radius: 4px;
 }
 .canvas-controls #zoomLabel {
-  font-size: 10px;
+  font-size: 11px;
   min-width: 45px;
 }
 .canvas-controls span {
@@ -461,7 +461,7 @@ h2 > span {
   bottom: 32px;
   right: 20px;
   pointer-events: none;
-  font-size: 8px;
+  font-size: 11px;
   color: #a8b7ad;
   letter-spacing: 0.2px;
 }
@@ -477,7 +477,7 @@ h2 > span {
   align-items: center;
   justify-content: space-between;
   padding: 0 17px;
-  font-size: 9px;
+  font-size: 11px;
   color: #8b9d93;
   gap: 10px;
 }
@@ -507,12 +507,12 @@ h2 > span {
   color: #75a58b;
 }
 .inspector-bottom h3 {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   margin: 8px 0;
 }
 .inspector-bottom p {
-  font-size: 10px;
+  font-size: 12px;
   color: #5f6f66;
   line-height: 1.8;
   margin: 0 0 10px;
@@ -521,13 +521,13 @@ h2 > span {
   display: flex;
   justify-content: space-between;
   width: 100%;
-  font-size: 10px;
+  font-size: 12px;
   color: #437b5b;
   padding: 0;
   min-height: 27px;
 }
 .version {
-  font-size: 8px;
+  font-size: 11px;
   color: #adb9af;
   display: block;
   margin-top: 22px;
@@ -535,7 +535,7 @@ h2 > span {
 .property-empty {
   padding: 22px 20px;
   color: #92a096;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.9;
 }
 .property-empty .empty-symbol {
@@ -570,7 +570,7 @@ h2 > span {
   display: block;
 }
 .inspector-hero small {
-  font-size: 9px;
+  font-size: 12px;
   color: #66736d;
   display: block;
   margin-top: 5px;
@@ -585,7 +585,7 @@ h2 > span {
   margin-bottom: 14px;
 }
 .field label {
-  font-size: 10px;
+  font-size: 12px;
   color: #7f9286;
   display: block;
   margin-bottom: 6px;
@@ -612,7 +612,7 @@ h2 > span {
   gap: 6px;
 }
 .field-note {
-  font-size: 9px;
+  font-size: 12px;
   line-height: 1.7;
   color: #9aab9e;
   margin-top: 6px;
@@ -632,7 +632,7 @@ h2 > span {
   padding: 10px;
   background: #eff8f2;
   border-radius: 6px;
-  font-size: 11px;
+  font-size: 12px;
   color: #448763;
 }
 .runtime-state.off {
@@ -666,7 +666,7 @@ h2 > span {
   border-top: 1px solid var(--line);
   padding: 10px 16px;
   overflow: auto;
-  font-size: 10px;
+  font-size: 12px;
 }
 .simulation-log p {
   margin: 3px 0;
@@ -878,13 +878,13 @@ dialog::backdrop {
   display: block;
 }
 .example-card small {
-  font-size: 11px;
+  font-size: 12px;
   color: #91a697;
   display: block;
   margin-top: 6px;
 }
 .modal-note {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.9;
   color: #5c6f68;
   margin-top: 20px;
@@ -914,7 +914,7 @@ dialog::backdrop {
   background: #fff8e9;
   border: 1px solid #f0e5cc;
   border-radius: 7px;
-  font-size: 11px;
+  font-size: 12px;
   color: #917c4f;
 }
 .export-options {
@@ -930,7 +930,7 @@ dialog::backdrop {
 .export-options button small {
   display: block;
   color: #91a297;
-  font-size: 11px;
+  font-size: 12px;
   margin-top: 8px;
 }
 .modal-actions {
@@ -1000,7 +1000,7 @@ dialog::backdrop {
   min-height: 118px;
 }
 .component-card span {
-  font-size: 9px;
+  font-size: 12px;
   line-height: 1.45;
 }
 .native-symbol.energized {
@@ -1050,7 +1050,7 @@ dialog::backdrop {
 .wire-tools button {
   border: 1px solid #dce8df;
   padding: 8px 12px;
-  font-size: 11px;
+  font-size: 12px;
   text-align: left;
 }
 .wire-tools button:first-child {
@@ -1126,7 +1126,7 @@ dialog::backdrop {
     padding: 18px 15px;
   }
   .component-card span {
-    font-size: 9px;
+    font-size: 12px;
   }
   .component-list {
     padding: 0 10px 16px;
@@ -1198,7 +1198,7 @@ dialog::backdrop {
     margin: 0 10px 12px;
   }
   .library-footer {
-    font-size: 7px;
+    font-size: 12px;
     padding: 12px 9px;
   }
 }
@@ -1224,14 +1224,14 @@ dialog::backdrop {
     padding-left: 12px;
   }
   .project-title input {
-    font-size: 11px;
+    font-size: 12px;
   }
   .project-title span {
-    font-size: 8px;
+    font-size: 11px;
   }
   .top-button {
     padding: 5px 7px;
-    font-size: 11px;
+    font-size: 12px;
   }
   .topbar #examplesBtn {
     display: none;
@@ -1266,7 +1266,7 @@ dialog::backdrop {
   }
   .run-controls select {
     width: 42px;
-    font-size: 10px;
+    font-size: 12px;
     padding: 4px 0;
   }
   .run-controls .primary {
@@ -1303,10 +1303,10 @@ dialog::backdrop {
     min-height: 100px;
   }
   .component-card span {
-    font-size: 11px;
+    font-size: 12px;
   }
   .categories button {
-    font-size: 11px;
+    font-size: 12px;
     min-height: 34px;
   }
   .mobile-only {
@@ -1315,7 +1315,7 @@ dialog::backdrop {
   .canvas-top {
     height: 44px;
     padding: 0 12px;
-    font-size: 9px;
+    font-size: 11px;
   }
   .canvas-top button {
     font-size: 11px;
@@ -1334,7 +1334,7 @@ dialog::backdrop {
   .statusbar {
     height: 27px;
     padding: 0 12px;
-    font-size: 8px;
+    font-size: 11px;
   }
   .inspector {
     top: auto;
@@ -1386,7 +1386,7 @@ dialog::backdrop {
   }
   #toast {
     bottom: 70px;
-    font-size: 11px;
+    font-size: 12px;
     min-width: 220px;
   }
 }
@@ -1516,7 +1516,7 @@ dialog::backdrop {
 .panel-actions button {
   display: inline-block !important;
   white-space: nowrap;
-  font-size: 11px;
+  font-size: 12px;
   padding: 5px 9px;
   border: 1px solid #dae7df;
   background: #fff;
@@ -1565,7 +1565,7 @@ dialog::backdrop {
   background: #e8f7ef;
   border-bottom: 1px solid #a7d9c3;
   color: #16583e;
-  font-size: 11px;
+  font-size: 12px;
   min-height: 43px;
   flex-shrink: 0;
 }
@@ -1574,7 +1574,7 @@ dialog::backdrop {
   background: #fff;
   white-space: nowrap;
   padding: 5px 10px;
-  font-size: 11px;
+  font-size: 12px;
 }
 .port {
   vector-effect: non-scaling-stroke;
@@ -1684,7 +1684,7 @@ dialog::backdrop {
     min-height: 42px;
   }
   .canvas-top > span:first-child {
-    font-size: 9px;
+    font-size: 11px;
     max-width: 100%;
   }
   .canvas-top .panel-actions {
@@ -1732,12 +1732,12 @@ dialog::backdrop {
     margin: 0;
   }
   .panel-actions button {
-    font-size: 11px;
+    font-size: 12px;
     flex: 1;
     padding: 5px 6px;
   }
   .connection-bar {
-    font-size: 11px;
+    font-size: 12px;
     padding: 7px 10px;
   }
   .canvas-controls {
@@ -1745,14 +1745,14 @@ dialog::backdrop {
     bottom: 10px;
   }
   .statusbar {
-    font-size: 9px;
+    font-size: 11px;
   }
   .simulation-log {
     height: 70px;
   }
   .toolbar #wireBtn span {
     display: inline;
-    font-size: 11px;
+    font-size: 12px;
     margin-left: 2px;
   }
   .toolbar .tool-group:first-child #newBtn {
@@ -1776,7 +1776,7 @@ dialog::backdrop {
     min-width: 46px;
   }
   .component-card span {
-    font-size: 11px;
+    font-size: 12px;
   }
   .panel-close {
     min-height: 44px;
@@ -1876,7 +1876,7 @@ dialog::backdrop {
   gap: 1px;
 }
 .panel-pin {
-  font-size: 9px;
+  font-size: 11px;
   white-space: nowrap;
   padding: 4px 6px;
   min-height: 32px;
@@ -1918,7 +1918,7 @@ dialog::backdrop {
 }
 .panel-heading .eyebrow {
   letter-spacing: 1px;
-  font-size: 7px;
+  font-size: 11px;
 }
 @media (max-width: 900px) {
   .workspace > .library,
@@ -1992,7 +1992,7 @@ body {
   font-size: 13px;
 }
 .project-title span {
-  font-size: 9px;
+  font-size: 11px;
 }
 .toolbar {
   height: 50px;
@@ -2030,7 +2030,7 @@ body {
   min-height: 28px;
   flex-shrink: 0;
   padding: 0 10px;
-  font-size: 10px;
+  font-size: 11px;
   gap: 8px;
 }
 .statusbar #timeLabel {
@@ -2056,7 +2056,7 @@ body {
   max-height: min(112px, 22dvh);
   flex-shrink: 0;
   padding: 6px 12px;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.6;
 }
 .more-menu {
@@ -2284,7 +2284,7 @@ body {
   }
   .toolbar #wireBtn span {
     display: inline;
-    font-size: 11px;
+    font-size: 12px;
   }
   .run-controls select {
     width: 54px;
@@ -2314,14 +2314,14 @@ body {
   }
   .panel-actions button {
     min-height: 40px;
-    font-size: 11px;
+    font-size: 12px;
     flex: 1;
     padding: 4px 5px;
   }
   .statusbar {
     height: 28px;
     min-height: 28px;
-    font-size: 9px;
+    font-size: 11px;
     padding: 0 8px;
   }
   .statusbar #logToggle span {
@@ -2407,7 +2407,7 @@ body {
   border-radius: 6px;
   background: #fff9e9ef;
   color: #855b1d;
-  font-size: 11px;
+  font-size: 12px;
   pointer-events: none;
   max-width: 90%;
 }
@@ -2508,7 +2508,7 @@ body {
 }
 @media (max-width: 360px) {
   .topbar .backup-short {
-    font-size: 10px;
+    font-size: 11px;
     padding: 4px;
   }
 }
@@ -2643,7 +2643,7 @@ body {
   border: 1px solid #b79aca;
   background: #faf4ff;
   color: #673389;
-  font-size: 11px;
+  font-size: 12px;
 }
 .wire.fault-focused .wire-path {
   stroke: #923cc3 !important;
@@ -2989,7 +2989,7 @@ body {
   color: #8a5a00;
 }
 .guide-src {
-  font-size: 11.5px;
+  font-size: 12px;
   padding-left: 16px !important;
 }
 .guide-src li {
@@ -3045,11 +3045,11 @@ html[data-theme='dark'] .guide-try b {
 .inspector-bottom.compact button {
   width: auto;
   min-height: 24px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 .inspector-bottom.compact .version {
-  font-size: 10px;
+  font-size: 11px;
   color: #5f6f66;
 }
 
@@ -3132,6 +3132,23 @@ html[data-theme='dark'] .example-badge button {
   font: inherit;
   font-size: 16px;
   font-weight: 400;
+}
+.student-last {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px dashed #7fa79b;
+  border-radius: 9px;
+  background: #f1f8f5;
+  color: #17594a;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+}
+html[data-theme='dark'] .student-last {
+  border-color: #42706a;
+  background: #14312f;
+  color: #bfe8dc;
 }
 .student-dialog p {
   margin: 8px 0 14px;

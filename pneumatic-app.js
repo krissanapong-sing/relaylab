@@ -1,8 +1,9 @@
 import { partGuide } from './pneumatic-guides.js?v=88f64154';
-import { askStudent, handInName, titleBlock } from './student-name.js?v=d2fb6c2f';
-import { bendsAround, symbolBoxes } from './wire-avoid.js?v=d2eca98d';
+import { askStudent, handInName, titleBlock } from './student-name.js?v=da912dda';
+import { keepCode } from './circuit-code.js?v=8258b0ae';
+import { bendsAround, crosses, symbolBoxes } from './wire-avoid.js?v=d2eca98d';
 import { fileName, readCircuit } from './circuit-file.js?v=5637f078';
-import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=f106e510';
+import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=f6a24851';
 import {
   TYPES,
   MOVERS,
@@ -37,8 +38,8 @@ import {
   setPortNaming,
   getPortNaming,
   PORT_NAMING_KEY,
-} from './pneumatic-model.js?v=317b38d2';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=3cc30e44';
+} from './pneumatic-model.js?v=057d110e';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=c8e01e38';
 import {
   wireRoute,
   routePath,
@@ -145,7 +146,7 @@ const hasSwitches = () => doc.components.some(isSwitch);
 const POTENTIAL = { '+': '#cf3b31', 0: '#2a66c0' };
 import { draftGuard, hideConflict, showConflict } from './draft-guard.js?v=ee82e645';
 import { cutaways } from './cutaway-buttons.js?v=c593c40c';
-import { sideState } from './pneumatic-model.js?v=317b38d2';
+import { sideState } from './pneumatic-model.js?v=057d110e';
 const LIB = Object.fromEntries(LIBRARY().map((e) => [e.key, e]));
 const how = cutaways(
   'air',
@@ -219,7 +220,9 @@ const how = cutaways(
   },
 );
 function save() {
-  if (locked || autosaveBlocked) return;
+  if (locked) return;
+  keepCode(doc);
+  if (autosaveBlocked) return;
   try {
     validateDoc(JSON.parse(JSON.stringify(doc))); // never store a draft that would not reopen
   } catch (err) {
@@ -259,6 +262,8 @@ function save() {
   }
 }
 function snapshot() {
+  // Before the first undo step, so undo never leads back to a circuit without its code.
+  if (!locked) keepCode(doc);
   history.push(JSON.stringify(doc));
   if (history.length > 60) history.shift();
   future = [];
@@ -456,14 +461,17 @@ $('properties').addEventListener('click', (e) => {
   if (!b || !w || !editable() || running) return;
   if (b.dataset.tube === 'delete') return remove();
   snapshot();
-  if (b.dataset.tube === 'auto') setBends(w, measureBends()(w));
-  else {
+  if (b.dataset.tube === 'auto') {
+    delete w.own;
+    setBends(w, measureBends()(w));
+  } else {
     const pts = addDogleg(route(w)).slice(1, -1);
     if (pts.length > MAX_BENDS) {
       history.pop();
       return status('ท่อเส้นนี้มีจุดหักมุมมากเกินไป · กดจัดท่ออัตโนมัติแล้วเริ่มใหม่', true);
     }
     if (pts.length) w.points = pts;
+    markOwn(w);
   }
   changed();
 });
@@ -687,18 +695,28 @@ function wirePath(w, ports) {
 }
 // Lines joined without bends of the student's own go around the symbols: measureBends() reads
 // the drawing once, the function it returns works out the bends of one line.
-function measureBends() {
+function boxesOf(wanted) {
+  const byId = new Map(doc.components.map((c) => [c.id, c]));
+  return symbolBoxes(
+    $('scene'),
+    [...$('scene').querySelectorAll('[data-part]')].flatMap((g) => {
+      const c = byId.get(g.dataset.part);
+      if (
+        !c ||
+        !wanted(c.id) ||
+        NODE.has(c.type) ||
+        c.type === 'junction' ||
+        !TYPES[c.type].ports.length
+      )
+        return [];
+      return [g.querySelector('.sym')].filter(Boolean);
+    }),
+  );
+}
+function measureBends(without = new Set()) {
   const ports = portMap(),
-    byId = new Map(doc.components.map((c) => [c.id, c])),
-    boxes = symbolBoxes(
-      $('scene'),
-      [...$('scene').querySelectorAll('[data-part]')].flatMap((g) => {
-        const c = byId.get(g.dataset.part);
-        if (!c || NODE.has(c.type) || c.type === 'junction' || !TYPES[c.type].ports.length)
-          return [];
-        return [g.querySelector('.sym')].filter(Boolean);
-      }),
-    );
+    boxes = boxesOf((id) => !without.has(id)),
+    terminals = [...ports].filter(([k]) => !without.has(k.split(':')[0])).map(([, p]) => p);
   return (w) => {
     const a = ports.get(key(...w.a)),
       b = ports.get(key(...w.b));
@@ -708,9 +726,14 @@ function measureBends() {
       b,
       boxes,
       doc.wires.filter((o) => o.id !== w.id).map((o) => route(o, ports)),
-      [...ports.values()],
+      terminals,
     );
   };
+}
+// Bends drawn by the student: automatic routing leaves such a line alone.
+function markOwn(w) {
+  if (w.points?.length) w.own = true;
+  else delete w.own;
 }
 function setBends(w, points) {
   if (points.length) w.points = points;
@@ -722,7 +745,7 @@ function autoWires(ids) {
   if (!near.length) return [];
   const bends = measureBends(),
     auto = near.filter(
-      (w) => !w.points?.length || JSON.stringify(w.points) === JSON.stringify(bends(w)),
+      (w) => !w.own && (!w.points?.length || JSON.stringify(w.points) === JSON.stringify(bends(w))),
     );
   for (const w of auto) delete w.points;
   return auto;
@@ -732,6 +755,23 @@ function settleWires(auto) {
   const bends = measureBends();
   for (const w of auto) setBends(w, bends(w));
 }
+// A part placed or moved onto a line joined without own bends: the line goes around it. Other
+// lines stay as they are. The drawing must already show the part.
+function makeWay(ids) {
+  const parts = boxesOf((id) => ids.has(id)),
+    ports = portMap(),
+    under = doc.wires.filter(
+      (w) => !ids.has(w.a[0]) && !ids.has(w.b[0]) && crosses(route(w, ports), parts),
+    );
+  if (!under.length) return;
+  const before = measureBends(ids),
+    now = measureBends();
+  for (const w of under)
+    if (!w.own && (!w.points?.length || JSON.stringify(w.points) === JSON.stringify(before(w))))
+      setBends(w, now(w));
+}
+const movedParts = (g) =>
+  new Set(g.type === 'part' ? [g.c.id] : g.type === 'group' ? g.parts.map(([c]) => c.id) : []);
 // Point on a tube nearest to p, on the grid, and where it splits the route.
 function splitAt(w, p, ports = portMap()) {
   const r = route(w, ports),
@@ -1330,6 +1370,7 @@ function connect(p) {
   if (!branching) snapshot();
   const line = { id: uid('w'), a: pending, b: p };
   setBends(line, start.points.length ? start.points : measureBends()(line));
+  if (start.points.length) markOwn(line);
   doc.wires.push(line);
   // A tube on a plugged port replaces the plug.
   for (const [id, n] of [pending, p]) {
@@ -1380,6 +1421,7 @@ svg.addEventListener(
     // The first finger's gesture stops here: keep a finished move, drop the rest.
     if (['part', 'segment', 'bend', 'group'].includes(gesture?.type) && gesture.moved) {
       settleWires(gesture.auto);
+      makeWay(movedParts(gesture));
       changed();
     }
     if (gesture?.type === 'hold') release();
@@ -1620,6 +1662,7 @@ svg.addEventListener('pointermove', (e) => {
     gesture.moved = true;
     if (pts.length) gesture.w.points = pts;
     else delete gesture.w.points;
+    markOwn(gesture.w);
     render();
     return;
   }
@@ -1738,6 +1781,7 @@ function endGesture() {
   }
   if (['part', 'segment', 'bend', 'group'].includes(gesture?.type) && gesture.moved) {
     settleWires(gesture.auto);
+    makeWay(movedParts(gesture));
     changed();
   }
   if (gesture?.type === 'marquee') {
@@ -1886,6 +1930,8 @@ function placePart(k, p) {
   doc.components.push(c);
   placing = null;
   selection = c.id;
+  render();
+  makeWay(new Set([c.id]));
   changed();
   if (!pins.library || innerWidth <= 600) togglePanel('library', false);
   status(
@@ -2017,6 +2063,7 @@ function cleanNodes() {
       w1.b = w2.a;
       if (pts.length) w1.points = pts;
       else delete w1.points;
+      if (w2.own) markOwn(w1);
       doc.wires = doc.wires.filter((w) => w.id !== w2.id);
       doc.components = doc.components.filter((c) => c !== n);
     }
@@ -2049,6 +2096,7 @@ $('stepBtn').onclick = () => {
   render();
   status(`เดินเวลา 0.1 s · เวลา ${sim.time.toFixed(1)} s`);
 };
+$('stepPanel').onclick = () => $('stepBtn').click();
 function travel(redo = false) {
   if (!editable()) return;
   const from = redo ? future : history,
@@ -2328,6 +2376,7 @@ $('exportBtn').onclick = () => {
     status('วงจรตัวอย่างส่งออกไม่ได้ · เลือก “My circuit” เพื่อส่งออกงานของคุณ');
     return;
   }
+  save();
   download(
     new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' }),
     fileName(doc.title, '.pneumatic.json'),
@@ -2356,10 +2405,16 @@ $('pngSaveBtn').onclick = async () => {
     status('เพิ่มอุปกรณ์ก่อนส่งออกภาพ');
     return;
   }
+  save();
   const who = await askStudent();
   if (!who) return;
   try {
-    const block = titleBlock(bounds(), { title: doc.title, subject: 'Pneumatics', who }),
+    const block = titleBlock(bounds(), {
+        title: doc.title,
+        subject: 'Pneumatics',
+        who,
+        code: doc.code,
+      }),
       b = block.box,
       scale = Math.min(2, 4096 / Math.max(b.w, b.h)),
       img = new Image(),
@@ -2445,7 +2500,7 @@ $('boardBtn').onclick = async () => {
   $('boardLabels').setAttribute('aria-pressed', 'true');
   $('boardRun').disabled = !doc.components.length;
   try {
-    const { openBoard } = await import('./pneumatic-board3d.js?v=3c5693c5');
+    const { openBoard } = await import('./pneumatic-board3d.js?v=4f296c5b');
     if (generation !== boardGeneration || !boardDialog.open) return;
     board = openBoard($('boardHost'), {
       doc,

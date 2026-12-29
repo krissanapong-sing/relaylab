@@ -6,16 +6,16 @@
 }
 .hyd-panel h3 {
   margin: 18px 0 8px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 650;
-  color: #6d8b81;
+  color: #4b695f;
   letter-spacing: 0.2px;
 }
 .hyd-sub {
   margin: 0;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.7;
-  color: #6c8491;
+  color: #546a77;
 }
 .component-card[hidden] {
   display: none;
@@ -100,7 +100,7 @@ html[data-theme='dark'] .hyd-status {
   display: grid;
   gap: 4px;
   margin-top: 8px;
-  font-size: 11px;
+  font-size: 12px;
   color: #536965;
 }
 .prop select,
@@ -351,7 +351,7 @@ html[data-theme='dark'] :is(#diagram, #legend) {
 .hydraulics-page #catalog .component-card span {
   width: 100%;
   max-width: 100%;
-  font-size: 11px !important;
+  font-size: 12px !important;
   line-height: 1.25 !important;
   display: block;
   overflow: visible;
@@ -643,4 +643,25 @@ html[data-theme='dark'] :is(.prop, .plug-grid label) {
 }
 .hydraulics-page .panel-heading {
   padding-inline: 14px 10px;
+}
+
+.hydraulics-page .panel-heading h2 {
+  letter-spacing: 0;
+}
+
+.menu-speed {
+  display: none;
+}
+@media (max-width: 600px) {
+  .menu-speed {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 4px 14px;
+  }
+  .menu-speed select {
+    min-height: 44px;
+    min-width: 90px;
+  }
 }

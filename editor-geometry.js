@@ -121,6 +121,7 @@ export function insertWireJunction(doc, wire, ports, point) {
       from: port,
       to: tail,
       points: simplifyRoute([p, ...route.slice(i + 1)]).slice(1, -1),
+      ...(w.own && { own: true }),
     });
   }
   return port;

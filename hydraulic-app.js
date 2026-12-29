@@ -1,5 +1,6 @@
-import { askStudent, handInName, titleBlock } from './student-name.js?v=d2fb6c2f';
-import { bendsAround, symbolBoxes } from './wire-avoid.js?v=d2eca98d';
+import { askStudent, handInName, titleBlock } from './student-name.js?v=da912dda';
+import { keepCode } from './circuit-code.js?v=8258b0ae';
+import { bendsAround, crosses, symbolBoxes } from './wire-avoid.js?v=d2eca98d';
 import {
   TYPES,
   FIELDS,
@@ -19,8 +20,8 @@ import {
   portEnabled,
   portLabel,
   key,
-} from './hydraulic-model.js?v=b24bc6fc';
-import { symbol, targets, esc } from './hydraulic-symbols.js?v=a2fe492e';
+} from './hydraulic-model.js?v=50611e64';
+import { symbol, targets, esc } from './hydraulic-symbols.js?v=01e6b561';
 import {
   wireRoute,
   routePath,
@@ -31,14 +32,14 @@ import {
   simplifyRoute,
   snapToGrid,
 } from './wire-routing.js?v=cc7fc65c';
-import { EXAMPLES, exampleSession } from './hydraulic-examples.js?v=aec3ab2e';
+import { EXAMPLES, exampleSession } from './hydraulic-examples.js?v=9a9a00cd';
 import {
   simulation,
   reliefSetting,
   flowingPipes,
   colours,
   pipeColour,
-} from './hydraulic-runtime.js?v=edbb72c9';
+} from './hydraulic-runtime.js?v=16d979ab';
 const examples = exampleSession();
 const $ = (id) => document.getElementById(id),
   svg = $('canvas');
@@ -378,7 +379,9 @@ const how = cutaways(
     ),
 );
 function save() {
-  if (examples.locked || autosaveBlocked) return;
+  if (examples.locked) return;
+  keepCode(doc);
+  if (autosaveBlocked) return;
   if (guard.conflict(JSON.stringify(doc))) {
     saveState('ยังไม่ได้บันทึก · งานนี้ถูกบันทึกจากอีกแท็บ', true);
     showConflict({
@@ -413,6 +416,8 @@ function save() {
   }
 }
 function snapshot() {
+  // Before the first undo step, so undo never leads back to a circuit without its code.
+  if (!examples.locked) keepCode(doc);
   history.push(JSON.stringify(doc));
   if (history.length > 60) history.shift();
   future = [];
@@ -526,14 +531,17 @@ $('properties').addEventListener('click', (e) => {
   if (examples.locked || !b || !w) return;
   if (b.dataset.tube === 'delete') return remove();
   snapshot();
-  if (b.dataset.tube === 'auto') setBends(w, measureBends()(w));
-  else {
+  if (b.dataset.tube === 'auto') {
+    delete w.own;
+    setBends(w, measureBends()(w));
+  } else {
     const pts = addDogleg(route(w)).slice(1, -1);
     if (pts.length > MAX_BENDS) {
       history.pop();
       return status('ท่อเส้นนี้มีจุดหักมุมมากเกินไป · กดจัดท่ออัตโนมัติแล้วเริ่มใหม่', true);
     }
     if (pts.length) w.points = pts;
+    markOwn(w);
   }
   changed();
 });
@@ -662,18 +670,28 @@ function wirePath(w, ports) {
 }
 // Lines joined without bends of the student's own go around the symbols: measureBends() reads
 // the drawing once, the function it returns works out the bends of one line.
-function measureBends() {
+function boxesOf(wanted) {
+  const byId = new Map(doc.components.map((c) => [c.id, c]));
+  return symbolBoxes(
+    $('scene'),
+    [...$('scene').querySelectorAll('[data-part]')].flatMap((g) => {
+      const c = byId.get(g.dataset.part);
+      if (
+        !c ||
+        !wanted(c.id) ||
+        NODE.has(c.type) ||
+        c.type === 'junction' ||
+        !TYPES[c.type].ports.length
+      )
+        return [];
+      return [g.querySelector('.sym')].filter(Boolean);
+    }),
+  );
+}
+function measureBends(without = new Set()) {
   const ports = portMap(),
-    byId = new Map(doc.components.map((c) => [c.id, c])),
-    boxes = symbolBoxes(
-      $('scene'),
-      [...$('scene').querySelectorAll('[data-part]')].flatMap((g) => {
-        const c = byId.get(g.dataset.part);
-        if (!c || NODE.has(c.type) || c.type === 'junction' || !TYPES[c.type].ports.length)
-          return [];
-        return [g.querySelector('.sym')].filter(Boolean);
-      }),
-    );
+    boxes = boxesOf((id) => !without.has(id)),
+    terminals = [...ports].filter(([k]) => !without.has(k.split(':')[0])).map(([, p]) => p);
   return (w) => {
     const a = ports.get(key(...w.a)),
       b = ports.get(key(...w.b));
@@ -683,9 +701,14 @@ function measureBends() {
       b,
       boxes,
       doc.wires.filter((o) => o.id !== w.id).map((o) => route(o, ports)),
-      [...ports.values()],
+      terminals,
     );
   };
+}
+// Bends drawn by the student: automatic routing leaves such a line alone.
+function markOwn(w) {
+  if (w.points?.length) w.own = true;
+  else delete w.own;
 }
 function setBends(w, points) {
   if (points.length) w.points = points;
@@ -697,7 +720,7 @@ function autoWires(ids) {
   if (!near.length) return [];
   const bends = measureBends(),
     auto = near.filter(
-      (w) => !w.points?.length || JSON.stringify(w.points) === JSON.stringify(bends(w)),
+      (w) => !w.own && (!w.points?.length || JSON.stringify(w.points) === JSON.stringify(bends(w))),
     );
   for (const w of auto) delete w.points;
   return auto;
@@ -707,6 +730,23 @@ function settleWires(auto) {
   const bends = measureBends();
   for (const w of auto) setBends(w, bends(w));
 }
+// A part placed or moved onto a line joined without own bends: the line goes around it. Other
+// lines stay as they are. The drawing must already show the part.
+function makeWay(ids) {
+  const parts = boxesOf((id) => ids.has(id)),
+    ports = portMap(),
+    under = doc.wires.filter(
+      (w) => !ids.has(w.a[0]) && !ids.has(w.b[0]) && crosses(route(w, ports), parts),
+    );
+  if (!under.length) return;
+  const before = measureBends(ids),
+    now = measureBends();
+  for (const w of under)
+    if (!w.own && (!w.points?.length || JSON.stringify(w.points) === JSON.stringify(before(w))))
+      setBends(w, now(w));
+}
+const movedParts = (g) =>
+  new Set(g.type === 'part' ? [g.c.id] : g.type === 'group' ? g.parts.map(([c]) => c.id) : []);
 // Point on a tube nearest to p, on the grid, and where it splits the route.
 function splitAt(w, p, ports = portMap()) {
   const r = route(w, ports),
@@ -1017,6 +1057,7 @@ function connect(p) {
   if (!branching) snapshot();
   const line = { id: uid('w'), a: pending, b: p };
   setBends(line, start.points.length ? start.points : measureBends()(line));
+  if (start.points.length) markOwn(line);
   doc.wires.push(line);
   pending = null;
   tubeBar();
@@ -1066,6 +1107,7 @@ svg.addEventListener(
     // The first finger's gesture stops here: keep a finished move, drop the rest.
     if (['part', 'segment', 'bend', 'group'].includes(gesture?.type) && gesture.moved) {
       settleWires(gesture.auto);
+      makeWay(movedParts(gesture));
       changed();
     }
     gesture = { type: 'pinch', ...pinchInfo() };
@@ -1305,6 +1347,7 @@ svg.addEventListener('pointermove', (e) => {
     gesture.moved = true;
     if (pts.length) gesture.w.points = pts;
     else delete gesture.w.points;
+    markOwn(gesture.w);
     render();
     return;
   }
@@ -1424,6 +1467,7 @@ function endGesture() {
   }
   if (['part', 'segment', 'bend', 'group'].includes(gesture?.type) && gesture.moved) {
     settleWires(gesture.auto);
+    makeWay(movedParts(gesture));
     changed();
   }
   if (gesture?.type === 'marquee') {
@@ -1508,6 +1552,8 @@ function placePart(k, p) {
   doc.components.push(c);
   placing = null;
   selection = c.id;
+  render();
+  makeWay(new Set([c.id]));
   changed();
   if (!pins.library || innerWidth <= 600) togglePanel('library', false);
   status('วางอุปกรณ์แล้ว · แตะวงกลมพอร์ตเพื่อต่อท่อ');
@@ -1638,6 +1684,7 @@ function cleanNodes() {
       w1.b = w2.a;
       if (pts.length) w1.points = pts;
       else delete w1.points;
+      if (w2.own) markOwn(w1);
       doc.wires = doc.wires.filter((w) => w.id !== w2.id);
       doc.components = doc.components.filter((c) => c !== n);
     }
@@ -1802,6 +1849,10 @@ function focusLabel(focus) {
 }
 syncPanels();
 window.addEventListener('resize', syncPanels);
+// Phones have no room for the speed list on the toolbar: the same list stands in the menu.
+$('speedMenu').append(...Array.from($('speed').options, (o) => o.cloneNode(true)));
+$('speedMenu').onchange = () => ($('speed').value = $('speedMenu').value);
+$('speed').onchange = () => ($('speedMenu').value = $('speed').value);
 $('moreMenu').addEventListener('click', (e) => {
   const b = e.target.closest('[data-action]');
   if (!b) return;
@@ -1841,6 +1892,7 @@ function download(blob, name) {
 }
 $('exportBtn').onclick = () => {
   if (examples.locked) return;
+  save();
   download(
     new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' }),
     fileName(doc.title, '.hydraulic.json'),
@@ -1868,10 +1920,16 @@ $('pngSaveBtn').onclick = async () => {
     status('เพิ่มอุปกรณ์ก่อนส่งออกภาพ');
     return;
   }
+  save();
   const who = await askStudent();
   if (!who) return;
   try {
-    const block = titleBlock(bounds(), { title: doc.title, subject: 'Hydraulics', who }),
+    const block = titleBlock(bounds(), {
+        title: doc.title,
+        subject: 'Hydraulics',
+        who,
+        code: doc.code,
+      }),
       b = block.box,
       scale = Math.min(2, 4096 / Math.max(b.w, b.h)),
       img = new Image(),
@@ -1976,7 +2034,7 @@ $('boardBtn').onclick = async () => {
   $('boardLabels').setAttribute('aria-pressed', 'true');
   $('boardRun').disabled = !doc.components.length;
   try {
-    const { openBoard } = await import('./hydraulic-board3d.js?v=c20d53c7');
+    const { openBoard } = await import('./hydraulic-board3d.js?v=4cd6af35');
     if (generation !== boardGeneration || !boardDialog.open) return;
     board = openBoard($('boardHost'), {
       doc,
