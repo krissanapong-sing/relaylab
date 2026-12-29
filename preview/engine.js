@@ -4,6 +4,7 @@ import { catalog, coilTypes, kind } from './catalog.js?v=69e9bb87';
 import { resolveBond } from './earthing.js?v=cb1fdd01';
 import { supplySystems } from './supply-systems.js?v=9622e551';
 import { circuitNotices } from './circuit-notices.js?v=a19aad1b';
+import { clearShort, shortText } from './short-circuit.js?v=0f0e25a7';
 import { checkProtection, peTerminals } from './protection-checks.js?v=ab1e0d0d';
 import { advancePlant, plantContacts, solvePlant, equipment } from './plant-model.js?v=a4237a3a';
 const sourceNames = {
@@ -583,8 +584,22 @@ export function step(doc, rt, dt = 0) {
     instrumentOutputs = nextOutputs;
     if (outputsStable && solved.faults.length) {
       faults = solved.faults;
-      // A tripped RCD is open: show the circuit behind it without supply.
-      const trips = faults.filter((f) => f.trip).map((f) => [f.trip, 0]);
+      // A breaker or fuse ahead of a short circuit opens and clears it.
+      const cleared = clearShort(doc, { ...rt, time }, solved, (manual) =>
+        graph(doc, { ...rt, time, manual }, tags, instrumentOutputs),
+      );
+      if (cleared) {
+        const nodes = faults.filter((f) => f.message.startsWith('ลัดวงจร: ')).map((f) => f.node);
+        faults = cleared.map((d) => ({
+          node: nodes[0],
+          nodes,
+          trip: d.id,
+          value: d.value,
+          message: `${d.name} ${d.fuse ? 'ขาด' : 'ทริป'}: ลัดวงจร ${shortText(solved)} · หยุดจำลองแล้วแก้จุดที่ลัด${d.fuse ? 'ก่อนเปลี่ยนฟิวส์' : 'ก่อนสับขึ้นใหม่'}`,
+        }));
+      }
+      // A tripped RCD or breaker is open: show the circuit behind it without supply.
+      const trips = faults.filter((f) => f.trip).map((f) => [f.trip, f.value ?? 0]);
       if (trips.length)
         solved = graph(
           doc,
@@ -652,6 +667,30 @@ export function step(doc, rt, dt = 0) {
     events: events.slice(-120),
     status: faults.length ? 'fault' : 'running',
   };
+}
+// The student's run: a device that trips opens by itself and the rest of the circuit goes on.
+// rt.trips keeps the message until the device is switched on again or the run is reset.
+export function runStep(doc, rt, dt = 0) {
+  let next = step(doc, rt, dt);
+  for (let i = 0; i < 6 && next.faults.length && next.faults.every((f) => f.trip); i++) {
+    const trips = next.faults;
+    next = step(
+      doc,
+      {
+        ...next,
+        manual: {
+          ...next.manual,
+          ...Object.fromEntries(trips.map((f) => [f.trip, f.value ?? 0])),
+        },
+        trips: [
+          ...(next.trips || []).filter((t) => !trips.some((f) => f.trip === t.trip)),
+          ...trips,
+        ],
+      },
+      0,
+    );
+  }
+  return next;
 }
 export function validateDocument(doc) {
   if (

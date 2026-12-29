@@ -1,3 +1,6 @@
+import { partGuide } from './pneumatic-guides.js?v=88f64154';
+import { askStudent, handInName, titleBlock } from './student-name.js?v=183e42f7';
+import { bendsAround, symbolBoxes } from './wire-avoid.js?v=d2eca98d';
 import { fileName, readCircuit } from './circuit-file.js?v=582c1732';
 import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=f106e510';
 import {
@@ -141,7 +144,7 @@ const hasSwitches = () => doc.components.some(isSwitch);
 // Potential colours of the control circuit while simulating (+24 V red, 0 V blue).
 const POTENTIAL = { '+': '#cf3b31', 0: '#2a66c0' };
 import { draftGuard, hideConflict, showConflict } from './draft-guard.js?v=ee82e645';
-import { cutaways } from './cutaway-buttons.js?v=d2d3b9d5';
+import { cutaways } from './cutaway-buttons.js?v=c593c40c';
 import { sideState } from './pneumatic-model.js?v=317b38d2';
 const LIB = Object.fromEntries(LIBRARY().map((e) => [e.key, e]));
 const how = cutaways(
@@ -453,7 +456,7 @@ $('properties').addEventListener('click', (e) => {
   if (!b || !w || !editable() || running) return;
   if (b.dataset.tube === 'delete') return remove();
   snapshot();
-  if (b.dataset.tube === 'auto') delete w.points;
+  if (b.dataset.tube === 'auto') setBends(w, measureBends()(w));
   else {
     const pts = addDogleg(route(w)).slice(1, -1);
     if (pts.length > MAX_BENDS) {
@@ -573,8 +576,19 @@ function properties() {
       : '') +
     (running || NODE.has(c.type)
       ? ''
-      : `<div class="prop-buttons"><button data-groupact="dup" ${locked ? 'disabled' : ''}>Duplicate · ทำสำเนา</button></div>`);
+      : `<div class="prop-buttons"><button data-groupact="dup" ${locked ? 'disabled' : ''}>Duplicate · ทำสำเนา</button></div>`) +
+    partGuide(c.type);
 }
+$('properties').addEventListener(
+  'toggle',
+  (e) => {
+    if (!e.target.matches('.guide-card')) return;
+    try {
+      localStorage.setItem('relaylab.guideOpen', String(e.target.open));
+    } catch {}
+  },
+  true,
+);
 $('properties').addEventListener('click', (e) => {
   if (e.target.closest('[data-reset-volume]') && sim.devices?.[selection])
     sim.devices[selection].total = 0;
@@ -670,6 +684,53 @@ function route(w, ports = portMap()) {
 }
 function wirePath(w, ports) {
   return routePath(route(w, ports));
+}
+// Lines joined without bends of the student's own go around the symbols: measureBends() reads
+// the drawing once, the function it returns works out the bends of one line.
+function measureBends() {
+  const ports = portMap(),
+    byId = new Map(doc.components.map((c) => [c.id, c])),
+    boxes = symbolBoxes(
+      $('scene'),
+      [...$('scene').querySelectorAll('[data-part]')].flatMap((g) => {
+        const c = byId.get(g.dataset.part);
+        if (!c || NODE.has(c.type) || c.type === 'junction' || !TYPES[c.type].ports.length)
+          return [];
+        return [g.querySelector('.sym')].filter(Boolean);
+      }),
+    );
+  return (w) => {
+    const a = ports.get(key(...w.a)),
+      b = ports.get(key(...w.b));
+    if (!a || !b) return [];
+    return bendsAround(
+      a,
+      b,
+      boxes,
+      doc.wires.filter((o) => o.id !== w.id).map((o) => route(o, ports)),
+      [...ports.values()],
+    );
+  };
+}
+function setBends(w, points) {
+  if (points.length) w.points = points;
+  else delete w.points;
+}
+// Lines at the parts being moved whose bends were worked out here: they are worked out again.
+function autoWires(ids) {
+  const near = doc.wires.filter((w) => ids.has(w.a[0]) !== ids.has(w.b[0]));
+  if (!near.length) return [];
+  const bends = measureBends(),
+    auto = near.filter(
+      (w) => !w.points?.length || JSON.stringify(w.points) === JSON.stringify(bends(w)),
+    );
+  for (const w of auto) delete w.points;
+  return auto;
+}
+function settleWires(auto) {
+  if (!auto?.length) return;
+  const bends = measureBends();
+  for (const w of auto) setBends(w, bends(w));
 }
 // Point on a tube nearest to p, on the grid, and where it splits the route.
 function splitAt(w, p, ports = portMap()) {
@@ -1267,12 +1328,9 @@ function connect(p) {
     return false;
   }
   if (!branching) snapshot();
-  doc.wires.push({
-    id: uid('w'),
-    a: pending,
-    b: p,
-    ...(start.points.length ? { points: start.points } : {}),
-  });
+  const line = { id: uid('w'), a: pending, b: p };
+  setBends(line, start.points.length ? start.points : measureBends()(line));
+  doc.wires.push(line);
   // A tube on a plugged port replaces the plug.
   for (const [id, n] of [pending, p]) {
     const part = doc.components.find((c) => c.id === id);
@@ -1320,7 +1378,10 @@ svg.addEventListener(
     e.stopImmediatePropagation();
     e.preventDefault();
     // The first finger's gesture stops here: keep a finished move, drop the rest.
-    if (['part', 'segment', 'bend', 'group'].includes(gesture?.type) && gesture.moved) changed();
+    if (['part', 'segment', 'bend', 'group'].includes(gesture?.type) && gesture.moved) {
+      settleWires(gesture.auto);
+      changed();
+    }
     if (gesture?.type === 'hold') release();
     gesture = { type: 'pinch', ...pinchInfo() };
     render();
@@ -1578,6 +1639,7 @@ svg.addEventListener('pointermove', (e) => {
     if (!gesture.moved && Math.hypot(p.x - gesture.px, p.y - gesture.py) > 4 / view.scale) {
       snapshot();
       gesture.moved = true;
+      gesture.auto = autoWires(new Set(gesture.parts.map(([c]) => c.id)));
     }
     if (gesture.moved) {
       for (const [c, x, y] of gesture.parts) {
@@ -1595,6 +1657,7 @@ svg.addEventListener('pointermove', (e) => {
     if (!gesture.moved && Math.hypot(dx, dy) > 4 / view.scale) {
       snapshot();
       gesture.moved = true;
+      gesture.auto = autoWires(new Set([gesture.c.id]));
     }
     if (gesture.moved) {
       gesture.c.x = Math.round((gesture.x + dx) / 20) * 20;
@@ -1673,7 +1736,10 @@ function endGesture() {
     tubeBar();
     render();
   }
-  if (['part', 'segment', 'bend', 'group'].includes(gesture?.type) && gesture.moved) changed();
+  if (['part', 'segment', 'bend', 'group'].includes(gesture?.type) && gesture.moved) {
+    settleWires(gesture.auto);
+    changed();
+  }
   if (gesture?.type === 'marquee') {
     const { a, b } = gesture,
       l = Math.min(a.x, b.x),
@@ -2290,14 +2356,17 @@ $('pngSaveBtn').onclick = async () => {
     status('เพิ่มอุปกรณ์ก่อนส่งออกภาพ');
     return;
   }
+  const who = await askStudent();
+  if (!who) return;
   try {
-    const b = bounds(),
-      scale = Math.min(2, 4096 / Math.max(b.w, b.h + 50)),
+    const block = titleBlock(bounds(), { title: doc.title, subject: 'Pneumatics', who }),
+      b = block.box,
+      scale = Math.min(2, 4096 / Math.max(b.w, b.h)),
       img = new Image(),
       u = URL.createObjectURL(
         new Blob(
           [
-            `<svg xmlns="http://www.w3.org/2000/svg" font-family="Inter, IBM Plex Sans Thai, sans-serif" width="${b.w}" height="${b.h + 50}" viewBox="${b.x} ${b.y - 50} ${b.w} ${b.h + 50}"><rect x="${b.x}" y="${b.y - 50}" width="${b.w}" height="${b.h + 50}" fill="white"/><text x="${b.x + 20}" y="${b.y - 15}" fill="#294856" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="18">${esc(doc.title)} · RelayLab</text>${drawing(true).join('')}</svg>`,
+            `<svg xmlns="http://www.w3.org/2000/svg" font-family="Inter, IBM Plex Sans Thai, sans-serif" width="${b.w}" height="${b.h}" viewBox="${b.x} ${b.y} ${b.w} ${b.h}"><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="white"/>${block.svg}${drawing(true).join('')}</svg>`,
           ],
           { type: 'image/svg+xml' },
         ),
@@ -2310,11 +2379,11 @@ $('pngSaveBtn').onclick = async () => {
       });
       const canvas = document.createElement('canvas');
       canvas.width = Math.ceil(b.w * scale);
-      canvas.height = Math.ceil((b.h + 50) * scale);
+      canvas.height = Math.ceil(b.h * scale);
       canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
       const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
       if (!blob) throw Error();
-      download(blob, fileName(doc.title, '.png'));
+      download(blob, handInName(doc.title, who, '.png'));
       status('ส่งออกภาพ PNG แล้ว');
     } finally {
       URL.revokeObjectURL(u);

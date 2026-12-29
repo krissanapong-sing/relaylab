@@ -3088,3 +3088,96 @@ html[data-theme='dark'] .example-badge button {
   background: #2a2113;
   color: #ffcf7a;
 }
+
+/* Name and student number on a picture that is handed in (all four subjects) */
+.student-dialog {
+  width: min(420px, calc(100vw - 32px));
+  max-width: none;
+  border: 0;
+  border-radius: 16px;
+  padding: 22px 24px;
+  color: #23332e;
+  box-shadow: 0 20px 60px #0d2a3540;
+}
+.student-dialog::backdrop {
+  background: #0d2a3566;
+}
+.student-dialog h2 {
+  margin: 0 0 12px;
+  font-size: 19px;
+}
+.student-dialog label {
+  display: block;
+  margin: 10px 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.student-dialog input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 8px 12px;
+  border: 1px solid #b9ccd2;
+  border-radius: 9px;
+  background: #fff;
+  color: #14262d;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 400;
+}
+.student-dialog p {
+  margin: 8px 0 14px;
+  font-size: 12px;
+  color: #56696f;
+}
+.student-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.student-actions button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid #b9ccd2;
+  border-radius: 9px;
+  background: #fff;
+  color: #23434d;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.student-actions .primary {
+  flex: 1 1 100%;
+  border-color: #067a69;
+  background: #067a69;
+  color: #fff;
+  font-weight: 700;
+}
+html[data-theme='dark'] .student-dialog p {
+  color: #a9bdc2;
+}
+html[data-theme='dark'] .student-dialog input,
+html[data-theme='dark'] .student-actions button:not(.primary) {
+  border-color: #42606a;
+  background: #12232a;
+  color: #e4eef0;
+}
+.print-name {
+  display: none;
+}
+@media print {
+  .print-name:not(:empty) {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    padding: 4mm 6mm;
+    font-size: 12pt;
+    color: #000;
+    background: #fff;
+    z-index: 99;
+  }
+}
