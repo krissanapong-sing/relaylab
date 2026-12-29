@@ -7,7 +7,7 @@
       page: 'fundamentals.html',
       key: 'relaylab.fundamentals.current',
     },
-    motor: { title: 'Motor Control', page: 'motor.html', key: 'relaylab.current' },
+    motor: { title: 'Motor Electrical and Control', page: 'motor.html', key: 'relaylab.current' },
     pneumatics: { title: 'Pneumatics', page: 'pneumatics.html', key: 'relaylab-pneumatic-v1' },
     hydraulics: { title: 'Hydraulics', page: 'hydraulics.html', key: 'relaylab.hydraulics.v1' },
   };

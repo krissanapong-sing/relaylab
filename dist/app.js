@@ -1,6 +1,6 @@
-import { readCircuit } from './circuit-file.js?v=582c1732';
+import { readCircuit } from './circuit-file.js?v=5637f078';
 import { draftGuard, hideConflict, showConflict } from './draft-guard.js?v=ee82e645';
-import { guideCard } from './device-guides.js?v=d3ea2609';
+import { guideCard } from './device-guides.js?v=bb8ead93';
 import { exampleGuideCard } from './example-guides.js?v=66be384b';
 import { conductorClass, conductorCSS, conductorPath } from './wire-colors.js?v=ba5e9a69';
 import { createSound } from './sound.js?v=14b157fb';
@@ -48,7 +48,7 @@ import {
   handInName,
   nameLine,
   titleBlock,
-} from './student-name.js?v=183e42f7';
+} from './student-name.js?v=d2fb6c2f';
 import { bendsAround, symbolBoxes } from './wire-avoid.js?v=d2eca98d';
 import {
   nearestPort,
@@ -66,7 +66,7 @@ import {
   inSubject,
   pageGroup,
   adoptHouseWiring,
-} from './subjects.js?v=12e4e743';
+} from './subjects.js?v=fd0a02ed';
 import {
   wireRoute,
   routePath,
@@ -76,7 +76,7 @@ import {
   addDogleg,
   snapToGrid,
 } from './wire-routing.js?v=cc7fc65c';
-import { setupEquipment } from './wiring-view-76.js?v=328441a9';
+import { setupEquipment } from './wiring-view-76.js?v=cacb9dad';
 // Fundamentals Electrical and Motor Control share this editor; the page's <body data-subject> picks one.
 import { cutaways } from './cutaway-buttons.js?v=c593c40c';
 // Wire junction dots: small and in the wire colour, like the Pneumatics page (screen px).
@@ -103,7 +103,7 @@ function contactsClosed(part) {
 }
 const how = cutaways(
   'motor',
-  subject.title === 'Motor Control'
+  subject.title === 'Motor Electrical and Control'
     ? ['coil', 'contactor', 'timerOn', 'timerOff', 'overload', 'rcd', 'mcb']
     : ['rcd', 'mcb'],
   (type) => ({ type: cutawayType(type), poles: polesOf(type) }),
@@ -2307,9 +2307,7 @@ $('fileInput').onchange = async (e) => {
   if (!file) return;
   try {
     if (file.size > 10 * 1024 * 1024) throw Error('ไฟล์ต้องมีขนาดไม่เกิน 10 MB');
-    const d = validateDocument(
-      readCircuit(await file.text(), 'Fundamentals Electrical / Motor Control'),
-    );
+    const d = validateDocument(readCircuit(await file.text(), 'Electrical / Motor Control'));
     confirmReplace(() => d);
   } catch (err) {
     toast(err.message || 'เปิดไฟล์ไม่สำเร็จ');
