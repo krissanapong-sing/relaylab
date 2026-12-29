@@ -1,6 +1,6 @@
 import { readCircuit } from './circuit-file.js?v=582c1732';
 import { draftGuard, hideConflict, showConflict } from './draft-guard.js?v=ee82e645';
-import { guideCard } from './device-guides.js?v=1bf6733b';
+import { guideCard } from './device-guides.js?v=d3ea2609';
 import { exampleGuideCard } from './example-guides.js?v=66be384b';
 import { conductorClass, conductorCSS, conductorPath } from './wire-colors.js?v=ba5e9a69';
 import { createSound } from './sound.js?v=14b157fb';
@@ -42,6 +42,13 @@ import {
   upgradeDocument,
   referenceSymbols,
 } from './catalog.js?v=69e9bb87';
+import {
+  askStudent,
+  dateText,
+  handInName,
+  nameLine,
+  titleBlock,
+} from './student-name.js?v=183e42f7';
 import { bendsAround, symbolBoxes } from './wire-avoid.js?v=d2eca98d';
 import {
   nearestPort,
@@ -69,7 +76,7 @@ import {
   addDogleg,
   snapToGrid,
 } from './wire-routing.js?v=cc7fc65c';
-import { setupEquipment } from './wiring-view-76.js?v=4262f80f';
+import { setupEquipment } from './wiring-view-76.js?v=df1f2657';
 // Fundamentals Electrical and Motor Control share this editor; the page's <body data-subject> picks one.
 import { cutaways } from './cutaway-buttons.js?v=c593c40c';
 // Wire junction dots: small and in the wire colour, like the Pneumatics page (screen px).
@@ -2114,6 +2121,10 @@ function exportSVG(opts = {}) {
       }
     } catch {}
   }
+  const block =
+    opts.who &&
+    titleBlock(b, { title: shownName(doc.name), subject: subject.title, who: opts.who });
+  if (block) b = block.box;
   const clone = svg.cloneNode(true);
   if (opts.tight) clone.querySelector('#exampleMark')?.remove();
   clone.setAttribute('viewBox', `${b.x} ${b.y} ${b.w} ${b.h}`);
@@ -2152,6 +2163,7 @@ function exportSVG(opts = {}) {
   bg.setAttribute('width', b.w);
   bg.setAttribute('height', b.h);
   bg.setAttribute('fill', 'white');
+  if (block) clone.insertAdjacentHTML('beforeend', block.svg);
   clone.prepend(bg);
   const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
   style.textContent =
@@ -2169,10 +2181,27 @@ function showExport() {
     `<div class="export-options"><button id="svgExport">SVG <small>ภาพเวกเตอร์ คมชัดทุกขนาด</small></button><button id="pngExport">PNG <small>ภาพความละเอียด 2×</small></button><button id="printExport">พิมพ์ / PDF <small>เลือกบันทึกเป็น PDF ในหน้าพิมพ์</small></button><button id="jsonExport">ไฟล์โครงการ <small>แก้ไขต่อบนเครื่องอื่น</small></button></div><p class="modal-note">ส่งออกฟรีทุกแบบ · ไฟล์โครงการใช้รูปแบบ RelayLab</p>`,
     'EXPORT YOUR CIRCUIT',
   );
-  $('svgExport').onclick = () =>
-    download(new Blob([exportSVG()], { type: 'image/svg+xml' }), safeName() + '.svg');
+  $('svgExport').onclick = async () => {
+    const who = await askStudent();
+    if (who)
+      download(
+        new Blob([exportSVG({ who })], { type: 'image/svg+xml' }),
+        handInName(doc.name, who, '.svg'),
+      );
+  };
   $('jsonExport').onclick = saveFile;
-  $('printExport').onclick = () => {
+  $('printExport').onclick = async () => {
+    const who = await askStudent();
+    if (!who) return;
+    let line = document.querySelector('.print-name');
+    if (!line) {
+      line = document.createElement('div');
+      line.className = 'print-name';
+      document.body.append(line);
+    }
+    line.textContent = [shownName(doc.name), nameLine(who), dateText(new Date())]
+      .filter(Boolean)
+      .join(' · ');
     $('modal').close();
     fit();
     setTimeout(() => window.print(), 100);
@@ -2191,12 +2220,21 @@ async function savePNG() {
     return;
   }
   pngBusy = true;
-  const name = safeName() + '.png',
-    b = bounds();
+  const who = await askStudent();
+  if (!who) {
+    pngBusy = false;
+    return;
+  }
+  const name = handInName(doc.name, who, '.png');
   toast('กำลังเตรียมรูป PNG…');
   let sourceURL;
   try {
-    const source = exportSVG();
+    const source = exportSVG({ who }),
+      [, , w, h] = source
+        .match(/viewBox="([^"]+)"/)[1]
+        .split(' ')
+        .map(Number),
+      b = { w, h };
     sourceURL = URL.createObjectURL(new Blob([source], { type: 'image/svg+xml' }));
     const img = new Image();
     await new Promise((resolve, reject) => {

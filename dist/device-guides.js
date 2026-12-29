@@ -3,6 +3,8 @@
 // Every card lists the references its facts were checked against (manufacturer guides, standards
 // summaries, open textbooks). Keep `sources` in step when a card's text changes.
 
+import { guideDetails, guideHTML } from './guide-view.js?v=3b931463';
+
 // Reference list, shared between cards: [label, url].
 const S = {
   seButtons: [
@@ -1609,17 +1611,6 @@ export function guideKey(type) {
   return null;
 }
 
-const esc = (s) =>
-  String(s).replace(
-    /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
-  );
-const table = (rows) =>
-  `<table><thead><tr>${rows[0].map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows
-    .slice(1)
-    .map((r) => `<tr>${r.map((v) => `<td>${esc(v)}</td>`).join('')}</tr>`)
-    .join('')}</tbody></table>`;
-
 // What one variant does when the shared card describes another contact arrangement.
 const variantNotes = {
   sim_phaseFailure:
@@ -1640,29 +1631,7 @@ for (const kind of ['rcbo', 'rccb'])
 // The card body (no wrapper), or '' when the type has no card yet.
 export function guideBody(type) {
   const g = guides[guideKey(type)];
-  if (!g) return '';
-  const list = (items, ordered) =>
-    `<${ordered ? 'ol' : 'ul'}>${items.map((i) => `<li>${esc(i)}</li>`).join('')}</${ordered ? 'ol' : 'ul'}>`;
-  return [
-    variantNotes[type] ? `<p class="guide-note"><b>รุ่นที่เลือก</b> ${esc(variantNotes[type])}</p>` : '',
-    `<p class="guide-what">${esc(g.what)}</p>`,
-    g.how ? `<h4>ทำงานอย่างไร</h4>${list(g.how, g.ordered)}` : '',
-    g.formula ? `<p class="guide-formula">${esc(g.formula)}</p>` : '',
-    g.table ? table(g.table) : '',
-    g.note ? `<p>${esc(g.note)}</p>` : '',
-    g.terminals ? `<h4>ขั้วต่อ</h4><p>${esc(g.terminals)}</p>` : '',
-    ...(g.extra || []).map(([h, p]) => `<h4>${esc(h)}</h4><p>${esc(p)}</p>`),
-    g.mistakes ? `<h4>ข้อผิดพลาดที่พบบ่อย</h4>${list(g.mistakes, false)}` : '',
-    g.tryIt ? `<p class="guide-try"><b>ลองใน RelayLab</b> ${esc(g.tryIt)}</p>` : '',
-    g.sources?.length
-      ? `<h4>แหล่งอ้างอิง</h4><ul class="guide-src">${g.sources
-          .map(
-            ([label, url]) =>
-              `<li><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a></li>`,
-          )
-          .join('')}</ul>`
-      : '',
-  ].join('');
+  return g ? guideHTML(g, variantNotes[type]) : '';
 }
 
 export function guideTitle(type) {
@@ -1673,13 +1642,8 @@ export function guideTitle(type) {
 export const guideKeys = () => Object.keys(guides);
 export const guideSources = (key) => guides[key]?.sources || [];
 
-// Collapsible card for the 2D inspector; remembers whether the reader keeps it open.
+// Collapsible card for the 2D inspector.
 export function guideCard(type) {
   const body = guideBody(type);
-  if (!body) return '';
-  let open = true;
-  try {
-    open = localStorage.getItem('relaylab.guideOpen') !== 'false';
-  } catch {}
-  return `<details class="guide-card"${open ? ' open' : ''}><summary>หลักการทำงาน · ${esc(guideTitle(type))}</summary><div class="guide-body">${body}</div></details>`;
+  return body ? guideDetails(guideTitle(type), body) : '';
 }

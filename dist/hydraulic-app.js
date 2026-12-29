@@ -1,3 +1,4 @@
+import { askStudent, handInName, titleBlock } from './student-name.js?v=183e42f7';
 import { bendsAround, symbolBoxes } from './wire-avoid.js?v=d2eca98d';
 import {
   TYPES,
@@ -1867,14 +1868,17 @@ $('pngSaveBtn').onclick = async () => {
     status('เพิ่มอุปกรณ์ก่อนส่งออกภาพ');
     return;
   }
+  const who = await askStudent();
+  if (!who) return;
   try {
-    const b = bounds(),
-      scale = Math.min(2, 4096 / Math.max(b.w, b.h + 50)),
+    const block = titleBlock(bounds(), { title: doc.title, subject: 'Hydraulics', who }),
+      b = block.box,
+      scale = Math.min(2, 4096 / Math.max(b.w, b.h)),
       img = new Image(),
       u = URL.createObjectURL(
         new Blob(
           [
-            `<svg xmlns="http://www.w3.org/2000/svg" font-family="Inter, IBM Plex Sans Thai, sans-serif" width="${b.w}" height="${b.h + 50}" viewBox="${b.x} ${b.y - 50} ${b.w} ${b.h + 50}"><rect x="${b.x}" y="${b.y - 50}" width="${b.w}" height="${b.h + 50}" fill="white"/><text x="${b.x + 20}" y="${b.y - 15}" fill="#294856" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="18">${esc(doc.title)} · RelayLab</text>${drawing(true)}</svg>`,
+            `<svg xmlns="http://www.w3.org/2000/svg" font-family="Inter, IBM Plex Sans Thai, sans-serif" width="${b.w}" height="${b.h}" viewBox="${b.x} ${b.y} ${b.w} ${b.h}"><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="white"/>${block.svg}${drawing(true)}</svg>`,
           ],
           { type: 'image/svg+xml' },
         ),
@@ -1887,11 +1891,11 @@ $('pngSaveBtn').onclick = async () => {
       });
       const canvas = document.createElement('canvas');
       canvas.width = Math.ceil(b.w * scale);
-      canvas.height = Math.ceil((b.h + 50) * scale);
+      canvas.height = Math.ceil(b.h * scale);
       canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
       const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
       if (!blob) throw Error();
-      download(blob, fileName(doc.title, '.png'));
+      download(blob, handInName(doc.title, who, '.png'));
       status('ส่งออกภาพ PNG แล้ว');
     } finally {
       URL.revokeObjectURL(u);
