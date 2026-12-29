@@ -171,7 +171,8 @@ test('breakers and overload show the contact position and the residual-current f
   assert.equal(live('overload', { closed: false }).step, 2);
   assert.equal(live('rcd', { closed: true }).step, 0);
   assert.equal(
-    live('rcd', { closed: true }, [{ node: 'q:0', message: 'Q1 ตัดวงจร: กระแสไม่สมดุล' }]).step,
+    live('rcd', { closed: true }, [{ node: 'q:0', trip: 'q', message: 'Q1 ตัดวงจร: กระแสไม่สมดุล' }])
+      .step,
     2,
   );
 });

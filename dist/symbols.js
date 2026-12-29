@@ -221,7 +221,7 @@ export function symbol(
     if (s === 'button' || s === 'buttonNC') body += path('M16 0H29 M29 -12V12');
     if (s === 'estop') body += path('M16 0H28 M28 -15V15 M28 -15H38V15H28');
     if (s.startsWith('sensor'))
-      body += `<text class="tiny" x="-22" y="4">${escapeHTML(c.type === 'pressure' ? 'P' : c.type === 'temperature' ? 'ϑ' : c.type === 'level' ? 'L' : c.type === 'flow' ? 'F' : '↗')}</text>`;
+      body += `<text class="tiny" x="-22" y="4">${escapeHTML(c.type === 'pressure' ? 'P' : c.type === 'temperature' ? 'ϑ' : c.type === 'level' ? 'L' : c.type === 'flow' ? 'F' : '↗\uFE0E')}</text>`;
     if (s === 'overload') body += path('M-12 -10H-20V10H-12');
   } else if (s === 'coil' || s === 'timer' || s === 'counter' || s === 'solenoid') {
     body =
@@ -229,7 +229,7 @@ export function symbol(
       line(0, 18, 0, 40) +
       `<rect x="-19" y="-18" width="38" height="36" rx="${s === 'timer' ? 5 : 0}"/>`;
     if (s === 'timer')
-      body += `<text class="symbol-letter" x="0" y="5">${{ ton: 't↑', toff: 't↓', pulse: 'TP', flasher: '↔', tontoff: 't↕' }[c.type]}</text>`;
+      body += `<text class="symbol-letter" x="0" y="5">${{ ton: 't↑', toff: 't↓', pulse: 'TP', flasher: '↔\uFE0E', tontoff: 't↕\uFE0E' }[c.type]}</text>`;
     else if (s === 'counter')
       body =
         line(0, -40, 0, -8) +
@@ -245,7 +245,7 @@ export function symbol(
     body += `<circle r="23" class="load-fill" style="${on && s === 'lamp' ? 'fill:' + c.color + ';fill-opacity:.4' : ''}"/>`;
     if (s === 'lamp') body += path('M-16 -16L16 16 M16 -16L-16 16');
     else
-      body += `<text class="symbol-letter" x="0" y="6">${s === 'buzzer' ? '♪' : s === 'motor3' ? 'M3' : 'M'}</text>`;
+      body += `<text class="symbol-letter" x="0" y="6">${s === 'buzzer' ? '♪\uFE0E' : s === 'motor3' ? 'M3' : 'M'}</text>`;
     if (on && s.startsWith('motor')) body += '<path class="spin" d="M-13 -6L13 6 M6 -13L-6 13"/>';
   } else if (s === 'fuse') {
     for (let i = 0; i < d.poles; i++) {

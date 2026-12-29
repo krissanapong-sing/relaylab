@@ -1,5 +1,5 @@
-import { TYPES, portEnabled, key, localPorts, isMirrored } from './hydraulic-model.js?v=591b3da3';
-import { manual } from './hydraulic-runtime.js?v=f98a8fe9';
+import { TYPES, portEnabled, key, localPorts, isMirrored } from './hydraulic-model.js?v=b24bc6fc';
+import { manual } from './hydraulic-runtime.js?v=edbb72c9';
 export const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -72,6 +72,18 @@ function valveSide(c, side, x, live) {
   return (
     at(x, 0, group('scale(' + direction + ' 1)', drawing)) +
     (coil ? bodyText(c, x + direction * 16, coil.length > 4 ? -48 : -21, coil) : '')
+  );
+}
+// During a run a tap on the electric motor switches it (and its pump) off and on again.
+function driveSwitch(c, x, y, live) {
+  if (!live) return '';
+  const on = !live.off?.[c.id],
+    size = Math.max(44, 45 / live.scale),
+    ink = on ? '#0caf94' : '#c2410c';
+  return (
+    `<rect data-act="drive" aria-pressed="${on}" x="${x - size / 2}" y="${y - size / 2}" width="${size}" height="${size}" fill="transparent" stroke="none" style="cursor:pointer"/>` +
+    `<circle cx="${x}" cy="${y}" r="24" fill="${ink}" fill-opacity="${on ? 0.12 : 0.22}" stroke="${ink}" stroke-width="${on ? 1.5 : 3}" pointer-events="none"/>` +
+    bodyText(c, x, y + 40, on ? 'ON' : 'OFF')
   );
 }
 const blocked = (x, y) => path(`M${x} ${y}v${y > 0 ? -14 : 14}h-7h14`);
@@ -161,9 +173,9 @@ function body(c, live) {
   const s = live?.state;
   switch (c.type) {
     case 'powerUnit':
-      return unit(c);
+      return unit(c) + driveSwitch(c, -91, 0, live);
     case 'electricMotor':
-      return electric(c) + path('M26 -3H40M26 3H40');
+      return electric(c) + path('M26 -3H40M26 3H40') + driveSwitch(c, 0, 0, live);
     case 'pump':
       return shaft + path('M0 -60V60') + pump;
     case 'tank':

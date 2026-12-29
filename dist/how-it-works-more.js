@@ -251,8 +251,13 @@ export function moreLive(page, c, s, doc, net, common) {
     }
     case 'rcd':
     case 'mcb': {
-      const fault = (s.faults || []).some((f) => f.node === id + ':0' && /ตัดวงจร/.test(f.message));
-      return { live: true, open: net.closed === false, leak: fault, trip: fault };
+      const trip = [...(s.faults || []), ...(s.trips || [])].find((f) => f.trip === id);
+      return {
+        live: true,
+        open: net.closed === false,
+        leak: !!trip && /ตัดวงจร/.test(trip.message),
+        trip: !!trip,
+      };
     }
     case 'compensated':
       return { ...common, dp: p[0] - p[1], q: s.flow?.[id] || 0 };

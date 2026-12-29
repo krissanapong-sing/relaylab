@@ -11,6 +11,8 @@ import {
   validateDoc,
   emptyDoc,
 } from '../dist/hydraulic-model.js';
+import { simulate } from '../dist/hydraulic-sim.js';
+import { simulation } from '../dist/hydraulic-runtime.js';
 import { wireRoute } from '../dist/wire-routing.js';
 
 const supply = '0Z1.P 1V1.P',
@@ -37,6 +39,7 @@ const expected = {
     '2V1.A 2A1.A',
     '2V1.B 2A1.B',
   ],
+  accumulator: ['0Z1.P 0V2.A', '0V2.B 0Z2.P 0Z3.P 1V1.P', back, cap, rod],
 };
 
 // Join pipes only at actual tees. A crossing on the sheet is not a connection.
@@ -95,6 +98,7 @@ for (const [name, connections] of Object.entries(expected)) {
       closed: 'Closed',
       motor: 'Pump recirculation',
       holding: 'Power lines exhausted',
+      accumulator: 'Closed',
     }[name];
     assert.equal(part('0Z1').type, 'powerUnit');
     assert.equal(
@@ -160,4 +164,49 @@ test('Read-only examples preserve the live draft, undo history and autosave unti
   assert.equal(session.locked, false);
   session.save(storage, current.doc);
   assert.equal(writes.length, 2);
+});
+
+test('Hydraulics: a stored-pressure circuit still moves after the pump is switched off', () => {
+  const doc = example('accumulator'),
+    id = (label) => doc.components.find((c) => c.label === label).id,
+    gauge = (s) => s.pressure[id('0Z2') + ':0'],
+    off = { [id('0Z1')]: true };
+  let s = simulate(doc, 6);
+  assert.ok(gauge(s) > 55, 'charged to the relief setting');
+  s = simulate(doc, 5, { off }, s);
+  assert.ok(gauge(s) > 55, 'the check valve keeps the pressure');
+  s = simulate(doc, 3, { off, pressed: { [id('1V1') + ':left']: true } }, s);
+  assert.ok(s.x[id('1A1')] > 150, 'the cylinder extends on stored oil');
+  assert.ok(gauge(s) < 50 && gauge(s) > 25);
+
+  // The same circuit with the check valve taken out: the oil goes back through the pump.
+  const bare = structuredClone(doc),
+    check = id('0V2');
+  bare.components = bare.components.map((c) =>
+    c.id === check ? { ...c, type: 'tubeNode' } : { ...c },
+  );
+  for (const w of bare.wires) for (const e of [w.a, w.b]) if (e[0] === check) e[1] = 0;
+  s = simulate(bare, 6);
+  s = simulate(bare, 0.3, { off }, s);
+  assert.ok(s.warnings.some((w) => /Check valve/.test(w)));
+  s = simulate(bare, 8, { off }, s);
+  assert.ok(gauge(s) < 1);
+});
+
+test('Hydraulics: the motor switch works only during a run and drops the line pressure', () => {
+  const doc = example('power'),
+    motor = doc.components.find((c) => c.type === 'electricMotor'),
+    gauge = doc.components.find((c) => c.type === 'gauge').id + ':0',
+    sim = simulation(doc);
+  sim.press(motor, 'drive', 1);
+  assert.deepEqual(sim.off, {});
+  sim.run();
+  for (let i = 0; i < 60; i++) sim.advance(0.05, 1);
+  assert.ok(sim.state.pressure[gauge] > 50);
+  sim.press(motor, 'drive', 1);
+  for (let i = 0; i < 40; i++) sim.advance(0.05, 1);
+  assert.ok(sim.state.pressure[gauge] < 1);
+  sim.press(motor, 'drive', 1);
+  for (let i = 0; i < 40; i++) sim.advance(0.05, 1);
+  assert.ok(sim.state.pressure[gauge] > 50);
 });

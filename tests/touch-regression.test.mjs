@@ -8,6 +8,8 @@ function harness() {
     win = {};
   let saved = null;
   const ctx = vm.createContext({
+    autoWires: () => [],
+    settleWires: () => {},
     handlers,
     win,
     console,
