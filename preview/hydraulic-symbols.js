@@ -5,7 +5,7 @@ export const esc = (s) =>
     /[&<>"']/g,
     (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch],
   );
-const ink = '#213e4b';
+const ink = '#202923';
 // Two line weights, the same in every subject: 1.8 for lines, housings and flow paths, 1.15 for
 // springs, setting arrows, needles, pilot and drain lines.
 const FINE = ' stroke-width="1.15"';
@@ -473,7 +473,11 @@ export function symbol(c, live) {
       const horizontal = y === 0 || name === 'L';
       const dx = horizontal ? 0 : isMirrored(c) ? -13 : 13,
         dy = horizontal ? (name === 'L' ? 14 : -14) : -Math.sign(y) * 6;
-      return at(x + dx, y + dy, group('rotate(' + -c.rotation + ')', text(0, 4, name)));
+      return at(
+        x + dx,
+        y + dy,
+        group('rotate(' + -c.rotation + ')', text(0, 4, name, 11).replace(ink, '#4f5f58')),
+      );
     })
     .join('');
   const drawing = isMirrored(c) ? group('scale(-1 1)', body(c, live)) : body(c, live);
@@ -486,7 +490,7 @@ export function targets(c, scale) {
         ? at(
             x,
             y,
-            `<g data-port="${key(c.id, i)}" style="cursor:crosshair"><circle r="${22 / scale}" fill="transparent"/><circle r="5" fill="white" stroke="#0785a7" stroke-width="2"/></g>`,
+            `<g data-port="${key(c.id, i)}" style="cursor:crosshair"><circle r="${22 / scale}" fill="transparent"/><circle class="port" r="3.5" fill="white" stroke="#547769" stroke-width="1.3"/></g>`,
           )
         : '',
     )

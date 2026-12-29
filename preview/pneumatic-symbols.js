@@ -81,7 +81,7 @@ function actuatorSymbol(act, x, y, d, st = '', coil = '') {
       `<rect x="${lo}" y="${y - 9}" width="24" height="18" fill="#fff"/>` +
       line(lo + 4, y + 9, lo + 20, y - 9) +
       (coil
-        ? `<text x="${f + d * 12}" y="${y - 14}" text-anchor="middle" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="11" stroke="none" fill="#2d5560">${esc(coil)}</text>`
+        ? `<text x="${f + d * 12}" y="${y - 14}" text-anchor="middle" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="11" stroke="none" fill="#202923">${esc(coil)}</text>`
         : '')
     );
   }
@@ -91,7 +91,7 @@ function actuatorSymbol(act, x, y, d, st = '', coil = '') {
       field +
       stem(r) +
       `<circle cx="${f + d * (r + 8)}" cy="${y}" r="8" fill="#fff"/>` +
-      `<circle cx="${f + d * (r + 8)}" cy="${y}" r="1.6" fill="#355761"/>`
+      `<circle cx="${f + d * (r + 8)}" cy="${y}" r="1.6" fill="#202923"/>`
     );
   }
   if (act === 'idleRoller')
@@ -101,8 +101,8 @@ function actuatorSymbol(act, x, y, d, st = '', coil = '') {
       stem(pressed ? 1 : 9) +
       line(f + d * (pressed ? 1 : 9), y, f + d * (pressed ? 9 : 21), y - 12) +
       `<circle cx="${f + d * (pressed ? 13 : 25)}" cy="${y - 16}" r="6.5" fill="#fff"/>` +
-      `<circle cx="${f + d * (pressed ? 13 : 25)}" cy="${y - 16}" r="1.6" fill="#355761"/>` +
-      `<circle cx="${f + d * 6}" cy="${y}" r="2.2" fill="#355761"/>`
+      `<circle cx="${f + d * (pressed ? 13 : 25)}" cy="${y - 16}" r="1.6" fill="#202923"/>` +
+      `<circle cx="${f + d * 6}" cy="${y}" r="2.2" fill="#202923"/>`
     );
   if (act === 'pushbutton') {
     const r = pressed ? 2 : 13; // a held button is pushed right in
@@ -196,7 +196,7 @@ function portText(x, y, label, side = Math.abs(x) > Math.abs(y)) {
     ? [x + (x < 0 ? -4 : 4), y - 9, x < 0 ? 'end' : 'start']
     : [x + 9, y + (y < 0 ? -7 : 16), 'start'];
   // A paper-coloured halo keeps the name readable where a tube or wire passes close by.
-  return `<text x="${tx}" y="${ty}" text-anchor="${anchor}" stroke="#fff" stroke-width="3" paint-order="stroke" fill="#365c6b" font-size="11">${label}</text>`;
+  return `<text x="${tx}" y="${ty}" text-anchor="${anchor}" stroke="#fff" stroke-width="3" paint-order="stroke" fill="#4f5f58" font-size="11">${label}</text>`;
 }
 const path = (d, dash = '') => `<path d="${d}" ${dash ? 'stroke-dasharray="' + dash + '"' : ''}/>`;
 function serviceSymbol(c, state) {
@@ -269,7 +269,7 @@ function checkBody(c) {
 function annotation(c) {
   if (c.type === 'text') {
     const lines = c.text.split(/\r\n?|\n/);
-    return `<text text-anchor="middle" font-size="${c.fontSize}" fill="#355761" stroke="none">${lines.map((l, i) => `<tspan x="0" y="${(i - (lines.length - 1) / 2) * c.fontSize * 1.3 + c.fontSize * 0.35}">${esc(l) || '&#160;'}</tspan>`).join('')}</text>`;
+    return `<text text-anchor="middle" font-size="${c.fontSize}" fill="#202923" stroke="none">${lines.map((l, i) => `<tspan x="0" y="${(i - (lines.length - 1) / 2) * c.fontSize * 1.3 + c.fontSize * 0.35}">${esc(l) || '&#160;'}</tspan>`).join('')}</text>`;
   }
   const dash = c.dashed ? 'stroke-dasharray="8 5"' : '';
   return c.type === 'rectangle'
@@ -334,7 +334,7 @@ function linearSymbol(c, state) {
     return (
       box(-90, -18, 180, 36) +
       path('M-80 18V40M-20 18V40M80 18V40') +
-      '<path fill="#355761" stroke="none" d="M-16 -18H-10V-7H-16ZM-16 7H-10V18H-16Z"/>' +
+      '<path fill="#202923" stroke="none" d="M-16 -18H-10V-7H-16ZM-16 7H-10V18H-16Z"/>' +
       box(xa, -18, 8, 36) +
       box(xa + 8, -3, Math.max(0, rodEnd - xa - 8), 6) +
       box(xb, -18, 8, 36) +
@@ -343,14 +343,14 @@ function linearSymbol(c, state) {
   }
   const carriage = -36 + 72 * p;
   const magnets =
-    '<path fill="#355761" stroke="none" d="M-9 -31H9V-25H4V-28H-4V-25H-9ZM-9 -19H-4V-16H4V-19H9V-12H-9Z"/>';
+    '<path fill="#202923" stroke="none" d="M-9 -31H9V-25H4V-28H-4V-25H-9ZM-9 -19H-4V-16H4V-19H9V-12H-9Z"/>';
   const shoe =
     t === 'slideMagnetic'
       ? box(-15, -34, 30, 68) +
         magnets +
         '<g transform="scale(1 -1)">' +
         magnets +
-        '</g><path fill="#355761" d="M-7 -9H7V-5H-2V5H7V9H-7Z"/>'
+        '</g><path fill="#202923" d="M-7 -9H7V-5H-2V5H7V9H-7Z"/>'
       : box(-24, -35, 48, 13) +
         box(-12, -22, 24, 44) +
         (t === 'slideMechanical2'
@@ -381,7 +381,7 @@ function serviceAssembly(c, state) {
     '</g>';
   const gauge =
     line(tap, 0, tap, -17) +
-    `<circle cx="${tap}" cy="-27" r="10"/><circle cx="${tap}" r="2" fill="#355761"/>` +
+    `<circle cx="${tap}" cy="-27" r="10"/><circle cx="${tap}" r="2" fill="#202923"/>` +
     setting(tap + 4, -23, tap - 5, -32);
   let s =
     path('M-86 -43H86V51H-86Z', '7 3 2 3') +
@@ -416,7 +416,7 @@ function deviceSymbol(c, state, mini) {
   const circle = (x, y, r, on = false) =>
     `<circle cx="${x}" cy="${y}" r="${r}" fill="${on ? LIVE : '#fff'}"/>`;
   const text = (x, y, str, size = 11) =>
-    `<text x="${x}" y="${y}" text-anchor="middle" fill="#16566c" stroke="none" font-size="${size}">${str}</text>`;
+    `<text x="${x}" y="${y}" text-anchor="middle" fill="#202923" stroke="none" font-size="${size}">${str}</text>`;
   const read = (str, y = 57) => (mini ? '' : text(0, y, str));
   const frame = (x, y, w, h) =>
     `<rect x="${x}" y="${y}" width="${w}" height="${h}" stroke-dasharray="12 3 2 3"/>`;
@@ -430,7 +430,7 @@ function deviceSymbol(c, state, mini) {
       setting(-34, 12, -24, 12) +
       text(-43, -9, 'p1') +
       text(-43, 15, 'p2') +
-      `<rect x="-4" y="3" width="8" height="6" fill="${state.pswitch?.[c.label?.toUpperCase()] ? LIVE : '#355761'}"/>`
+      `<rect x="-4" y="3" width="8" height="6" fill="${state.pswitch?.[c.label?.toUpperCase()] ? LIVE : '#202923'}"/>`
     );
   if (type === 'differentialGauge')
     return (
@@ -504,7 +504,7 @@ function deviceSymbol(c, state, mini) {
             'M-44 -47H44V40H-44ZM0 -60V-38M-10 -38H10A9 9 0 0 1 10 -20H-10A9 9 0 0 1 -10 -38M0 -20V-10M-34 20V-5H34V31H0M-22 -14H22V4H-22ZM-8 -10L-13 -5L-8 0M8 -10L13 -5L8 0M-13 -5H13',
           ) +
           circle(-9.6, -5, 2.4) +
-          '<circle cx="0" cy="-5" r="1.4" fill="#355761" stroke="none"/>'
+          '<circle cx="0" cy="-5" r="1.4" fill="#202923" stroke="none"/>'
         : '') +
       `<g transform="translate(0 ${pulse ? 20 : 0})">` +
       path('M-60 0H46V-5L54 0L46 5V0M-16 -10Q0 1 16 -10M-16 10Q0 -1 16 10M0 5V40') +
@@ -620,7 +620,7 @@ function deviceSymbol(c, state, mini) {
       ) +
       path('M-40 -29L-35 -35H-5V-24H-12', '3 3') +
       circle(-50.5, -20, 3) +
-      '<circle cx="-40" cy="-20" r="1.6" fill="#355761" stroke="none"/>' +
+      '<circle cx="-40" cy="-20" r="1.6" fill="#202923" stroke="none"/>' +
       // 3/2 valve: spring on the left, air from the reservoir on the right
       path(
         'M-51 -8H-19V8H-51ZM-35 -8V8M-40 8V3M-43 3H-37M-31 8V3M-34 3H-28M-51 0l-2 -4 3 8 -5 -8 -3 8 -2 -4M-19 0L-13 -4V4ZM-23 8V10H-6V34M-10 34H-2L-6 41Z',
@@ -658,14 +658,14 @@ function deviceSymbol(c, state, mini) {
           'M-100 0H-8M-40 -20H-36V0M-74 -10H-46V29H-74ZM-67 -7Q-60 1 -53 -7M-67 7Q-60 -1 -53 7M-70 0V18H-50V0M-62 13L-57 18L-62 23',
         ) +
         circle(-61.2, 18, 3) +
-        [-70, -50, -36].map((x) => `<circle cx="${x}" cy="0" r="1.6" fill="#355761"/>`).join('') +
+        [-70, -50, -36].map((x) => `<circle cx="${x}" cy="0" r="1.6" fill="#202923"/>`).join('') +
         setting(-67, 11, -54, -9)
       : // p. 449: air from 1 waits at the pressure valve and 12 opens it. The vacuum type opens the other way.
         path(
           'M-60 40V14M-74 -14H-46V14H-74ZM-60 -14V-18L-70 -20L-50 -23L-70 -26L-50 -29L-60 -31M-46 0H-28M-74 0H-82V26H40',
         ) +
         (type === 'vacuumActuatorValve' ? arrow(-74, -7, -46, -7) : arrow(-74, 7, -46, 7)) +
-        '<circle cx="40" cy="26" r="1.8" fill="#355761"/>' +
+        '<circle cx="40" cy="26" r="1.8" fill="#202923"/>' +
         setting(-77, -17, -44, -33)) +
     (d.on ? circle(74, -22, 4, true) : '')
   );
@@ -691,8 +691,8 @@ export function symbol(c, state = {}, mini = false) {
   if (c.type === 'source')
     s = `<path d="M0 -40V-15M0 -15L-19 16H19Z" fill="${state.off?.[c.id] ? '#e5e9ec' : '#d7f3fd'}"/>`;
   if (c.type === 'exhaust') s = '<path d="M0 -20V-6M-17 -6H17L0 16Z"/>';
-  if (c.type === 'tubeNode') s = '<circle r="4.5" fill="#355761"/>';
-  if (c.type === 'junction') s = '<path d="M-40 0H40M0 0V-40"/><circle r="4" fill="#385b66"/>';
+  if (c.type === 'tubeNode') s = '<circle r="4.5" fill="#202923"/>';
+  if (c.type === 'junction') s = '<path d="M-40 0H40M0 0V-40"/><circle r="4" fill="#202923"/>';
   if (c.type === 'single' || c.type === 'double') {
     const p = mini ? -0.3 : state.position?.[c.id] || 0,
       px = -43 + 78 * Math.max(0, p);
@@ -715,7 +715,7 @@ export function symbol(c, state = {}, mini = false) {
     s =
       line(0, 40, 0, 14) +
       `<rect x="-16" y="-14" width="32" height="28" fill="${on ? LIVE : '#fff'}" ${on ? 'stroke="#0a8f6e" stroke-width="2.4"' : ''}/>` +
-      '<text x="0" y="6" text-anchor="middle" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="16" font-weight="600" stroke="none" fill="#355761">P</text>' +
+      '<text x="0" y="6" text-anchor="middle" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="16" font-weight="600" stroke="none" fill="#202923">P</text>' +
       line(16, 0, 26, 0) +
       line(26, -6, 34, 6);
   }
@@ -743,7 +743,7 @@ export function symbol(c, state = {}, mini = false) {
       '<path d="M-157 -8Q-150 0 -143 -8M-157 8Q-150 0 -143 8"/>' +
       setting(-159, 8, -141, -10) +
       '<path d="M-166 0V22H-134V0"/>' +
-      '<circle cx="-166" cy="0" r="2" fill="#355761"/><circle cx="-134" cy="0" r="2" fill="#355761"/>' +
+      '<circle cx="-166" cy="0" r="2" fill="#202923"/><circle cx="-134" cy="0" r="2" fill="#202923"/>' +
       `<g transform="translate(-150 22)">${checkSymbol(-16, 16, 0, true)}</g>` +
       '<rect x="-127" y="10" width="20" height="16" rx="4" fill="#fff"/>' +
       line(-117, 0, -117, 10);
@@ -762,7 +762,7 @@ export function symbol(c, state = {}, mini = false) {
         s +=
           '<text x="' +
           x +
-          '" y="4" font-size="11" text-anchor="middle" stroke="none" fill="#365c6b">2</text>';
+          '" y="4" font-size="11" text-anchor="middle" stroke="none" fill="#4f5f58">2</text>';
     }
   }
   if (c.type === 'serviceUnit')
@@ -787,7 +787,7 @@ export function symbol(c, state = {}, mini = false) {
       `<circle cx="0" cy="0" r="16" fill="${on ? '#d7f3fd' : '#fff'}"/>` +
       // needle: down-left at no pressure, up-right with pressure
       setting(0, 0, on ? 10 : -10, on ? -10 : 10) +
-      '<circle cx="0" cy="0" r="2" fill="#355761"/>';
+      '<circle cx="0" cy="0" r="2" fill="#202923"/>';
   }
   if (c.type === 'airMotor') {
     const r = state.rotation?.[c.id] || 0,
@@ -833,7 +833,7 @@ export function symbol(c, state = {}, mini = false) {
         ? ''
         : '<path d="M26 -6L34 0L26 6"/><path d="M0 -21H38V-10H26" stroke-dasharray="3 2.5"/>') +
       `<circle class="ball" cx="${bx}" cy="0" r="4.5" fill="#fff"/>` +
-      '<circle cx="0" cy="0" r="2" fill="#355761"/>';
+      '<circle cx="0" cy="0" r="2" fill="#202923"/>';
   }
   if (c.type === 'twoPressure')
     // Two-pressure valve (AND), FluidSIM 5 guide p. 436: a double piston (two plates joined by a
@@ -858,7 +858,7 @@ export function symbol(c, state = {}, mini = false) {
         restriction +
         '<path d="M-24 0V20M24 0V20"/>' +
         `<g transform="translate(0 20)">${checkSymbol(-24, 24, 0, true)}</g>` +
-        '<circle cx="-24" cy="0" r="2" fill="#355761"/><circle cx="24" cy="0" r="2" fill="#355761"/>';
+        '<circle cx="-24" cy="0" r="2" fill="#202923"/><circle cx="24" cy="0" r="2" fill="#202923"/>';
   }
   if (TYPES[c.type].electric) s = electricSymbol(c, state, mini);
   if (t.device || c.type === 'peConverter') s = deviceSymbol(c, state, mini);
@@ -878,7 +878,7 @@ export function symbol(c, state = {}, mini = false) {
         .filter(([, , , p]) => portEnabled(c, p))
         .map(
           ([x, y, label, p]) =>
-            `<g data-port="${c.id}:${p}"><circle cx="${x}" cy="${y}" r="14" fill="transparent" stroke="none"/>${c.type === 'tubeNode' || c.type === 'wireNode' ? '' : `<circle cx="${x}" cy="${y}" r="5" fill="#fff" stroke="#217b91"/>${c.type === 'distributor' && p ? '' : c.type === 'quickstepper' && p >= 4 ? `<text x="${x}" y="${y < 0 ? -44 : 48}" font-size="9" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke" fill="#365c6b">${label}</text>` : portText(x, y, label, t.logic ? p < 2 : undefined)}`}</g>`,
+            `<g data-port="${c.id}:${p}"><circle cx="${x}" cy="${y}" r="14" fill="transparent" stroke="none"/>${c.type === 'tubeNode' || c.type === 'wireNode' ? '' : `<circle class="port" cx="${x}" cy="${y}" r="3.5" fill="#fff" stroke="#547769" stroke-width="1.3"/>${c.type === 'distributor' && p ? '' : c.type === 'quickstepper' && p >= 4 ? `<text x="${x}" y="${y < 0 ? -44 : 48}" font-size="9" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke" fill="#4f5f58">${label}</text>` : portText(x, y, label, t.logic ? p < 2 : undefined)}`}</g>`,
         )
         .join('');
   // Plugged ports: a closing bar across the end of the port (FluidSIM terminator).
@@ -896,13 +896,13 @@ export function symbol(c, state = {}, mini = false) {
         // port names, so a name never touches the next port's triangle (5/2: R P S 20 apart).
         const at = (along, across) =>
           side ? `${x + d * along} ${y + across}` : `${x + across} ${y + d * along}`;
-        s += `<path class="port-exhaust" d="M${at(5, 0)}L${at(19, 0)}M${at(19, -7)}L${at(19, 7)}L${at(31, 0)}Z"/>`;
+        s += `<path class="port-exhaust" d="M${at(0, 0)}L${at(19, 0)}M${at(19, -7)}L${at(19, 7)}L${at(31, 0)}Z"/>`;
       } else
         s += side
-          ? `<path d="M${x + d * 7} ${y - 7}V${y + 7}" stroke-width="4"/>`
-          : `<path d="M${x - 7} ${y + d * 7}H${x + 7}" stroke-width="4"/>`;
+          ? `<path d="M${x} ${y}H${x + d * 7}"/><path d="M${x + d * 7} ${y - 7}V${y + 7}" stroke-width="4"/>`
+          : `<path d="M${x} ${y}V${y + d * 7}"/><path d="M${x - 7} ${y + d * 7}H${x + 7}" stroke-width="4"/>`;
     }
-  return `<g fill="none" stroke="#355761" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${s}</g>${ports}`;
+  return `<g fill="none" stroke="#202923" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${s}</g>${ports}`;
 }
 // Electrical symbols (IEC 60617, upright as in the course book): terminals at y −40 / +40.
 // While simulating, a contact is drawn in its actual position and a load with current is
@@ -910,7 +910,7 @@ export function symbol(c, state = {}, mini = false) {
 const LIVE = '#bdeedd';
 function electricSymbol(c, state, mini) {
   const t = c.type;
-  if (t === 'wireNode') return '<circle r="3.5" fill="#355761"/>';
+  if (t === 'wireNode') return '<circle r="3.5" fill="#202923"/>';
   if (t === 'supply24' || t === 'supply0') {
     const top = t === 'supply24',
       y = top ? 20 : -20;
@@ -982,7 +982,7 @@ function electricSymbol(c, state, mini) {
     g +=
       line(bx, 0, -24, 0, 'stroke-dasharray="3 3"') +
       fine('M-24 0L-35 -11L-46 0L-35 11ZM-38 -8V8M-32 -8V8') +
-      '<path d="M-51 -11H-60V11H-51V6H-55V-6H-51Z" fill="#355761" stroke="none"/>';
+      '<path d="M-51 -11H-60V11H-51V6H-55V-6H-51Z" fill="#202923" stroke="none"/>';
   }
   // Operator for a switch: dashed link from the blade to a pushbutton ("E") or a detent switch.
   if (c.type.startsWith('push') || c.type.startsWith('switch')) {
@@ -1015,14 +1015,14 @@ function electricSymbol(c, state, mini) {
     g +=
       line(bx, 0, -22, 0, 'stroke-dasharray="3 2.5"') +
       '<circle cx="-28" cy="0" r="6" fill="#fff"/>' +
-      (c.sensorAt === 'start' ? '<path d="M-28 -19L-32 -11H-24Z" fill="#355761"/>' : '');
+      (c.sensorAt === 'start' ? '<path d="M-28 -19L-32 -11H-24Z" fill="#202923"/>' : '');
   if (t.startsWith('press'))
     // Pressure switch contact: pressure operator, a "P" in a box (course book "S1.3 P").
     g +=
       line(bx, 0, -22, 0, 'stroke-dasharray="3 2.5"') +
       // guide p. 481; the hollow triangle: the signal is compressed air
       '<rect x="-46" y="-9" width="24" height="18" fill="#fff"/><path d="M-52 0H-46M-46 -4L-40 0L-46 4"/>' +
-      '<text x="-31" y="4.5" text-anchor="middle" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="12" font-weight="bold" stroke="none" fill="#355761">P</text>';
+      '<text x="-31" y="4.5" text-anchor="middle" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="12" font-weight="bold" stroke="none" fill="#202923">P</text>';
   return g;
 }
 // Timer relay coil (IEC: relay coil with a delay section — crossed for on-delay, filled for
@@ -1033,14 +1033,14 @@ function timerCounterSymbol(c, state, mini, on) {
     n = (c.label || '').toUpperCase(),
     box = `<rect x="-15" y="-10" width="30" height="20" fill="${on ? LIVE : '#fff'}" ${on ? 'stroke="#0a8f6e" stroke-width="2.4"' : ''}/>`,
     text = (x, y, v, anchor = 'start', size = 11) =>
-      `<text x="${x}" y="${y}" text-anchor="${anchor}" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="${size}" stroke="none" fill="#355761">${v}</text>`;
+      `<text x="${x}" y="${y}" text-anchor="${anchor}" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="${size}" stroke="none" fill="#202923">${v}</text>`;
   let g = line(0, -40, 0, -10) + line(0, 40, 0, 10) + box;
   if (TYPES[t].timer) {
     g +=
       line(-7, -10, -7, 10) +
       (TYPES[t].timer === 'on'
         ? fineLine(-15, -10, -7, 10) + fineLine(-15, 10, -7, -10)
-        : '<rect x="-15" y="-10" width="8" height="20" fill="#355761"/>');
+        : '<rect x="-15" y="-10" width="8" height="20" fill="#202923"/>');
     const set = Number(c.delay) || 0,
       run = mini ? 0 : state.tacc?.[n] || 0,
       shown = run > 0 && run < set ? `${run.toFixed(1)} / ${set} s` : `${set} s`;
@@ -1061,7 +1061,7 @@ function logicSymbol(c, state, mini) {
   const live = mini ? null : state.lm?.[c.id],
     on = !mini && !!state.powered?.[c.id],
     n = c.program?.blocks.length ?? 0;
-  const text = (x, y, v, size, weight = 400, fill = '#355761') =>
+  const text = (x, y, v, size, weight = 400, fill = '#202923') =>
     `<text x="${x}" y="${y}" text-anchor="middle" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="${size}" font-weight="${weight}" stroke="none" fill="${fill}">${v}</text>`;
   let g =
     '<rect x="-200" y="-40" width="400" height="80" rx="4" fill="#fff"/>' +
@@ -1092,7 +1092,7 @@ function sensorSymbol(c, state, mini) {
   const mark = {
     generic: '',
     // reed (magnetic): a filled U, the magnet
-    magnetic: '<path d="M-7 -2V4H7V-2H4V1H-4V-2Z" fill="#355761" stroke-width="1"/>',
+    magnetic: '<path d="M-7 -2V4H7V-2H4V1H-4V-2Z" fill="#202923" stroke-width="1"/>',
     // inductive: a coil
     inductive:
       '<path stroke-width="1.15" d="M-12 3H-8a2 2.6 0 0 1 4 0a2 2.6 0 0 1 4 0a2 2.6 0 0 1 4 0a2 2.6 0 0 1 4 0H12"/>',
@@ -1118,4 +1118,4 @@ function sensorSymbol(c, state, mini) {
   );
 }
 export const defs =
-  '<defs><marker id="airArrow" viewBox="0 0 8 8" refX="7" refY="4" markerUnits="userSpaceOnUse" markerWidth="8.5" markerHeight="8.5" orient="auto-start-reverse"><path d="M0 0L8 4L0 8Z" fill="#355761"/></marker></defs>';
+  '<defs><marker id="airArrow" viewBox="0 0 8 8" refX="7" refY="4" markerUnits="userSpaceOnUse" markerWidth="8.5" markerHeight="8.5" orient="auto-start-reverse"><path d="M0 0L8 4L0 8Z" fill="#202923"/></marker></defs>';

@@ -1,6 +1,6 @@
 // The Export window of Pneumatics and Hydraulics: the same four choices as on the electrical
 // pages (picture as SVG or PNG, print / PDF, project file).
-import { modalTop } from './shared-ui.js?v=6f6b1864';
+import { modalTop } from './shared-ui.js?v=cb406239';
 import { askStudent, handInName } from './student-name.js?v=da912dda';
 
 // Prints the exported picture alone, on white paper also in night mode. An <img> keeps the page's

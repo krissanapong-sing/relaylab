@@ -213,7 +213,7 @@ export function buildingSymbol(
         ? text(x, -64, d.nodeLabels[i])
         : t === 'consumerUnit6' && x === -240
           ? `<text x="-246" y="${y + 3}" text-anchor="end" font-size="9">${d.nodeLabels[i]}</text>`
-          : text(x + (x < 0 ? -3 : 3), y + (y >= 20 ? 15 : -7), d.nodeLabels[i]);
+          : `<text class="terminal-name" x="${x + (x < 0 ? -3 : 3)}" y="${y + (y >= 20 ? 17 : -9)}" text-anchor="middle" font-size="11">${d.nodeLabels[i]}</text>`;
     })
     .join('');
   const tag = preview
@@ -221,5 +221,5 @@ export function buildingSymbol(
     : t === 'consumerUnit6'
       ? `<text class="component-tag" x="-140" y="-94" text-anchor="middle">${escape(c.tag)}</text>`
       : `<text class="component-tag" x="${-d.width / 2 - 10}" y="0" text-anchor="middle" transform="rotate(-90 ${-d.width / 2 - 10} 0)">${escape(c.tag)}</text>`;
-  return `<g class="symbol building-symbol ${on ? 'energized' : ''}" style="color:${on ? '#087f6c' : '#263d37'}">${body}${labels}${tag}</g>`;
+  return `<g class="symbol building-symbol ${on ? 'energized' : ''}" style="color:${on ? '#087f6c' : '#202923'}">${body}${labels}${tag}</g>`;
 }

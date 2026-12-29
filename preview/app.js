@@ -43,7 +43,7 @@ import {
   referenceSymbols,
 } from './catalog.js?v=860c7d7e';
 import { askStudent, handInName, titleBlock } from './student-name.js?v=da912dda';
-import { printPicture } from './export-dialog.js?v=93a31bbf';
+import { printPicture } from './export-dialog.js?v=ff4418bd';
 import { keepCode } from './circuit-code.js?v=8258b0ae';
 import { bendsAround, crosses, symbolBoxes } from './wire-avoid.js?v=d2eca98d';
 import {
@@ -53,7 +53,7 @@ import {
   insertWireJunction,
 } from './editor-geometry.js?v=2647e61a';
 import { initialRuntime, runStep, validateDocument } from './engine.js?v=4452204d';
-import { symbol, icon, escapeHTML as esc } from './symbols.js?v=d8c0bc49';
+import { symbol, icon, escapeHTML as esc } from './symbols.js?v=27d67b5e';
 import { contactTerminalTags } from './terminal-numbers.js?v=c4ccdba3';
 import { example, examples as allExamples } from './examples.js?v=03281bfd';
 import {
@@ -85,7 +85,7 @@ import {
   NOTHING_SELECTED,
   REPLACE_TITLE,
   REPLACE_BODY,
-} from './shared-ui.js?v=6f6b1864';
+} from './shared-ui.js?v=cb406239';
 import { cutaways } from './cutaway-buttons.js?v=c593c40c';
 // Wire junction dots: small and in the wire colour, like the Pneumatics page (screen px).
 const JUNCTION_R = 3;
@@ -338,7 +338,7 @@ function keepNamesClearOfSymbols() {
   // Font size grows when zoomed out so names stay readable on a projector (about 12 screen px minimum).
   const byId = new Map(doc.components.map((c) => [c.id, c])),
     tagSize = Math.max(14, Math.min(22, 12 / view.scale)),
-    pinSize = Math.max(9, Math.min(13, 8 / view.scale));
+    pinSize = Math.max(11, Math.min(14, 9 / view.scale));
   $('componentLayer').style.setProperty('--tag-size', tagSize + 'px');
   $('componentLayer').style.setProperty('--pin-size', pinSize + 'px');
   const updates = [];
@@ -826,11 +826,6 @@ function updateHitTargets() {
       (p.classList.contains('pending') ? 7 : touch || mode === 'wire' || pending ? 4.5 : 3.5) /
       view.scale;
     p.style.r = r + 'px';
-    p.setAttribute('x', Number(p.getAttribute('cx')) - r);
-    p.setAttribute('y', Number(p.getAttribute('cy')) - r);
-    p.setAttribute('width', 2 * r);
-    p.setAttribute('height', 2 * r);
-    p.setAttribute('rx', 0.8 / view.scale);
   }
   for (const p of svg.querySelectorAll('.wire-junction .symbol>circle'))
     p.style.r = JUNCTION_R / view.scale + 'px';
@@ -1047,7 +1042,7 @@ function renderCanvas() {
           (c.type !== 'blinkLamp' || Math.floor(rt.time * 2) % 2 === 0),
         width = c.type === 'wireJunction' ? 12 : Math.max(56, d.width || d.poles * 28 + 14),
         height = c.type === 'wireJunction' ? 12 : Math.max(96, d.height || 96);
-      return `<g data-component="${esc(c.id)}" class="component ${c.type === 'wireJunction' ? 'wire-junction' : ''} ${selected.has(c.id) ? 'selected' : ''} ${d.terminals.some((_, i) => focusedFaultNodes.has(c.id + ':' + i)) ? 'fault-focused' : ''} ${(running || paused) && interactive.has(c.type) ? 'sim-interactive' : ''}" transform="translate(${c.x} ${c.y}) rotate(${c.rotation})"><rect class="selection-box" x="${-width / 2 - 9}" y="${-height / 2 - 6}" width="${width + 62}" height="${height + 12}" rx="6"/><rect class="hit-area" x="${-width / 2 - 8}" y="${-height / 2}" width="${width + 56}" height="${height}"/>${symbol(c, { on, status: rt.motorStates[c.id], count: rt.devices[c.id]?.count, process: rt.plant?.[c.id], closed: isClosed(c), frame: refFrame(c), variant: refVariant(c), labels: contactTags().get(c.id) })}${d.terminals.map(([x, y], i) => `<circle class="port-hit" cx="${x}" cy="${y}" r="${(matchMedia('(pointer:coarse)').matches ? 12 : 7) / view.scale}" data-port="${esc(c.id)}:${i}"/><rect class="port ${pending?.from === c.id + ':' + i ? 'pending' : ''}" cx="${x}" cy="${y}" data-port="${esc(c.id)}:${i}"><title>ขั้ว ${esc(terminalTag(c, i))} · ${esc(c.tag)}</title></rect>`).join('')}</g>`;
+      return `<g data-component="${esc(c.id)}" class="component ${c.type === 'wireJunction' ? 'wire-junction' : ''} ${selected.has(c.id) ? 'selected' : ''} ${d.terminals.some((_, i) => focusedFaultNodes.has(c.id + ':' + i)) ? 'fault-focused' : ''} ${(running || paused) && interactive.has(c.type) ? 'sim-interactive' : ''}" transform="translate(${c.x} ${c.y}) rotate(${c.rotation})"><rect class="selection-box" x="${-width / 2 - 9}" y="${-height / 2 - 6}" width="${width + 62}" height="${height + 12}" rx="6"/><rect class="hit-area" x="${-width / 2 - 8}" y="${-height / 2}" width="${width + 56}" height="${height}"/>${symbol(c, { on, status: rt.motorStates[c.id], count: rt.devices[c.id]?.count, process: rt.plant?.[c.id], closed: isClosed(c), frame: refFrame(c), variant: refVariant(c), labels: contactTags().get(c.id) })}${d.terminals.map(([x, y], i) => `<circle class="port-hit" cx="${x}" cy="${y}" r="${(matchMedia('(pointer:coarse)').matches ? 12 : 7) / view.scale}" data-port="${esc(c.id)}:${i}"/><circle class="port ${pending?.from === c.id + ':' + i ? 'pending' : ''}" cx="${x}" cy="${y}" data-port="${esc(c.id)}:${i}"><title>ขั้ว ${esc(terminalTag(c, i))} · ${esc(c.tag)}</title></circle>`).join('')}</g>`;
     })
     .join('');
   const changed = reconcile($('componentLayer'), componentMarkup, 'data-component');
@@ -2235,7 +2230,7 @@ function exportSVG(opts = {}) {
   clone.prepend(bg);
   const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
   style.textContent =
-    '.symbol{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;color:#365849}.symbol text{stroke:none;fill:currentColor}.symbol-letter{text-anchor:middle;font:13px Inter,sans-serif}.component-tag{font:600 13px Inter,sans-serif}.tiny{font:10px Inter,sans-serif}.wire-path{stroke:#67867a;stroke-width:1.8;fill:none}.native-terminal-label{font:7px Inter,sans-serif}.native-symbol .component-tag{font-size:11px}.annotation{font-family:Inter,sans-serif;stroke:none}.energized{color:#0ba67e}.bridge-clearance{fill:none;stroke:white;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}.wire-path{vector-effect:non-scaling-stroke}.terminal-junction,.wire-junction .symbol>circle{fill:#4f6f63;stroke:none}';
+    '.symbol{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;color:#202923}.symbol text{stroke:none;fill:currentColor}.symbol-letter{text-anchor:middle;font:13px Inter,sans-serif}.component-tag{font:600 14px Inter,sans-serif}.symbol .terminal-name,.native-terminal-label{fill:#4f5f58!important}.tiny{font:10px Inter,sans-serif}.wire-path{stroke:#67867a;stroke-width:1.8;fill:none}.native-terminal-label{font:11px Inter,sans-serif}.annotation{font-family:Inter,sans-serif;stroke:none}.energized{color:#0ba67e}.bridge-clearance{fill:none;stroke:white;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}.wire-path{vector-effect:non-scaling-stroke}.terminal-junction,.wire-junction .symbol>circle{fill:#4f6f63;stroke:none}';
   style.textContent +=
     '.wire-path,.bridge-clearance,.terminal-junction,.wire-junction .symbol>circle{vector-effect:none}.wire.live .wire-path{stroke:#09846b}.wire.fault .wire-path{stroke:#d95353}';
   style.textContent += conductorCSS + '.pe-stripe{vector-effect:none}';
