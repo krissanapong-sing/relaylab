@@ -94,3 +94,10 @@ test('the type is served from the site, with no request to another host', () => 
   assert.equal(files.length, 8);
   for (const f of files) assert.ok(existsSync(new URL('../dist/' + f, import.meta.url)), f);
 });
+
+test('the name form opens empty, so no number of the last student is left in it', () => {
+  const js = page('student-name.js');
+  assert.doesNotMatch(js, /<input[^>]*value=/);
+  assert.match(js, /student-last/);
+  assert.equal(js.match(/required/g).length, 2);
+});

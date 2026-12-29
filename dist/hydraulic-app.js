@@ -1,5 +1,5 @@
-import { askStudent, handInName, titleBlock } from './student-name.js?v=d2fb6c2f';
-import { bendsAround, symbolBoxes } from './wire-avoid.js?v=d2eca98d';
+import { askStudent, handInName, titleBlock } from './student-name.js?v=b6e684f4';
+import { bendsAround, crosses, symbolBoxes } from './wire-avoid.js?v=d2eca98d';
 import {
   TYPES,
   FIELDS,
@@ -662,18 +662,28 @@ function wirePath(w, ports) {
 }
 // Lines joined without bends of the student's own go around the symbols: measureBends() reads
 // the drawing once, the function it returns works out the bends of one line.
-function measureBends() {
+function boxesOf(wanted) {
+  const byId = new Map(doc.components.map((c) => [c.id, c]));
+  return symbolBoxes(
+    $('scene'),
+    [...$('scene').querySelectorAll('[data-part]')].flatMap((g) => {
+      const c = byId.get(g.dataset.part);
+      if (
+        !c ||
+        !wanted(c.id) ||
+        NODE.has(c.type) ||
+        c.type === 'junction' ||
+        !TYPES[c.type].ports.length
+      )
+        return [];
+      return [g.querySelector('.sym')].filter(Boolean);
+    }),
+  );
+}
+function measureBends(without = new Set()) {
   const ports = portMap(),
-    byId = new Map(doc.components.map((c) => [c.id, c])),
-    boxes = symbolBoxes(
-      $('scene'),
-      [...$('scene').querySelectorAll('[data-part]')].flatMap((g) => {
-        const c = byId.get(g.dataset.part);
-        if (!c || NODE.has(c.type) || c.type === 'junction' || !TYPES[c.type].ports.length)
-          return [];
-        return [g.querySelector('.sym')].filter(Boolean);
-      }),
-    );
+    boxes = boxesOf((id) => !without.has(id)),
+    terminals = [...ports].filter(([k]) => !without.has(k.split(':')[0])).map(([, p]) => p);
   return (w) => {
     const a = ports.get(key(...w.a)),
       b = ports.get(key(...w.b));
@@ -683,7 +693,7 @@ function measureBends() {
       b,
       boxes,
       doc.wires.filter((o) => o.id !== w.id).map((o) => route(o, ports)),
-      [...ports.values()],
+      terminals,
     );
   };
 }
@@ -707,6 +717,23 @@ function settleWires(auto) {
   const bends = measureBends();
   for (const w of auto) setBends(w, bends(w));
 }
+// A part placed or moved onto a line joined without own bends: the line goes around it. Other
+// lines stay as they are. The drawing must already show the part.
+function makeWay(ids) {
+  const parts = boxesOf((id) => ids.has(id)),
+    ports = portMap(),
+    under = doc.wires.filter(
+      (w) => !ids.has(w.a[0]) && !ids.has(w.b[0]) && crosses(route(w, ports), parts),
+    );
+  if (!under.length) return;
+  const before = measureBends(ids),
+    now = measureBends();
+  for (const w of under)
+    if (!w.points?.length || JSON.stringify(w.points) === JSON.stringify(before(w)))
+      setBends(w, now(w));
+}
+const movedParts = (g) =>
+  new Set(g.type === 'part' ? [g.c.id] : g.type === 'group' ? g.parts.map(([c]) => c.id) : []);
 // Point on a tube nearest to p, on the grid, and where it splits the route.
 function splitAt(w, p, ports = portMap()) {
   const r = route(w, ports),
@@ -1066,6 +1093,7 @@ svg.addEventListener(
     // The first finger's gesture stops here: keep a finished move, drop the rest.
     if (['part', 'segment', 'bend', 'group'].includes(gesture?.type) && gesture.moved) {
       settleWires(gesture.auto);
+      makeWay(movedParts(gesture));
       changed();
     }
     gesture = { type: 'pinch', ...pinchInfo() };
@@ -1424,6 +1452,7 @@ function endGesture() {
   }
   if (['part', 'segment', 'bend', 'group'].includes(gesture?.type) && gesture.moved) {
     settleWires(gesture.auto);
+    makeWay(movedParts(gesture));
     changed();
   }
   if (gesture?.type === 'marquee') {
@@ -1508,6 +1537,8 @@ function placePart(k, p) {
   doc.components.push(c);
   placing = null;
   selection = c.id;
+  render();
+  makeWay(new Set([c.id]));
   changed();
   if (!pins.library || innerWidth <= 600) togglePanel('library', false);
   status('วางอุปกรณ์แล้ว · แตะวงกลมพอร์ตเพื่อต่อท่อ');
@@ -1802,6 +1833,10 @@ function focusLabel(focus) {
 }
 syncPanels();
 window.addEventListener('resize', syncPanels);
+// Phones have no room for the speed list on the toolbar: the same list stands in the menu.
+$('speedMenu').append(...Array.from($('speed').options, (o) => o.cloneNode(true)));
+$('speedMenu').onchange = () => ($('speed').value = $('speedMenu').value);
+$('speed').onchange = () => ($('speedMenu').value = $('speed').value);
 $('moreMenu').addEventListener('click', (e) => {
   const b = e.target.closest('[data-action]');
   if (!b) return;
