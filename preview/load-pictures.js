@@ -60,5 +60,5 @@ export function applicationPicture(d, on, frame, process) {
       : active
         ? draw(d)
         : outline(d.pictogram);
-  return `<g class="load-picture${active ? ' operating' : ''}${frame === 2 ? ' reversed' : ''}" transform="scale(${d.supply === '3~' ? 1.8 : 1})" fill="none" stroke="currentColor" stroke-width="2">${picture}</g>`;
+  return `<g class="load-picture${active ? ' operating' : ''}${frame === 2 ? ' reversed' : ''}" transform="scale(${d.supply === '3~' ? 1.8 : 1})" fill="none" stroke="currentColor" stroke-width="${d.supply === '3~' ? 0.85 : 1.5}">${picture}</g>`;
 }

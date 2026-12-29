@@ -1,6 +1,32 @@
 const box = (x, y, w, h, fill = 'none') =>
   `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`;
 const path = (d) => `<path d="${d}" fill="none"/>`;
+const fine = (d, dash) =>
+  `<path d="${d}" fill="none" stroke-width="1.15"${dash ? ' stroke-dasharray="3.7 2.4"' : ''}/>`;
+const ACTIVE = '#bfeedd';
+// What moves the contact of a sensor (IEC 60617 actuators), centred on -18, 0; tinted while it acts.
+const actuator = {
+  beam: (f) =>
+    box(-21, -8, 12, 16, f) +
+    fine('M-37 -8L-25 -3M-37 1L-25 6M-29.5 -7.5L-25 -3L-31 -2.6M-29.5 1.5L-25 6L-31 6.4'),
+  metal: (f) => `<path d="M-19 -10L-9 0L-19 10L-29 0Z" fill="${f}"/>` + fine('M-22 -7V7M-16 -7V7'),
+  level: (f) => `<ellipse cx="-19" rx="11" ry="6" fill="${f}"/>` + fine('M-19 -6V-13'),
+  thermal: (f) => `<ellipse cx="-16" rx="7" ry="10" fill="${f}"/>` + fine('M-23 0H-9'),
+  flow: (f) => box(-28, -9, 18, 18, f) + path('M-10 -9H-4'),
+  pressure: (f) =>
+    box(-28, -9, 18, 18, f) +
+    '<text x="-19" y="4.5" text-anchor="middle" stroke="none" fill="currentColor" font-size="13">p</text>',
+};
+// Changeover contact between COM (left), NO (middle) and NC (right): at rest COM joins NC.
+const sensorContact = (glyph, on) => {
+  const tip = on ? 9 : 31;
+  return (
+    path('M-40 -50V22H20V12M0 -50V-14H12M40 -50V-14H28') +
+    path(`M20 12L${tip} -18`) +
+    actuator[glyph](on ? ACTIVE : '#fff') +
+    fine(`M-9 0H${on ? 15 : 24}`, true)
+  );
+};
 const text = (x, y, value) =>
   `<text x="${x}" y="${y}" text-anchor="middle" stroke="none" fill="currentColor" font-size="10">${value}</text>`;
 export function plantSymbol(d, tag, frame, preview, status) {
@@ -45,30 +71,8 @@ export function plantSymbol(d, tag, frame, preview, status) {
         path('M-23 12a23 23 0 0 1 46 0') +
         `<g transform="rotate(${-90 + n * 3.6} 0 12)">${path('M0 12V-5')}</g>`;
       break;
-    case 'beam':
-      drawing =
-        box(-22, -8, 8, 16) + box(14, -8, 8, 16) + path(n ? 'M-14 0H-4M-4 -8V8' : 'M-14 0H14');
-      break;
-    case 'metal':
-      drawing =
-        box(-20, -8, 18, 16) +
-        path('M2 -6q9 6 0 12M7 -9q14 9 0 18') +
-        (n ? box(18, -7, 7, 14, '#697c88') : '');
-      break;
-    case 'level':
-      drawing = path('M-18 -15V14H18V-15') + box(-16, n ? -8 : 4, 32, n ? 20 : 8, '#8ed6e2');
-      break;
-    case 'thermal':
-      drawing =
-        path('M-4 4V-15a4 4 0 0 1 8 0V4a8 8 0 1 1 -8 0') +
-        box(-2, n ? -10 : 1, 4, n ? 18 : 7, '#ce6650');
-      break;
-    case 'flow':
-      drawing = path('M-22 -10H22M-22 10H22M-14 0H13M7 -5L13 0 7 5');
-      break;
-    case 'pressure':
-      drawing = path('M-18 10a18 18 0 0 1 36 0M0 10L' + (n ? '-10 0' : '9 -1'));
-      break;
+    default:
+      drawing = sensorContact(d.glyph, !!n);
   }
   const earth = d.nodeLabels.indexOf('PE');
   const half = earth >= 0 ? d.terminals[earth][0] - 10 : Math.max(44, d.width / 2 - 3);
@@ -85,8 +89,10 @@ export function plantSymbol(d, tag, frame, preview, status) {
           if (i === earth) return text(half - 13, -7, 'PE');
           // Keep outer labels inside the body too, including the last limit-switch terminal.
           const labelX = Math.max(-half + 17, Math.min(half - 17, x));
+          if (actuator[d.glyph])
+            return `<text x="${x + 4}" y="${top + 12}" stroke="none" fill="currentColor" font-size="9">${d.nodeLabels[i]}</text>`;
           return text(labelX, top + 15, d.nodeLabels[i]);
         })
         .join('');
-  return `<g class="symbol plant-symbol" fill="none" stroke="currentColor" stroke-width="2">${leads}${box(-half, top, 2 * half, 32 - top, '#f6faf9')}${drawing}${labels}${preview ? '' : text(0, 48, tag + ' · ' + d.name.split(' · ')[0]) + text(0, 62, status || '')}</g>`;
+  return `<g class="symbol plant-symbol" fill="none" stroke="currentColor" stroke-width="1.8">${leads}${box(-half, top, 2 * half, 32 - top, '#f6faf9').replace('/>', ' stroke-width="1.15"/>')}${drawing}${labels}${preview ? '' : text(0, 48, tag + ' · ' + d.name.split(' · ')[0]) + text(0, 62, status || '')}</g>`;
 }

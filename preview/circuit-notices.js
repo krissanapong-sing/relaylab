@@ -1,6 +1,6 @@
 // Hints that do not stop the simulation: the circuit is not dangerous, but it does not do what
 // the student expects and nothing on the sheet says why.
-import { catalog, coilTypes } from './catalog.js?v=69e9bb87';
+import { catalog, coilTypes } from './catalog.js?v=860c7d7e';
 
 const key = (c, i) => c.id + ':' + i;
 // Two-terminal loads that need the full supply voltage across them.

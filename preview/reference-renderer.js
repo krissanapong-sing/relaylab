@@ -1,9 +1,13 @@
-import { catalog } from './catalog.js?v=69e9bb87';
+import { catalog } from './catalog.js?v=860c7d7e';
 const esc = (s) =>
   String(s ?? '').replace(
     /[&<>"']/g,
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
   );
+// Two line weights in every subject: conductors, contacts and outlines 1.8, links, operators and
+// marks inside a symbol 1.15. This geometry is drawn at two thirds of its own size.
+const MAIN = 2.7,
+  FINE = 1.72;
 export function referenceSymbol(
   c,
   { frame = 0, variant, preview = false, on = false, labels: labels0 } = {},
@@ -65,7 +69,9 @@ export function referenceSymbol(
         (s.attrs.transform || '');
       if (transform) extra += ` transform="${esc(transform)}"`;
     }
-    paths += `<${s.tag} ${attrs} ${arrow ? 'class="motor-arrow"' : ''} fill="${fill ? esc(color) : 'none'}" stroke="${arrow ? 'none' : fill ? 'none' : esc(color)}" stroke-width="${arrow ? 0 : Number(spec.strokeWidth) || styles['stroke-width'] || 2}" ${graphicStyle}${extra}/>`;
+    paths += `<${s.tag} ${attrs} ${arrow ? 'class="motor-arrow"' : ''} fill="${fill ? esc(color) : 'none'}" stroke="${arrow ? 'none' : fill ? 'none' : esc(color)}" stroke-width="${arrow ? 0 : Number(spec.strokeWidth) || styles['stroke-width'] || MAIN}" ${graphicStyle}${extra}/>`;
+    if (s.fine && !fill)
+      paths += `<path d="${esc(s.fine)}" fill="none" stroke="${esc(color)}" stroke-width="${FINE}"/>`;
   }
   const baseLabels = !preview
     ? r.nodes.find((n) => Number(n.id) === Number(v))?.nodes || r.nodes[0]?.nodes || []
