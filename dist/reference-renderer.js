@@ -1,3 +1,4 @@
+import { pinName, sourceName } from './pin-name.js?v=f6329a17';
 import { catalog } from './catalog.js?v=860c7d7e';
 const esc = (s) =>
   String(s ?? '').replace(
@@ -91,7 +92,10 @@ export function referenceSymbol(
       const x = (Number(n.dx) * 2) / 3,
         y = (Number(n.dy) * 2) / 3,
         dir = Number(n.direction);
-      return `<text class="native-terminal-label" x="${x + (dir === 1 ? -9 : 9)}" y="${y + (dir === 0 ? 14 : -8)}">${esc(n.tag)}</text>`;
+      // the leads of a motor end at its round housing: too short for a name beside them
+      return pinName(x, y, dir, c.rotation, esc(n.tag), 'class="native-terminal-label"', {
+        outside: motor,
+      });
     })
     .join('');
   const leftmost = Math.min(0, ...d.terminals.map(([x]) => x)),
@@ -121,9 +125,6 @@ export function referenceSymbol(
         ? `<text class="motor-direction-label" x="${d.width / 2 + 8}" y="16" transform="rotate(${-Number(c.rotation || 0)} ${d.width / 2 + 8} 16)" aria-label="${counterClockwise ? 'หมุนทวนเข็ม' : 'หมุนตามเข็ม'}">${counterClockwise ? '↺ CCW' : '↻ CW'}</text>`
         : '';
   const polarity = { sourcePlus: 'DC+', sourceNegative: 'DC−' }[d.refName];
-  const sourceLabel =
-    polarity && !preview
-      ? `<text class="dc-source-label" x="24" y="4" font-size="11" fill="currentColor" stroke="none" transform="rotate(${-Number(c.rotation || 0)} 24 4)">${polarity}</text>`
-      : '';
+  const sourceLabel = polarity && !preview ? sourceName(polarity, c.rotation) : '';
   return `<g class="symbol native-symbol ${on ? 'energized' : ''}"><g class="reference-geometry" transform="scale(0.6666666666666666) translate(${-w / 2} ${-h / 2})">${paths}</g>${terminalLabels}${tag}${direction}${sourceLabel}</g>`;
 }

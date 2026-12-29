@@ -1,8 +1,23 @@
+import { pinName, uprightWords } from './pin-name.js?v=f6329a17';
 import { buildingCatalog } from './building-catalog.js?v=7300171a';
 const line = (d) => `<path d="${d}"/>`;
 // links, operators and marks inside a symbol: the finer of the two line weights
 const fine = (d, dash) =>
   `<path d="${d}" stroke-width="1.15"${dash ? ' stroke-dasharray="3.7 2.4"' : ''}/>`;
+// parts whose leads are too short (or bend) for a name beside them
+const SHORT_LEADS = new Set([
+  'fluorescentTube',
+  'photoSwitch',
+  'timeSwitch',
+  'pirSwitch',
+  'socketOutlet',
+  'neutralBar',
+  'earthBar',
+  'voltSelector',
+  'surgeProtector',
+  'panelVoltmeter',
+  'panelAmmeter',
+]);
 export function buildingSymbol(
   c,
   { on = false, closed = false, frame = 0, preview = false } = {},
@@ -20,7 +35,8 @@ export function buildingSymbol(
     body =
       line('M-20 -40V-16 M20 -40V-16 M-20 16V40 M20 16V40') +
       line(crossed ? 'M-20 -16L20 16 M20 -16L4 -3 M-4 3L-20 16' : 'M-20 -16V16 M20 -16V16');
-    if (!preview) body += text(0, 71, crossed ? 'Crossed' : 'Straight');
+    if (!preview)
+      body += `<text x="28" y="4" font-size="10">${crossed ? 'Crossed' : 'Straight'}</text>`;
   }
   if (t === 'twoGangSwitch')
     body = [-40, 40]
@@ -205,21 +221,45 @@ export function buildingSymbol(
       `<circle r="22" fill="${on ? '#dff3ea' : 'none'}"/>` +
       `<text x="0" y="-1" text-anchor="middle" font-size="14" font-weight="700">M</text>` +
       text(0, 13, '1~');
-  const labels = d.terminals
-    .map(([x, y], i) => {
-      if (t === 'twoGangSwitch') return text(x, y + (y > 0 ? 15 : -7), i < 2 ? 'C' : 'L1');
-      if (t === 'consumerUnit6' && /^L[1-6]$/.test(d.nodeLabels[i])) return '';
-      return t === 'consumerUnit6' && y === -80
-        ? text(x, -64, d.nodeLabels[i])
-        : t === 'consumerUnit6' && x === -240
-          ? `<text x="-246" y="${y + 3}" text-anchor="end" font-size="9">${d.nodeLabels[i]}</text>`
-          : `<text class="terminal-name" x="${x + (x < 0 ? -3 : 3)}" y="${y + (y >= 20 ? 17 : -9)}" text-anchor="middle" font-size="11">${d.nodeLabels[i]}</text>`;
-    })
-    .join('');
+  const nameClass = `class="terminal-name" font-size="${t === 'energyMeter' ? 10 : 11}"`,
+    side = ([x, y]) =>
+      ['fluorescentTube', 'magneticBallast', 'glowStarter'].includes(t) ||
+      (t === 'currentTransformer' && x)
+        ? x < 0
+          ? 3
+          : 1
+        : t === 'consumerUnit' && x === 80
+          ? y
+            ? 2
+            : 0
+          : y < 0
+            ? 0
+            : 2,
+    names = d.terminals
+      .map((point, i) => {
+        const [x, y] = point,
+          name = d.nodeLabels[i];
+        if (t === 'twoGangSwitch')
+          return pinName(x, y, side(point), c.rotation, i < 2 ? 'C' : 'L1', nameClass);
+        if (t !== 'consumerUnit6')
+          return pinName(x, y, side(point), c.rotation, name, nameClass, {
+            outside: SHORT_LEADS.has(t),
+          });
+        if (/^L[1-6]$/.test(name)) return '';
+        const small = 'class="terminal-name" font-size="9"';
+        return y === -80
+          ? pinName(x, y, 2, c.rotation, name, small)
+          : x === -240
+            ? pinName(x, y + 3, 3, c.rotation, name, small, { outside: true })
+            : name === 'PE-IN'
+              ? pinName(x, y, 3, c.rotation, name, nameClass, { outside: true })
+              : pinName(x, y, 0, c.rotation, name, nameClass);
+      })
+      .join('');
   const tag = preview
     ? ''
     : t === 'consumerUnit6'
       ? `<text class="component-tag" x="-140" y="-94" text-anchor="middle">${escape(c.tag)}</text>`
       : `<text class="component-tag" x="${-d.width / 2 - 10}" y="0" text-anchor="middle" transform="rotate(-90 ${-d.width / 2 - 10} 0)">${escape(c.tag)}</text>`;
-  return `<g class="symbol building-symbol ${on ? 'energized' : ''}" style="color:${on ? '#087f6c' : '#202923'}">${body}${labels}${tag}</g>`;
+  return `<g class="symbol building-symbol ${on ? 'energized' : ''}" style="color:${on ? '#087f6c' : '#202923'}">${uprightWords(body, c.rotation)}${names}${tag}</g>`;
 }
