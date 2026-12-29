@@ -49,7 +49,7 @@ export const subjects = {
     examples: (key) => key === 'basic' || key.startsWith('home'),
   },
   motor: {
-    title: 'Motor Electrical and Control',
+    title: 'Electric Motors and Control',
     storageKey: 'relaylab.current',
     startExample: 'hold',
     groups: null, // every category except Building Wiring (see below)
