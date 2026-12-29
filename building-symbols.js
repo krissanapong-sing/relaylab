@@ -1,5 +1,23 @@
+import { pinName, uprightWords } from './pin-name.js?v=f6329a17';
 import { buildingCatalog } from './building-catalog.js?v=7300171a';
 const line = (d) => `<path d="${d}"/>`;
+// links, operators and marks inside a symbol: the finer of the two line weights
+const fine = (d, dash) =>
+  `<path d="${d}" stroke-width="1.15"${dash ? ' stroke-dasharray="3.7 2.4"' : ''}/>`;
+// parts whose leads are too short (or bend) for a name beside them
+const SHORT_LEADS = new Set([
+  'fluorescentTube',
+  'photoSwitch',
+  'timeSwitch',
+  'pirSwitch',
+  'socketOutlet',
+  'neutralBar',
+  'earthBar',
+  'voltSelector',
+  'surgeProtector',
+  'panelVoltmeter',
+  'panelAmmeter',
+]);
 export function buildingSymbol(
   c,
   { on = false, closed = false, frame = 0, preview = false } = {},
@@ -17,28 +35,30 @@ export function buildingSymbol(
     body =
       line('M-20 -40V-16 M20 -40V-16 M-20 16V40 M20 16V40') +
       line(crossed ? 'M-20 -16L20 16 M20 -16L4 -3 M-4 3L-20 16' : 'M-20 -16V16 M20 -16V16');
-    if (!preview) body += text(0, 71, crossed ? 'Crossed' : 'Straight');
+    if (!preview)
+      body += `<text x="28" y="4" font-size="10">${crossed ? 'Crossed' : 'Straight'}</text>`;
   }
   if (t === 'twoGangSwitch')
     body = [-40, 40]
       .map((x, i) => {
         const active = !!(state & (1 << i));
-        return `<g data-gang="${i}" style="cursor:pointer"><rect x="${x - 24}" y="-27" width="60" height="106" rx="5" stroke="none" fill="transparent"/>${line(`M${x} -40V-15 M${x} 15V40 M${x} 15L${x + (active ? 0 : 15)} -15`)}<text x="${x}" y="75" text-anchor="middle" font-size="16" font-weight="600">Gang ${i + 1}</text></g>`;
+        return `<g data-gang="${i}" style="cursor:pointer"><rect x="${x - 24}" y="-27" width="60" height="106" rx="5" stroke="none" fill="transparent"/>${line(`M${x} -40V-15 M${x} 15V40 M${x} 15L${x - (active ? 0 : 12)} -15`)}<text x="${x}" y="75" text-anchor="middle" font-size="16" font-weight="600">Gang ${i + 1}</text></g>`;
       })
       .join('');
   if (t === 'ledLampAC')
     body =
       line('M0 -40V-20 M0 20V40') +
       `<circle r="20" fill="${on ? '#ffe17b' : 'none'}"/>` +
-      line('M-14 -14L14 14 M14 -14L-14 14') +
+      fine('M-14 -14L14 14 M14 -14L-14 14') +
       text(37, 4, 'LED');
   if (t === 'emergencyLamp')
     body =
+      // EN 60617-11-15-12: self-contained emergency luminaire
       line('M-20 -40V-20 M20 -40V-20') +
-      box(-42, -20, 84, 45) +
-      `<circle cx="-17" cy="2" r="12" fill="${on ? '#ffe17b' : 'none'}"/>` +
-      line('M-25 -6L-9 10 M-25 10L-9 -6 M6 -4H28V9H6Z M28 0H31V5H28') +
-      text(0, 40, 'EM');
+      `<rect x="-24" y="-20" width="48" height="48" fill="${on ? '#ffe17b' : 'none'}"/>` +
+      fine('M-24 -20L24 28 M24 -20L-24 28') +
+      '<circle cy="4" r="6.5" fill="currentColor" stroke="none"/>' +
+      text(0, 42, 'EM');
   if (t === 'oneWaySwitch') body = line(`M0 -40V-16 M0 16V40 M0 -16L${closed ? 0 : 18} 16`);
   if (t === 'twoWaySwitch')
     body = line(`M0 -40V-16 M-20 40V16 M20 40V16 M0 -16L${closed ? 20 : -20} 16`);
@@ -46,35 +66,48 @@ export function buildingSymbol(
     body =
       line('M0 -40V-22 M0 22V40') +
       `<circle r="22" fill="${on ? '#ffe17b' : 'none'}" fill-opacity="${state === 1 ? 0.35 : 1}"/>` +
-      line('M-15 -15L15 15 M15 -15L-15 15');
+      fine('M-15.5 -15.5L15.5 15.5 M15.5 -15.5L-15.5 15.5');
   if (t === 'fluorescentTube')
     body =
       `<rect x="-60" y="-25" width="120" height="50" rx="12" fill="${on ? '#fff0a6' : state === 1 ? '#ffdfb5' : 'none'}"/>` +
       line('M-80 -20H-50V-12Q-34 0 -50 12V20H-80 M80 -20H50V-12Q34 0 50 12V20H80') +
       text(0, 4, on ? 'LIGHT' : state === 1 ? 'PREHEAT' : 'FL');
   if (t === 'magneticBallast')
-    body = line(
-      'M-40 0H-24 Q-18 -20 -12 0 Q-6 -20 0 0 Q6 -20 12 0 Q18 -20 24 0 H40 M-24 9H24 M-24 14H24',
-    );
-  if (t === 'glowStarter')
+    // EN 60617-04-03-03: inductor with magnetic core
+    body = line(`M-40 0H-24${' a6 6 0 0 1 12 0'.repeat(4)} H40`) + fine('M-24 -11H24');
+  if (t === 'glowStarter') {
+    // EN 60617-07-09-04: gas discharge tube (dot) with a bimetal contact (step on the blade)
+    const lift = state === 1 ? 0 : 24;
     body =
       '<circle r="23"/>' +
-      line(`M-40 0H-13 M13 0H40 M-13 0L${state === 1 ? 13 : 4} ${state === 1 ? 0 : -12}`) +
-      text(0, 17, 'ST');
+      line('M-40 0H-13 M13 0H40') +
+      `<path transform="rotate(${-lift} -13 0)" d="M-13 0H-5V-6H5V0H14"/>` +
+      '<circle cx="8" cy="13" r="2.6" fill="currentColor" stroke="none"/>';
+  }
   if (t === 'socketOutlet')
     body =
-      box(-50, -22, 100, 58) +
-      line('M-40 -40V-22 M0 -40V-22 M40 -40V-22 M-20 -7V8 M0 -7V8 M22 7V19 M15 19H29 M18 24H26') +
-      text(0, 32, on ? 'L–N ON' : '2P+E');
+      // EN 60617-03-03-01: one female contact for each conductor, in one housing
+      fine('M-56 -26H56V34H-56Z') +
+      line(
+        [-40, 0, 40].map((x) => `M${x} -40V-10 M${x - 10} 0A10 10 0 0 1 ${x + 10} 0`).join(' '),
+      ) +
+      fine('M-30 0H-10 M10 0H30', true) +
+      fine('M40 0V7 M33 7H47 M36 11H44 M38.5 15H41.5') +
+      text(0, 26, on ? 'L–N ON' : '2P+E');
   if (t === 'photoSwitch')
     body =
       box(-32, -22, 64, 44) +
-      line('M-40 -40V-30H-16V-22 M40 -40V-30H16V-22 M0 22V40 M-48 -6L-34 1 M-48 7L-34 14') +
+      line('M-40 -40V-30H-16V-22 M40 -40V-30H16V-22 M0 22V40') +
+      // light falling on the sensor
+      fine('M-54 -11L-36 -2 M-54 3L-36 12') +
+      '<path d="M-36 -2L-43.5 -2.2L-40.6 -8Z M-36 12L-43.5 11.8L-40.6 6Z" fill="currentColor" stroke="none"/>' +
       text(0, 4, state ? 'NIGHT' : 'DAY');
   if (t === 'dimmerSwitch')
     body =
       box(-20, -20, 40, 40) +
-      line('M0 -40V-20 M0 20V40 M-14 14L14 -14 M5 -14H14V-5') +
+      line('M0 -40V-20 M0 20V40') +
+      fine('M-14 14L10 -10') +
+      '<path d="M14 -14L10.8 -5.6L5.6 -10.8Z" fill="currentColor" stroke="none"/>' +
       `<text x="26" y="4" font-size="10">${['OFF', 'DIM', 'FULL'][state] || 'OFF'}</text>`;
   if (t === 'neutralBar' || t === 'earthBar')
     body =
@@ -85,10 +118,12 @@ export function buildingSymbol(
     body =
       box(-60, -38, 120, 76) +
       [-40, 40]
-        .map((x) => line(`M${x} -60V-12 M${x} 12V60 M${x} -12L${x + (closed ? 0 : 12)} 12`))
+        .map((x) => line(`M${x} -60V-12 M${x} 12V60 M${x} 12L${x - (closed ? 0 : 10)} -12`))
         .join('') +
+      line([-40, 40].map((x) => `M${x - 4} -16L${x + 4} -8 M${x + 4} -16L${x - 4} -8`).join(' ')) +
+      fine(closed ? 'M-39 0H39' : 'M-44 0H34', true) +
       line('M80 0V40') +
-      text(0, 4, '2P');
+      text(0, 18, '2P');
   if (t === 'consumerUnit6') {
     const mask = Number(frame ?? c.initial ?? 127),
       main = !!(mask & 64),
@@ -107,7 +142,7 @@ export function buildingSymbol(
       text(80, -132, 'PE') +
       line('M-60 -120H-44V-112H-36');
     body += xs.map((x) => line(`M${x} -104V-80`)).join('');
-    body += `<g data-cu-breaker="6" style="cursor:pointer"><title>MAIN 2P · ${main ? 'ON' : 'OFF'}</title><rect x="-180" y="-12" width="80" height="64" fill="transparent" stroke="none"/>${[-160, -120].map((x) => line(`M${x} 40V30 L${x - (main ? 0 : 10)} 0 M${x - 3} -3L${x + 3} 3 M${x + 3} -3L${x - 3} 3`)).join('')}<path d="M${-160 - (main ? 0 : 5)} 15H${-120 - (main ? 0 : 5)}" stroke-dasharray="3 2"/>${text(-140, -24, 'MAIN 2P')}${text(-140, 66, main ? 'ON' : 'OFF')}</g>`;
+    body += `<g data-cu-breaker="6" style="cursor:pointer"><title>MAIN 2P · ${main ? 'ON' : 'OFF'}</title><rect x="-180" y="-12" width="80" height="64" fill="transparent" stroke="none"/>${[-160, -120].map((x) => line(`M${x} 40V30 L${x - (main ? 0 : 10)} 0 M${x - 3} -3L${x + 3} 3 M${x + 3} -3L${x - 3} 3`)).join('')}<path d="M${-160 - (main ? 0 : 5)} 15H${-120 - (main ? 0 : 5)}" stroke-width="1.15" stroke-dasharray="3 2"/>${text(-140, -24, 'MAIN 2P')}${text(-140, 66, main ? 'ON' : 'OFF')}</g>`;
     body += xs
       .map((x, i) => {
         const closed = !!(mask & (1 << i));
@@ -119,30 +154,24 @@ export function buildingSymbol(
     body =
       box(-70, -40, 140, 75) +
       line('M-60 60V35 M-20 60V35 M20 60V35 M60 60V35') +
-      `<text x="0" y="-14" text-anchor="middle" font-size="14" font-weight="700">kWh</text><rect x="-36" y="-4" width="72" height="20" rx="2"/><text x="0" y="11" text-anchor="middle" font-size="13" font-family="ui-monospace,monospace" letter-spacing="2">${on ? '00128' : '00127'}</text>`;
+      // EN 60617-08-01-03: integrating instrument (register above, quantity below)
+      line('M-70 -14H70') +
+      `<text x="0" y="-22" text-anchor="middle" font-size="13" font-family="ui-monospace,monospace" letter-spacing="2">${on ? '00128' : '00127'}</text><text x="0" y="16" text-anchor="middle" font-size="16" font-weight="700">kWh</text>`;
   if (t === 'controlTransformer') {
-    const humps = (y, dir) =>
-      'M-24 ' + y + Array.from({ length: 6 }, () => ` q4 ${dir * 10} 8 0`).join('');
+    // EN 60617-06-09-02: two windings facing each other
+    const winding = (y, sweep) =>
+      `M-30 ${3.75 * y}V${y}H-24${` a6 6 0 0 ${sweep} 12 0`.repeat(4)} H30V${3.75 * y}`;
     body =
-      line('M-30 -60V-30H-24 M24 -30H30V-60 M-30 60V30H-24 M24 30H30V60') +
-      line(humps(-30, 1)) +
-      line(humps(30, -1)) +
-      line('M-28 -4H28 M-28 4H28') +
-      text(0, -42, '400 V') +
-      text(0, 50, '230 V');
+      line(winding(-16, 0)) + line(winding(16, 1)) + text(0, -30, '400 V') + text(0, 38, '230 V');
   }
   if (t === 'panelVoltmeter' || t === 'panelAmmeter') {
-    const volts = t === 'panelVoltmeter',
-      f = volts ? Math.min(1, Math.max(0, frame || 0) / 500) : frame ? 0.6 : 0,
-      a = Math.PI * (0.85 - 0.7 * f),
-      nx = (26 * Math.cos(a)).toFixed(1),
-      ny = (26 - 26 * Math.sin(a)).toFixed(1);
+    const volts = t === 'panelVoltmeter';
+    // EN 60617-08-01-01: indicating instrument, the unit in a circle
     body =
-      box(-40, -26, 80, 62) +
-      line('M-20 -40V-26 M20 -40V-26 M-24 14A30 30 0 0 1 24 14') +
-      `<path d="M0 26L${nx} ${ny}" stroke="${on ? '#c2382f' : 'currentColor'}"/><circle cx="0" cy="26" r="2.5" fill="currentColor"/>` +
-      `<text x="0" y="0" text-anchor="middle" font-size="14" font-weight="700">${volts ? 'V' : 'A'}</text>` +
-      text(0, 50, volts ? (frame < 0 ? '— V' : (frame || 0) + ' V') : frame ? 'I > 0' : '0 A');
+      line('M-20 -40V-15 M20 -40V-15') +
+      `<circle r="25" fill="${on ? '#dff3ea' : 'none'}"/>` +
+      `<text x="0" y="8" text-anchor="middle" font-size="22" font-weight="600">${volts ? 'V' : 'A'}</text>` +
+      text(0, 42, volts ? (frame < 0 ? '— V' : (frame || 0) + ' V') : frame ? 'I > 0' : '0 A');
   }
   if (t === 'currentTransformer') {
     body =
@@ -172,14 +201,18 @@ export function buildingSymbol(
     body = box(-32, -22, 64, 44) + line('M-40 -40V-30H-16V-22 M40 -40V-30H16V-22 M0 22V40');
     body +=
       t === 'timeSwitch'
-        ? '<circle r="12"/>' + line('M0 0V-8 M0 0H6')
-        : line('M-12 8A12 12 0 0 1 12 8Z M17 -6A16 16 0 0 1 17 10 M22 -10A22 22 0 0 1 22 14');
+        ? '<circle r="12.5" stroke-width="1.15"/>' + line('M0 0V-8 M0 0H-7')
+        : fine('M-12 8A12 12 0 0 1 12 8Z M17 -6A16 16 0 0 1 17 10 M22 -10A22 22 0 0 1 22 14');
     body += text(0, -27, state ? 'ON' : 'OFF');
   }
   if (t === 'surgeProtector')
     body =
       box(-30, -25, 60, 50) +
-      line('M-20 -40V-25 M20 -40V-25 M0 25V40 M-8 -12H4V12H-8Z M-14 14H-10L10 -14') +
+      line('M-20 -40V-25 M20 -40V-25 M0 25V40') +
+      // EN 60617-04-01-04: voltage-dependent resistor (varistor)
+      fine('M-2 -25V25') +
+      '<rect x="-8" y="-13" width="12" height="26" fill="none"/>' +
+      fine('M-17 15H-11L12 -13') +
       `<circle cx="18" cy="-12" r="4" fill="${on ? '#2fae63' : 'none'}"/>`;
   if (t === 'earthRod') body = line('M0 -40V6 M-18 6H18 M-11 13H11 M-4 20H4');
   if (t === 'ceilingFan')
@@ -188,21 +221,45 @@ export function buildingSymbol(
       `<circle r="22" fill="${on ? '#dff3ea' : 'none'}"/>` +
       `<text x="0" y="-1" text-anchor="middle" font-size="14" font-weight="700">M</text>` +
       text(0, 13, '1~');
-  const labels = d.terminals
-    .map(([x, y], i) => {
-      if (t === 'twoGangSwitch') return text(x, y + (y > 0 ? 15 : -7), i < 2 ? 'C' : 'L1');
-      if (t === 'consumerUnit6' && /^L[1-6]$/.test(d.nodeLabels[i])) return '';
-      return t === 'consumerUnit6' && y === -80
-        ? text(x, -64, d.nodeLabels[i])
-        : t === 'consumerUnit6' && x === -240
-          ? `<text x="-246" y="${y + 3}" text-anchor="end" font-size="9">${d.nodeLabels[i]}</text>`
-          : text(x + (x < 0 ? -3 : 3), y + (y >= 20 ? 15 : -7), d.nodeLabels[i]);
-    })
-    .join('');
+  const nameClass = `class="terminal-name" font-size="${t === 'energyMeter' ? 10 : 11}"`,
+    side = ([x, y]) =>
+      ['fluorescentTube', 'magneticBallast', 'glowStarter'].includes(t) ||
+      (t === 'currentTransformer' && x)
+        ? x < 0
+          ? 3
+          : 1
+        : t === 'consumerUnit' && x === 80
+          ? y
+            ? 2
+            : 0
+          : y < 0
+            ? 0
+            : 2,
+    names = d.terminals
+      .map((point, i) => {
+        const [x, y] = point,
+          name = d.nodeLabels[i];
+        if (t === 'twoGangSwitch')
+          return pinName(x, y, side(point), c.rotation, i < 2 ? 'C' : 'L1', nameClass);
+        if (t !== 'consumerUnit6')
+          return pinName(x, y, side(point), c.rotation, name, nameClass, {
+            outside: SHORT_LEADS.has(t),
+          });
+        if (/^L[1-6]$/.test(name)) return '';
+        const small = 'class="terminal-name" font-size="9"';
+        return y === -80
+          ? pinName(x, y, 2, c.rotation, name, small)
+          : x === -240
+            ? pinName(x, y + 3, 3, c.rotation, name, small, { outside: true })
+            : name === 'PE-IN'
+              ? pinName(x, y, 3, c.rotation, name, nameClass, { outside: true })
+              : pinName(x, y, 0, c.rotation, name, nameClass);
+      })
+      .join('');
   const tag = preview
     ? ''
     : t === 'consumerUnit6'
       ? `<text class="component-tag" x="-140" y="-94" text-anchor="middle">${escape(c.tag)}</text>`
       : `<text class="component-tag" x="${-d.width / 2 - 10}" y="0" text-anchor="middle" transform="rotate(-90 ${-d.width / 2 - 10} 0)">${escape(c.tag)}</text>`;
-  return `<g class="symbol building-symbol ${on ? 'energized' : ''}" style="color:${on ? '#087f6c' : '#263d37'}">${body}${labels}${tag}</g>`;
+  return `<g class="symbol building-symbol ${on ? 'energized' : ''}" style="color:${on ? '#087f6c' : '#202923'}">${uprightWords(body, c.rotation)}${names}${tag}</g>`;
 }

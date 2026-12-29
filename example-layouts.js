@@ -620,6 +620,7 @@ const bends = {
   ],
   homeDimmer: [[], [], []],
   motorSCL4: [
+    [], // PE
     [
       [340, 200],
       [340, 260],

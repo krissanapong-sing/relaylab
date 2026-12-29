@@ -1109,8 +1109,8 @@ device('quickstepper', 'Quickstepper', 'ทำงานทีละขั้น�
 device('twoHandZSB', 'Control block for two-hand start ZSB', 'กดทั้งสองด้านภายในครึ่งวินาที', [
   [-100, 20, '11'],
   [100, 20, '12'],
-  [100, -20, '2'],
-  [-40, -60, '3'],
+  [-40, -60, '2'],
+  [100, -20, '3'],
 ]);
 device(
   'pneumaticCounter',

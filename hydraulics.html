@@ -6,11 +6,11 @@
     <meta name="theme-color" content="#087caa" />
     <meta name="description" content="ออกแบบวงจรไฮดรอลิกส์ด้วยสัญลักษณ์วาล์ว ปั๊ม และกระบอกสูบ" />
     <title>RelayLab — Hydraulics</title>
-    <link rel="stylesheet" href="style.css?v=a39e3533" />
-    <link rel="stylesheet" href="bright.css?v=b2034ce3" />
+    <link rel="stylesheet" href="style.css?v=354f4fd7" />
+    <link rel="stylesheet" href="bright.css?v=db65b7c0" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="dark.css?v=7f735297" />
-    <link rel="stylesheet" href="hydraulics.css?v=42e13cbc" />
+    <link rel="stylesheet" href="dark.css?v=47be6b4c" />
+    <link rel="stylesheet" href="hydraulics.css?v=9152e3e7" />
     <script>
       try{if(localStorage.getItem('relaylab.theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}
     </script>
@@ -60,6 +60,8 @@
           <path d="M6 6h6v12h6" />
         </g>
         <g id="ui-pause"><path stroke-width="4" d="M8 4v16m8-16v16" /></g>
+        <g id="ui-stop"><rect x="5" y="5" width="14" height="14" rx="1" fill="currentColor" /></g>
+        <g id="ui-step"><path d="M5 5l10 7-10 7z M19 5v14" /></g>
         <g id="ui-play"><path fill="currentColor" d="m7 4 13 8-13 8z" /></g>
         <g id="ui-panels">
           <rect x="2" y="4" width="20" height="16" rx="2" />
@@ -87,9 +89,9 @@
         ></a
       >
       <div class="project-title">
-        <input id="projectName" aria-label="Circuit name" maxlength="80" /><span
-          id="autosave"
-        ></span>
+        <input id="projectName" aria-label="Project name" maxlength="80" /><span id="autosave"
+          >Auto-saved in this browser</span
+        >
       </div>
       <nav class="mode-switch" aria-label="วิชา">
         <a href="fundamentals.html" title="Fundamentals Electrical">Electrical</a
@@ -122,9 +124,13 @@
         <div class="more-menu-items">
           <label class="menu-speed"
             >Speed
-            <select id="speedMenu" aria-label="Simulation speed"></select
+            <select id="speedMenu" aria-label="ความเร็วการจำลอง"></select
           ></label>
-          <button data-action="libraryToggle">
+          <button data-action="stepBtn">
+            <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <use href="#ui-step" /></svg
+            >Step 0.1 s</button
+          ><button data-action="libraryToggle">
             <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
               <use href="#ui-library" /></svg
             >Component Library</button
@@ -132,7 +138,7 @@
             <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
               <use href="#ui-details" /></svg
             >Properties</button
-          ><button data-action="draftBtn">
+          ><button data-action="mineBtn" hidden>
             <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" /></svg
             >My circuit</button
@@ -180,7 +186,7 @@
         >
           <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
             <use href="#ui-library" /></svg
-          ><span>Library</span>
+          ><span>คลังอุปกรณ์</span>
         </button>
       </div>
       <div class="tool-group file-actions">
@@ -196,7 +202,7 @@
           <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
             <use href="#ui-png" />
           </svg></button
-        ><button id="exportBtn" title="ส่งออกไฟล์วงจร" aria-label="ส่งออกไฟล์วงจร">
+        ><button id="exportBtn" title="ส่งออก" aria-label="ส่งออก">
           <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
             <use href="#ui-export" />
           </svg>
@@ -214,40 +220,33 @@
         </button>
       </div>
       <div class="tool-group modes">
-        <button id="selectBtn" class="active" title="เลือก / ย้าย" aria-label="เลือก / ย้าย">
+        <button id="selectBtn" class="active" title="เลือก / ย้าย (V)" aria-label="เลือก / ย้าย">
           <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
             <use href="#ui-select" />
           </svg></button
-        ><button id="wireBtn" title="ต่อท่อน้ำมัน" aria-label="ต่อท่อน้ำมัน">
+        ><button id="wireBtn" title="ต่อท่อน้ำมัน (W)" aria-label="ต่อท่อน้ำมัน">
           <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
             <use href="#ui-wire" />
           </svg></button
-        ><button id="boxBtn" title="ลากคลุมเลือกหลายชิ้น แล้วลากกลุ่มเพื่อย้าย" aria-label="ลากคลุมเลือกหลายชิ้น">
+        ><button
+          id="boxBtn"
+          title="ลากคลุมเลือกหลายชิ้น แล้วลากกลุ่มเพื่อย้าย"
+          aria-label="ลากคลุมเลือกหลายชิ้น แล้วลากกลุ่มเพื่อย้าย"
+        >
           <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
             <use href="#ui-box" />
           </svg></button
-        ><button id="panBtn" title="เลื่อนพื้นที่" aria-label="เลื่อนพื้นที่">
+        ><button id="panBtn" title="เลื่อนพื้นที่ (H)" aria-label="เลื่อนพื้นที่">
           <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-pan" /></svg>
         </button>
       </div>
       <div class="tool-group edit-actions">
-        <button id="rotateBtn" title="Rotate · หมุน 90° (R)" aria-label="Rotate">
+        <button id="rotateBtn" title="หมุน 90° (R)" aria-label="หมุน 90°">
           <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
             <use href="#ui-rotate" />
           </svg>
         </button>
-        <button
-          id="boardBtn"
-          title="3D board · แผงฝึก 3 มิติ"
-          aria-label="3D board · แผงฝึก 3 มิติ"
-          aria-haspopup="dialog"
-          aria-controls="boardDialog"
-          aria-expanded="false"
-        >
-          <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <use href="#ui-cube" />
-          </svg>
-        </button>
+
         <button id="duplicateBtn" title="ทำสำเนา Ctrl+D" aria-label="ทำสำเนา">
           <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
             <use href="#ui-dup" />
@@ -257,37 +256,54 @@
         </button>
       </div>
       <div class="run-controls">
-        <select id="speed" aria-label="Simulation speed">
-          <option value="1">1×</option>
-          <option value="0.5">0.5×</option>
-          <option value="0.25">0.25×</option>
+        <select id="speed" aria-label="ความเร็วการจำลอง">
           <option value="0.1">0.1×</option>
+          <option value="0.25">0.25×</option>
+          <option value="0.5">0.5×</option>
+          <option value="1" selected>1×</option>
+          <option value="2">2×</option>
+          <option value="5">5×</option>
         </select>
-        <button id="runBtn" class="primary" title="Run" aria-label="Run">
-          <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-play" /></svg
-          ><span>Run</span>
-        </button>
-        <button id="resetBtn" aria-label="Reset" title="Reset">
+        <button id="stepBtn" title="เดินเวลา 0.1 วินาที" aria-label="เดินเวลา 0.1 วินาที">
           <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M5 5h14v14H5z" fill="currentColor" /></svg
-          ><span>Reset</span>
+            <use href="#ui-step" />
+          </svg></button
+        ><button
+          id="boardBtn"
+          title="ดูแผงฝึก 3D"
+          aria-label="ดูแผงฝึก 3D"
+          aria-haspopup="dialog"
+          aria-controls="boardDialog"
+          aria-expanded="false"
+        >
+          <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <use href="#ui-cube" />
+          </svg></button
+        ><button id="runBtn" class="primary" title="เริ่มจำลอง" aria-label="เริ่มจำลอง">
+          <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-play" /></svg
+          ><span>เริ่มจำลอง</span>
+        </button>
+        <button id="resetBtn" aria-label="หยุดและรีเซ็ต" title="หยุดและรีเซ็ต">
+          <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <use href="#ui-stop" /></svg
+          ><span>หยุด</span>
         </button>
       </div>
       <div class="tool-group panel-right">
         <button
           id="inspectorToggle"
-          title="Properties"
-          aria-label="Properties"
+          title="รายละเอียด"
+          aria-label="รายละเอียด"
           aria-controls="inspectorPanel"
           aria-expanded="true"
         >
           <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
             <use href="#ui-details" /></svg
-          ><span>Properties</span></button
+          ><span>รายละเอียด</span></button
         ><button id="focusToggle" title="ขยายพื้นที่" aria-label="ขยายพื้นที่" aria-pressed="false">
           <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
             <use href="#ui-expand" /></svg
-          ><span>Expand</span>
+          ><span>ขยายพื้นที่</span>
         </button>
       </div>
     </div>
@@ -295,7 +311,7 @@
       <aside class="library" id="libraryPanel" aria-label="คลังอุปกรณ์">
         <div class="panel-heading">
           <div>
-            <h2 class="panel-title"><span class="pt-long">Component </span>Library</h2>
+            <h2 class="panel-title">Library</h2>
           </div>
           <div class="panel-heading-actions">
             <button
@@ -310,7 +326,9 @@
         </div>
         <div class="search-box">
           <span>⌕</span
-          ><input id="search" placeholder="Search…" aria-label="Search components" /><kbd>/</kbd>
+          ><input id="search" placeholder="Search components…" aria-label="Search components" /><kbd
+            >/</kbd
+          >
         </div>
         <div id="categories" class="categories">
           <select id="categorySelect" aria-label="หมวดอุปกรณ์"></select>
@@ -322,10 +340,6 @@
         <div id="catalog" class="component-list"></div>
       </aside>
       <section class="editor">
-        <div id="exampleBadge" hidden>
-          <div><strong id="exampleTitle"></strong><span id="exampleHint"></span></div>
-          <button id="backToDraft">My circuit</button>
-        </div>
         <div id="canvasWrap" class="canvas-wrap">
           <svg id="canvas" role="application" tabindex="0" aria-label="พื้นที่วงจรไฮดรอลิกส์">
             <defs>
@@ -347,33 +361,47 @@
             ><button id="tubeUndoBend" type="button">↶ ลบจุดหักมุมล่าสุด</button
             ><button id="tubeCancel" type="button">✕ ยกเลิก</button>
           </div>
+          <div id="exampleBadge" class="example-badge" hidden>
+            วงจรตัวอย่างสำหรับฝึก<span class="wide-only"> · ส่งงานด้วยวงจรที่สร้างเอง</span>
+            <button type="button" id="mineBtn" hidden>← งานของฉัน</button>
+            <button type="button" id="startOwn" hidden>+ สร้างวงจรใหม่</button>
+          </div>
+          <div id="emptyState" hidden>
+            <strong>เริ่มสร้างวงจรของคุณ</strong>
+            <p>เลือกอุปกรณ์ แล้วแตะพื้นที่ว่างเพื่อวาง</p>
+            <div class="empty-actions">
+              <button id="firstComponent">เลือกอุปกรณ์ชิ้นแรก</button
+              ><button id="firstExample">ลองวงจรตัวอย่าง</button>
+            </div>
+          </div>
           <div class="canvas-controls">
-            <button
+            <button id="gridBtn" class="active" title="เปิด/ปิดกริด">▦</button
+            ><button id="zoomOut" title="ย่อ">−</button
+            ><button id="zoomLabel" title="ซูมกลับ 100%">100%</button
+            ><button id="zoomIn" title="ขยาย">＋</button><span></span
+            ><button id="fitBtn" title="พอดีวงจร (F)">⛶</button><span></span
+            ><button
               id="diagramBtn"
-              title="Displacement–time diagram"
-              aria-label="Displacement–time diagram"
+              title="แผนภาพการเคลื่อนที่–เวลา"
+              aria-label="แผนภาพการเคลื่อนที่–เวลา"
               aria-pressed="false"
             >
               <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M3 3v18h18M4 17l6-10h5l5 9" />
-              </svg></button
-            ><button id="gridBtn" class="active" title="เปิด/ปิดกริด">▦</button
-            ><button id="zoomOut" title="ย่อ">−</button
-            ><button id="zoomLabel" title="ซูมกลับ 100%">100%</button
-            ><button id="zoomIn" title="ขยาย">＋</button><span></span
-            ><button id="fitBtn" title="พอดีวงจร (F)">⛶</button>
+              </svg>
+            </button>
           </div>
+          <div class="canvas-note">RelayLab <span> / </span> พื้นที่ทดลองไอเดียของคุณ</div>
         </div>
         <div id="legend" hidden>
           <span data-colour="high">High pressure / ใกล้ค่าตั้งวาล์วนิรภัย</span
           ><span data-colour="pressure">Pressure</span
-          ><span data-colour="return">Return / tank</span><span data-colour="idle">Idle</span
-          ><output id="clock"></output>
+          ><span data-colour="return">Return / tank</span><span data-colour="idle">Idle</span>
         </div>
         <section id="diagram" hidden>
           <header>
-            <b>Displacement–time · mm</b
-            ><button id="diagramClose" aria-label="Close diagram">×</button>
+            <b>Displacement–Time Diagram</b> <span>แผนภาพการเคลื่อนที่–เวลา · mm</span
+            ><button id="diagramClose" aria-label="ปิดแผนภาพ">×</button>
           </header>
           <div id="diagramPlot"></div>
         </section>
@@ -385,12 +413,16 @@
           <span class="status-mode"
             ><span
               ><i class="status-dot" id="statusDot"></i><b id="modeLabel">Design mode</b>
-              <span id="docLabel">My circuit</span></span
+              <span id="docLabel">New circuit</span></span
             ></span
-          ><span id="counts"></span>
+          ><span id="counts"></span><span id="timeLabel">Time 0.00 s</span
+          ><span
+            >Grid 20 px <span class="divider">·</span>
+            <span id="cursorLabel">X: 0 &nbsp; Y: 0</span></span
+          >
         </div>
       </section>
-      <aside class="inspector" id="inspectorPanel" aria-label="Properties">
+      <aside class="inspector" id="inspectorPanel" aria-label="รายละเอียดอุปกรณ์">
         <div class="panel-heading">
           <div><h2 class="panel-title">Properties</h2></div>
           <div class="panel-heading-actions">
@@ -408,8 +440,8 @@
           <fieldset id="properties"></fieldset>
         </div>
         <div class="inspector-bottom compact">
-          <button id="quickHelp" type="button">? Help</button
-          ><span class="version">RelayLab Hydraulics · รุ่นทดลอง</span>
+          <button id="quickHelp" type="button">? วิธีใช้</button
+          ><span class="version">RelayLab 0.2 · รุ่นทดลอง</span>
         </div>
       </aside>
     </main>
@@ -436,37 +468,58 @@
         </div>
       </footer>
     </dialog>
-    <dialog id="examplesDialog" class="hyd-dialog" aria-labelledby="examplesHeading">
-      <button class="close" data-close aria-label="Close">×</button>
-      <h2 id="examplesHeading">Examples</h2>
-      <p class="hyd-sub">วงจรตัวอย่างอ่านอย่างเดียว ไม่แทนที่งานของฉัน แตะอุปกรณ์เพื่อดูการตั้งค่า</p>
-      <div id="exampleList" class="hyd-examples"></div>
-      <div class="hyd-examples">
-        <button id="draftBtn">My circuit<span>กลับไปงานของฉัน</span></button>
+    <dialog id="examplesDialog" aria-labelledby="examplesHeading">
+      <div class="modal-top">
+        <div>
+          <span class="eyebrow">CIRCUIT EXAMPLES</span>
+          <h2 id="examplesHeading">วงจรตัวอย่างเพื่อศึกษา</h2>
+        </div>
+        <button data-close aria-label="ปิด">×</button>
+      </div>
+      <p class="modal-note">
+        วงจรตัวอย่างอ่านอย่างเดียว ทดลองจำลองได้ และไม่แทนที่งานของฉัน<br />แตะเลือกวงจร แล้วกดเริ่มจำลอง
+      </p>
+      <div id="exampleList" class="examples-grid"></div>
+      <p class="modal-note">วงจรตัวอย่างสำหรับศึกษาและฝึกทดลอง ไม่ใช่ผลงานที่สร้างเองสำหรับส่งงาน</p>
+    </dialog>
+    <dialog id="helpDialog" aria-labelledby="helpTitle">
+      <div class="modal-top">
+        <div>
+          <span class="eyebrow">QUICK START</span>
+          <h2 id="helpTitle">พื้นที่ทดลองวงจรของทุกคน</h2>
+        </div>
+        <button data-close aria-label="ปิด">×</button>
+      </div>
+      <div class="help-content">
+        <p>RelayLab รุ่นทดลอง · ใช้ทุกเครื่องมือฟรี ไม่มีบัญชีและไม่มีการชำระเงิน</p>
+        <div id="helpIcons"></div>
+        <h3>เริ่มออกแบบ</h3>
+        <ol>
+          <li>เลือกอุปกรณ์จากคลังแล้วแตะพื้นที่ว่างเพื่อวาง ลากตัวอุปกรณ์เพื่อย้าย</li>
+          <li>เลือกอุปกรณ์เพื่อแก้ไขชื่อและตั้งค่าในแผง Properties กด R เพื่อหมุน</li>
+          <li>แตะวงกลมที่พอร์ตต้นทาง แตะพื้นที่ว่างเพื่อกำหนดมุม แล้วแตะพอร์ตปลายทางหรือท่อเดิมเพื่อแยกท่อ</li>
+          <li>เลือกท่อแล้วลากจุดหักมุมหรือช่วงท่อ เลือก Auto route เพื่อจัดเส้นทางใหม่</li>
+          <li>ใช้สองนิ้วเพื่อเลื่อนและซูม กด F เพื่อดูทั้งวงจร</li>
+          <li>ระบบบันทึกงานในเบราว์เซอร์อัตโนมัติ ส่งออกไฟล์เพื่อเก็บสำเนาไว้เปิดภายหลัง</li>
+        </ol>
+        <p>
+          กดเริ่มจำลอง แล้วกดปุ่มหรือโซลินอยด์ค้างไว้ ปล่อยเพื่อคืนสปริง คันโยกหรือวาล์วที่มีตัวล็อกให้แตะเพื่อค้างตำแหน่ง
+          แตะซ้ำเพื่อปล่อยตัวขับ วาล์วที่ไม่มีสปริงอาจค้างตำแหน่งเดิม
+        </p>
+        <p>
+          แตะพอร์ตเพื่ออ่านแรงดัน เปิดกราฟเพื่อดูระยะเคลื่อนที่ตามเวลา ใช้ปุ่มพักเพื่อหยุดชั่วคราว หรือปุ่มหยุด
+          เพื่อกลับไปแก้ไขวงจร
+        </p>
+        <h3>ปุ่มลัดบนคีย์บอร์ด</h3>
+        <p>
+          <kbd>V</kbd> เลือก · <kbd>W</kbd> ต่อท่อ · <kbd>H</kbd> เลื่อน · <kbd>R</kbd> หมุน ·
+          <kbd>F</kbd> พอดี · <kbd>Esc</kbd> ยกเลิก · <kbd>Space</kbd> เล่น/พัก ·
+          <kbd>Ctrl Z</kbd> ย้อนกลับ · <kbd>Ctrl D</kbd> สำเนา
+        </p>
       </div>
     </dialog>
-    <dialog id="helpDialog" class="hyd-dialog">
-      <button class="close" data-close aria-label="ปิด">×</button>
-      <h2>Hydraulics · เริ่มต้นออกแบบวงจร</h2>
-      <ol>
-        <li>เลือกอุปกรณ์จากคลังแล้วแตะพื้นที่ว่างเพื่อวาง ลากตัวอุปกรณ์เพื่อย้าย</li>
-        <li>เลือกอุปกรณ์เพื่อแก้ไขชื่อและตั้งค่าในแผง Properties กด R เพื่อหมุน</li>
-        <li>แตะวงกลมที่พอร์ตต้นทาง แตะพื้นที่ว่างเพื่อกำหนดมุม แล้วแตะพอร์ตปลายทางหรือท่อเดิมเพื่อแยกท่อ</li>
-        <li>เลือกท่อแล้วลากจุดหักมุมหรือช่วงท่อ เลือก Auto route เพื่อจัดเส้นทางใหม่</li>
-        <li>ใช้สองนิ้วเพื่อเลื่อนและซูม กด F เพื่อดูทั้งวงจร</li>
-        <li>ระบบบันทึกงานในเบราว์เซอร์อัตโนมัติ ส่งออกไฟล์เพื่อเก็บสำเนาไว้เปิดภายหลัง</li>
-      </ol>
-      <p>
-        กด Run แล้วกดปุ่มหรือโซลินอยด์ค้างไว้ ปล่อยเพื่อคืนสปริง คันโยกหรือวาล์วที่มีตัวล็อกให้แตะเพื่อค้างตำแหน่ง
-        แตะซ้ำเพื่อปล่อยตัวขับ วาล์วที่ไม่มีสปริงอาจค้างตำแหน่งเดิม
-      </p>
-      <p>
-        แตะพอร์ตเพื่ออ่านแรงดัน เปิดกราฟเพื่อดูระยะเคลื่อนที่ตามเวลา ใช้ Pause เพื่อหยุดชั่วคราว หรือ Reset
-        เพื่อกลับไปแก้ไขวงจร
-      </p>
-    </dialog>
     <input id="file" type="file" accept=".hydraulic.json,.json" hidden />
-    <script type="module" src="hydraulic-app.js?v=19f80097"></script>
+    <script type="module" src="hydraulic-app.js?v=b86c76f5"></script>
     <script>
       (()=>{const b=document.getElementById('themeBtn');if(!b)return;const sync=()=>{const d=document.documentElement.dataset.theme==='dark';b.setAttribute('aria-pressed',String(d));b.title=b.ariaLabel=d?'Day mode':'Night mode';};sync();b.onclick=()=>{const d=document.documentElement.dataset.theme!=='dark';if(d)document.documentElement.dataset.theme='dark';else delete document.documentElement.dataset.theme;try{localStorage.setItem('relaylab.theme',d?'dark':'light')}catch{}sync();};})();
     </script>

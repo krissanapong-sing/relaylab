@@ -1,5 +1,5 @@
-import { initialHydraulicState, stepHydraulic, valvePassages } from './hydraulic-sim.js?v=547bd1c1';
-import { TYPES } from './hydraulic-model.js?v=50611e64';
+import { initialHydraulicState, stepHydraulic, valvePassages } from './hydraulic-sim.js?v=e8ad8af6';
+import { TYPES } from './hydraulic-model.js?v=33b5eedb';
 
 export const manual = (kind) => ['Lever', 'Pushbutton', 'Solenoid'].includes(kind);
 export const colours = { high: '#ed3949', pressure: '#ef8819', return: '#248bf2', idle: '#84939f' };
@@ -141,6 +141,15 @@ export function simulation(doc) {
     latched = new Set(),
     off = new Set(); // electric motors and power units switched off during the run
   const record = () => samples.push({ t: state.t, x: state.x });
+  const move = (total, { pressed, off }) => {
+    for (let left = total; left > 1e-9; left -= 0.05) {
+      state = stepHydraulic(doc, state, Math.min(0.05, left), { running: true, pressed, off });
+      if (state.t - samples.at(-1).t >= 0.04) {
+        record();
+        while (samples[0].t < state.t - 20) samples.shift();
+      }
+    }
+  };
   return {
     get state() {
       return state;
@@ -183,14 +192,14 @@ export function simulation(doc) {
         if (!release) latched.add(key);
       } else held.set(pointer, key);
     },
+    // The model steps at most 0.05 s at a time; a higher speed takes more steps per picture.
     advance(seconds, speed) {
-      const dt = Math.min(0.05, seconds * speed);
-      if (!running || !(dt > 0)) return;
-      state = stepHydraulic(doc, state, dt, { running, pressed: this.pressed, off: this.off });
-      if (state.t - samples.at(-1).t >= 0.04) {
-        record();
-        while (samples[0].t < state.t - 20) samples.shift();
-      }
+      if (running) move(Math.min(0.05 * Math.max(1, speed), seconds * speed), this);
+    },
+    // Moves on while paused.
+    step(seconds) {
+      if (!samples.length) record();
+      move(seconds, this);
     },
   };
 }

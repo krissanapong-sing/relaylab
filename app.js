@@ -1,9 +1,9 @@
 import { readCircuit } from './circuit-file.js?v=5637f078';
-import { draftGuard, hideConflict, showConflict } from './draft-guard.js?v=ee82e645';
+import { draftGuard, hideConflict, showConflict } from './draft-guard.js?v=53a6cb6e';
 import { guideCard } from './device-guides.js?v=bb8ead93';
 import { exampleGuideCard } from './example-guides.js?v=66be384b';
 import { conductorClass, conductorCSS, conductorPath } from './wire-colors.js?v=ba5e9a69';
-import { createSound } from './sound.js?v=14b157fb';
+import { createSound } from './sound.js?v=73661141';
 const sound = createSound();
 const conductorStyle = document.createElement('style');
 conductorStyle.textContent = conductorCSS;
@@ -28,7 +28,7 @@ import {
   isLinkedButton,
   buttonMembers,
   copySelection,
-} from './split-button.js?v=6776857e';
+} from './split-button.js?v=127c7d58';
 import { targetOptions, equipment, sensorType } from './plant-model.js?v=a4237a3a';
 import {
   catalog,
@@ -41,15 +41,9 @@ import {
   listedCatalog,
   upgradeDocument,
   referenceSymbols,
-} from './catalog.js?v=69e9bb87';
-import {
-  askStudent,
-  codeText,
-  dateText,
-  handInName,
-  nameLine,
-  titleBlock,
-} from './student-name.js?v=da912dda';
+} from './catalog.js?v=860c7d7e';
+import { askStudent, handInName, titleBlock } from './student-name.js?v=da912dda';
+import { printPicture } from './export-dialog.js?v=ff4418bd';
 import { keepCode } from './circuit-code.js?v=8258b0ae';
 import { bendsAround, crosses, symbolBoxes } from './wire-avoid.js?v=d2eca98d';
 import {
@@ -57,11 +51,11 @@ import {
   nearestWire,
   overlappingWires,
   insertWireJunction,
-} from './editor-geometry.js?v=1e18b5a8';
-import { initialRuntime, runStep, validateDocument } from './engine.js?v=c2fe6119';
-import { symbol, icon, escapeHTML as esc } from './symbols.js?v=3bf479a4';
+} from './editor-geometry.js?v=2647e61a';
+import { initialRuntime, runStep, validateDocument } from './engine.js?v=4452204d';
+import { symbol, icon, escapeHTML as esc } from './symbols.js?v=1cb4d7fe';
 import { contactTerminalTags } from './terminal-numbers.js?v=c4ccdba3';
-import { example, examples as allExamples } from './examples.js?v=0b67a65e';
+import { example, examples as allExamples } from './examples.js?v=25448b68';
 import {
   subjectOf,
   subjectGroups,
@@ -80,6 +74,18 @@ import {
 } from './wire-routing.js?v=cc7fc65c';
 import { setupEquipment } from './wiring-view-76.js?v=cacb9dad';
 // Fundamentals Electrical and Motor Control share this editor; the page's <body data-subject> picks one.
+import {
+  many,
+  helpIcons,
+  exampleCard,
+  partHero,
+  partTools,
+  emptyNote,
+  setupMenu,
+  NOTHING_SELECTED,
+  REPLACE_TITLE,
+  REPLACE_BODY,
+} from './shared-ui.js?v=cb406239';
 import { cutaways } from './cutaway-buttons.js?v=c593c40c';
 // Wire junction dots: small and in the wire colour, like the Pneumatics page (screen px).
 const JUNCTION_R = 3;
@@ -282,6 +288,7 @@ const snapshot = () => {
   if (!doc.sourceExample) keepCode(doc);
   return JSON.stringify(doc);
 };
+if (doc.sourceExample) $('saveStatus').textContent = 'Example · not saved';
 let contactTagKey = null,
   contactTagMap = new Map();
 function contactTags() {
@@ -331,7 +338,7 @@ function keepNamesClearOfSymbols() {
   // Font size grows when zoomed out so names stay readable on a projector (about 12 screen px minimum).
   const byId = new Map(doc.components.map((c) => [c.id, c])),
     tagSize = Math.max(14, Math.min(22, 12 / view.scale)),
-    pinSize = Math.max(9, Math.min(13, 8 / view.scale));
+    pinSize = Math.max(11, Math.min(14, 9 / view.scale));
   $('componentLayer').style.setProperty('--tag-size', tagSize + 'px');
   $('componentLayer').style.setProperty('--pin-size', pinSize + 'px');
   const updates = [];
@@ -363,18 +370,17 @@ function keepNamesClearOfSymbols() {
       right = (a.right - m.e) / k,
       top = (a.top - m.f) / k,
       bottom = (a.bottom - m.f) / k;
-    // A wire arriving from the left would run through the name, so such parts carry it above (or below when wires arrive there too).
+    // A wire arriving from the left would run through the name, so such parts carry it above (or at the upper left when wires arrive there too).
     const pins = [...group.querySelectorAll('.port-hit')].map((p) =>
         new DOMPoint(Number(p.getAttribute('cx')), Number(p.getAttribute('cy'))).matrixTransform(m),
       ),
-      h = a.bottom - a.top,
       w = a.right - a.left,
       pinLeft = pins.some(
         (p) =>
           p.y > a.top - 2 &&
           p.y < a.bottom + 2 &&
           (p.x < a.left - 1 ||
-            (p.x <= a.left + 2 && p.y > a.top + h * 0.2 && p.y < a.bottom - h * 0.2)),
+            (p.x <= a.left + 2 && Math.abs(p.y - (a.top + a.bottom) / 2) < 26 * k)),
       ),
       pinTop = pins.some(
         (p) =>
@@ -386,7 +392,8 @@ function keepNamesClearOfSymbols() {
     if (pinLeft)
       updates.push(
         pinTop
-          ? { text, x: (left + right) / 2, y: bottom + gap, anchor: 'middle', baseline: 'hanging' }
+          ? // lines on the left and on top: beside the top line, over the shoulder of the part
+            { text, x: (left + right) / 2 - 14, y: top + 6, anchor: 'end', baseline: 'central' }
           : { text, x: (left + right) / 2, y: top - gap, anchor: 'middle', baseline: 'auto' },
       );
     else
@@ -472,7 +479,9 @@ function flushPersistence() {
   try {
     localStorage.setItem(subject.storageKey, snapshot());
     guard.sync();
-    $('saveStatus').textContent = 'Saved in this browser';
+    $('saveStatus').textContent = doc.sourceExample
+      ? 'Example · not saved'
+      : 'Auto-saved in this browser';
   } catch {
     $('saveStatus').textContent = 'Save failed · download a file to keep your work';
   }
@@ -499,10 +508,9 @@ function askWhichDraft() {
   });
 }
 function persist() {
-  dropPrintName();
   if (!doc.sourceExample) keepCode(doc);
   clearTimeout(saveTimer);
-  $('saveStatus').textContent = 'Saving…';
+  $('saveStatus').textContent = doc.sourceExample ? 'Example · not saved' : 'Saving…';
   saveTimer = setTimeout(flushPersistence, 350);
 }
 window.addEventListener('pagehide', suspendInteractions);
@@ -525,7 +533,6 @@ function edit(fn) {
 }
 function load(d) {
   stop();
-  dropPrintName();
   doc = upgradeDocument(d);
   selected.clear();
   pending = null;
@@ -587,10 +594,7 @@ function confirmReplace(next) {
     load(next());
     return;
   }
-  modal(
-    'เปลี่ยนโครงการ?',
-    `<p class="help-content">งานปัจจุบันเก็บอัตโนมัติเฉพาะเบราว์เซอร์นี้ การเปิดโครงการอื่นจะเปลี่ยนงานที่บันทึกอัตโนมัติ หากต้องการเก็บหรือส่งงาน กรุณาดาวน์โหลดไฟล์ก่อน</p><div class="modal-actions"><button id="keepAndReplace">ดาวน์โหลดงานเดิมแล้วเปิด</button><button id="replace" class="primary">เปิดโครงการใหม่</button></div>`,
-  );
+  modal(REPLACE_TITLE, REPLACE_BODY);
   $('keepAndReplace').onclick = () => {
     const d = next();
     if (aside) openMine();
@@ -608,7 +612,7 @@ function showExamples() {
   const mine = doc.sourceExample ? setAside() : null;
   modal(
     'วงจรตัวอย่างเพื่อศึกษา',
-    `<p class="modal-note">ชุดวงจรฝึกที่จัดทำใหม่ ไม่ใช่ข้อสอบรับรองของกรมพัฒนาฝีมือแรงงาน<br>ฝึกการต่อสายและลำดับทำงาน ไม่คำนวณกระแสจริง พิกัดสาย เวลาทริป หรือความต้านทานหลักดิน<br>RCCB/RCBO เปิด–ปิดด้วยมือได้ และทริปเองเมื่อมีไฟรั่วลง PE หรือกระแส L กับ N ไม่กลับผ่านตัวเดียวกัน</p><div class="examples-grid">${mine ? `<button class="example-card" id="mineCard"><span><b>งานของฉัน · ${esc(shownName(mine.name))}</b><small>กลับไปวงจรที่สร้างไว้ (${mine.components.length} ชิ้น)</small></span></button>` : ''}${examples.map(([key, , title, description]) => `<button class="example-card" data-example="${key}"><span><b>${title}</b><small>${esc(description)}</small></span></button>`).join('')}</div><p class="modal-note">วงจรตัวอย่างสำหรับศึกษาและฝึกทดลอง ไม่ใช่ผลงานที่สร้างเองสำหรับส่งงาน<br>แตะเลือกวงจร แล้วกดเริ่มจำลอง · ปุ่มกดจะทำงานขณะกดค้าง · สวิตช์แตะเพื่อสลับสถานะ<br>ตัวอย่างสตาร์–เดลตามีทั้งวงจรควบคุมและวงจรกำลัง</p>`,
+    `<p class="modal-note">ชุดวงจรฝึกที่จัดทำใหม่ ไม่ใช่ข้อสอบรับรองของกรมพัฒนาฝีมือแรงงาน<br>ฝึกการต่อสายและลำดับทำงาน ไม่คำนวณกระแสจริง พิกัดสาย เวลาทริป หรือความต้านทานหลักดิน<br>RCCB/RCBO เปิด–ปิดด้วยมือได้ และทริปเองเมื่อมีไฟรั่วลง PE หรือกระแส L กับ N ไม่กลับผ่านตัวเดียวกัน</p><div class="examples-grid">${mine ? exampleCard('id="mineCard"', 'งานของฉัน · ' + shownName(mine.name), `กลับไปวงจรที่สร้างไว้ (${mine.components.length} ชิ้น)`) : ''}${examples.map(([key, , title, description]) => exampleCard(`data-example="${key}"`, title, description)).join('')}</div><p class="modal-note">วงจรตัวอย่างสำหรับศึกษาและฝึกทดลอง ไม่ใช่ผลงานที่สร้างเองสำหรับส่งงาน<br>แตะเลือกวงจร แล้วกดเริ่มจำลอง · ปุ่มกดจะทำงานขณะกดค้าง · สวิตช์แตะเพื่อสลับสถานะ<br>ตัวอย่างสตาร์–เดลตามีทั้งวงจรควบคุมและวงจรกำลัง</p>`,
     'CIRCUIT EXAMPLES',
   );
   document
@@ -619,7 +623,7 @@ function showExamples() {
 function help() {
   modal(
     'พื้นที่ทดลองวงจรของทุกคน',
-    `<div class="help-content"><p>RelayLab รุ่นทดลอง · ใช้ทุกเครื่องมือฟรี ไม่มีบัญชีและไม่มีการชำระเงิน</p><h3>ความหมายของไอคอน</h3><div class="help-icons"><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-new"/></svg>วงจรใหม่</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-open"/></svg>เปิดไฟล์</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-png"/></svg>บันทึกรูป PNG</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-export"/></svg>ส่งออก</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-undo"/></svg>ย้อนกลับ (Ctrl+Z)</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-redo"/></svg>ทำซ้ำ</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-select"/></svg>เลือก / ย้าย (V)</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-wire"/></svg>ต่อสาย (W)</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-box"/></svg>ลากคลุมเลือกหลายชิ้น</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-pan"/></svg>เลื่อนพื้นที่ (H)</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-rotate"/></svg>หมุน 90° (R)</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-dup"/></svg>ทำสำเนา</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-del"/></svg>ลบ</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-step"/></svg>เดินเวลา 0.1 s</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-cube"/></svg>ดูอุปกรณ์ 3D</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-play"/></svg>เริ่ม / พักจำลอง</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-stop"/></svg>หยุดและรีเซ็ต</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-library"/></svg>คลังอุปกรณ์</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-details"/></svg>รายละเอียด</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-expand"/></svg>ขยายพื้นที่วาด</span></div><h3>เริ่มออกแบบ</h3><ol><li>เลือกอุปกรณ์จากคลัง แล้วแตะพื้นที่ว่างเพื่อวาง บนคอมลากจากคลังมาวางได้</li><li>แตะสี่เหลี่ยมที่ขั้วอุปกรณ์ต้นทาง แล้วแตะขั้วปลายทางเพื่อต่อสาย แตะพื้นที่ว่างระหว่างทางเพื่อกำหนดมุมสาย</li><li>ใช้ปุ่มอุปกรณ์และรายละเอียดเพื่อเปิด–ปิดแผง กดเต็มพื้นที่เพื่อซ่อนทั้งสองแผง ปุ่มหมุดใช้ยึดแผงหรือปล่อยให้ลอยและพับเก็บเมื่อแตะพื้นที่วงจร</li><li>เลือกอุปกรณ์เพื่อเปลี่ยนชื่อ แท็ก สี และเวลา ตั้งแท็กหน้าสัมผัสให้ตรงกับคอยล์ เช่น KM1</li><li>กดเริ่มจำลอง แล้วแตะสวิตช์ หรือกดปุ่มค้างเพื่อทดสอบ กดหยุดเพื่อกลับไปแก้ไข</li></ol><h3>จุดต่อและสายจั๊ม</h3><p>กดต่อสาย แล้วแตะสี่เหลี่ยมที่ขั้วต้นทางและปลายทาง แตะสายเดิมเพื่อสร้างจุดจั๊ม จุดทึบจะเชื่อมสายที่ผ่านจุดนั้น สายที่ตัดกันแต่ไม่เชื่อมจะแสดงเส้นโค้งคร่อม จุดกลมทึบคือจุดแยกหรือรวมสายที่เชื่อมกัน ส่วนสี่เหลี่ยมที่ขั้วเป็นเครื่องหมายช่วยต่อสายในโหมดแก้ไข และซ่อนขณะจำลอง สายที่ซ้อนแนวกันเฉย ๆ ไม่เชื่อมกัน ปุ่มยกเลิกใช้ยกเลิกสายที่ยังต่อไม่เสร็จ</p><h3>ย้ายทั้งวงจร</h3><p>กดปุ่มกรอบเส้นประ “ลากคลุมเลือก” แล้วลากครอบอุปกรณ์ที่ต้องการ จากนั้นลากภายในกรอบกลุ่มเพื่อย้าย อุปกรณ์ที่มีจุดกึ่งกลางในกรอบจะถูกเลือก สายภายในกลุ่มจะขยับตามพร้อมจุดหักมุม กดย้อนกลับได้</p><h3>จัดสายให้อ่านง่าย</h3><p>ลากช่วงสายโดยตรงเพื่อเลื่อนแนวสาย สายและมุมที่ขยับจะเข้ากริดอัตโนมัติ แตะเลือกสายแล้วลากจุดสี่เหลี่ยมเพื่อเลื่อนช่วง หรือลากจุดกลมเพื่อย้ายมุม ใช้ปุ่มเพิ่มช่วงหักมุมเพื่อทำทางอ้อม ปลายสายจะยังเชื่อมขั้วเดิม กดย้อนกลับได้ทุกครั้ง ลากสายให้ซ้อนแนวกันได้ หากมีหลายสายซ้อนกัน ให้เปิดรายละเอียดแล้วกดเลือกสายที่ซ้อนถัดไป</p><h3>คอมพิวเตอร์ มือถือ และ iPad</h3><p>ลากด้วยนิ้วเพื่อย้ายอุปกรณ์ ใช้สองนิ้วซูมหรือเลื่อนพื้นที่ บนคอมใช้ล้อเมาส์ซูม และเลือกเครื่องมือเลื่อนเพื่อเลื่อนพื้นที่ บนจอเล็กเปิดคลังด้วยปุ่ม “อุปกรณ์”</p><p><kbd>V</kbd> เลือก · <kbd>W</kbd> ต่อสาย · <kbd>H</kbd> เลื่อน · <kbd>R</kbd> หมุน · <kbd>F</kbd> พอดี · <kbd>Esc</kbd> ยกเลิก · <kbd>Space</kbd> เล่น/พัก · <kbd>Ctrl Z</kbd> ย้อนกลับ · <kbd>Ctrl D</kbd> สำเนา · กด Shift เพื่อเลือกหลายชิ้น</p><h3>ระบบจำลอง</h3><p>จำลองตรรกะรีเลย์แบบอุดมคติ มี NO/NC ไทเมอร์ TON/TOF/TP กระพริบ เคาน์เตอร์ และรีเลย์จำค่า แสดงสายที่มีศักย์ไฟ ตรวจลัดวงจรและวงจรสั่น เมื่อลัดวงจร เบรกเกอร์หรือฟิวส์ตัวที่อยู่ใกล้จุดลัดที่สุดจะตัดเอง แตะที่ตัวนั้นเพื่อสับกลับหลังแก้จุดลัด มอเตอร์สามเฟสต้องต่อ L1/L2/L3 คนละขั้ว เซนเซอร์และอุปกรณ์ป้องกันสลับสถานะด้วยมือ</p><div class="notice">ใช้เพื่อเรียนรู้ตรรกะการควบคุม ไม่ใช่การคำนวณแรงดัน กระแส กำลัง หรือการรับรองความปลอดภัยของวงจรจริง ไดโอดใช้แบบทิศทางอุดมคติ ไม่ใช่รูปคลื่น AC</div><h3>ไฟล์และความเป็นส่วนตัว</h3><p>งานบันทึกอัตโนมัติเฉพาะเบราว์เซอร์นี้ ดาวน์โหลดไฟล์ .relaylab เพื่อเก็บหรือย้ายข้ามเครื่อง นำเข้าเฉพาะรูปแบบ RelayLab ส่งออก SVG/PNG หรือพิมพ์เป็น PDF ได้ฟรี</p><p>RelayLab พัฒนาขึ้นใหม่อย่างอิสระ สัญลักษณ์ทั้งหมดวาดขึ้นเองตามรูปแบบมาตรฐาน IEC 60617 ตัวอักษรในสัญลักษณ์ใช้ฟอนต์ Inter (SIL Open Font License)</p></div>`,
+    `<div class="help-content"><p>RelayLab รุ่นทดลอง · ใช้ทุกเครื่องมือฟรี ไม่มีบัญชีและไม่มีการชำระเงิน</p>${helpIcons()}<h3>เริ่มออกแบบ</h3><ol><li>เลือกอุปกรณ์จากคลัง แล้วแตะพื้นที่ว่างเพื่อวาง บนคอมลากจากคลังมาวางได้</li><li>แตะสี่เหลี่ยมที่ขั้วอุปกรณ์ต้นทาง แล้วแตะขั้วปลายทางเพื่อต่อสาย แตะพื้นที่ว่างระหว่างทางเพื่อกำหนดมุมสาย</li><li>ใช้ปุ่มอุปกรณ์และรายละเอียดเพื่อเปิด–ปิดแผง กดเต็มพื้นที่เพื่อซ่อนทั้งสองแผง ปุ่มหมุดใช้ยึดแผงหรือปล่อยให้ลอยและพับเก็บเมื่อแตะพื้นที่วงจร</li><li>เลือกอุปกรณ์เพื่อเปลี่ยนชื่อ แท็ก สี และเวลา ตั้งแท็กหน้าสัมผัสให้ตรงกับคอยล์ เช่น KM1</li><li>กดเริ่มจำลอง แล้วแตะสวิตช์ หรือกดปุ่มค้างเพื่อทดสอบ กดหยุดเพื่อกลับไปแก้ไข</li></ol><h3>จุดต่อและสายจั๊ม</h3><p>กดต่อสาย แล้วแตะสี่เหลี่ยมที่ขั้วต้นทางและปลายทาง แตะสายเดิมเพื่อสร้างจุดจั๊ม จุดทึบจะเชื่อมสายที่ผ่านจุดนั้น สายที่ตัดกันแต่ไม่เชื่อมจะแสดงเส้นโค้งคร่อม จุดกลมทึบคือจุดแยกหรือรวมสายที่เชื่อมกัน ส่วนสี่เหลี่ยมที่ขั้วเป็นเครื่องหมายช่วยต่อสายในโหมดแก้ไข และซ่อนขณะจำลอง สายที่ซ้อนแนวกันเฉย ๆ ไม่เชื่อมกัน ปุ่มยกเลิกใช้ยกเลิกสายที่ยังต่อไม่เสร็จ</p><h3>ย้ายทั้งวงจร</h3><p>กดปุ่มกรอบเส้นประ “ลากคลุมเลือก” แล้วลากครอบอุปกรณ์ที่ต้องการ จากนั้นลากภายในกรอบกลุ่มเพื่อย้าย อุปกรณ์ที่มีจุดกึ่งกลางในกรอบจะถูกเลือก สายภายในกลุ่มจะขยับตามพร้อมจุดหักมุม กดย้อนกลับได้</p><h3>จัดสายให้อ่านง่าย</h3><p>ลากช่วงสายโดยตรงเพื่อเลื่อนแนวสาย สายและมุมที่ขยับจะเข้ากริดอัตโนมัติ แตะเลือกสายแล้วลากจุดสี่เหลี่ยมเพื่อเลื่อนช่วง หรือลากจุดกลมเพื่อย้ายมุม ใช้ปุ่มเพิ่มช่วงหักมุมเพื่อทำทางอ้อม ปลายสายจะยังเชื่อมขั้วเดิม กดย้อนกลับได้ทุกครั้ง ลากสายให้ซ้อนแนวกันได้ หากมีหลายสายซ้อนกัน ให้เปิดรายละเอียดแล้วกดเลือกสายที่ซ้อนถัดไป</p><h3>คอมพิวเตอร์ มือถือ และ iPad</h3><p>ลากด้วยนิ้วเพื่อย้ายอุปกรณ์ ใช้สองนิ้วซูมหรือเลื่อนพื้นที่ บนคอมใช้ล้อเมาส์ซูม และเลือกเครื่องมือเลื่อนเพื่อเลื่อนพื้นที่ บนจอเล็กเปิดคลังด้วยปุ่ม “อุปกรณ์”</p><p><kbd>V</kbd> เลือก · <kbd>W</kbd> ต่อสาย · <kbd>H</kbd> เลื่อน · <kbd>R</kbd> หมุน · <kbd>F</kbd> พอดี · <kbd>Esc</kbd> ยกเลิก · <kbd>Space</kbd> เล่น/พัก · <kbd>Ctrl Z</kbd> ย้อนกลับ · <kbd>Ctrl D</kbd> สำเนา · กด Shift เพื่อเลือกหลายชิ้น</p><h3>ระบบจำลอง</h3><p>จำลองตรรกะรีเลย์แบบอุดมคติ มี NO/NC ไทเมอร์ TON/TOF/TP กระพริบ เคาน์เตอร์ และรีเลย์จำค่า แสดงสายที่มีศักย์ไฟ ตรวจลัดวงจรและวงจรสั่น เมื่อลัดวงจร เบรกเกอร์หรือฟิวส์ตัวที่อยู่ใกล้จุดลัดที่สุดจะตัดเอง แตะที่ตัวนั้นเพื่อสับกลับหลังแก้จุดลัด มอเตอร์สามเฟสต้องต่อ L1/L2/L3 คนละขั้ว เซนเซอร์และอุปกรณ์ป้องกันสลับสถานะด้วยมือ</p><div class="notice">ใช้เพื่อเรียนรู้ตรรกะการควบคุม ไม่ใช่การคำนวณแรงดัน กระแส กำลัง หรือการรับรองความปลอดภัยของวงจรจริง ไดโอดใช้แบบทิศทางอุดมคติ ไม่ใช่รูปคลื่น AC</div><h3>ไฟล์และความเป็นส่วนตัว</h3><p>งานบันทึกอัตโนมัติเฉพาะเบราว์เซอร์นี้ ดาวน์โหลดไฟล์ .relaylab เพื่อเก็บหรือย้ายข้ามเครื่อง นำเข้าเฉพาะรูปแบบ RelayLab ส่งออก SVG/PNG หรือพิมพ์เป็น PDF ได้ฟรี</p><p>RelayLab พัฒนาขึ้นใหม่อย่างอิสระ สัญลักษณ์ทั้งหมดวาดขึ้นเองตามรูปแบบมาตรฐาน IEC 60617 ตัวอักษรในสัญลักษณ์ใช้ฟอนต์ Inter (SIL Open Font License)</p></div>`,
     'QUICK START',
   );
 }
@@ -665,6 +669,7 @@ function library() {
   };
   how.library($('componentList'));
   document.querySelectorAll('.component-card').forEach((b) => {
+    b.setAttribute('aria-disabled', !!doc.sourceExample || running || paused);
     b.onclick = () => {
       if (doc.sourceExample) {
         toast('วงจรตัวอย่างสำหรับฝึก · กด “New circuit” เพื่อสร้างวงจรส่งงาน');
@@ -821,11 +826,6 @@ function updateHitTargets() {
       (p.classList.contains('pending') ? 7 : touch || mode === 'wire' || pending ? 4.5 : 3.5) /
       view.scale;
     p.style.r = r + 'px';
-    p.setAttribute('x', Number(p.getAttribute('cx')) - r);
-    p.setAttribute('y', Number(p.getAttribute('cy')) - r);
-    p.setAttribute('width', 2 * r);
-    p.setAttribute('height', 2 * r);
-    p.setAttribute('rx', 0.8 / view.scale);
   }
   for (const p of svg.querySelectorAll('.wire-junction .symbol>circle'))
     p.style.r = JUNCTION_R / view.scale + 'px';
@@ -1042,7 +1042,7 @@ function renderCanvas() {
           (c.type !== 'blinkLamp' || Math.floor(rt.time * 2) % 2 === 0),
         width = c.type === 'wireJunction' ? 12 : Math.max(56, d.width || d.poles * 28 + 14),
         height = c.type === 'wireJunction' ? 12 : Math.max(96, d.height || 96);
-      return `<g data-component="${esc(c.id)}" class="component ${c.type === 'wireJunction' ? 'wire-junction' : ''} ${selected.has(c.id) ? 'selected' : ''} ${d.terminals.some((_, i) => focusedFaultNodes.has(c.id + ':' + i)) ? 'fault-focused' : ''} ${(running || paused) && interactive.has(c.type) ? 'sim-interactive' : ''}" transform="translate(${c.x} ${c.y}) rotate(${c.rotation})"><rect class="selection-box" x="${-width / 2 - 9}" y="${-height / 2 - 6}" width="${width + 62}" height="${height + 12}" rx="6"/><rect class="hit-area" x="${-width / 2 - 8}" y="${-height / 2}" width="${width + 56}" height="${height}"/>${symbol(c, { on, status: rt.motorStates[c.id], count: rt.devices[c.id]?.count, process: rt.plant?.[c.id], closed: isClosed(c), frame: refFrame(c), variant: refVariant(c), labels: contactTags().get(c.id) })}${d.terminals.map(([x, y], i) => `<circle class="port-hit" cx="${x}" cy="${y}" r="${(matchMedia('(pointer:coarse)').matches ? 12 : 7) / view.scale}" data-port="${esc(c.id)}:${i}"/><rect class="port ${pending?.from === c.id + ':' + i ? 'pending' : ''}" cx="${x}" cy="${y}" data-port="${esc(c.id)}:${i}"><title>ขั้ว ${esc(terminalTag(c, i))} · ${esc(c.tag)}</title></rect>`).join('')}</g>`;
+      return `<g data-component="${esc(c.id)}" class="component ${c.type === 'wireJunction' ? 'wire-junction' : ''} ${selected.has(c.id) ? 'selected' : ''} ${d.terminals.some((_, i) => focusedFaultNodes.has(c.id + ':' + i)) ? 'fault-focused' : ''} ${(running || paused) && interactive.has(c.type) ? 'sim-interactive' : ''}" transform="translate(${c.x} ${c.y}) rotate(${c.rotation})"><rect class="selection-box" x="${-width / 2 - 9}" y="${-height / 2 - 6}" width="${width + 62}" height="${height + 12}" rx="6"/><rect class="hit-area" x="${-width / 2 - 8}" y="${-height / 2}" width="${width + 56}" height="${height}"/>${symbol(c, { on, status: rt.motorStates[c.id], count: rt.devices[c.id]?.count, process: rt.plant?.[c.id], closed: isClosed(c), frame: refFrame(c), variant: refVariant(c), labels: contactTags().get(c.id) })}${d.terminals.map(([x, y], i) => `<circle class="port-hit" cx="${x}" cy="${y}" r="${(matchMedia('(pointer:coarse)').matches ? 12 : 7) / view.scale}" data-port="${esc(c.id)}:${i}"/><circle class="port ${pending?.from === c.id + ':' + i ? 'pending' : ''}" cx="${x}" cy="${y}" data-port="${esc(c.id)}:${i}"><title>ขั้ว ${esc(terminalTag(c, i))} · ${esc(c.tag)}</title></circle>`).join('')}</g>`;
     })
     .join('');
   const changed = reconcile($('componentLayer'), componentMarkup, 'data-component');
@@ -1055,11 +1055,13 @@ function renderCanvas() {
     : '';
   $('overlayLayer').insertAdjacentHTML('beforeend', wireHandles() + groupOverlay());
   if (changed) updateHitTargets();
-  $('counts').textContent = `${doc.components.length} components · ${doc.wires.length} wires`;
+  $('counts').textContent =
+    `${many(doc.components.length, 'component')} · ${many(doc.wires.length, 'wire')}`;
   $('docLabel').textContent = shownName(doc.name).replace(/^วงจรตัวอย่าง · /, '');
   $('exampleBadge').hidden = !doc.sourceExample;
   const aside = !!doc.sourceExample && !!setAside();
   $('mineBtn').hidden = running || !aside;
+  $('moreMenu').querySelector('[data-action=mineBtn]').hidden = $('mineBtn').hidden;
   $('startOwn').hidden = !doc.sourceExample || running || aside;
   const mark = $('exampleMark');
   mark.replaceChildren();
@@ -1086,6 +1088,9 @@ function renderCanvas() {
 
   const hasParts = doc.components.length > 0;
   const selectedPart = doc.components.some((c) => selected.has(c.id));
+  $('componentList')
+    .querySelectorAll('.component-card')
+    .forEach((b) => b.setAttribute('aria-disabled', locked));
   $('runBtn').disabled = !hasParts;
   $('stepBtn').disabled = !hasParts;
   $('wireBtn').disabled = locked || !hasParts;
@@ -1174,9 +1179,7 @@ function propertiesBase() {
     $('properties').innerHTML =
       '<div class="property-empty"><strong>วงจรตัวอย่าง · อ่านอย่างเดียว</strong>กดเริ่มจำลองเพื่อทดลองสวิตช์และปุ่มกด<br>กด “New circuit” เพื่อสร้างวงจรของคุณเอง</div>' +
       (c ? '' : exampleGuide()) +
-      (c
-        ? `<div class="inspector-hero">${icon(c.type)}<div><b>${esc(c.label || catalog[c.type].name)}</b><small>${esc(c.tag)}</small></div></div>`
-        : '');
+      (c ? partHero(icon(c.type), c.label || catalog[c.type].name, c.tag) : '');
     $('properties')
       .querySelector('.example-guide')
       ?.addEventListener('toggle', (e) => {
@@ -1198,7 +1201,7 @@ function propertiesBase() {
   $('properties').innerHTML = '';
   if (selected.size > 1) {
     $('properties').innerHTML =
-      `<div class="property-empty"><strong>เลือก ${selected.size} รายการ</strong>กด Shift เพื่อเลือกเพิ่ม</div><div class="selected-tools"><button data-act="rotate" title="หมุน 90°" aria-label="หมุน 90°"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-rotate"/></svg></button><button data-act="duplicate" title="ทำสำเนา" aria-label="ทำสำเนา"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-dup"/></svg></button><button data-act="delete" class="tool-delete" title="ลบ" aria-label="ลบ"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-del"/></svg></button></div>`;
+      `<div class="property-empty"><strong>เลือก ${selected.size} รายการ</strong>กด Shift เพื่อเลือกเพิ่ม</div>${partTools(['rotate', 'duplicate', 'delete'])}`;
     bindTools();
     return;
   }
@@ -1214,7 +1217,7 @@ function propertiesBase() {
               )
               .join('') || '<p class="field-note">แตะสวิตช์หรือปุ่มกดบนวงจรเพื่อทดลอง</p>'
           }</div>`
-        : '<div class="property-empty"><div class="empty-symbol">⌖</div><strong>เลือกสิ่งที่อยากปรับแต่ง</strong>คลิกอุปกรณ์บนพื้นที่ทำงาน<br>เพื่อดูและแก้ไขรายละเอียด</div>';
+        : NOTHING_SELECTED;
     if (wire) {
       const overlaps = overlappingWires(wire, doc.wires, portMap());
       $('nextOverlapBtn').hidden = !overlaps.length;
@@ -1245,7 +1248,7 @@ function propertiesBase() {
   const input = (key, type = 'text', attrs = '') =>
     `<input data-prop="${key}" type="${type}" value="${esc(c[key])}" ${attrs} ${disabled ? 'disabled' : ''}>`;
   $('properties').innerHTML =
-    `<div class="inspector-hero">${icon(c.type, 18)}<div><b>${d.name}</b><small>${d.group}</small>${d.nodeLabels?.length ? `<small class="hero-terminals">Terminals: ${d.nodeLabels.map(esc).join(' · ')}</small>` : ''}</div></div>${disabled ? `<div class="runtime-state ${summary.active ? '' : 'off'}">${summary.active ? '●' : '○'} ${esc(summary.text)}${summary.terminals?.length ? `<div class="terminal-potentials">${summary.terminals.map((p) => `${esc(p.label || 'ขั้ว')}: ${p.potentials.length ? p.potentials.map(esc).join(' / ') : '–'}`).join(' · ')}</div>` : ''}${rt.devices[c.id]?.count !== undefined ? ' · นับ ' + rt.devices[c.id].count : ''}${rt.devices[c.id]?.since !== undefined && rt.devices[c.id]?.input && ['ton', 'toff', 'pulse', 'flasher', 'tontoff'].includes(kind(c)) ? ' · ' + Math.max(0, rt.time - rt.devices[c.id].since).toFixed(1) + ' s' : ''}</div>` : ''}<div class="property-fields">${field('Tag', input('tag', 'text', 'maxlength="100"'), 'หน้าสัมผัสและคอยล์ที่มีแท็กตรงกันจะทำงานร่วมกัน')}${field(kind(c) === 'text' ? 'Text' : 'Description', input('label', 'text', 'maxlength="1000"'))}${['ton', 'toff', 'pulse', 'flasher', 'tontoff'].includes(kind(c)) || (d.reference?.info.type === 'relayContact' && d.reference.info.timerType) ? field('Delay / half-period (s)', input('delay', 'number', 'min="0.05" max="86400" step="0.1"')) : ''}${c.type === 'counter' ? field('Preset count', input('preset', 'number', 'min="1" max="99999" step="1"')) : ''}${field(kind(c) === 'text' ? 'Text color' : 'Active color', input('color', 'color'), kind(c) === 'text' ? '' : 'สีที่แสดงเมื่ออุปกรณ์ทำงาน')}${kind(c) === 'text' ? field('Font size', input('fontSize', 'number', 'min="10" max="72"')) : ''}${interactive.has(c.type) ? field('Initial state', `<select data-prop="initial" ${disabled ? 'disabled' : ''}><option value="false" ${!c.initial ? 'selected' : ''}>${c.type === 'overloadChangeover' ? 'ปกติ · 11–12' : c.type === 'e3z' ? 'ลำแสงโล่ง' : 'ไม่ทำงาน / เปิดหน้าสัมผัส'}</option><option value="true" ${c.initial ? 'selected' : ''}>${c.type === 'overloadChangeover' ? 'ตัดแล้ว · 11–14' : c.type === 'e3z' ? 'บังลำแสง' : 'ทำงาน / ปิดหน้าสัมผัส'}</option></select>`, c.type === 'overloadChangeover' ? 'ปกติ 11–12 ต่อถึงกัน · แตะระหว่างจำลองเพื่อตัดเป็น 11–14 และแตะอีกครั้งเพื่อรีเซ็ต' : ['buttonNC', 'limitNC'].includes(c.type) ? 'อุปกรณ์ NC: ไม่ทำงาน = หน้าสัมผัสปิด' : 'เซนเซอร์และการทริปควบคุมด้วยมือในโหมดจำลอง') : ''}</div><details class="position-fields"><summary>Position X / Y</summary><div class="pair">${input('x', 'number', 'step="20"')}${input('y', 'number', 'step="20"')}</div></details>${!disabled ? '<div class="selected-tools"><button data-act="rotate" title="หมุน 90°" aria-label="หมุน 90°"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-rotate"/></svg></button><button data-act="duplicate" title="ทำสำเนา" aria-label="ทำสำเนา"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-dup"/></svg></button><button data-act="delete" class="tool-delete" title="ลบ" aria-label="ลบ"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-del"/></svg></button></div>' : ''}`;
+    `${partHero(icon(c.type, 18), d.name, d.group, d.nodeLabels?.length ? 'Terminals: ' + d.nodeLabels.join(' · ') : '')}${disabled ? `<div class="runtime-state ${summary.active ? '' : 'off'}">${summary.active ? '●' : '○'} ${esc(summary.text)}${summary.terminals?.length ? `<div class="terminal-potentials">${summary.terminals.map((p) => `${esc(p.label || 'ขั้ว')}: ${p.potentials.length ? p.potentials.map(esc).join(' / ') : '–'}`).join(' · ')}</div>` : ''}${rt.devices[c.id]?.count !== undefined ? ' · นับ ' + rt.devices[c.id].count : ''}${rt.devices[c.id]?.since !== undefined && rt.devices[c.id]?.input && ['ton', 'toff', 'pulse', 'flasher', 'tontoff'].includes(kind(c)) ? ' · ' + Math.max(0, rt.time - rt.devices[c.id].since).toFixed(1) + ' s' : ''}</div>` : ''}<div class="property-fields">${field('Tag · ชื่ออุปกรณ์', input('tag', 'text', 'maxlength="100"'), 'หน้าสัมผัสและคอยล์ที่มีแท็กตรงกันจะทำงานร่วมกัน')}${field(kind(c) === 'text' ? 'Text · ข้อความ' : 'Description · คำอธิบาย', input('label', 'text', 'maxlength="1000"'))}${['ton', 'toff', 'pulse', 'flasher', 'tontoff'].includes(kind(c)) || (d.reference?.info.type === 'relayContact' && d.reference.info.timerType) ? field('Delay / half-period (s) · เวลาหน่วง', input('delay', 'number', 'min="0.05" max="86400" step="0.1"')) : ''}${c.type === 'counter' ? field('Preset count · จำนวนที่ตั้ง', input('preset', 'number', 'min="1" max="99999" step="1"')) : ''}${field(kind(c) === 'text' ? 'Text color · สีตัวอักษร' : 'Active color · สีขณะทำงาน', input('color', 'color'), kind(c) === 'text' ? '' : 'สีที่แสดงเมื่ออุปกรณ์ทำงาน')}${kind(c) === 'text' ? field('Font size · ขนาดตัวอักษร', input('fontSize', 'number', 'min="10" max="72"')) : ''}${interactive.has(c.type) ? field('Initial state · สถานะเริ่มต้น', `<select data-prop="initial" ${disabled ? 'disabled' : ''}><option value="false" ${!c.initial ? 'selected' : ''}>${c.type === 'overloadChangeover' ? 'ปกติ · 11–12' : c.type === 'e3z' ? 'ลำแสงโล่ง' : 'ไม่ทำงาน / เปิดหน้าสัมผัส'}</option><option value="true" ${c.initial ? 'selected' : ''}>${c.type === 'overloadChangeover' ? 'ตัดแล้ว · 11–14' : c.type === 'e3z' ? 'บังลำแสง' : 'ทำงาน / ปิดหน้าสัมผัส'}</option></select>`, c.type === 'overloadChangeover' ? 'ปกติ 11–12 ต่อถึงกัน · แตะระหว่างจำลองเพื่อตัดเป็น 11–14 และแตะอีกครั้งเพื่อรีเซ็ต' : ['buttonNC', 'limitNC'].includes(c.type) ? 'อุปกรณ์ NC: ไม่ทำงาน = หน้าสัมผัสปิด' : 'เซนเซอร์และการทริปควบคุมด้วยมือในโหมดจำลอง') : ''}</div><details class="position-fields"><summary>Position X / Y · ตำแหน่ง</summary><div class="pair">${input('x', 'number', 'step="20"')}${input('y', 'number', 'step="20"')}</div></details>${!disabled ? partTools(['rotate', 'duplicate', 'delete']) : ''}`;
   document.querySelectorAll('[data-prop]').forEach(
     (el) =>
       (el.onchange = () => {
@@ -1550,7 +1553,7 @@ function renderRuntime() {
   $('runBtn')
     .querySelector('use')
     .setAttribute('href', running ? '#ui-pause' : '#ui-play');
-  $('resetBtn').classList.toggle('idle', !running && !paused && !rt.time && !rt.faults.length);
+  $('resetBtn').disabled = !running && !paused && !rt.time && !rt.faults.length;
   document.body.classList.toggle('paused', paused);
   document.body.classList.toggle('simulation-active', running || paused);
   const notices = running || paused ? rt.notices || [] : [];
@@ -2227,25 +2230,18 @@ function exportSVG(opts = {}) {
   clone.prepend(bg);
   const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
   style.textContent =
-    '.symbol{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;color:#365849}.symbol text{stroke:none;fill:currentColor}.symbol-letter{text-anchor:middle;font:13px Inter,sans-serif}.component-tag{font:600 13px Inter,sans-serif}.tiny{font:10px Inter,sans-serif}.wire-path{stroke:#67867a;stroke-width:1.8;fill:none}.native-terminal-label{font:7px Inter,sans-serif}.native-symbol .component-tag{font-size:11px}.annotation{font-family:Inter,sans-serif;stroke:none}.energized{color:#0ba67e}.bridge-clearance{fill:none;stroke:white;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}.wire-path{vector-effect:non-scaling-stroke}.terminal-junction,.wire-junction .symbol>circle{fill:#4f6f63;stroke:none}';
+    '.symbol{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;color:#202923}.symbol text{stroke:none;fill:currentColor}.symbol-letter{text-anchor:middle;font:13px Inter,sans-serif}.component-tag{font:600 14px Inter,sans-serif}.symbol .terminal-name,.native-terminal-label{fill:#4f5f58!important}.tiny{font:10px Inter,sans-serif}.wire-path{stroke:#67867a;stroke-width:1.8;fill:none}.native-terminal-label{font:11px Inter,sans-serif}.annotation{font-family:Inter,sans-serif;stroke:none}.energized{color:#0ba67e}.bridge-clearance{fill:none;stroke:white;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}.wire-path{vector-effect:non-scaling-stroke}.terminal-junction,.wire-junction .symbol>circle{fill:#4f6f63;stroke:none}';
   style.textContent +=
     '.wire-path,.bridge-clearance,.terminal-junction,.wire-junction .symbol>circle{vector-effect:none}.wire.live .wire-path{stroke:#09846b}.wire.fault .wire-path{stroke:#d95353}';
   style.textContent += conductorCSS + '.pe-stripe{vector-effect:none}';
   clone.prepend(style);
   return new XMLSerializer().serializeToString(clone);
 }
-// The name line belongs to one print from the Export window. It goes when the sheet changes and
-// before a print started from the browser's own menu.
-let printing = false;
-const dropPrintName = () => document.querySelector('.print-name')?.remove();
-window.addEventListener('beforeprint', () => {
-  if (!printing) dropPrintName();
-});
 function showExport() {
   if (blockExampleExport()) return;
   modal(
     'นำวงจรไปใช้ต่อ',
-    `<div class="export-options"><button id="svgExport">SVG <small>ภาพเวกเตอร์ คมชัดทุกขนาด</small></button><button id="pngExport">PNG <small>ภาพความละเอียด 2×</small></button><button id="printExport">พิมพ์ / PDF <small>เลือกบันทึกเป็น PDF ในหน้าพิมพ์</small></button><button id="jsonExport">ไฟล์โครงการ <small>แก้ไขต่อบนเครื่องอื่น</small></button></div><p class="modal-note">ส่งออกฟรีทุกแบบ · ไฟล์โครงการใช้รูปแบบ RelayLab</p>`,
+    `<div class="export-options"><button id="svgExport">SVG <small>ภาพเวกเตอร์ ขยายแล้วไม่แตก</small></button><button id="pngExport">PNG <small>ภาพความละเอียด 2×</small></button><button id="printExport">พิมพ์ / PDF <small>เลือกบันทึกเป็น PDF ในหน้าพิมพ์</small></button><button id="jsonExport">ไฟล์โครงการ <small>แก้ไขต่อบนเครื่องอื่น</small></button></div><p class="modal-note">ส่งออกฟรีทุกแบบ · ไฟล์โครงการใช้รูปแบบ RelayLab</p>`,
     'EXPORT YOUR CIRCUIT',
   );
   $('svgExport').onclick = async () => {
@@ -2262,27 +2258,8 @@ function showExport() {
     persist();
     const who = await askStudent();
     if (!who) return;
-    let line = document.querySelector('.print-name');
-    if (!line) {
-      line = document.createElement('div');
-      line.className = 'print-name';
-      document.body.append(line);
-    }
-    line.textContent = [
-      shownName(doc.name),
-      nameLine(who),
-      dateText(new Date()),
-      codeText(doc.code),
-    ]
-      .filter(Boolean)
-      .join(' · ');
     $('modal').close();
-    fit();
-    setTimeout(() => {
-      printing = true;
-      window.print();
-      printing = false;
-    }, 100);
+    printPicture(exportSVG({ who }));
   };
   $('pngExport').onclick = savePNG;
 }
@@ -2408,46 +2385,7 @@ $('modal').addEventListener('click', (e) => {
       $('modal').close();
   }
 });
-$('simOptionsBtn').onclick = () => {
-  modal(
-    'ตัวเลือกจำลอง',
-    '<div class="sim-options"><label for="speedChoice">ความเร็วการจำลอง</label><select id="speedChoice"></select><button id="stepChoice">เดินเวลา 0.1 วินาที</button></div>',
-  );
-  const choice = $('speedChoice');
-  choice.replaceChildren(...Array.from($('speed').options, (o) => o.cloneNode(true)));
-  choice.value = $('speed').value;
-  choice.onchange = () => {
-    $('speed').value = choice.value;
-  };
-  $('stepChoice').disabled = $('stepBtn').disabled;
-  $('stepChoice').onclick = () => {
-    $('modal').close();
-    $('stepBtn').click();
-  };
-};
-const projectMenu = $('moreMenu');
-const projectCommands = projectMenu.querySelector('.more-menu-items');
-const usesTopLayer = typeof projectCommands.showPopover === 'function';
-if (usesTopLayer) projectCommands.setAttribute('popover', 'manual');
-
-function positionProjectCommands() {
-  const anchor = projectMenu.querySelector('summary').getBoundingClientRect();
-  projectMenu.style.setProperty('--menu-left', anchor.left + 'px');
-  projectMenu.style.setProperty('--menu-top', anchor.bottom + 'px');
-}
-
-projectMenu.addEventListener('toggle', () => {
-  if (projectMenu.open) {
-    positionProjectCommands();
-    if (usesTopLayer) projectCommands.showPopover();
-    window.addEventListener('resize', positionProjectCommands);
-    projectMenu.parentElement.addEventListener('scroll', positionProjectCommands);
-  } else {
-    if (usesTopLayer) projectCommands.hidePopover();
-    window.removeEventListener('resize', positionProjectCommands);
-    projectMenu.parentElement.removeEventListener('scroll', positionProjectCommands);
-  }
-});
+setupMenu();
 $('firstComponent').onclick = () => {
   togglePanel('library', true);
   const firstCard = $('componentList').querySelector('button');
@@ -2607,17 +2545,8 @@ $('logToggle').onclick = () => {
   logExpanded = !logExpanded;
   renderRuntime();
 };
-for (const button of document.querySelectorAll('[data-action]'))
-  button.onclick = () => {
-    $('moreMenu').open = false;
-    $(button.dataset.action).click();
-  };
-document.addEventListener('pointerdown', (e) => {
-  if (!$('moreMenu').contains(e.target)) $('moreMenu').open = false;
-});
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    $('moreMenu').open = false;
     if (focusMode) {
       focusMode = false;
       panels = { ...focusPanels };

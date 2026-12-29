@@ -192,9 +192,12 @@ export function moreExample(kind, builder) {
       [600, 200],
     ]);
     wire(ct, 1, m, 1);
+    // one step left of the current transformer, so its name T2 has room
     wire(g, 1, m, 0, [
       [380, 180],
-      [560, 180],
+      [540, 180],
+      [540, 560],
+      [560, 560],
     ]);
     wire(g, 3, m, 2, [
       [460, 220],
