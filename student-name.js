@@ -1,6 +1,6 @@
 // Name and student number on a picture that is handed in. They stay in this browser and go into
 // the picture only; the form is shown every time because school iPads are shared.
-import { fileName } from './circuit-file.js?v=582c1732';
+import { fileName } from './circuit-file.js?v=5637f078';
 
 const KEY = 'relaylab.student',
   MAX = { name: 60, id: 20, group: 30 };

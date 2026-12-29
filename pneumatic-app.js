@@ -1,7 +1,7 @@
 import { partGuide } from './pneumatic-guides.js?v=88f64154';
-import { askStudent, handInName, titleBlock } from './student-name.js?v=183e42f7';
+import { askStudent, handInName, titleBlock } from './student-name.js?v=d2fb6c2f';
 import { bendsAround, symbolBoxes } from './wire-avoid.js?v=d2eca98d';
-import { fileName, readCircuit } from './circuit-file.js?v=582c1732';
+import { fileName, readCircuit } from './circuit-file.js?v=5637f078';
 import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=f106e510';
 import {
   TYPES,
