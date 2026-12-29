@@ -81,3 +81,16 @@ test('iPad portrait: New circuit stays reachable while the toolbar hides it', ()
   );
   for (const f of ['fundamentals.html', 'motor.html']) assert.match(page(f), /id="startOwn"/, f);
 });
+
+test('the type is served from the site, with no request to another host', () => {
+  for (const f of ['home.css', 'style.css']) {
+    const css = page(f);
+    assert.match(css, /@import '\.\/fonts\.css/, f);
+    assert.doesNotMatch(css, /googleapis/, f);
+  }
+  const files = [...page('fonts.css').matchAll(/url\(\.\/(fonts\/[\w-]+\.woff2)\)/g)].map(
+    (m) => m[1],
+  );
+  assert.equal(files.length, 8);
+  for (const f of files) assert.ok(existsSync(new URL('../dist/' + f, import.meta.url)), f);
+});
