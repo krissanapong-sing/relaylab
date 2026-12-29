@@ -226,7 +226,7 @@ export const ELECTRIC = {
   limitNO: {
     group: 'Electrical Sensors',
     th: 'ลิมิตสวิตช์ ปกติเปิด',
-    name: 'Limit Switch NO',
+    name: 'Roller Limit Switch NO',
     short: 'S',
     mech: true,
     ports: upright('1', '4'),
@@ -235,7 +235,7 @@ export const ELECTRIC = {
   limitNC: {
     group: 'Electrical Sensors',
     th: 'ลิมิตสวิตช์ ปกติปิด',
-    name: 'Limit Switch NC',
+    name: 'Roller Limit Switch NC',
     short: 'S',
     mech: true,
     ports: upright('1', '2'),
