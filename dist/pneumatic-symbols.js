@@ -6,7 +6,7 @@ import {
   portLabel,
   restPosition,
   sideState,
-} from './pneumatic-model.js?v=d056a71d';
+} from './pneumatic-model.js?v=9b1ffba7';
 export const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -284,12 +284,12 @@ export function rodStops(type) {
   if (SLIDE_REACH[type]) return [-SLIDE_REACH[type], SLIDE_REACH[type]];
   return (
     {
-      reverseSingle: [78, 144],
-      throughRod: [87, 147],
-      twinSingle: [84, 144],
-      twinDouble: [84, 144],
-      multiPosition: [109, 189],
-    }[type] || [73, 137]
+      reverseSingle: [84, 144],
+      throughRod: [88, 140],
+      twinSingle: [89, 139],
+      twinDouble: [89, 139],
+      multiPosition: [113, 177],
+    }[type] || [82, 134]
   );
 }
 function linearSymbol(c, state) {
@@ -299,9 +299,9 @@ function linearSymbol(c, state) {
   const barrels = box(-60, -22, 120, 44);
   const ports = path('M-40 22V40M40 22V40');
   // The piston stops short of the ports (x = ±40): a port always opens into its own chamber.
-  const x = t === 'reverseSingle' ? -36 + 66 * p : -30 + 60 * p;
+  const x = t === 'reverseSingle' ? -34 + 60 * p : -26 + 52 * p;
   if (t === 'reverseSingle') {
-    const dx = (x - 10 + 58) / 6;
+    const dx = (x - 14 + 58) / 6;
     const points = Array.from({ length: 7 }, (_, i) => [
       -58 + i * dx,
       i === 0 || i === 6 ? 0 : i % 2 ? -17 : 17,
@@ -310,27 +310,27 @@ function linearSymbol(c, state) {
       barrels +
       path('M40 22V40M-58 22L-52 32L-46 22') +
       `<polyline points="${points.join(' ')}"/>` +
-      box(x - 6, -22, 12, 44) +
-      box(x - 10, -11, 4, 22) +
-      box(x + 6, -11, 4, 22) +
-      box(x + 10, -4, 104, 8) +
-      setting(x - 9, 27, x + 4, -31)
+      box(x - 10, -22, 20, 44) +
+      box(x - 14, -11, 4, 22) +
+      box(x + 10, -11, 4, 22) +
+      box(x + 14, -4, 104, 8) +
+      setting(x - 9, 30, x + 7, -33)
     );
   }
   if (t === 'throughRod')
     return (
       barrels +
       ports +
-      box(x - 6, -22, 12, 44) +
-      box(x - 10, -11, 4, 22) +
-      box(x + 6, -11, 4, 22) +
-      box(x - 117, -4, 107, 8) +
-      box(x + 10, -4, 107, 8) +
-      setting(x - 9, 26, x + 4, -31)
+      box(x - 10, -22, 20, 44) +
+      box(x - 14, -11, 4, 22) +
+      box(x + 10, -11, 4, 22) +
+      box(x - 114, -4, 100, 8) +
+      box(x + 14, -4, 100, 8) +
+      setting(x - 7, 30, x + 7, -33)
     );
   if (t === 'twinSingle' || t === 'twinDouble') {
     const both = t === 'twinDouble',
-      center = -30 + 60 * p,
+      center = -25 + 50 * p,
       end = center + 114;
     let s =
       box(-56, -40, 112, 80) +
@@ -348,17 +348,17 @@ function linearSymbol(c, state) {
     // the dividing wall to the output piston on the right; ports A, M (middle), B.
     // The wall closes round the rod left of M, so M feeds the output piston only.
     const a = state.stages?.[c.id]?.[0] ?? 0,
-      xb = -17 + 80 * p,
-      xa = Math.min(-37, -77 + 80 * a),
-      rodEnd = -17 + 80 * a;
+      xb = -17 + 64 * p,
+      xa = Math.min(-43, -76 + 64 * a),
+      rodEnd = -17 + 64 * a;
     return (
       box(-90, -18, 180, 36) +
       path('M-80 18V40M-20 18V40M80 18V40') +
-      box(xa, -18, 6, 36) +
-      box(xa + 6, -3, Math.max(0, rodEnd - xa - 6), 6) +
+      box(xa, -18, 12, 36) +
+      box(xa + 12, -3, Math.max(0, rodEnd - xa - 12), 6) +
       '<path fill="#202923" stroke="none" d="M-30 -18H-24V-3H-30ZM-30 3H-24V18H-30Z"/>' +
-      box(xb, -18, 6, 36) +
-      box(xb + 6, -4, 120, 8)
+      box(xb, -18, 12, 36) +
+      box(xb + 12, -4, 118, 8)
     );
   }
   const reach = SLIDE_REACH[t],
@@ -386,7 +386,8 @@ function serviceAssembly(c, state) {
   const reg = startup ? -14 : 8,
     tap = startup ? 14 : 61;
   const filter =
-    path('M-100 0H-68L-52 -16L-36 0L-52 16L-68 0M-60 8H-44M-52 16V31') + path('M-52 -16V8', '3 3');
+    path(`M-100 0H-68L-52 -16L-36 0L-52 16L-68 0M-60 8H-44M-52 16V${startup ? 58 : 31}`) +
+    path('M-52 -16V8', '3 3');
   const body =
     `<g transform="translate(${reg} 0)">` +
     path('M12 0H21V23H0V12', '3 2') +
@@ -441,6 +442,10 @@ function deviceSymbol(c, state, mini) {
   const read = (str, y = 57) => (mini ? '' : text(0, y, str));
   const frame = (x, y, w, h) =>
     `<rect x="${x}" y="${y}" width="${w}" height="${h}" stroke-dasharray="12 3 2 3"/>`;
+  const dots = (...at) =>
+    at
+      .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.8" fill="#202923" stroke="none"/>`)
+      .join('');
   const spring = fine('M18 -16h4l3 -8 5 16 5 -16 5 16 5 -8');
   const contact = fine('M-15 -9h4l9 -4m-2 4h4');
   if (type === 'peConverter')
@@ -468,9 +473,9 @@ function deviceSymbol(c, state, mini) {
       path('M-18 -18H18V18H-18ZM-18 18L18 -18') +
       (diff
         ? path('M-40 -20H-30V-9H-18M-40 20H-30V9H-18M0 -18V-35M0 18V35') +
-          spring +
+          `<g transform="translate(0 16)">${spring}</g>` +
           fine('M12 3V7L7 15M12 14V17') +
-          setting(29, 1, 40, -28) +
+          setting(27, 18, 38, -18) +
           text(-10, -5, 'p')
         : path('M18 0H40M18 -18V-38') + setting(34, -20, -2, -36) + contact + text(10, 14, 'P')) +
       (d.signal ? circle(3, 13, 2.5, true) : '')
@@ -522,10 +527,11 @@ function deviceSymbol(c, state, mini) {
     return (
       (pulse
         ? path(
-            'M-44 -47H44V40H-44ZM0 -60V-38M-10 -38H10A9 9 0 0 1 10 -20H-10A9 9 0 0 1 -10 -38M0 -20V-10M-34 20V-5H34V31H0M-22 -14H22V4H-22ZM-8 -10L-13 -5L-8 0M8 -10L13 -5L8 0M-13 -5H13',
+            'M-44 -47H44V40H-44ZM0 -60V-38M-10 -38H10A9 9 0 0 1 10 -20H-10A9 9 0 0 1 -10 -38M0 -20V-5M-34 20V-5H34V31H0M-22 -14H22V4H-22ZM-8 -10L-13 -5L-8 0M8 -10L13 -5L8 0M-13 -5H13',
           ) +
           circle(-9.6, -5, 2.4) +
-          '<circle cx="0" cy="-5" r="1.4" fill="#202923" stroke="none"/>'
+          path('M0 -14L5 -18H29V-10H22', '3 2') +
+          dots([0, -5], [-34, 20], [0, 31])
         : '') +
       `<g transform="translate(0 ${pulse ? 20 : 0})">` +
       path('M-60 0H46V-5L54 0L46 5V0M-16 -10Q0 1 16 -10M-16 10Q0 -1 16 10M0 5V40') +
@@ -551,7 +557,7 @@ function deviceSymbol(c, state, mini) {
     return (
       path('M0 -40V-20M0 20V40M-20 -20H20V20H-20Z') +
       path('M-40 0H-20M20 12H50V20H60', '4 4') +
-      spring +
+      `<g transform="translate(2 0)">${spring}</g>` +
       arrow(t.opening ? -11 : 0, 20, t.opening ? -11 : 0, -20) +
       (type.endsWith('Adj') ? setting(25, 2, 41, -32) : '')
     );
@@ -597,32 +603,41 @@ function deviceSymbol(c, state, mini) {
     arrow(6, -12, 16, 12);
   const tank = path('M-70 -28H-48A8 8 0 0 1 -48 -12H-70A8 8 0 0 1 -70 -28');
   if (t.stepper) {
-    const first = type === 'stepperTAB';
+    // Guide pp. 450–451. A, the lamp, Zn and the supply of the upper valve are one line. The memory
+    // valve stands with the working cell on the lines A and P: the right cell (A vented) while the
+    // step is off, the left cell (P to A) while it is on. TAB, the last step, starts on.
+    const last = type === 'stepperTAB',
+      on = d.on ?? c.initial === 'Right',
+      m = on ? 15 : -5;
     return (
       frame(-94, -69, 188, 138) +
       text(-78, -55, type.slice(-3), 9) +
       path(
-        'M0 -80V-10M-100 20H100M-100 60H100M-100 40H-53V-31H52M0 10V20M100 0H88V-64H-53V-56M-80 80V-49H-71M-53 -42V-31M0 -31V-64',
+        'M0 -80V-10M-100 20H100M-100 60H100M0 10V20M100 0H88V-64H-47V-55M-80 80V-49H-72M-47 -43V-31' +
+          (last ? 'M-100 40H-88V-31H43' : 'M-100 40H-47V-31H43'),
       ) +
-      // Double-piloted memory spool with the auxiliary operators at either end.
+      // Double-piloted memory valve with the manual operators at either end.
+      `<g transform="translate(${m} 0)">` +
       path(
         'M-20 -10H20V10H-20ZM0 -10V10M-5 10V4M-9 4H-1M5 10V4M1 4H9M-20 -7H-29V-4H-20M20 -7H29V-4H20M-20 0H-29L-36 -4V4L-29 0M20 0H29L36 -4V4L29 0',
       ) +
       arrow(-15, 10, -15, -10) +
       arrow(5, -10, 15, 10) +
+      '</g>' +
       '<g transform="translate(-50 -49) scale(.53)">' +
       valve32 +
       '</g>' +
-      path('M11 10V13M8 13H14L11 18ZM-41 -42V-40M-44 -40H-38L-41 -35Z') +
-      circle(52, -31, 9, d.on) +
+      path('M10 10V13M7 13H13L10 18ZM-41.5 -42.6V-40M-44.5 -40H-38.5L-41.5 -35Z') +
+      circle(52, -31, 9, on && !mini) +
       path('M46 -37L58 -25M58 -37L46 -25') +
-      (first
-        ? path('M-100 0H-70V35H-27V60M-52 35V0H-36M36 0H62V40H100')
-        : path('M-100 0H-36M36 0H56V35M30 60V35H78V40H100')) +
-      `<g transform="translate(${first ? -52 : 56} 35)">` +
+      (last
+        ? path(`M-100 0H-76V35H-27V60M-52 35V0H${m - 36}M${m + 36} 0H66V40H100`)
+        : path(`M-100 0H${m - 36}M${m + 36} 0H56V35M30 60V35H78V40H100`)) +
+      `<g transform="translate(${last ? -52 : 56} 35)">` +
       path('M-19 -8H19V8H-19ZM-19 0H19M-6 -5L-11 0L-6 5M6 -5L11 0L6 5') +
       circle(-7.5, 0, 2.6) +
-      '</g>'
+      '</g>' +
+      dots([0, -31], [-47, -31], [0, 20], last ? [-27, 60] : [30, 60], [last ? -52 : 56, 35])
     );
   }
   if (type === 'twoHandZSB')
@@ -633,18 +648,18 @@ function deviceSymbol(c, state, mini) {
       frame(-90, -45, 180, 90) +
       // two-pressure valve
       path(
-        'M-100 20H-58M-12 20H100M-58 11H-12V29H-58ZM-52 15V25M-18 15V25M-52 18.5H-18M-52 21.5H-18M-46 11V15M-24 11V15M-46 29V25M-24 29V25M-40 11V8',
+        'M-100 20H-58M-12 20H100M-58 11H-12V29H-58ZM-52 15V25M-18 15V25M-52 18.5H-18M-52 21.5H-18M-46 11V15M-24 11V15M-46 29V25M-24 29V25M-47 11V8',
       ) +
       // quick exhaust valve
       path(
-        'M-58 -29H-12V-11H-58ZM-40 -60V-20M-46 -8V-9.5H-66V-20H100M-49 -25L-54 -20L-49 -15M-21 -25L-16 -20L-21 -15',
+        'M-58 -29H-12V-11H-58ZM-40 -60V-20M-47 -8V-9.5H-66V-20H100M-49 -25L-54 -20L-49 -15M-21 -25L-16 -20L-21 -15',
       ) +
       path('M-40 -29L-35 -35H-5V-24H-12', '3 3') +
       circle(-50.5, -20, 3) +
       '<circle cx="-40" cy="-20" r="1.6" fill="#202923" stroke="none"/>' +
       // 3/2 valve: spring on the left, air from the reservoir on the right
       path(
-        'M-51 -8H-19V8H-51ZM-35 -8V8M-40 8V3M-43 3H-37M-31 8V3M-34 3H-28M-51 0l-2 -4 3 8 -5 -8 -3 8 -2 -4M-19 0L-13 -4V4ZM-23 8V10H-6V34M-10 34H-2L-6 41Z',
+        'M-51 -8H-19V8H-51ZM-35 -8V8M-40 8V3M-43 3H-37M-31 8V3M-34 3H-28M-51 0l-2 -4 3 8 -5 -8 -3 8 -2 -4M-19 0L-13 -4V4ZM-40 8V9.5H-6V34M-10 34H-2L-6 41Z',
       ) +
       arrow(-47, 8, -47, -8) +
       arrow(-31, -8, -23, 8) +
@@ -658,6 +673,9 @@ function deviceSymbol(c, state, mini) {
       // shuttle valve
       path('M66 -13H82V13H66ZM74 -13V20M70 -4L74 -9L78 -4M70 4L74 9L78 4') +
       path('M-80 20V-37H74V-13', '3 3') +
+      // the outlet of the 3/2 valve also holds it from the spring side
+      path('M-66 -9.5V0H-62', '3 2') +
+      dots([-80, 20], [74, 20], [-66, -9.5]) +
       circle(74, 6, 2.6) +
       (d.on ? circle(84, -31, 4, true) : '')
     );
@@ -717,16 +735,16 @@ export function symbol(c, state = {}, mini = false) {
   if (c.type === 'single' || c.type === 'double') {
     const p = mini ? -0.3 : state.position?.[c.id] || 0,
       // left face of the piston; it stops short of both ports (x = ±40)
-      px = -37 + 64 * Math.max(0, p);
-    s = `<rect x="-60" y="-25" width="120" height="50" fill="#fff"/><rect x="-59" y="-24" width="${Math.max(1, px + 59)}" height="48" fill="${state.chambers?.[c.id + ':0'] ? '#b9e9fb' : '#f3f7f9'}" stroke="none"/><rect x="${px}" y="-24.5" width="10" height="49" fill="#fff"/><rect x="${px + 10}" y="-3" width="100" height="6" fill="#fff"/><path d="M-40 25V40"/>`;
+      px = -34 + 52 * Math.max(0, p);
+    s = `<rect x="-60" y="-25" width="120" height="50" fill="#fff"/><rect x="-59" y="-24" width="${Math.max(1, px + 59)}" height="48" fill="${state.chambers?.[c.id + ':0'] ? '#b9e9fb' : '#f3f7f9'}" stroke="none"/><rect x="${px}" y="-24.5" width="16" height="49" fill="#fff"/><rect x="${px + 16}" y="-3" width="100" height="6" fill="#fff"/><path d="M-40 25V40"/>`;
     if (c.type === 'double') s += '<path d="M40 25V40"/>';
     else {
       // FluidSIM 5 guide p. 453: the return spring fills the rod chamber, which breathes to the open
       // air through a vent (the small triangle).
-      const dx = (49 - px) / 7;
+      const dx = (43 - px) / 7;
       s +=
-        `<path d="M${px + 10} 24l${dx} -48 ${dx} 48 ${dx} -48 ${dx} 48 ${dx} -48 ${dx} 48 ${dx} -48" ${FINE}/>` +
-        `<rect x="${px + 10}" y="-3" width="100" height="6" fill="#fff"/><path d="M44 25L50 35L56 25"/>`;
+        `<path d="M${px + 16} 24l${dx} -48 ${dx} 48 ${dx} -48 ${dx} 48 ${dx} -48 ${dx} 48 ${dx} -48" ${FINE}/>` +
+        `<rect x="${px + 16}" y="-3" width="100" height="6" fill="#fff"/><path d="M44 25L50 35L56 25"/>`;
     }
   }
   if (isValve(c)) s = valve(c, state, mini);
@@ -807,9 +825,8 @@ export function symbol(c, state = {}, mini = false) {
         : '') +
       line(0, 40, 0, 16) +
       `<circle cx="0" cy="0" r="16" fill="${on ? '#d7f3fd' : '#fff'}"/>` +
-      // needle: down-left at no pressure, up-right with pressure
-      setting(0, 0, on ? 10 : -10, on ? -10 : 10) +
-      '<circle cx="0" cy="0" r="2" fill="#202923"/>';
+      // p. 461: an arrow through the centre, up-left at rest; it swings to the right with pressure
+      (on ? setting(-8, 8, 10, -10) : setting(8, 8, -10, -10));
   }
   if (c.type === 'airMotor') {
     const r = state.rotation?.[c.id] || 0,
@@ -824,10 +841,10 @@ export function symbol(c, state = {}, mini = false) {
       // shaft, the double arrow for both directions, and a marker that turns while the motor runs
       '<rect x="-3" y="-38" width="6" height="16" fill="#fff"/>' +
       '<path d="M-17 23Q0 36 17 23" marker-end="url(#airArrow)" marker-start="url(#airArrow)"/>' +
-      line(0, 0, 8 * Math.cos(rad), 8 * Math.sin(rad), 'stroke="#0a9a81"');
+      (r ? line(0, 0, 8 * Math.cos(rad), 8 * Math.sin(rad), 'stroke="#0a9a81"') : '');
   }
   if (c.type === 'semiRotary') {
-    const a = (mini ? 0.25 : state.position?.[c.id] || 0) * Math.PI;
+    const a = (state.position?.[c.id] || 0) * Math.PI;
     s =
       // FluidSIM 5 guide p. 461: a half disc with the two air inlets (hollow triangles pointing in) on
       // the flat side, the shaft on the round side and a double arrow across it.
@@ -838,7 +855,15 @@ export function symbol(c, state = {}, mini = false) {
       '<rect x="-3" y="-34" width="6" height="16" fill="#fff"/>' +
       `<path d="M-19 -20Q0 -34 19 -20" marker-end="url(#airArrow)" marker-start="url(#airArrow)"/>` +
       // pointer showing the angle from 0° (left) to 180° (right)
-      line(0, 10, -20 * Math.cos(a), 10 - 20 * Math.sin(a), 'stroke="#0a9a81" stroke-width="2.4"');
+      (mini
+        ? ''
+        : line(
+            0,
+            10,
+            -20 * Math.cos(a),
+            10 - 20 * Math.sin(a),
+            'stroke="#0a9a81" stroke-width="2.4"',
+          ));
   }
   if (c.type === 'shuttle' || c.type === 'quickExhaust') {
     // FluidSIM 5 guide pp. 435–436: one line runs from seat to seat, the outlet joins it at the dot,
@@ -853,7 +878,7 @@ export function symbol(c, state = {}, mini = false) {
       '<path d="M-12 -8L-20 0L-12 8M12 -8L20 0L12 8"/>' +
       (c.type === 'shuttle'
         ? ''
-        : '<path d="M26 -6L34 0L26 6"/><path d="M0 -21H38V-10H26" stroke-dasharray="3 2.5"/>') +
+        : '<path d="M26 -6H42V6H26M31 -6V0M37 -6V0M34 6V0M42 -5L50 0L42 5"/><path d="M0 -21H36V-10H26" stroke-dasharray="3 2.5"/>') +
       `<circle class="ball" cx="${bx}" cy="0" r="4.5" fill="#fff"/>` +
       '<circle cx="0" cy="0" r="2" fill="#202923"/>';
   }

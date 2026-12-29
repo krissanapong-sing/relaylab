@@ -17,7 +17,7 @@ import { showExport } from './export-dialog.js?v=ff4418bd';
 import { keepCode } from './circuit-code.js?v=8258b0ae';
 import { bendsAround, crosses, symbolBoxes } from './wire-avoid.js?v=d2eca98d';
 import { fileName, readCircuit } from './circuit-file.js?v=5637f078';
-import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=803febfa';
+import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=7752323c';
 import {
   TYPES,
   MOVERS,
@@ -52,8 +52,8 @@ import {
   setPortNaming,
   getPortNaming,
   PORT_NAMING_KEY,
-} from './pneumatic-model.js?v=d056a71d';
-import { symbol, defs, esc, rodStops } from './pneumatic-symbols.js?v=ecd05c15';
+} from './pneumatic-model.js?v=9b1ffba7';
+import { symbol, defs, esc, rodStops } from './pneumatic-symbols.js?v=8632521f';
 import {
   wireRoute,
   routePath,
@@ -161,7 +161,7 @@ const hasSwitches = () => doc.components.some(isSwitch);
 const POTENTIAL = { '+': '#cf3b31', 0: '#2a66c0' };
 import { draftGuard, hideConflict, showConflict } from './draft-guard.js?v=53a6cb6e';
 import { cutaways } from './cutaway-buttons.js?v=c593c40c';
-import { sideState } from './pneumatic-model.js?v=d056a71d';
+import { sideState } from './pneumatic-model.js?v=9b1ffba7';
 const LIB = Object.fromEntries(LIBRARY().map((e) => [e.key, e]));
 const how = cutaways(
   'air',
@@ -2607,7 +2607,7 @@ $('boardBtn').onclick = async () => {
   $('boardLabels').setAttribute('aria-pressed', 'true');
   $('boardRun').disabled = !doc.components.length;
   try {
-    const { openBoard } = await import('./pneumatic-board3d.js?v=5104beb5');
+    const { openBoard } = await import('./pneumatic-board3d.js?v=866368e7');
     if (generation !== boardGeneration || !boardDialog.open) return;
     board = openBoard($('boardHost'), {
       doc,

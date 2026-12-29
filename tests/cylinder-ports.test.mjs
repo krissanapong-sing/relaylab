@@ -11,7 +11,7 @@ function pistons(drawing, bore) {
       const n = (k) => Number(new RegExp(`(?:^|\\s)${k}="([^"]*)"`).exec(a)?.[1]);
       return { x: n('x'), w: n('width'), h: n('height') };
     })
-    .filter((r) => r.h >= bore && r.w <= 16)
+    .filter((r) => r.h >= bore && r.w <= 20)
     .map((r) => [r.x, r.x + r.w]);
 }
 const steps = [0, 0.25, 0.5, 0.75, 1];

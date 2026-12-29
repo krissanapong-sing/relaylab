@@ -1,7 +1,7 @@
 import { stage, contactShadows, chrome } from './realism3d.js?v=38fbf7f1';
 import { rack, tubeCurve, openViewer, bindHold } from './board-viewer3d.js?v=134dd6e8';
 import * as T from './vendor/three.module.min.js';
-import { sensorMounts, mountDevice, warnUnlinked } from './pneumatic-mounts3d.js?v=1ef917fd';
+import { sensorMounts, mountDevice, warnUnlinked } from './pneumatic-mounts3d.js?v=dc9f8ef7';
 import {
   TYPES,
   MECHANICAL,
@@ -10,7 +10,7 @@ import {
   portEnabled,
   isElectric,
   key,
-} from './pneumatic-model.js?v=d056a71d';
+} from './pneumatic-model.js?v=9b1ffba7';
 import {
   createKit,
   buildPart,
@@ -23,7 +23,7 @@ import {
   rubber,
   white,
   brass,
-} from './pneumatic-parts3d.js?v=80afea6c';
+} from './pneumatic-parts3d.js?v=fa04c906';
 
 // Work in panel millimetres. Keep sheet coordinates proportional within each bay.
 function layout(components, mounts) {
