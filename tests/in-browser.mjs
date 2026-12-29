@@ -52,6 +52,9 @@ export async function inBrowser(t, main, ...helpers) {
       json: 'application/json',
       woff2: 'font/woff2',
     };
+    // a test can make one file fail: document.cookie = 'missing=<name>'
+    const missing = /(?:^|; )missing=([\w.-]+)/.exec(req.headers.cookie ?? '')?.[1];
+    if (missing && path === '/' + missing) return res.writeHead(404).end();
     const ext = path.split('.').pop();
     if (!/^\/[\w/-]+\.[\w]+$/.test(path) || !Object.hasOwn(mime, ext))
       return res.writeHead(404).end();

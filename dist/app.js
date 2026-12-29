@@ -2559,3 +2559,5 @@ document.fonts?.ready.then(() => {
   keepNamesClearOfSymbols();
   updateSelectionBounds();
 });
+// Everything above has run: tells the guard in the page's head that the page is complete.
+document.documentElement.dataset.ready = '1';
