@@ -26,12 +26,12 @@ export function draftGuard(storage, key) {
     sync() {
       known = read();
     },
-    // Parts in the stored draft, whoever saved it.
-    hasWork() {
+    // Number of parts in the stored draft, whoever saved it.
+    parts() {
       try {
-        return !!JSON.parse(read())?.components?.length;
+        return JSON.parse(read())?.components?.length || 0;
       } catch {
-        return false;
+        return 0;
       }
     },
   };

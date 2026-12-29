@@ -1,7 +1,7 @@
 import { commercialCatalog } from './commercial-devices.js?v=186e2fd9';
 import { equipment } from './plant-model.js?v=a4237a3a';
 import { buildingCatalog } from './building-catalog.js?v=7300171a';
-import { referenceSymbols } from './reference-symbols.js?v=f2649314';
+import { referenceSymbols } from './reference-symbols.js?v=bc707ef0';
 export { referenceSymbols };
 // Original component definitions. Coordinates are local to each symbol.
 const two = [
@@ -939,6 +939,9 @@ for (const [type, name] of Object.entries(englishNames))
 {
   const base = catalog.sim_contactNC,
     reference = structuredClone(base.reference);
+  // The drawing with the thermal release beside the contact (EN 60617-07-09-03).
+  reference.nodes = [{ ...reference.nodes.at(-1), id: '0' }];
+  reference.frames = [{ ...reference.frames.at(-1), id: '0' }];
   reference.nodes[0].nodes.forEach((n, i) => (n.tag = ['95', '96'][i]));
   catalog.overloadNC = {
     ...base,

@@ -1,12 +1,12 @@
 import { isCode } from './circuit-code.js?v=8258b0ae';
 import { commercialState, commercialEdges } from './commercial-devices.js?v=186e2fd9';
-import { buildingEdges, solveBuilding } from './building-engine.js?v=437101c4';
-import { catalog, coilTypes, kind } from './catalog.js?v=69e9bb87';
-import { resolveBond } from './earthing.js?v=cb1fdd01';
+import { buildingEdges, solveBuilding } from './building-engine.js?v=eb5f8b5b';
+import { catalog, coilTypes, kind } from './catalog.js?v=860c7d7e';
+import { resolveBond } from './earthing.js?v=057799ee';
 import { supplySystems } from './supply-systems.js?v=9622e551';
-import { circuitNotices } from './circuit-notices.js?v=a19aad1b';
-import { clearShort } from './short-circuit.js?v=1be11d5e';
-import { checkProtection, peTerminals } from './protection-checks.js?v=ab1e0d0d';
+import { circuitNotices } from './circuit-notices.js?v=a84db939';
+import { clearShort } from './short-circuit.js?v=b630ec45';
+import { checkProtection, peTerminals } from './protection-checks.js?v=40c3d17f';
 import { advancePlant, plantContacts, solvePlant, equipment } from './plant-model.js?v=a4237a3a';
 const sourceNames = {
   positive: 'DC+',

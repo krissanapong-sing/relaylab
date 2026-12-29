@@ -470,7 +470,7 @@ export const FIELDS = Object.fromEntries(
       ? {}
       : {
           label: {
-            title: k === 'text' ? 'Text · ข้อความ' : 'Label · ชื่ออุปกรณ์',
+            title: k === 'text' ? 'Text · ข้อความ' : 'Tag · ชื่ออุปกรณ์',
             default: k === 'text' ? 'Text' : '',
             maxLength: 80,
           },

@@ -6,7 +6,7 @@ import {
   portLabel,
   restPosition,
   sideState,
-} from './pneumatic-model.js?v=057d110e';
+} from './pneumatic-model.js?v=d056a71d';
 export const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -15,11 +15,17 @@ export const esc = (s) =>
 const line = (x1, y1, x2, y2, extra = '') =>
   `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" ${extra}/>`;
 const arrow = (x1, y1, x2, y2) => line(x1, y1, x2, y2, 'marker-end="url(#airArrow)"');
+// Two line weights, the same in every subject: 1.8 for lines, housings and flow paths, 1.15 for
+// springs, setting arrows, needles, links, pilot lines and marks inside a symbol.
+const FINE = 'stroke-width="1.15"';
+const fineLine = (x1, y1, x2, y2) => line(x1, y1, x2, y2, FINE);
+const fine = (d) => `<path d="${d}" ${FINE}/>`;
+const setting = (x1, y1, x2, y2) => line(x1, y1, x2, y2, 'marker-end="url(#airArrow)" ' + FINE);
 // Return spring drawn outward from a valve edge at x (d = -1 left side, +1 right side).
 // Sized like the actuators (about half the 60 px box high) so both sides of a valve balance.
 // A compressed spring (valve pushed against it) is drawn shorter.
 const spring = (x, y, d = 1, a = 9, k = 1) =>
-  `<path d="M${x} ${y}h${4 * d * k}l${3 * d * k} ${-a} ${6 * d * k} ${2 * a} ${6 * d * k} ${-2 * a} ${6 * d * k} ${2 * a} ${3 * d * k} ${-a} ${4 * d * k} 0"/>`;
+  `<path d="M${x} ${y}h${4 * d * k}l${3 * d * k} ${-a} ${6 * d * k} ${2 * a} ${6 * d * k} ${-2 * a} ${6 * d * k} ${2 * a} ${3 * d * k} ${-a} ${4 * d * k} 0" ${FINE}/>`;
 // Operated actuator: green fill and a heavier outline; pilot air: blue like a pressurised tube.
 const ON = 'fill="#bdeedd" stroke="#0a8f6e" stroke-width="2.6"',
   AIR = 'fill="#b9e9fb"';
@@ -31,8 +37,9 @@ function checkSymbol(x1, x2, y, reversed = false) {
   return (
     line(inlet, y, -12 * d, y) +
     `<path d="M${-2 * d} ${y - 8}L${-12 * d} ${y}L${-2 * d} ${y + 8}"/>` +
-    `<circle cx="${2 * d}" cy="${y}" r="5" fill="#fff"/>` +
-    line(7 * d, y, outlet, y)
+    // the ball rests in its seat (FluidSIM 5 guide p. 436)
+    `<circle cx="${-4 * d}" cy="${y}" r="5" fill="#fff"/>` +
+    line(d, y, outlet, y)
   );
 }
 // ISO 1219-1 style actuators at a valve edge (stem pointing outward).
@@ -74,7 +81,7 @@ function actuatorSymbol(act, x, y, d, st = '', coil = '') {
       `<rect x="${lo}" y="${y - 9}" width="24" height="18" fill="#fff"/>` +
       line(lo + 4, y + 9, lo + 20, y - 9) +
       (coil
-        ? `<text x="${f + d * 12}" y="${y - 14}" text-anchor="middle" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="11" stroke="none" fill="#2d5560">${esc(coil)}</text>`
+        ? `<text x="${f + d * 12}" y="${y - 14}" text-anchor="middle" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="11" stroke="none" fill="#202923">${esc(coil)}</text>`
         : '')
     );
   }
@@ -84,7 +91,7 @@ function actuatorSymbol(act, x, y, d, st = '', coil = '') {
       field +
       stem(r) +
       `<circle cx="${f + d * (r + 8)}" cy="${y}" r="8" fill="#fff"/>` +
-      `<circle cx="${f + d * (r + 8)}" cy="${y}" r="1.6" fill="#355761"/>`
+      `<circle cx="${f + d * (r + 8)}" cy="${y}" r="1.6" fill="#202923"/>`
     );
   }
   if (act === 'idleRoller')
@@ -94,8 +101,8 @@ function actuatorSymbol(act, x, y, d, st = '', coil = '') {
       stem(pressed ? 1 : 9) +
       line(f + d * (pressed ? 1 : 9), y, f + d * (pressed ? 9 : 21), y - 12) +
       `<circle cx="${f + d * (pressed ? 13 : 25)}" cy="${y - 16}" r="6.5" fill="#fff"/>` +
-      `<circle cx="${f + d * (pressed ? 13 : 25)}" cy="${y - 16}" r="1.6" fill="#355761"/>` +
-      `<circle cx="${f + d * 6}" cy="${y}" r="2.2" fill="#355761"/>`
+      `<circle cx="${f + d * (pressed ? 13 : 25)}" cy="${y - 16}" r="1.6" fill="#202923"/>` +
+      `<circle cx="${f + d * 6}" cy="${y}" r="2.2" fill="#202923"/>`
     );
   if (act === 'pushbutton') {
     const r = pressed ? 2 : 13; // a held button is pushed right in
@@ -189,7 +196,7 @@ function portText(x, y, label, side = Math.abs(x) > Math.abs(y)) {
     ? [x + (x < 0 ? -4 : 4), y - 9, x < 0 ? 'end' : 'start']
     : [x + 9, y + (y < 0 ? -7 : 16), 'start'];
   // A paper-coloured halo keeps the name readable where a tube or wire passes close by.
-  return `<text x="${tx}" y="${ty}" text-anchor="${anchor}" stroke="#fff" stroke-width="3" paint-order="stroke" fill="#365c6b" font-size="11">${label}</text>`;
+  return `<text x="${tx}" y="${ty}" text-anchor="${anchor}" stroke="#fff" stroke-width="3" paint-order="stroke" fill="#4f5f58" font-size="11">${label}</text>`;
 }
 const path = (d, dash = '') => `<path d="${d}" ${dash ? 'stroke-dasharray="' + dash + '"' : ''}/>`;
 function serviceSymbol(c, state) {
@@ -198,7 +205,7 @@ function serviceSymbol(c, state) {
     return (
       `<circle r="25" fill="${state.off?.[c.id] ? '#e5e9ec' : '#fff'}"/>` +
       path('M0 -40V-25L-8 -10H8L0 -25M0 25V38') +
-      (c.type === 'compressorAdjustable' ? arrow(-37, 37, 37, -37) : '')
+      (c.type === 'compressorAdjustable' ? setting(-37, 37, 37, -37) : '')
     );
   if (c.type === 'reservoir')
     return '<rect x="-14" y="-32" width="28" height="56" rx="14"/>' + line(0, 24, 0, 40);
@@ -226,7 +233,7 @@ function regulatorSymbol(c) {
     (three ? arrow(0, 0, 0, 18) : '') +
     path('M0 -18L-9 -27H-36V9H-18', '3 3') +
     spring(18, 9, 1, 8, 0.8) +
-    (c.type.endsWith('Adjustable') || gauge ? arrow(28, 28, 38, -11) : '') +
+    (c.type.endsWith('Adjustable') || gauge ? setting(28, 28, 38, -11) : '') +
     (three ? path('M5 18L11 28L17 18') : '');
   if (gauge)
     return (
@@ -236,7 +243,7 @@ function regulatorSymbol(c) {
       '</g>' +
       path('M0 -40V-19M0 -21H17M0 33V40') +
       '<circle cx="27" cy="-21" r="10"/>' +
-      arrow(30, -18, 22, -26)
+      setting(30, -18, 22, -26)
     );
   return body + (three ? path('M11 28V33H20V40') : '');
 }
@@ -262,7 +269,7 @@ function checkBody(c) {
 function annotation(c) {
   if (c.type === 'text') {
     const lines = c.text.split(/\r\n?|\n/);
-    return `<text text-anchor="middle" font-size="${c.fontSize}" fill="#355761" stroke="none">${lines.map((l, i) => `<tspan x="0" y="${(i - (lines.length - 1) / 2) * c.fontSize * 1.3 + c.fontSize * 0.35}">${esc(l) || '&#160;'}</tspan>`).join('')}</text>`;
+    return `<text text-anchor="middle" font-size="${c.fontSize}" fill="#202923" stroke="none">${lines.map((l, i) => `<tspan x="0" y="${(i - (lines.length - 1) / 2) * c.fontSize * 1.3 + c.fontSize * 0.35}">${esc(l) || '&#160;'}</tspan>`).join('')}</text>`;
   }
   const dash = c.dashed ? 'stroke-dasharray="8 5"' : '';
   return c.type === 'rectangle'
@@ -288,8 +295,10 @@ function linearSymbol(c, state) {
       path('M40 22V40M-58 22L-52 32L-46 22') +
       `<polyline points="${points.join(' ')}"/>` +
       box(x - 3, -22, 6, 44) +
-      box(x + 3, -4, 108, 8) +
-      arrow(x - 12, 27, x + 4, -31)
+      box(x - 7, -11, 4, 22) +
+      box(x + 7, -4, 104, 8) +
+      box(x + 3, -11, 4, 22) +
+      setting(x - 12, 27, x + 4, -31)
     );
   }
   if (t === 'throughRod')
@@ -297,9 +306,11 @@ function linearSymbol(c, state) {
       barrels +
       ports +
       box(x - 6, -22, 12, 44) +
+      box(x - 10, -11, 4, 22) +
+      box(x + 6, -11, 4, 22) +
       box(x - 117, -4, 111, 8) +
       box(x + 6, -4, 111, 8) +
-      arrow(x - 9, 26, x + 4, -31)
+      setting(x - 9, 26, x + 4, -31)
     );
   if (t === 'twinSingle' || t === 'twinDouble') {
     const both = t === 'twinDouble',
@@ -323,7 +334,7 @@ function linearSymbol(c, state) {
     return (
       box(-90, -18, 180, 36) +
       path('M-80 18V40M-20 18V40M80 18V40') +
-      '<path fill="#355761" stroke="none" d="M-16 -18H-10V-7H-16ZM-16 7H-10V18H-16Z"/>' +
+      '<path fill="#202923" stroke="none" d="M-16 -18H-10V-7H-16ZM-16 7H-10V18H-16Z"/>' +
       box(xa, -18, 8, 36) +
       box(xa + 8, -3, Math.max(0, rodEnd - xa - 8), 6) +
       box(xb, -18, 8, 36) +
@@ -332,18 +343,18 @@ function linearSymbol(c, state) {
   }
   const carriage = -36 + 72 * p;
   const magnets =
-    '<path fill="#355761" stroke="none" d="M-9 -31H9V-25H4V-28H-4V-25H-9ZM-9 -19H-4V-16H4V-19H9V-12H-9Z"/>';
+    '<path fill="#202923" stroke="none" d="M-9 -31H9V-25H4V-28H-4V-25H-9ZM-9 -19H-4V-16H4V-19H9V-12H-9Z"/>';
   const shoe =
     t === 'slideMagnetic'
       ? box(-15, -34, 30, 68) +
         magnets +
         '<g transform="scale(1 -1)">' +
         magnets +
-        '</g><path fill="#355761" d="M-7 -9H7V-5H-2V5H7V9H-7Z"/>'
+        '</g><path fill="#202923" d="M-7 -9H7V-5H-2V5H7V9H-7Z"/>'
       : box(-24, -35, 48, 13) +
         box(-12, -22, 24, 44) +
         (t === 'slideMechanical2'
-          ? path('M-12 -11H-18V11H-12M12 -11H18V11H12') + arrow(-9, 27, 6, -42)
+          ? path('M-12 -11H-18V11H-12M12 -11H18V11H12') + setting(-9, 27, 6, -42)
           : '');
   return barrels + ports + `<g transform="translate(${carriage} 0)">${shoe}</g>`;
 }
@@ -359,16 +370,19 @@ function serviceAssembly(c, state) {
     `<g transform="translate(${reg} 0)">` +
     path('M12 0H21V23H0V12', '3 2') +
     '<rect x="-12" y="-12" width="24" height="24" fill="#fff"/>' +
-    arrow(-12, 0, 12, 0) +
+    arrow(0, 0, 12, 0) +
+    arrow(0, 0, -12, 0) +
+    // relieving regulator: it vents the outlet when the pressure there is too high
+    fine('M-12 -10L-18 -6.5L-12 -3') +
     '<g transform="translate(0 -12) rotate(-90)">' +
     spring(0, 0, 1, 6, 0.7) +
     '</g>' +
-    arrow(-9, -18, 11, -33) +
+    setting(-9, -18, 11, -33) +
     '</g>';
   const gauge =
     line(tap, 0, tap, -17) +
-    `<circle cx="${tap}" cy="-27" r="10"/><circle cx="${tap}" r="2" fill="#355761"/>` +
-    arrow(tap + 4, -23, tap - 5, -32);
+    `<circle cx="${tap}" cy="-27" r="10"/><circle cx="${tap}" r="2" fill="#202923"/>` +
+    setting(tap + 4, -23, tap - 5, -32);
   let s =
     path('M-86 -43H86V51H-86Z', '7 3 2 3') +
     filter +
@@ -402,26 +416,27 @@ function deviceSymbol(c, state, mini) {
   const circle = (x, y, r, on = false) =>
     `<circle cx="${x}" cy="${y}" r="${r}" fill="${on ? LIVE : '#fff'}"/>`;
   const text = (x, y, str, size = 11) =>
-    `<text x="${x}" y="${y}" text-anchor="middle" fill="#16566c" stroke="none" font-size="${size}">${str}</text>`;
+    `<text x="${x}" y="${y}" text-anchor="middle" fill="#202923" stroke="none" font-size="${size}">${str}</text>`;
   const read = (str, y = 57) => (mini ? '' : text(0, y, str));
   const frame = (x, y, w, h) =>
     `<rect x="${x}" y="${y}" width="${w}" height="${h}" stroke-dasharray="12 3 2 3"/>`;
-  const spring = path('M18 -16h4l3 -8 5 16 5 -16 5 16 5 -8');
-  const contact = path('M-15 -9h4l9 -4m-2 4h4');
+  const spring = fine('M18 -16h4l3 -8 5 16 5 -16 5 16 5 -8');
+  const contact = fine('M-15 -9h4l9 -4m-2 4h4');
   if (type === 'peConverter')
     return (
-      path(
-        'M0 -40V-24M0 24V40M-24 -24H24V24H-24ZM-24 -12H-34M-24 12H-34M24 0H38M0 -20L9 -11L0 -2L-9 -11ZM0 -18V-4M-9 6H9M-10 16h5l10 -4M5 16h5',
-      ) +
+      path('M0 -40V-24M0 24V40M-24 -24H24V24H-24ZM-24 -12H-34M-24 12H-34M24 0H38') +
+      fine('M0 -20L9 -11L0 -2L-9 -11ZM-3 -17V-5M3 -17V-5M-9 6H9M-10 16h5l10 -4M5 16h5') +
+      setting(-34, -12, -24, -12) +
+      setting(-34, 12, -24, 12) +
       text(-43, -9, 'p1') +
       text(-43, 15, 'p2') +
-      circle(0, 6, 3, state.pswitch?.[c.label?.toUpperCase()])
+      `<rect x="-4" y="3" width="8" height="6" fill="${state.pswitch?.[c.label?.toUpperCase()] ? LIVE : '#202923'}"/>`
     );
   if (type === 'differentialGauge')
     return (
       path('M-40 0H40') +
       circle(0, 0, 21) +
-      arrow(3, 3, -11, -11) +
+      setting(3, 3, -11, -11) +
       read((p(0) - p(1)).toFixed(2) + ' bar', 38)
     );
   if (type === 'pressureIndicator')
@@ -433,10 +448,11 @@ function deviceSymbol(c, state, mini) {
       (diff
         ? path('M-40 -20H-30V-9H-18M-40 20H-30V9H-18M0 -18V-35M0 18V35') +
           spring +
-          arrow(29, 1, 40, -28) +
+          fine('M12 3V7L7 15M12 14V17') +
+          setting(29, 1, 40, -28) +
           text(-10, -5, 'p')
-        : path('M18 0H40M18 -18V-38') + arrow(34, -20, -2, -36) + contact + text(10, 14, 'P')) +
-      circle(3, 13, 2, d.signal)
+        : path('M18 0H40M18 -18V-38') + setting(34, -20, -2, -36) + contact + text(10, 14, 'P')) +
+      (d.signal ? circle(3, 13, 2.5, true) : '')
     );
   }
   if (t.meter || c.sp1 !== undefined) {
@@ -455,13 +471,18 @@ function deviceSymbol(c, state, mini) {
     if (sensor)
       s +=
         `<g transform="translate(${flow ? 20 : 0} 0)">` +
-        path(
-          'M-20 -20H20V40H-20ZM-20 -20L20 20H-20M-20 -20V-40M-12 29L-5 35M5 26V36M11 26V36M2 29H14M2 33H14M0 -10H5L13 -14M12 -10H16',
+        path('M-20 -20H20V40H-20ZM-20 20H20M-20 -20V-40') +
+        fine(
+          'M-20 -20L20 20M5 25V35M11 25V35M2 28H14M2 32H14M0 -11H4L12 -16M12 -11H17M8 -17V-10' +
+            (dual ? '' : 'M4 1V-3A4 4 0 0 1 12 -3V1'),
         ) +
-        arrow(-37, -22, -4, -38) +
+        setting(-37, -22, -4, -38) +
         text(-10, 14, flow ? 'q' : 'p', 14) +
-        circle(7, -4, 3, d.signal) +
-        (dual || flow ? circle(15, -4, 3, d.signalB) : '') +
+        setting(-4, 37, -15, 24) +
+        (dual || flow ? text(-5, -10, '2', 9) : '') +
+        // green dots only while an output is switched
+        (d.signal ? circle(16.5, 4, 2.5, true) : '') +
+        (d.signalB ? circle(16.5, 11, 2.5, true) : '') +
         '</g>';
     if (!flow) s += dual ? path('M-40 -20H-30V-9H-20M-40 20H-30V9H-20') : path('M-40 0H-20');
     const total = type === 'flowMeterTotal' || c.modeA === 'Volume';
@@ -480,8 +501,10 @@ function deviceSymbol(c, state, mini) {
     return (
       (pulse
         ? path(
-            'M-44 -47H44V40H-44ZM0 -60V-38M-10 -38H10A9 9 0 0 1 10 -20H-10A9 9 0 0 1 -10 -38M0 -20V-10M-34 20V-5H34V31H0M-22 -14H22V4H-22ZM-8 -10L-13 -5L-8 0M8 -10L13 -5L8 0',
-          )
+            'M-44 -47H44V40H-44ZM0 -60V-38M-10 -38H10A9 9 0 0 1 10 -20H-10A9 9 0 0 1 -10 -38M0 -20V-10M-34 20V-5H34V31H0M-22 -14H22V4H-22ZM-8 -10L-13 -5L-8 0M8 -10L13 -5L8 0M-13 -5H13',
+          ) +
+          circle(-9.6, -5, 2.4) +
+          '<circle cx="0" cy="-5" r="1.4" fill="#202923" stroke="none"/>'
         : '') +
       `<g transform="translate(0 ${pulse ? 20 : 0})">` +
       path('M-60 0H46V-5L54 0L46 5V0M-16 -10Q0 1 16 -10M-16 10Q0 -1 16 10M0 5V40') +
@@ -509,22 +532,28 @@ function deviceSymbol(c, state, mini) {
       path('M-40 0H-20M20 12H50V20H60', '4 4') +
       spring +
       arrow(t.opening ? -11 : 0, 20, t.opening ? -11 : 0, -20) +
-      (type.endsWith('Adj') ? arrow(25, 2, 41, -32) : '')
+      (type.endsWith('Adj') ? setting(25, 2, 41, -32) : '')
     );
   if (type === 'ringSensor')
     return (
-      path('M60 0H-42V-20H40V20H-42V0M20 -40V-10H-22L-40 -4M20 20V10H-22L-40 4') +
-      arrow(-12, 0, 35, 0) +
+      path('M60 0H-42V-20H40V20H-42V0M20 -40V-10H-22M20 20V10H-22') +
+      arrow(-22, -10, -41, -4) +
+      arrow(-22, 10, -41, 4) +
+      arrow(-12, 0, 40, 0) +
       (d.object ? circle(-34, 0, 6, true) : '')
     );
   if (type === 'pneumaticCounter')
     return (
       path(
-        'M-80 0H-70L-58 -7V7L-70 0M-58 0H-50M-50 -20H50V20H-50ZM-16 -20V20M16 -20V20M40 -40V-20M40 20V40M50 0H58L70 -7V7L58 0M70 0H80M28 -18L33 13',
+        'M-80 0H-70M-70 -7V7L-58 0ZM-58 0H-50M-50 -20H50V20H-50ZM14 -20V20M40 -40V-14M40 14V40M50 0H58L70 -7V7L58 0M70 0H80M50 -19H64V-11H50M64 -21V-9',
       ) +
-      circle(-33, 0, 14) +
-      text(-33, 4, d.remaining ?? c.preset, 9) +
-      text(0, 4, c.preset, 9)
+      // the counter field with what is left to count, and the contact between 1 and 2
+      circle(-18, 0, 16) +
+      arrow(-25, -14.4, -18, -16) +
+      text(-18, 4, d.remaining ?? c.preset, 10) +
+      circle(40, -12, 2.4) +
+      circle(40, 12, 2.4) +
+      line(40, 9.6, d.remaining === 0 ? 40 : 30, d.remaining === 0 ? -9.6 : -10)
     );
   if (type === 'quickstepper')
     return (
@@ -563,6 +592,7 @@ function deviceSymbol(c, state, mini) {
       '<g transform="translate(-50 -49) scale(.53)">' +
       valve32 +
       '</g>' +
+      path('M11 10V13M8 13H14L11 18ZM-41 -42V-40M-44 -40H-38L-41 -35Z') +
       circle(52, -31, 9, d.on) +
       path('M46 -37L58 -25M58 -37L46 -25') +
       (first
@@ -570,27 +600,49 @@ function deviceSymbol(c, state, mini) {
         : path('M-100 0H-36M36 0H56V35M30 60V35H78V40H100')) +
       `<g transform="translate(${first ? -52 : 56} 35)">` +
       path('M-19 -8H19V8H-19ZM-19 0H19M-6 -5L-11 0L-6 5M6 -5L11 0L6 5') +
+      circle(-7.5, 0, 2.6) +
       '</g>'
     );
   }
   if (type === 'twoHandZSB')
+    // Guide p. 451: both inputs meet in the two-pressure valve (below), which feeds the 3/2 valve and,
+    // through the quick exhaust valve (above), output 2. The shuttle valve on the right lets either
+    // hand start the delay (filter, throttle with check valve, reservoir) that closes the 3/2 valve.
     return (
       frame(-90, -45, 180, 90) +
+      // two-pressure valve
       path(
-        'M-100 20H-35V0M100 20H-35M-40 -60V-20H100M-58 -29H-22V-11H-58ZM-58 11H-22V29H-58ZM-50 -25L-55 -20L-50 -15M-50 15L-55 20L-50 25M-40 -11V11M-12 0H36L46 -10L56 0L46 10L36 0M56 0H64L74 -10L84 0L74 10L64 0M74 10V20',
+        'M-100 20H-58M-12 20H100M-58 11H-12V29H-58ZM-52 15V25M-18 15V25M-52 18.5H-18M-52 21.5H-18M-46 11V15M-24 11V15M-46 29V25M-24 29V25M-40 11V8',
       ) +
-      '<g transform="translate(-35 0) scale(.7)">' +
-      valve32 +
-      '</g>' +
-      '<g transform="translate(60 20) scale(.8 1)">' +
-      tank +
-      '</g>' +
-      path('M-80 20V-37H75V-20M74 -10V10', '3 3') +
-      circle(46, 0, 4, d.on)
+      // quick exhaust valve
+      path(
+        'M-58 -29H-12V-11H-58ZM-40 -60V-20M-46 -8V-9.5H-66V-20H100M-49 -25L-54 -20L-49 -15M-21 -25L-16 -20L-21 -15',
+      ) +
+      path('M-40 -29L-35 -35H-5V-24H-12', '3 3') +
+      circle(-50.5, -20, 3) +
+      '<circle cx="-40" cy="-20" r="1.6" fill="#202923" stroke="none"/>' +
+      // 3/2 valve: spring on the left, air from the reservoir on the right
+      path(
+        'M-51 -8H-19V8H-51ZM-35 -8V8M-40 8V3M-43 3H-37M-31 8V3M-34 3H-28M-51 0l-2 -4 3 8 -5 -8 -3 8 -2 -4M-19 0L-13 -4V4ZM-23 8V10H-6V34M-10 34H-2L-6 41Z',
+      ) +
+      arrow(-47, 8, -47, -8) +
+      arrow(-31, -8, -23, 8) +
+      // reservoir, throttle with check valve, filter
+      path(
+        'M-6 -7H10A7 7 0 0 1 10 7H-6A7 7 0 0 1 -6 -7M17 0H40M23 -7Q29 0 35 -7M23 7Q29 0 35 7M20 0V13H38V0M28 9L32 13L28 17M40 0L49 -9L58 0L49 9ZM58 0H74',
+      ) +
+      path('M49 -9V9', '3 3') +
+      setting(24, 8, 34, -8) +
+      circle(28, 13, 2.4) +
+      // shuttle valve
+      path('M66 -13H82V13H66ZM74 -13V20M70 -4L74 -9L78 -4M70 4L74 9L78 4') +
+      path('M-80 20V-37H74V-13', '3 3') +
+      circle(74, 6, 2.6) +
+      (d.on ? circle(84, -31, 4, true) : '')
     );
   return (
     frame(-88, -36, 176, 70) +
-    path('M40 -40V-12M40 12V40M60 40V12M-28 0H-8') +
+    path('M40 -40V-12M40 12V40M60 40V17H50V12M-28 0H-8') +
     '<g transform="translate(34 0)">' +
     (type === 'timeDelayGroupNO'
       ? path(
@@ -603,13 +655,19 @@ function deviceSymbol(c, state, mini) {
     (t.delayGroup
       ? tank +
         path(
-          'M-100 0H-8M-60 0V-12M-74 -7H-46V29H-74ZM-69 -5Q-58 0 -69 5M-51 -5Q-62 0 -51 5M-70 0V18H-50V0M-62 13L-57 18L-62 23',
+          'M-100 0H-8M-40 -20H-36V0M-74 -10H-46V29H-74ZM-67 -7Q-60 1 -53 -7M-67 7Q-60 -1 -53 7M-70 0V18H-50V0M-62 13L-57 18L-62 23',
         ) +
-        arrow(-67, 10, -54, -9)
-      : path(
-          'M-60 40V14M-74 -14H-46V14H-74ZM-74 -6H-46M-60 -14V-18L-70 -20L-50 -23L-70 -26L-50 -29L-60 -31M-46 0H-28M-60 24H-80V-6H-74',
-        ) + arrow(-77, -17, -44, -33)) +
-    circle(74, -22, 4, d.on)
+        circle(-61.2, 18, 3) +
+        [-70, -50, -36].map((x) => `<circle cx="${x}" cy="0" r="1.6" fill="#202923"/>`).join('') +
+        setting(-67, 11, -54, -9)
+      : // p. 449: air from 1 waits at the pressure valve and 12 opens it. The vacuum type opens the other way.
+        path(
+          'M-60 40V14M-74 -14H-46V14H-74ZM-60 -14V-18L-70 -20L-50 -23L-70 -26L-50 -29L-60 -31M-46 0H-28M-74 0H-82V26H40',
+        ) +
+        (type === 'vacuumActuatorValve' ? arrow(-74, -7, -46, -7) : arrow(-74, 7, -46, 7)) +
+        '<circle cx="40" cy="26" r="1.8" fill="#202923"/>' +
+        setting(-77, -17, -44, -33)) +
+    (d.on ? circle(74, -22, 4, true) : '')
   );
 }
 
@@ -626,23 +684,27 @@ export function symbol(c, state = {}, mini = false) {
           ? 'M-21 -30Q-4 0 -21 30M21 -30Q4 0 21 30'
           : 'M-22 -18L-5 0L-22 18M22 -18L5 0L22 18',
       ) +
-      (c.type === 'orificeAdjustable' ? arrow(-26, 34, 26, -34) : '');
+      (c.type === 'orificeAdjustable' ? setting(-26, 34, 26, -34) : '');
   if (t.linear) s = linearSymbol(c, state);
   if (c.type === 'serviceDetailed' || c.type === 'startupValve') s = serviceAssembly(c, state);
   if (t.drawing) s = annotation(c);
   if (c.type === 'source')
     s = `<path d="M0 -40V-15M0 -15L-19 16H19Z" fill="${state.off?.[c.id] ? '#e5e9ec' : '#d7f3fd'}"/>`;
   if (c.type === 'exhaust') s = '<path d="M0 -20V-6M-17 -6H17L0 16Z"/>';
-  if (c.type === 'tubeNode') s = '<circle r="4.5" fill="#355761"/>';
-  if (c.type === 'junction') s = '<path d="M-40 0H40M0 0V-40"/><circle r="4" fill="#385b66"/>';
+  if (c.type === 'tubeNode') s = '<circle r="4.5" fill="#202923"/>';
+  if (c.type === 'junction') s = '<path d="M-40 0H40M0 0V-40"/><circle r="4" fill="#202923"/>';
   if (c.type === 'single' || c.type === 'double') {
     const p = mini ? -0.3 : state.position?.[c.id] || 0,
       px = -43 + 78 * Math.max(0, p);
     s = `<rect x="-60" y="-25" width="120" height="50" fill="#fff"/><rect x="-59" y="-24" width="${Math.max(1, px + 59)}" height="48" fill="${state.chambers?.[c.id + ':0'] ? '#b9e9fb' : '#f3f7f9'}" stroke="none"/><path d="M${px} -24V24M${px} -3H${px + 115}V3H${px}"/><path d="M-40 25V40"/>`;
     if (c.type === 'double') s += '<path d="M40 25V40"/>';
     else {
-      const dx = (58 - px - 4) / 6;
-      s += `<path d="M${px + 4} 12l${dx} -5 ${dx} 10 ${dx} -10 ${dx} 10 ${dx} -10 ${dx} 5"/>`;
+      // FluidSIM 5 guide p. 453: the return spring fills the rod chamber, which breathes to the open
+      // air through a vent (the small triangle).
+      const dx = (59 - px) / 7;
+      s +=
+        `<path d="M${px} 24l${dx} -48 ${dx} 48 ${dx} -48 ${dx} 48 ${dx} -48 ${dx} 48 ${dx} -48" ${FINE}/>` +
+        `<rect x="${px}" y="-3" width="115" height="6" fill="#fff"/><path d="M44 25L50 35L56 25"/>`;
     }
   }
   if (isValve(c)) s = valve(c, state, mini);
@@ -653,7 +715,7 @@ export function symbol(c, state = {}, mini = false) {
     s =
       line(0, 40, 0, 14) +
       `<rect x="-16" y="-14" width="32" height="28" fill="${on ? LIVE : '#fff'}" ${on ? 'stroke="#0a8f6e" stroke-width="2.4"' : ''}/>` +
-      '<text x="0" y="6" text-anchor="middle" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="16" font-weight="600" stroke="none" fill="#355761">P</text>' +
+      '<text x="0" y="6" text-anchor="middle" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="16" font-weight="600" stroke="none" fill="#202923">P</text>' +
       line(16, 0, 26, 0) +
       line(26, -6, 34, 6);
   }
@@ -667,7 +729,7 @@ export function symbol(c, state = {}, mini = false) {
       '<rect x="-148" y="-13" width="26" height="26" fill="#fff"/>' +
       arrow(-143, 6, -127, 6) +
       '<path d="M-135 -13V-16l-5 -2 10 -3 -10 -3 10 -3 -5 -2V-31" fill="none"/>' +
-      arrow(-143, -16, -127, -30) +
+      setting(-143, -16, -127, -30) +
       '<path d="M-153 0V22H-135V13" fill="none" stroke-dasharray="3 2"/>';
   if (c.type === 'timeDelay')
     // FluidSIM time delay valve: pilot air fills a small reservoir through a throttle; a check
@@ -678,9 +740,10 @@ export function symbol(c, state = {}, mini = false) {
       // valve on its own bypass below it, then the reservoir before the valve.
       '<rect x="-172" y="-36" width="304" height="72" fill="none" stroke-dasharray="5 4"/>' +
       s +
-      '<path d="M-154 -7Q-150 0 -154 7M-146 -7Q-150 0 -146 7"/>' +
-      arrow(-159, 8, -141, -10) +
+      '<path d="M-157 -8Q-150 0 -143 -8M-157 8Q-150 0 -143 8"/>' +
+      setting(-159, 8, -141, -10) +
       '<path d="M-166 0V22H-134V0"/>' +
+      '<circle cx="-166" cy="0" r="2" fill="#202923"/><circle cx="-134" cy="0" r="2" fill="#202923"/>' +
       `<g transform="translate(-150 22)">${checkSymbol(-16, 16, 0, true)}</g>` +
       '<rect x="-127" y="10" width="20" height="16" rx="4" fill="#fff"/>' +
       line(-117, 0, -117, 10);
@@ -699,7 +762,7 @@ export function symbol(c, state = {}, mini = false) {
         s +=
           '<text x="' +
           x +
-          '" y="4" font-size="11" text-anchor="middle" stroke="none" fill="#365c6b">2</text>';
+          '" y="4" font-size="11" text-anchor="middle" stroke="none" fill="#4f5f58">2</text>';
     }
   }
   if (c.type === 'serviceUnit')
@@ -710,8 +773,9 @@ export function symbol(c, state = {}, mini = false) {
       // Festo simplified symbol: housing with the filter's dashed line and a gauge.
       '<rect x="-28" y="-16" width="56" height="32" fill="#fff"/>' +
       line(-16, -16, -16, 16, 'stroke-dasharray="3 2.5"') +
+      setting(-16, 16, -16, 28) +
       '<circle cx="6" cy="0" r="10" fill="#fff"/>' +
-      arrow(0, 7, 12, -7);
+      setting(12, 6, 0, -6);
   if (c.type === 'gauge') {
     const p = state.pressure?.[c.id + ':0'],
       on = p !== undefined ? p > 0 : state.ports?.[c.id + ':0'] === 'supply';
@@ -722,8 +786,8 @@ export function symbol(c, state = {}, mini = false) {
       line(0, 40, 0, 16) +
       `<circle cx="0" cy="0" r="16" fill="${on ? '#d7f3fd' : '#fff'}"/>` +
       // needle: down-left at no pressure, up-right with pressure
-      arrow(0, 0, on ? 10 : -10, on ? -10 : 10) +
-      '<circle cx="0" cy="0" r="2" fill="#355761"/>';
+      setting(0, 0, on ? 10 : -10, on ? -10 : 10) +
+      '<circle cx="0" cy="0" r="2" fill="#202923"/>';
   }
   if (c.type === 'airMotor') {
     const r = state.rotation?.[c.id] || 0,
@@ -734,73 +798,79 @@ export function symbol(c, state = {}, mini = false) {
       '<circle cx="0" cy="0" r="22" fill="#fff"/>' +
       // Pneumatic motor, both directions: hollow triangles on the A and B lines pointing in
       // (energy flows into the motor); filled would mean hydraulic, outward a pump/compressor.
-      '<path d="M-22 -7L-22 7L-10 0Z"/>' +
-      '<path d="M22 -7L22 7L10 0Z"/>' +
-      // shaft and a marker that turns while the motor runs
-      line(16, -16, 26, -26) +
-      line(19, -13, 29, -23) +
+      '<path d="M-20.5 -8L-9 0L-20.5 8M20.5 -8L9 0L20.5 8"/>' +
+      // shaft, the double arrow for both directions, and a marker that turns while the motor runs
+      '<rect x="-3" y="-38" width="6" height="16" fill="#fff"/>' +
+      '<path d="M-17 23Q0 36 17 23" marker-end="url(#airArrow)" marker-start="url(#airArrow)"/>' +
       line(0, 0, 8 * Math.cos(rad), 8 * Math.sin(rad), 'stroke="#0a9a81"');
   }
   if (c.type === 'semiRotary') {
     const a = (mini ? 0.25 : state.position?.[c.id] || 0) * Math.PI;
     s =
+      // FluidSIM 5 guide p. 461: a half disc with the two air inlets (hollow triangles pointing in) on
+      // the flat side, the shaft on the round side and a double arrow across it.
       line(-20, 40, -20, 10) +
       line(20, 40, 20, 10) +
       '<path d="M-28 10A28 28 0 0 1 28 10Z" fill="#fff"/>' +
-      `<path d="M-16 -2A18 18 0 0 1 16 -2" marker-end="url(#airArrow)" marker-start="url(#airArrow)"/>` +
+      '<path d="M-25 10L-20 2L-15 10M15 10L20 2L25 10"/>' +
+      '<rect x="-3" y="-34" width="6" height="16" fill="#fff"/>' +
+      `<path d="M-19 -20Q0 -34 19 -20" marker-end="url(#airArrow)" marker-start="url(#airArrow)"/>` +
       // pointer showing the angle from 0° (left) to 180° (right)
-      line(0, 10, -22 * Math.cos(a), 10 - 22 * Math.sin(a), 'stroke="#0a9a81" stroke-width="2.4"');
+      line(0, 10, -20 * Math.cos(a), 10 - 20 * Math.sin(a), 'stroke="#0a9a81" stroke-width="2.4"');
   }
   if (c.type === 'shuttle' || c.type === 'quickExhaust') {
-    // As in the course book (Festo "Non-return valves"): the line runs through the housing
-    // between two seats; the ball closes the inlet without air; the outlet A comes down into
-    // the housing to the centre. The quick exhaust valve exhausts on the right (open
-    // triangle) and has the dashed control line from A.
+    // FluidSIM 5 guide pp. 435–436: one line runs from seat to seat, the outlet joins it at the dot,
+    // and the ball sits in the seat it closes: the other inlet's (shuttle), or P while the quick
+    // exhaust valve exhausts. At rest it is drawn in the left seat, as in the guide.
     const st = state.logic?.[c.id],
-      bx = c.type === 'quickExhaust' ? (st === 'R' ? -9 : 9) : st === 'Y' ? -9 : 9;
+      bx = st === (c.type === 'shuttle' ? 'X' : 'P') ? 13.6 : -13.6;
     s =
       '<rect x="-26" y="-13" width="52" height="26" fill="#fff"/>' +
-      line(-40, 0, -18, 0) +
+      line(-40, 0, c.type === 'shuttle' ? 40 : 26, 0) +
       line(0, -40, 0, 0) +
-      `<path d="M-15 -6L-21 0L-15 6"/>` +
-      `<path d="M15 -6L21 0L15 6"/>` +
+      '<path d="M-12 -8L-20 0L-12 8M12 -8L20 0L12 8"/>' +
       (c.type === 'shuttle'
-        ? line(18, 0, 40, 0)
-        : line(18, 0, 26, 0) +
-          '<path d="M26 -6L34 0L26 6"/>' +
-          '<path d="M0 -21H38V-10H26" stroke-dasharray="3 2.5"/>') +
-      `<circle cx="${bx}" cy="0" r="4.5" fill="#fff"/>` +
-      '<circle cx="0" cy="0" r="2" fill="#355761"/>';
+        ? ''
+        : '<path d="M26 -6L34 0L26 6"/><path d="M0 -21H38V-10H26" stroke-dasharray="3 2.5"/>') +
+      `<circle class="ball" cx="${bx}" cy="0" r="4.5" fill="#fff"/>` +
+      '<circle cx="0" cy="0" r="2" fill="#202923"/>';
   }
   if (c.type === 'twoPressure')
-    // Two-pressure valve (AND), course book: a double piston (bar between two plates) in the
-    // housing, seats under the plates, outlet A down to the middle.
+    // Two-pressure valve (AND), FluidSIM 5 guide p. 436: a double piston (two plates joined by a
+    // rod) between the seats of both inlets; the three lines end at the housing.
     s =
       '<rect x="-26" y="-13" width="52" height="26" fill="#fff"/>' +
-      line(-40, 0, -14, 0) +
-      line(14, 0, 40, 0) +
-      line(-14, 0, 14, 0) +
-      line(-14, -8, -14, 8) +
-      line(14, -8, 14, 8) +
-      line(-20, 4, -20, 13) +
-      line(20, 4, 20, 13) +
-      line(0, -40, 0, 0);
+      line(-40, 0, -26, 0) +
+      line(26, 0, 40, 0) +
+      line(0, -40, 0, -13) +
+      '<path d="M-19 -7V7M19 -7V7M-19 -2H19M-19 2H19"/>' +
+      '<path d="M-12 -13V-7M12 -13V-7M-12 13V7M12 13V7"/>';
   if (c.type === 'throttle' || c.type === 'flowControl') {
-    // Restriction ")(" with the adjustable arrow; the one-way version adds a parallel check valve.
-    const restriction = '<path d="M-8 -9Q-2 0 -8 9M8 -9Q2 0 8 9"/>' + arrow(-12, 12, 12, -12);
-    if (c.type === 'throttle') s = line(-40, 0, -8, 0) + line(8, 0, 40, 0) + restriction;
+    // FluidSIM 5 guide p. 439: the line runs through between two arcs that lie on either side of it,
+    // with the adjusting arrow across; the one-way version adds a check valve on a branch below.
+    const restriction =
+      '<path d="M-10 -11Q0 1 10 -11M-10 11Q0 -1 10 11"/>' + setting(-11, 14, 11, -14);
+    if (c.type === 'throttle') s = line(-40, 0, 40, 0) + restriction;
     else
       s =
-        '<rect x="-32" y="-30" width="64" height="56" fill="none" stroke-dasharray="4 3"/>' +
-        line(-40, 0, -24, 0) +
-        line(24, 0, 40, 0) +
-        line(-24, -14, -24, 14) +
-        line(24, -14, 24, 14) +
-        `<g transform="translate(0 -14)">${line(-24, 0, -8, 0) + line(8, 0, 24, 0) + restriction}</g>` +
-        `<g transform="translate(0 14)">${checkSymbol(-24, 24, 0, true)}</g>`;
+        '<rect x="-32" y="-20" width="64" height="50" fill="none"/>' +
+        line(-40, 0, 40, 0) +
+        restriction +
+        '<path d="M-24 0V20M24 0V20"/>' +
+        `<g transform="translate(0 20)">${checkSymbol(-24, 24, 0, true)}</g>` +
+        '<circle cx="-24" cy="0" r="2" fill="#202923"/><circle cx="24" cy="0" r="2" fill="#202923"/>';
   }
   if (TYPES[c.type].electric) s = electricSymbol(c, state, mini);
   if (t.device || c.type === 'peConverter') s = deviceSymbol(c, state, mini);
+  // Many small parts in one housing: drawn a little finer so that they stay apart.
+  if (t.stepper || /^(twoHandZSB|pressureSeqGroup|vacuumActuatorValve|timeDelayGroup)/.test(c.type))
+    s = `<g stroke-width="1.35">${s}</g>`;
+  // Dashed lines (pilot lines, links, housings) are fine lines; a drawn rectangle keeps its own.
+  if (c.type !== 'rectangle' && c.type !== 'ellipse')
+    s = s.replace(
+      /<(?:path|rect|line)(?=[^>]*stroke-dasharray)(?![^>]*stroke-width)/g,
+      '$& ' + FINE,
+    );
   const ports = mini
     ? ''
     : TYPES[c.type].ports
@@ -808,7 +878,7 @@ export function symbol(c, state = {}, mini = false) {
         .filter(([, , , p]) => portEnabled(c, p))
         .map(
           ([x, y, label, p]) =>
-            `<g data-port="${c.id}:${p}"><circle cx="${x}" cy="${y}" r="14" fill="transparent" stroke="none"/>${c.type === 'tubeNode' || c.type === 'wireNode' ? '' : `<circle cx="${x}" cy="${y}" r="5" fill="#fff" stroke="#217b91"/>${c.type === 'distributor' && p ? '' : c.type === 'quickstepper' && p >= 4 ? `<text x="${x}" y="${y < 0 ? -44 : 48}" font-size="9" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke" fill="#365c6b">${label}</text>` : portText(x, y, label, t.logic ? p < 2 : undefined)}`}</g>`,
+            `<g data-port="${c.id}:${p}"><circle cx="${x}" cy="${y}" r="14" fill="transparent" stroke="none"/>${c.type === 'tubeNode' || c.type === 'wireNode' ? '' : `<circle class="port" cx="${x}" cy="${y}" r="3.5" fill="#fff" stroke="#547769" stroke-width="1.3"/>${c.type === 'distributor' && p ? '' : c.type === 'quickstepper' && p >= 4 ? `<text x="${x}" y="${y < 0 ? -44 : 48}" font-size="9" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke" fill="#4f5f58">${label}</text>` : portText(x, y, label, t.logic ? p < 2 : undefined)}`}</g>`,
         )
         .join('');
   // Plugged ports: a closing bar across the end of the port (FluidSIM terminator).
@@ -826,13 +896,13 @@ export function symbol(c, state = {}, mini = false) {
         // port names, so a name never touches the next port's triangle (5/2: R P S 20 apart).
         const at = (along, across) =>
           side ? `${x + d * along} ${y + across}` : `${x + across} ${y + d * along}`;
-        s += `<path class="port-exhaust" d="M${at(5, 0)}L${at(19, 0)}M${at(19, -7)}L${at(19, 7)}L${at(31, 0)}Z"/>`;
+        s += `<path class="port-exhaust" d="M${at(0, 0)}L${at(19, 0)}M${at(19, -7)}L${at(19, 7)}L${at(31, 0)}Z"/>`;
       } else
         s += side
-          ? `<path d="M${x + d * 7} ${y - 7}V${y + 7}" stroke-width="4"/>`
-          : `<path d="M${x - 7} ${y + d * 7}H${x + 7}" stroke-width="4"/>`;
+          ? `<path d="M${x} ${y}H${x + d * 7}"/><path d="M${x + d * 7} ${y - 7}V${y + 7}" stroke-width="4"/>`
+          : `<path d="M${x} ${y}V${y + d * 7}"/><path d="M${x - 7} ${y + d * 7}H${x + 7}" stroke-width="4"/>`;
     }
-  return `<g fill="none" stroke="#355761" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${s}</g>${ports}`;
+  return `<g fill="none" stroke="#202923" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${s}</g>${ports}`;
 }
 // Electrical symbols (IEC 60617, upright as in the course book): terminals at y −40 / +40.
 // While simulating, a contact is drawn in its actual position and a load with current is
@@ -840,7 +910,7 @@ export function symbol(c, state = {}, mini = false) {
 const LIVE = '#bdeedd';
 function electricSymbol(c, state, mini) {
   const t = c.type;
-  if (t === 'wireNode') return '<circle r="3.5" fill="#355761"/>';
+  if (t === 'wireNode') return '<circle r="3.5" fill="#202923"/>';
   if (t === 'supply24' || t === 'supply0') {
     const top = t === 'supply24',
       y = top ? 20 : -20;
@@ -859,22 +929,22 @@ function electricSymbol(c, state, mini) {
     if (t === 'lamp')
       body =
         `<circle r="12" fill="${on ? '#ffe680' : '#fff'}"/>` +
-        line(-8.5, -8.5, 8.5, 8.5) +
-        line(-8.5, 8.5, 8.5, -8.5) +
+        fineLine(-8.5, -8.5, 8.5, 8.5) +
+        fineLine(-8.5, 8.5, 8.5, -8.5) +
         (on
           ? '<circle r="19" fill="none" stroke="#f2c230" stroke-width="3" stroke-opacity="0.5"/>'
           : '');
     else if (t === 'buzzer')
-      // Buzzer: a dome on a base line (IEC 60617 S00971 style).
-      body = `<path d="M-14 6H14M-11 6A11 11 0 0 1 11 6Z" fill="${on ? '#ffe680' : '#fff'}"/>`;
+      // Buzzer (guide p. 470), as on the electrical pages.
+      body = `<path d="M0 -40V-6H5M0 40V6H5M16 -12A12 12 0 0 0 16 12Z" fill="none"/><path d="M16 -12A12 12 0 0 0 16 12Z" fill="${on ? '#ffe680' : '#fff'}"/>`;
     else
       body =
         `<rect x="-15" y="-10" width="30" height="20" fill="${on ? LIVE : '#fff'}" ${on ? 'stroke="#0a8f6e" stroke-width="2.4"' : ''}/>` +
         // valve solenoid: the coil box with a diagonal stroke, as in the course book
-        (t === 'solenoid' ? line(-11, 10, 11, -10) : '');
-    const top = t === 'lamp' ? -12 : t === 'buzzer' ? -5 : -10,
-      bottom = t === 'lamp' ? 12 : t === 'buzzer' ? 6 : 10;
-    return line(0, -40, 0, top) + line(0, 40, 0, bottom) + body;
+        (t === 'solenoid' ? fineLine(-11, 10, 11, -10) : '');
+    const top = t === 'lamp' ? -12 : -10,
+      bottom = t === 'lamp' ? 12 : 10;
+    return (t === 'buzzer' ? '' : line(0, -40, 0, top) + line(0, 40, 0, bottom)) + body;
   }
   // Contacts: fixed contact at the top, moving blade from the bottom terminal.
   const nc = t.endsWith('NC'),
@@ -911,45 +981,48 @@ function electricSymbol(c, state, mini) {
   if (TYPES[t].reed) {
     g +=
       line(bx, 0, -24, 0, 'stroke-dasharray="3 3"') +
-      path('M-24 0L-35 -11L-46 0L-35 11ZM-37 -9V9M-33 -9V9') +
-      '<path d="M-51 -11H-60V11H-51V6H-55V-6H-51Z" fill="#355761" stroke="none"/>';
+      fine('M-24 0L-35 -11L-46 0L-35 11ZM-38 -8V8M-32 -8V8') +
+      '<path d="M-51 -11H-60V11H-51V6H-55V-6H-51Z" fill="#202923" stroke="none"/>';
   }
   // Operator for a switch: dashed link from the blade to a pushbutton ("E") or a detent switch.
   if (c.type.startsWith('push') || c.type.startsWith('switch')) {
     const lift = c.type.startsWith('push') && operated ? 4 : 0;
     g +=
-      line(bx, 0, -26 + lift, 0, 'stroke-dasharray="3 2.5"') +
-      // Push operator as in the course book: a bar on the link ("S1.2 ⊢"); a detent switch
-      // adds the latch notch (it stays where it is put).
-      `<path d="M${-26 + lift} -8V8"/>` +
-      // the latch notch sits above the link, clear of the dashes, so it never reads as a "Y"
-      (c.type.startsWith('switch') ? '<path d="M-22 -12l4 6 4 -6"/>' : '');
+      // FluidSIM 5 guide pp. 479–480 (EN 60617-02-13-05): the push-button head is an "E"; a detent
+      // switch has the V of the detent in its link (it stays where it is put).
+      (c.type.startsWith('switch')
+        ? line(bx, 0, -11, 0, 'stroke-dasharray="3 2.5"') +
+          fine('M-11 0L-15 6L-19 0') +
+          line(-19, 0, -26, 0, 'stroke-dasharray="3 2.5"')
+        : line(bx, 0, -26 + lift, 0, 'stroke-dasharray="3 2.5"')) +
+      fine(`M${-20 + lift} -7H${-26 + lift}V7H${-20 + lift}`);
   }
 
   const delay = TYPES[t].timerContact;
   if (delay)
     // Delayed contact (IEC 60617 S00243–S00246): a double link from the blade with the delay
-    // arc — on-delay "(" crossed by the link, off-delay ")" at its end.
+    // arc — on-delay "(" crossed by the link, off-delay ")" with the link ending on it.
     g +=
-      line(bx, -1.7, -30, -1.7) +
-      line(bx, 1.7, -30, 1.7) +
+      fineLine(bx, -1.7, delay === 'on' ? -30 : -23.9, -1.7) +
+      fineLine(bx, 1.7, delay === 'on' ? -30 : -23.9, 1.7) +
       (delay === 'on'
-        ? '<path d="M-24 -6.3A6.3 6.3 0 0 0 -24 6.3"/>'
-        : '<path d="M-30 -6.3A6.3 6.3 0 0 1 -30 6.3"/>');
+        ? `<path ${FINE} d="M-24 -6.3A6.3 6.3 0 0 0 -24 6.3"/>`
+        : `<path ${FINE} d="M-30 -6.3A6.3 6.3 0 0 1 -30 6.3"/>`);
   if (t === 'limitCO') g += path(`M${bx} -4l-9 4 12 7`);
   else if (t.startsWith('limit'))
     // Limit switch: roller operator (course book "S1.3 ⊙"). A switch that the cylinder holds
     // pressed in the start position is marked with an arrow (book: S1.4 ▲).
     g +=
       line(bx, 0, -22, 0, 'stroke-dasharray="3 2.5"') +
-      '<circle cx="-28" cy="0" r="6" fill="#fff"/><circle cx="-28" cy="0" r="1.6" fill="#355761"/>' +
-      (c.sensorAt === 'start' ? '<path d="M-28 -19L-32 -11H-24Z" fill="#355761"/>' : '');
+      '<circle cx="-28" cy="0" r="6" fill="#fff"/>' +
+      (c.sensorAt === 'start' ? '<path d="M-28 -19L-32 -11H-24Z" fill="#202923"/>' : '');
   if (t.startsWith('press'))
     // Pressure switch contact: pressure operator, a "P" in a box (course book "S1.3 P").
     g +=
       line(bx, 0, -22, 0, 'stroke-dasharray="3 2.5"') +
-      '<rect x="-38" y="-8" width="16" height="16" fill="#fff"/>' +
-      '<text x="-30" y="5" text-anchor="middle" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="12" font-weight="bold" stroke="none" fill="#355761">P</text>';
+      // guide p. 481; the hollow triangle: the signal is compressed air
+      '<rect x="-46" y="-9" width="24" height="18" fill="#fff"/><path d="M-52 0H-46M-46 -4L-40 0L-46 4"/>' +
+      '<text x="-31" y="4.5" text-anchor="middle" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="12" font-weight="bold" stroke="none" fill="#202923">P</text>';
   return g;
 }
 // Timer relay coil (IEC: relay coil with a delay section — crossed for on-delay, filled for
@@ -960,21 +1033,25 @@ function timerCounterSymbol(c, state, mini, on) {
     n = (c.label || '').toUpperCase(),
     box = `<rect x="-15" y="-10" width="30" height="20" fill="${on ? LIVE : '#fff'}" ${on ? 'stroke="#0a8f6e" stroke-width="2.4"' : ''}/>`,
     text = (x, y, v, anchor = 'start', size = 11) =>
-      `<text x="${x}" y="${y}" text-anchor="${anchor}" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="${size}" stroke="none" fill="#355761">${v}</text>`;
+      `<text x="${x}" y="${y}" text-anchor="${anchor}" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="${size}" stroke="none" fill="#202923">${v}</text>`;
   let g = line(0, -40, 0, -10) + line(0, 40, 0, 10) + box;
   if (TYPES[t].timer) {
     g +=
       line(-7, -10, -7, 10) +
       (TYPES[t].timer === 'on'
-        ? line(-15, -10, -7, 10) + line(-15, 10, -7, -10)
-        : '<rect x="-15" y="-10" width="8" height="20" fill="#355761"/>');
+        ? fineLine(-15, -10, -7, 10) + fineLine(-15, 10, -7, -10)
+        : '<rect x="-15" y="-10" width="8" height="20" fill="#202923"/>');
     const set = Number(c.delay) || 0,
       run = mini ? 0 : state.tacc?.[n] || 0,
       shown = run > 0 && run < set ? `${run.toFixed(1)} / ${set} s` : `${set} s`;
     g += text(20, 4, shown);
   } else if (t === 'counter') {
     const count = mini ? 0 : state.count?.[n] || 0;
-    g += text(0, 3.5, 'CTR', 'middle', 9) + text(20, 4, `${count} / ${Number(c.preset) || 1}`);
+    // guide p. 484: the counting mark (circle) in its own field
+    g +=
+      line(-6, -10, -6, 10) +
+      `<circle cx="-10.5" r="3" ${FINE}/>` +
+      text(20, 4, `${count} / ${Number(c.preset) || 1}`);
   } else g += text(0, 4, 'R', 'middle', 11);
   return g;
 }
@@ -984,7 +1061,7 @@ function logicSymbol(c, state, mini) {
   const live = mini ? null : state.lm?.[c.id],
     on = !mini && !!state.powered?.[c.id],
     n = c.program?.blocks.length ?? 0;
-  const text = (x, y, v, size, weight = 400, fill = '#355761') =>
+  const text = (x, y, v, size, weight = 400, fill = '#202923') =>
     `<text x="${x}" y="${y}" text-anchor="middle" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="${size}" font-weight="${weight}" stroke="none" fill="${fill}">${v}</text>`;
   let g =
     '<rect x="-200" y="-40" width="400" height="80" rx="4" fill="#fff"/>' +
@@ -1011,21 +1088,20 @@ function logicSymbol(c, state, mini) {
 function sensorSymbol(c, state, mini) {
   const on = !mini && state.powered?.[c.id],
     kind = TYPES[c.type].sensor;
-  // Type mark beside the diamond (course book ch. 2 Fig. 2.20–2.24).
+  // FluidSIM 5 guide p. 482, from top to bottom: the diamond (proximity), the type mark, the contact.
   const mark = {
     generic: '',
     // reed (magnetic): a filled U, the magnet
-    magnetic: '<path d="M5 -14V-3H13V-14H10.5V-6H7.5V-14Z" fill="#355761" stroke-width="1"/>',
-    // inductive: a filled core on a line
-    inductive: line(4, -8, 8, -8) + '<rect x="8" y="-11" width="7" height="6" fill="#355761"/>',
+    magnetic: '<path d="M-7 -2V4H7V-2H4V1H-4V-2Z" fill="#202923" stroke-width="1"/>',
+    // inductive: a coil
+    inductive:
+      '<path stroke-width="1.15" d="M-12 3H-8a2 2.6 0 0 1 4 0a2 2.6 0 0 1 4 0a2 2.6 0 0 1 4 0a2 2.6 0 0 1 4 0H12"/>',
     // capacitive: the plates of a capacitor
-    capacitive:
-      line(4, -8, 8, -8) + line(8, -13, 8, -3) + line(11, -13, 11, -3) + line(11, -8, 15, -8),
-    // optical: an LED (diode with two arrows)
+    capacitive: '<path stroke-width="1.15" d="M-9 1H-2M-2 -3V5M2 -3V5M2 1H9"/>',
+    // optical: a light-emitting diode (two light arrows)
     optical:
-      '<path d="M6 -13L6 -5L12 -9Z" fill="#fff"/>' +
-      line(12, -13, 12, -5) +
-      '<path d="M9 -11l3 -3M12 -9l3 -3" stroke-width="1.2"/>',
+      '<path stroke-width="1.15" d="M-9 1H9M-3 -3V5L3 1ZM3 -3V5"/>' +
+      '<path d="M5 -4l4 -4M9 -3l4 -4M6.5 -8H9v2.5M10.5 -7H13v2.5" stroke-width="1.15"/>',
   }[kind];
   return (
     line(0, -40, 0, -18) +
@@ -1033,15 +1109,13 @@ function sensorSymbol(c, state, mini) {
     line(18, -9, 40, -9) +
     line(40, -9, 40, 0) +
     `<rect x="-18" y="-18" width="36" height="36" fill="${on ? LIVE : '#fff'}" ${on ? 'stroke="#0a8f6e" stroke-width="2.4"' : ''}/>` +
-    // proximity diamond with its vertical stroke (as drawn in the book)
-    `<path d="M${kind === 'generic' ? 0 : -6} -15L${kind === 'generic' ? 6 : 0} -9L${kind === 'generic' ? 0 : -6} -3L${kind === 'generic' ? -6 : -12} -9Z"/>` +
-    line(kind === 'generic' ? 0 : -6, -14, kind === 'generic' ? 0 : -6, -4) +
+    '<path stroke-width="1.15" d="M0 -15.5L5.5 -10L0 -4.5L-5.5 -10ZM-1.8 -13.5V-6.5M1.8 -13.5V-6.5"/>' +
     mark +
     // NO output contact in the lower half: open, or closed while detecting
-    line(-13, 9, -7, 9) +
-    line(7, 9, 13, 9) +
-    (on ? line(-7, 9, 7, 9, 'stroke="#0a8f6e" stroke-width="2.4"') : line(-7, 9, 6, 3))
+    line(-13, 12, -6, 12) +
+    line(6, 12, 13, 12) +
+    (on ? line(-6, 12, 6, 12, 'stroke="#0a8f6e" stroke-width="2.4"') : line(-6, 12, 5, 7))
   );
 }
 export const defs =
-  '<defs><marker id="airArrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L8 4L0 8Z" fill="#355761"/></marker></defs>';
+  '<defs><marker id="airArrow" viewBox="0 0 8 8" refX="7" refY="4" markerUnits="userSpaceOnUse" markerWidth="8.5" markerHeight="8.5" orient="auto-start-reverse"><path d="M0 0L8 4L0 8Z" fill="#202923"/></marker></defs>';

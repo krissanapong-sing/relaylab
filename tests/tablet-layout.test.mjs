@@ -1,24 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, createReadStream } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { createServer } from 'node:http';
-import { once } from 'node:events';
-
-// Use a real layout engine without adding a package. CHROME_BIN also supports
-// nonstandard installs. Each iframe has its own CSS viewport and runs the app.
-const browser = [
-  process.env.CHROME_BIN,
-  '/usr/bin/google-chrome',
-  '/usr/bin/chromium',
-  '/usr/bin/chromium-browser',
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  process.env.ProgramFiles + '/Google/Chrome/Application/chrome.exe',
-  process.env['ProgramFiles(x86)'] + '/Google/Chrome/Application/chrome.exe',
-  process.env.LOCALAPPDATA + '/Google/Chrome/Application/chrome.exe',
-].find((p) => p && existsSync(p));
+import { browser, inBrowser } from './in-browser.mjs';
 
 async function measure() {
   const results = [];
@@ -116,28 +98,12 @@ async function measure() {
           );
         };
         reachable(close);
-        if (name === 'hydraulics') {
-          const back = get('backToDraft');
-          size(back);
-          check(
-            box(back).right <= box(get('inspectorPanel')).left,
-            'My circuit overlaps inspector',
-          );
-          reachable(back);
-        } else {
-          // Pneumatics places My circuit inside the modal, not on the canvas.
-          get('examplesBtn').click();
-          const draft = get('draftBtn');
-          draft.scrollIntoView({ block: 'center' });
-          size(draft);
-          const a = box(close),
-            b = box(draft);
-          check(
-            b.right <= a.left || b.bottom <= a.top || b.top >= a.bottom,
-            'My circuit overlaps close',
-          );
-          reachable(draft);
-        }
+        // The way back to the student's own work: a button on the sheet, in both subjects. Here the
+        // Hydraulics draft holds parts and the Pneumatics one is empty.
+        const back = get(name === 'hydraulics' ? 'mineBtn' : 'startOwn');
+        check(box(back).height >= 40, back.id + ' too small');
+        check(box(back).right <= box(get('inspectorPanel')).left, back.id + ' overlaps Properties');
+        reachable(back);
       }
       results.push(name + ' ' + width);
       frame.remove();
@@ -209,18 +175,18 @@ async function runExamples() {
     }
     const start = performance.now();
     while (
-      parseFloat(get('clock').textContent) < 3 &&
+      parseFloat(get('timeLabel').textContent.slice(5)) < 3 &&
       performance.now() - start < 6000 &&
       !errors.length
     )
       await wait(50);
     check(!errors.length, name + ' ' + errors.join('\n'));
-    const elapsed = get('clock').textContent;
-    check(parseFloat(elapsed) >= 3, name + ' stalled ' + elapsed);
+    const elapsed = get('timeLabel').textContent;
+    check(parseFloat(elapsed.slice(5)) >= 3, name + ' stalled ' + elapsed);
     click('runBtn');
     await wait(60);
     check(
-      get('clock').textContent === elapsed && get('runBtn').title === 'จำลองต่อ',
+      get('timeLabel').textContent === elapsed && get('runBtn').title === 'จำลองต่อ',
       name + ' Pause',
     );
     if (name === 'closed') {
@@ -229,7 +195,7 @@ async function runExamples() {
     }
     click('resetBtn');
     check(
-      get('legend').hidden && get('resetBtn').disabled && !doc.querySelector('[data-act]'),
+      get('legend').hidden && get('resetBtn').disabled && !doc.querySelector('#scene [data-act]'),
       name + ' Reset',
     );
     check(localStorage.getItem(STORE) === saved, name + ' changed autosave');
@@ -241,82 +207,7 @@ test(
   'tablet controls in both orientations and three seconds of each running hydraulic example',
   { skip: !browser && 'Set CHROME_BIN to run layout tests', timeout: 90000 },
   async (t) => {
-    const profile = mkdtempSync(join(tmpdir(), 'relaylab-layout-'));
-    const { promise, resolve, reject } = Promise.withResolvers();
-    const server = createServer((req, res) => {
-      const path = new URL(req.url, 'http://localhost').pathname;
-      if (path === '/') {
-        res.setHeader('Content-Type', 'text/html; charset=utf-8');
-        return res.end(
-          '<!doctype html><body><script>' +
-            runExamples.toString() +
-            ';(' +
-            measure.toString() +
-            ')().catch(String).then(result=>fetch("/result",{method:"POST",body:JSON.stringify(result)}))</script>',
-        );
-      }
-      if (path === '/result' && req.method === 'POST') {
-        let body = '';
-        req
-          .on('data', (chunk) => (body += chunk))
-          .on('end', () => {
-            res.end();
-            resolve(body);
-          });
-        return;
-      }
-      const mime = {
-        js: 'text/javascript',
-        css: 'text/css',
-        html: 'text/html',
-        svg: 'image/svg+xml',
-        json: 'application/json',
-        woff2: 'font/woff2',
-      };
-      const ext = path.split('.').pop();
-      if (!/^\/[\w/-]+\.[\w]+$/.test(path) || !Object.hasOwn(mime, ext))
-        return res.writeHead(404).end();
-      res.setHeader('Content-Type', mime[ext]);
-      createReadStream(new URL('../dist' + path, import.meta.url))
-        .on('error', () => res.writeHead(404).end())
-        .pipe(res);
-    });
-    server.listen(0, '127.0.0.1');
-    await once(server, 'listening');
-    const child = spawn(
-      browser,
-      [
-        '--headless=new',
-        '--no-default-browser-check',
-        '--disable-background-networking',
-        '--no-first-run',
-        '--disable-gpu',
-        '--touch-events=enabled',
-        '--user-data-dir=' + profile,
-        'http://127.0.0.1:' + server.address().port,
-      ],
-      { windowsHide: true, stdio: 'ignore' },
-    );
-    child.once('error', reject);
-    child.once('exit', (code) => reject(Error('Browser exited ' + code)));
-    t.after(async () => {
-      server.close();
-      server.closeAllConnections();
-      if (child.exitCode === null && child.pid) {
-        const closed = once(child, 'exit');
-        child.kill();
-        await closed;
-      }
-      // Chrome's helper processes can still write here after the main one exits. A leftover
-      // temp folder says nothing about the page, so it must not fail the layout test.
-      try {
-        rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
-      } catch (e) {
-        if (!['ENOTEMPTY', 'EBUSY', 'EPERM'].includes(e.code)) throw e;
-        t.diagnostic(`Temp folder not removed: ${e.code}`);
-      }
-    });
-    const results = JSON.parse(await promise);
+    const results = await inBrowser(t, measure, runExamples);
     assert.ok(Array.isArray(results) && results.length === 8, JSON.stringify(results));
   },
 );

@@ -6,11 +6,11 @@
     <meta name="theme-color" content="#087caa" />
     <meta name="description" content="วาดและจำลองวงจรนิวเมติกส์พื้นฐาน ทดลองวาล์วและกระบอกสูบ" />
     <title>RelayLab — Pneumatics</title>
-    <link rel="stylesheet" href="style.css?v=0e803390" />
-    <link rel="stylesheet" href="bright.css?v=aab144a2" />
+    <link rel="stylesheet" href="style.css?v=354f4fd7" />
+    <link rel="stylesheet" href="bright.css?v=db65b7c0" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="dark.css?v=7f735297" />
-    <link rel="stylesheet" href="pneumatics.css?v=940d5876" />
+    <link rel="stylesheet" href="dark.css?v=47be6b4c" />
+    <link rel="stylesheet" href="pneumatics.css?v=883da3a3" />
     <script>
       try{if(localStorage.getItem('relaylab.theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}
     </script>
@@ -93,7 +93,7 @@
         ></a
       >
       <div class="project-title">
-        <input id="projectName" aria-label="Circuit name" maxlength="80" /><span id="autosave"
+        <input id="projectName" aria-label="Project name" maxlength="80" /><span id="autosave"
           >Auto-saved in this browser</span
         >
       </div>
@@ -126,7 +126,11 @@
       <details class="more-menu" id="moreMenu">
         <summary aria-label="Menu">☰ <span>Menu</span></summary>
         <div class="more-menu-items">
-          <button data-action="stepBtn" class="menu-step">
+          <label class="menu-speed"
+            >Speed
+            <select id="speedMenu" aria-label="ความเร็วการจำลอง"></select
+          ></label>
+          <button data-action="stepBtn">
             <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
               <use href="#ui-step" /></svg
             >Step 0.1 s</button
@@ -137,8 +141,8 @@
           ><button data-action="inspectorToggle">
             <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
               <use href="#ui-details" /></svg
-            >Simulation panel</button
-          ><button data-action="draftBtn">
+            >Properties</button
+          ><button data-action="mineBtn" hidden>
             <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" /></svg
             >My circuit</button
@@ -220,19 +224,23 @@
         </button>
       </div>
       <div class="tool-group modes">
-        <button id="selectBtn" class="active" title="เลือก / ย้าย" aria-label="เลือก / ย้าย">
+        <button id="selectBtn" class="active" title="เลือก / ย้าย (V)" aria-label="เลือก / ย้าย">
           <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
             <use href="#ui-select" />
           </svg></button
-        ><button id="wireBtn" title="ต่อท่อลม" aria-label="ต่อท่อลม">
+        ><button id="wireBtn" title="ต่อท่อลม (W)" aria-label="ต่อท่อลม">
           <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
             <use href="#ui-wire" />
           </svg></button
-        ><button id="boxBtn" title="ลากคลุมเลือกหลายชิ้น แล้วลากกลุ่มเพื่อย้าย" aria-label="ลากคลุมเลือกหลายชิ้น">
+        ><button
+          id="boxBtn"
+          title="ลากคลุมเลือกหลายชิ้น แล้วลากกลุ่มเพื่อย้าย"
+          aria-label="ลากคลุมเลือกหลายชิ้น แล้วลากกลุ่มเพื่อย้าย"
+        >
           <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
             <use href="#ui-box" />
           </svg></button
-        ><button id="panBtn" title="เลื่อนพื้นที่" aria-label="เลื่อนพื้นที่">
+        ><button id="panBtn" title="เลื่อนพื้นที่ (H)" aria-label="เลื่อนพื้นที่">
           <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-pan" /></svg>
         </button>
       </div>
@@ -259,8 +267,8 @@
           </svg></button
         ><button
           id="boardBtn"
-          title="3D board · แผงฝึก 3 มิติ"
-          aria-label="3D board · แผงฝึก 3 มิติ"
+          title="ดูแผงฝึก 3D"
+          aria-label="ดูแผงฝึก 3D"
           aria-haspopup="dialog"
           aria-controls="boardDialog"
           aria-expanded="false"
@@ -286,7 +294,7 @@
         >
           <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
             <use href="#ui-details" /></svg
-          ><span>แผงจำลอง</span></button
+          ><span>รายละเอียด</span></button
         ><button id="focusToggle" title="ขยายพื้นที่" aria-label="ขยายพื้นที่" aria-pressed="false">
           <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
             <use href="#ui-expand" /></svg
@@ -356,13 +364,24 @@
             <div id="diagramPlot"></div>
           </section>
           <div id="exampleBadge" class="example-badge" hidden>
-            วงจรตัวอย่าง อ่านอย่างเดียว · ทดลองจำลองได้ · เลือก “My circuit” เพื่อกลับไปงานของฉัน
+            วงจรตัวอย่างสำหรับฝึก<span class="wide-only"> · ส่งงานด้วยวงจรที่สร้างเอง</span>
+            <button type="button" id="mineBtn" hidden>← งานของฉัน</button>
+            <button type="button" id="startOwn" hidden>+ สร้างวงจรใหม่</button>
+          </div>
+          <div id="emptyState" hidden>
+            <strong>เริ่มสร้างวงจรของคุณ</strong>
+            <p>เลือกอุปกรณ์ แล้วแตะพื้นที่ว่างเพื่อวาง</p>
+            <div class="empty-actions">
+              <button id="firstComponent">เลือกอุปกรณ์ชิ้นแรก</button
+              ><button id="firstExample">ลองวงจรตัวอย่าง</button>
+            </div>
           </div>
           <div class="canvas-controls">
             <button id="gridBtn" class="active" title="เปิด/ปิดกริด">▦</button
             ><button id="zoomOut" title="ย่อ">−</button
             ><button id="zoomLabel" title="ซูมกลับ 100%">100%</button
             ><button id="zoomIn" title="ขยาย">＋</button><span></span
+            ><button id="fitBtn" title="พอดีวงจร (F)">⛶</button><span></span
             ><button id="pressureBtn" title="แสดงความดันที่พอร์ต (bar)" aria-pressed="false">bar</button
             ><button id="portNamesBtn" title="ชื่อพอร์ต" aria-pressed="false">1·2</button
             ><button
@@ -373,20 +392,25 @@
             >
               <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M3 3v18h18M4 17l6-10h5l5 9" />
-              </svg></button
-            ><button id="fitBtn" title="พอดีวงจร (F)">⛶</button>
+              </svg>
+            </button>
           </div>
+          <div class="canvas-note">RelayLab <span> / </span> พื้นที่ทดลองไอเดียของคุณ</div>
         </div>
         <div class="statusbar">
           <span class="status-mode"
             ><span
               ><i class="status-dot" id="statusDot"></i><b id="modeLabel">Design mode</b>
-              <span id="docLabel">My circuit</span></span
+              <span id="docLabel">New circuit</span></span
             ></span
-          ><span id="counts"></span><span id="timeLabel">Time 0.0 s</span>
+          ><span id="counts"></span><span id="timeLabel">Time 0.00 s</span
+          ><span
+            >Grid 20 px <span class="divider">·</span>
+            <span id="cursorLabel">X: 0 &nbsp; Y: 0</span></span
+          >
         </div>
       </section>
-      <aside class="inspector" id="inspectorPanel" aria-label="แผงจำลอง">
+      <aside class="inspector" id="inspectorPanel" aria-label="รายละเอียดอุปกรณ์">
         <div class="panel-heading">
           <div><h2 class="panel-title">Properties</h2></div>
           <div class="panel-heading-actions">
@@ -402,48 +426,33 @@
         </div>
         <div class="pneu-panel">
           <div id="properties"></div>
-          <p class="pneu-sub">เริ่มจำลอง แล้วกดปุ่มวาล์วค้างไว้เพื่อจ่ายลม ปล่อยเพื่อคืนสปริง</p>
-          <h3>Speed · ความเร็วสาธิต</h3>
-          <div class="pneu-speed-slider">
-            <input
-              id="speedRange"
-              type="range"
-              min="0.1"
-              max="5"
-              step="0.05"
-              value="1"
-              aria-label="ความเร็วการจำลอง (เท่า)"
-            /><output id="speedValue" for="speedRange">1.00×</output>
+          <div id="simPanel" hidden>
+            <h3>Controls</h3>
+            <div id="controls" class="pneu-controls"></div>
+            <h3>Actuators · ตัวขับ</h3>
+            <div id="readings"></div>
+            <h3>Colours · ความหมายสี</h3>
+            <div class="legend">
+              <span><i style="background:#007fb6"></i>Pressurised · มีแรงดัน</span
+              ><span><i style="background:#c27b20"></i>Exhaust · ทางระบาย</span
+              ><span><i style="background:#8c6bb1"></i>Blocked · ปิด/กักลม</span
+              ><span><i style="background:#8e6bd1"></i>Vacuum · สุญญากาศ</span
+              ><span><i style="background:#d54444"></i>Leak · ลมรั่ว</span>
+              <span><i style="background:#2fd39a"></i>Green actuator · ตัวขับถูกกด/สั่งงาน (ยุบเข้า)</span
+              ><span><i style="background:#9fe0fb"></i>Blue pilot · มีลมที่ไพลอท ยังไม่สลับ</span>
+              <span><i style="background:#cf3b31"></i>Wire at +24 V · สายไฟที่มีศักย์ +24 V</span
+              ><span><i style="background:#2a66c0"></i>Wire at 0 V · สายไฟที่ต่อถึง 0 V</span
+              ><span><i style="background:#bdeedd"></i>Green coil · คอยล์/โซลินอยด์มีไฟ</span>
+            </div>
+            <p class="model-note">
+              แบบจำลองเพื่อเรียนรู้ลำดับการทำงาน ความเร็วเป็นค่าประกอบการสาธิต ไม่คำนวณแรง โหลด
+              หรืออัตราการไหลจริง
+            </p>
           </div>
-          <div class="pneu-speed" id="speedButtons" role="group" aria-label="ความเร็วสำเร็จรูป">
-            <button data-speed="0.25">0.25×</button><button data-speed="0.5">0.5×</button
-            ><button data-speed="1" class="active">1×</button><button data-speed="2">2×</button>
-          </div>
-          <button id="stepPanel" type="button" class="pneu-step">เดินเวลา 0.1 วินาที</button>
-          <h3>Controls</h3>
-          <div id="controls" class="pneu-controls"></div>
-          <h3>Actuators · ตัวขับ</h3>
-          <div id="readings"></div>
-          <h3>Colours · ความหมายสี</h3>
-          <div class="legend">
-            <span><i style="background:#007fb6"></i>Pressurised · มีแรงดัน</span
-            ><span><i style="background:#c27b20"></i>Exhaust · ทางระบาย</span
-            ><span><i style="background:#8c6bb1"></i>Blocked · ปิด/กักลม</span
-            ><span><i style="background:#8e6bd1"></i>Vacuum · สุญญากาศ</span
-            ><span><i style="background:#d54444"></i>Leak · ลมรั่ว</span>
-            <span><i style="background:#2fd39a"></i>Green actuator · ตัวขับถูกกด/สั่งงาน (ยุบเข้า)</span
-            ><span><i style="background:#9fe0fb"></i>Blue pilot · มีลมที่ไพลอท ยังไม่สลับ</span>
-            <span><i style="background:#cf3b31"></i>Wire at +24 V · สายไฟที่มีศักย์ +24 V</span
-            ><span><i style="background:#2a66c0"></i>Wire at 0 V · สายไฟที่ต่อถึง 0 V</span
-            ><span><i style="background:#bdeedd"></i>Green coil · คอยล์/โซลินอยด์มีไฟ</span>
-          </div>
-          <p class="model-note">
-            แบบจำลองเพื่อเรียนรู้ลำดับการทำงาน ความเร็วเป็นค่าประกอบการสาธิต ไม่คำนวณแรง โหลด หรืออัตราการไหลจริง
-          </p>
         </div>
         <div class="inspector-bottom compact">
           <button id="quickHelp" type="button">? วิธีใช้</button
-          ><span class="version">RelayLab Pneumatics · รุ่นทดลอง</span>
+          ><span class="version">RelayLab 0.2 · รุ่นทดลอง</span>
         </div>
       </aside>
     </main>
@@ -470,66 +479,87 @@
         </div>
       </footer>
     </dialog>
-    <dialog id="examplesDialog" class="pneu-dialog">
-      <button class="close" data-close aria-label="ปิด">×</button>
-      <h2>Examples</h2>
-      <p class="pneu-sub">ตัวอย่างอ่านอย่างเดียว ทดลองจำลองได้ และไม่แทนที่งานของฉัน</p>
-      <div class="pneu-examples">
-        <div id="exampleList" class="pneu-examples"></div>
-        <button id="draftBtn">My circuit<span>กลับไปงานที่บันทึกในเบราว์เซอร์</span></button>
+    <dialog id="examplesDialog" aria-labelledby="examplesHeading">
+      <div class="modal-top">
+        <div>
+          <span class="eyebrow">CIRCUIT EXAMPLES</span>
+          <h2 id="examplesHeading">วงจรตัวอย่างเพื่อศึกษา</h2>
+        </div>
+        <button data-close aria-label="ปิด">×</button>
+      </div>
+      <p class="modal-note">
+        วงจรตัวอย่างอ่านอย่างเดียว ทดลองจำลองได้ และไม่แทนที่งานของฉัน<br />แตะเลือกวงจร แล้วกดเริ่มจำลอง
+      </p>
+      <div id="exampleList" class="examples-grid"></div>
+      <p class="modal-note">วงจรตัวอย่างสำหรับศึกษาและฝึกทดลอง ไม่ใช่ผลงานที่สร้างเองสำหรับส่งงาน</p>
+    </dialog>
+    <dialog id="helpDialog" aria-labelledby="helpTitle">
+      <div class="modal-top">
+        <div>
+          <span class="eyebrow">QUICK START</span>
+          <h2 id="helpTitle">พื้นที่ทดลองวงจรของทุกคน</h2>
+        </div>
+        <button data-close aria-label="ปิด">×</button>
+      </div>
+      <div class="help-content">
+        <p>RelayLab รุ่นทดลอง · ใช้ทุกเครื่องมือฟรี ไม่มีบัญชีและไม่มีการชำระเงิน</p>
+        <div id="helpIcons"></div>
+        <h3>เริ่มออกแบบ</h3>
+        <ol>
+          <li>เลือกอุปกรณ์จากคลัง แล้วแตะบนพื้นที่หรือลากมาวาง ลากตัวอุปกรณ์เพื่อจัดตำแหน่ง</li>
+          <li>
+            แตะวงกลมพอร์ตต้นทางและปลายทางเพื่อต่อท่อ ต้องการแยกลม: ขณะต่อท่อให้แตะบนท่อเส้นเดิม จะได้จุดแยก (จุดดำ)
+            · เส้นที่ตัดกันโดยไม่มีจุดดำไม่เชื่อมถึงกัน
+          </li>
+          <li>
+            แตะอุปกรณ์เพื่อเลือก แล้วตั้งค่าในแผงด้านขวา เช่น วาล์วปกติปิด/ปกติเปิด ตัวขับแต่ละข้าง (ปุ่มกด คันโยก
+            คันโยกค้างตำแหน่ง ไพลอท) และสปริง ด้านที่เลือกไพลอทจะมีพอร์ตสัญญาณลม (12, 14 หรือ 10 ตามตำแหน่งที่สั่ง)
+            ให้ต่อท่อ
+          </li>
+          <li>พอร์ต P คือทางลมเข้าจากแหล่งจ่าย พอร์ต A และ B ไปกระบอกสูบ พอร์ต R และ S ระบายลม</li>
+          <li>กดเริ่มจำลอง แล้วกดปุ่มวาล์วค้างในแผงจำลอง ปล่อยเพื่อคืนสปริง (คีย์บอร์ดใช้ Space บนปุ่มวาล์ว)</li>
+          <li>กดหยุดพักเพื่อแก้ไขวงจร หรือกดหยุดเพื่อคืนตำแหน่งเริ่มต้น</li>
+        </ol>
+        <p>
+          พอร์ตที่ไม่ได้ต่อท่อถือว่าเปิดสู่บรรยากาศ ถ้าลมจ่ายไหลถึงทางเปิดโดยตรงจะแสดงสีแดงและหยุดการขับกระบอกสูบในสายนั้น
+          พอร์ตที่ถูกวาล์วปิดถือว่ากักลม กระบอกสูบสองทางต้องมีทั้งทางจ่ายและทางระบายจึงเคลื่อนที่
+        </p>
+        <h3>นิวแมติกส์ไฟฟ้า (วงจรควบคุม 24 V DC)</h3>
+        <ol>
+          <li>
+            วางแหล่งจ่าย +24 V ไว้ด้านบนและ 0 V ไว้ด้านล่าง แล้วต่อสายไฟผ่านสวิตช์ หน้าสัมผัส และคอยล์ทีละเส้นทาง
+            (เส้นทางกระแสจากบนลงล่าง) ขั้วไฟฟ้าต่อได้เฉพาะสายไฟ พอร์ตลมต่อได้เฉพาะท่อ
+          </li>
+          <li>
+            โซลินอยด์วาล์ว: เลือกตัวขับด้านของวาล์วเป็น Solenoid แล้วตั้งชื่อ เช่น Y1.2
+            ให้ตรงกับขดลวดโซลินอยด์ในวงจรควบคุม เมื่อขดลวดมีไฟ วาล์วจะเลื่อนไปทางด้านนั้น
+          </li>
+          <li>รีเลย์: ตั้งชื่อหน้าสัมผัสให้ตรงกับคอยล์รีเลย์ (เช่น K1) หน้าสัมผัสทุกตัวที่ชื่อเดียวกันเปลี่ยนสภาวะพร้อมกัน</li>
+          <li>
+            ขณะจำลอง สายที่มีศักย์ +24 V เป็นสีแดง สายที่ต่อถึง 0 V เป็นสีน้ำเงิน คอยล์ที่มีไฟเป็นสีเขียว ·
+            แบบจำลองตรรกะรีเลย์ ไม่คำนวณกระแสหรือแรงดันตก โหลดสองตัวต่ออนุกรมจะไม่ทำงาน
+          </li>
+        </ol>
+        <p>งานของฉันบันทึกในเบราว์เซอร์อัตโนมัติ ใช้ส่งออกเพื่อเก็บไฟล์ไว้ และเปิดไฟล์เพื่อนำกลับมา</p>
+        <p>
+          ใช้แนวทางการอ่านสัญลักษณ์แบบ FluidSIM-P โดยวาดสัญลักษณ์ใหม่สำหรับเว็บนี้ ·
+          <a
+            href="https://www.festo.com/gb/en/e/blog/in-practice/pneumatic-valves-id_1517691"
+            target="_blank"
+            rel="noopener"
+            >อ้างอิงหลักการวาล์วจาก Festo</a
+          >
+        </p>
+        <h3>ปุ่มลัดบนคีย์บอร์ด</h3>
+        <p>
+          <kbd>V</kbd> เลือก · <kbd>W</kbd> ต่อท่อ · <kbd>H</kbd> เลื่อน · <kbd>F</kbd> พอดี ·
+          <kbd>Esc</kbd> ยกเลิก · <kbd>Space</kbd> เล่น/พัก · <kbd>Ctrl Z</kbd> ย้อนกลับ ·
+          <kbd>Ctrl D</kbd> สำเนา
+        </p>
       </div>
     </dialog>
-    <dialog id="helpDialog" class="pneu-dialog">
-      <button class="close" data-close aria-label="ปิด">×</button>
-      <h2>เริ่มต้นวงจรลม</h2>
-      <ol>
-        <li>เลือกอุปกรณ์จากคลัง แล้วแตะบนพื้นที่หรือลากมาวาง ลากตัวอุปกรณ์เพื่อจัดตำแหน่ง</li>
-        <li>
-          แตะวงกลมพอร์ตต้นทางและปลายทางเพื่อต่อท่อ ต้องการแยกลม: ขณะต่อท่อให้แตะบนท่อเส้นเดิม จะได้จุดแยก (จุดดำ) ·
-          เส้นที่ตัดกันโดยไม่มีจุดดำไม่เชื่อมถึงกัน
-        </li>
-        <li>
-          แตะอุปกรณ์เพื่อเลือก แล้วตั้งค่าในแผงด้านขวา เช่น วาล์วปกติปิด/ปกติเปิด ตัวขับแต่ละข้าง (ปุ่มกด คันโยก
-          คันโยกค้างตำแหน่ง ไพลอท) และสปริง ด้านที่เลือกไพลอทจะมีพอร์ตสัญญาณลม (12, 14 หรือ 10 ตามตำแหน่งที่สั่ง)
-          ให้ต่อท่อ
-        </li>
-        <li>พอร์ต P คือทางลมเข้าจากแหล่งจ่าย พอร์ต A และ B ไปกระบอกสูบ พอร์ต R และ S ระบายลม</li>
-        <li>กดเริ่มจำลอง แล้วกดปุ่มวาล์วค้างในแผงจำลอง ปล่อยเพื่อคืนสปริง (คีย์บอร์ดใช้ Space บนปุ่มวาล์ว)</li>
-        <li>กดหยุดพักเพื่อแก้ไขวงจร หรือกดหยุดเพื่อคืนตำแหน่งเริ่มต้น</li>
-      </ol>
-      <p>
-        พอร์ตที่ไม่ได้ต่อท่อถือว่าเปิดสู่บรรยากาศ ถ้าลมจ่ายไหลถึงทางเปิดโดยตรงจะแสดงสีแดงและหยุดการขับกระบอกสูบในสายนั้น
-        พอร์ตที่ถูกวาล์วปิดถือว่ากักลม กระบอกสูบสองทางต้องมีทั้งทางจ่ายและทางระบายจึงเคลื่อนที่
-      </p>
-      <h2>นิวแมติกส์ไฟฟ้า (วงจรควบคุม 24 V DC)</h2>
-      <ol>
-        <li>
-          วางแหล่งจ่าย +24 V ไว้ด้านบนและ 0 V ไว้ด้านล่าง แล้วต่อสายไฟผ่านสวิตช์ หน้าสัมผัส และคอยล์ทีละเส้นทาง
-          (เส้นทางกระแสจากบนลงล่าง) ขั้วไฟฟ้าต่อได้เฉพาะสายไฟ พอร์ตลมต่อได้เฉพาะท่อ
-        </li>
-        <li>
-          โซลินอยด์วาล์ว: เลือกตัวขับด้านของวาล์วเป็น Solenoid แล้วตั้งชื่อ เช่น Y1.2
-          ให้ตรงกับขดลวดโซลินอยด์ในวงจรควบคุม เมื่อขดลวดมีไฟ วาล์วจะเลื่อนไปทางด้านนั้น
-        </li>
-        <li>รีเลย์: ตั้งชื่อหน้าสัมผัสให้ตรงกับคอยล์รีเลย์ (เช่น K1) หน้าสัมผัสทุกตัวที่ชื่อเดียวกันเปลี่ยนสภาวะพร้อมกัน</li>
-        <li>
-          ขณะจำลอง สายที่มีศักย์ +24 V เป็นสีแดง สายที่ต่อถึง 0 V เป็นสีน้ำเงิน คอยล์ที่มีไฟเป็นสีเขียว ·
-          แบบจำลองตรรกะรีเลย์ ไม่คำนวณกระแสหรือแรงดันตก โหลดสองตัวต่ออนุกรมจะไม่ทำงาน
-        </li>
-      </ol>
-      <p>งานของฉันบันทึกในเบราว์เซอร์อัตโนมัติ ใช้ส่งออกเพื่อเก็บไฟล์ไว้ และเปิดไฟล์เพื่อนำกลับมา</p>
-      <p>
-        ใช้แนวทางการอ่านสัญลักษณ์แบบ FluidSIM-P โดยวาดสัญลักษณ์ใหม่สำหรับเว็บนี้ ·
-        <a
-          href="https://www.festo.com/gb/en/e/blog/in-practice/pneumatic-valves-id_1517691"
-          target="_blank"
-          rel="noopener"
-          >อ้างอิงหลักการวาล์วจาก Festo</a
-        >
-      </p>
-    </dialog>
     <input id="file" type="file" accept=".pneumatic.json,.json" hidden />
-    <script type="module" src="pneumatic-app.js?v=0a1211ec"></script>
+    <script type="module" src="pneumatic-app.js?v=da849a3c"></script>
     <script>
       (()=>{const b=document.getElementById('themeBtn');if(!b)return;const sync=()=>{const d=document.documentElement.dataset.theme==='dark';b.setAttribute('aria-pressed',String(d));b.title=b.ariaLabel=d?'Day mode':'Night mode';};sync();b.onclick=()=>{const d=document.documentElement.dataset.theme!=='dark';if(d)document.documentElement.dataset.theme='dark';else delete document.documentElement.dataset.theme;try{localStorage.setItem('relaylab.theme',d?'dark':'light')}catch{}sync();};})();
     </script>

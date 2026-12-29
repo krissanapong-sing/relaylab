@@ -4,7 +4,7 @@ import {
   emptyDoc,
   validateDoc,
   saveDraft,
-} from './hydraulic-model.js?v=50611e64';
+} from './hydraulic-model.js?v=33b5eedb';
 
 export const EXAMPLES = {
   power: {
@@ -220,6 +220,9 @@ export function exampleSession() {
   return {
     get locked() {
       return draft !== null;
+    },
+    get draft() {
+      return draft;
     },
     open(name, current) {
       const d = readOnly(example(name));

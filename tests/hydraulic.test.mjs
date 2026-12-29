@@ -159,9 +159,9 @@ test('legacy centres reopen under their course-book names and survive export', (
 test('single-acting cylinders default to external force and draw a spring only when selected', () => {
   const c = make('single');
   assert.equal(c.return, 'External force');
-  assert.doesNotMatch(symbol(c), /M0 0H4L7 -8/);
+  assert.doesNotMatch(symbol(c), /M0 0H[\d.]+L[\d.]+ -23/);
   const sprung = withProperty(c, 'return', 'Spring');
-  assert.match(symbol(sprung), /M0 0H4L7 -8/);
+  assert.match(symbol(sprung), /M0 0H[\d.]+L[\d.]+ -23/);
   assert.equal(validateDoc({ ...emptyDoc(), components: [sprung] }).components[0].return, 'Spring');
   delete c.return;
   assert.equal(
