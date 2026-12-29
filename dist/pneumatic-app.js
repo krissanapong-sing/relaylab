@@ -17,7 +17,7 @@ import { showExport } from './export-dialog.js?v=ff4418bd';
 import { keepCode } from './circuit-code.js?v=8258b0ae';
 import { bendsAround, crosses, symbolBoxes } from './wire-avoid.js?v=d2eca98d';
 import { fileName, readCircuit } from './circuit-file.js?v=5637f078';
-import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=7752323c';
+import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=6ff18d26';
 import {
   TYPES,
   MOVERS,
@@ -53,7 +53,7 @@ import {
   getPortNaming,
   PORT_NAMING_KEY,
 } from './pneumatic-model.js?v=9b1ffba7';
-import { symbol, defs, esc, rodStops } from './pneumatic-symbols.js?v=8632521f';
+import { symbol, defs, esc, rodStops } from './pneumatic-symbols.js?v=5e2e284e';
 import {
   wireRoute,
   routePath,
@@ -160,7 +160,7 @@ const hasSwitches = () => doc.components.some(isSwitch);
 // Potential colours of the control circuit while simulating (+24 V red, 0 V blue).
 const POTENTIAL = { '+': '#cf3b31', 0: '#2a66c0' };
 import { draftGuard, hideConflict, showConflict } from './draft-guard.js?v=53a6cb6e';
-import { cutaways } from './cutaway-buttons.js?v=c593c40c';
+import { cutaways } from './cutaway-buttons.js?v=52e91625';
 import { sideState } from './pneumatic-model.js?v=9b1ffba7';
 const LIB = Object.fromEntries(LIBRARY().map((e) => [e.key, e]));
 const how = cutaways(

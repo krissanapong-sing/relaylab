@@ -210,9 +210,9 @@ test('each directional valve can draw a solenoid and an outer spring on either s
       const c = withProperty(make(type), side + 'Act', 'Solenoid');
       const without = symbol(withProperty(c, side + 'Spring', false));
       const both = symbol(withProperty(c, side + 'Spring', true));
-      assert.match(without, /M0 13L28 -13/);
+      assert.match(without, /M18 13L10 -13/);
       assert.doesNotMatch(without, /translate\(28 0\)/);
-      assert.match(both, /M0 13L28 -13/);
+      assert.match(both, /M18 13L10 -13/);
       assert.match(both, /translate\(28 0\)"><path d="M0 0H4L7 -8/);
       assert.ok(both.includes('>' + c[side + 'Coil'] + '</text>'));
     }

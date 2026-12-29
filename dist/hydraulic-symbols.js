@@ -1,5 +1,5 @@
-import { TYPES, portEnabled, key, localPorts, isMirrored } from './hydraulic-model.js?v=33b5eedb';
-import { manual } from './hydraulic-runtime.js?v=56a5c534';
+import { TYPES, portEnabled, key, localPorts, isMirrored } from './hydraulic-model.js?v=a81e9d33';
+import { manual } from './hydraulic-runtime.js?v=730d005f';
 export const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -49,13 +49,14 @@ function drive(kind) {
     case 'Lever':
       return path('M0 -4H15M0 4H15M12 11L23 -21') + circle(24.4, -25, 4); // guide p. 364
     case 'Pushbutton':
-      return path('M0 0H23M23 -13V13M23 -13H28M23 13H28');
+      return path('M0 -4H26M0 4H26M26 -11V11'); // guide p. 371
     case 'Solenoid':
-      return box(0, -13, 28, 26) + fine('M0 13L28 -13');
+      // pp. 370-375: the stroke leans towards the valve at the top, on either side
+      return box(0, -13, 28, 26) + path('M18 13L10 -13');
     case 'Hydraulic pilot':
-      return box(0, -13, 26, 26) + solid('M0 0L17 -9V9Z') + pilot('M26 0H40');
+      return path('M0 0H10') + solid('M9 0L24 -8V8Z') + pilot('M24 0H40');
     case 'Detent':
-      return path('M0 0H10L16 6L22 0L28 6L34 0H38M16 1V-12M11 -12H21') + circle(16, 1, 3);
+      return path('M0 -4H8L12 1L16 -4H26M0 4H26M26 -11V11M12 -17V-8'); // p. 366
     default:
       return '';
   }
@@ -167,7 +168,7 @@ function pressureValve(type) {
 }
 function unit(c) {
   return (
-    path('M-112 -60H98V68H-112Z', '5 4') +
+    path('M-112 -60H98V68H-112Z', '12 3 2 3') +
     path('M-40 -80V54M40 -80V54M-40 -46H0V54M-56 30V54H56V30M-78 -3H-59M-78 3H-59') +
     circle(-40, -46, 2, ink) +
     circle(0, -30, 1.5, ink) +
@@ -296,7 +297,7 @@ function body(c, live) {
     // --- FluidSIM 5 batch H-1 (own drawings after the guide's symbols) ---
     case 'pumpVariable':
       return shaft + path('M0 -60V60') + pump + setting(-30, 30, 30, -30);
-    case 'accumulator2': // p. 355: plain capsule
+    case 'accumulator2': // p. 354: plain capsule
       return path('M0 60V34M-20 -14A20 20 0 0 1 20 -14V14A20 20 0 0 1 -20 14Z');
     case 'hose': // p. 354: hose between two quick-action couplings
       return (
@@ -332,8 +333,15 @@ function body(c, live) {
       );
     }
     case 'doubleCheck': {
-      // p. 377: two checks A1→A2 and B1→B2 with crossed dashed pilots.
-      const one = (x) => at(x, 0, path('M0 60V8M0 -60V-12') + check);
+      // p. 378: two sprung checks A1→A2 and B1→B2 with crossed dashed pilots.
+      const one = (x) =>
+        at(
+          x,
+          0,
+          path('M0 60V8M0 -60V-36') +
+            check +
+            group('translate(0 -12) rotate(-90)', coil(22.8, 4.8)),
+        );
       return (
         box(-40, -40, 80, 80) +
         one(-20) +
