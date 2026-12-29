@@ -62,3 +62,22 @@ test('home pictures exist, are small enough for a classroom and carry no lesson 
     assert.ok(pictures.includes(`home/${id}.webp`), id);
   assert.doesNotMatch(html, />\s*0[1-4]\s*</);
 });
+
+test('the home page opens the how-to page, whose pictures and links exist', () => {
+  assert.match(page('index.html'), /href="guide\.html"/);
+  const html = page('guide.html');
+  const pictures = [...html.matchAll(/src="(guide\/[a-z]+\.webp)"/g)].map((m) => m[1]);
+  assert.equal(pictures.length, 5);
+  for (const f of pictures) assert.ok(existsSync(new URL('../dist/' + f, import.meta.url)), f);
+  for (const f of ['fundamentals', 'motor', 'pneumatics', 'hydraulics'])
+    assert.ok(html.includes(`href="${f}.html#examples"`), f);
+});
+
+test('iPad portrait: New circuit stays reachable while the toolbar hides it', () => {
+  const css = page('bright.css');
+  assert.match(
+    css,
+    /max-width: 940px\) \{\s*body\[data-subject\] \.toolbar :is\(\.file-actions[\s\S]{0,260}\.more-menu-items\s*:is\(\[data-action='newBtn'\][^{]*\{\s*display: block !important/,
+  );
+  for (const f of ['fundamentals.html', 'motor.html']) assert.match(page(f), /id="startOwn"/, f);
+});

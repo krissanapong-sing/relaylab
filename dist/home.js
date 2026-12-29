@@ -49,7 +49,7 @@
   }
   // "Continue": the subject opened last from this page, if it still has a saved circuit.
   const last = read(LAST);
-  if (SUBJECTS[last] && counts[last]) {
+  if (SUBJECTS[last] && counts[last] && document.getElementById('hero')) {
     const s = SUBJECTS[last],
       el = (id) => document.getElementById(id);
     el('heroKicker').hidden = false;
