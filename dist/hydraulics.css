@@ -214,17 +214,8 @@ html[data-theme='dark'] .hyd-tubebar button {
 #diagramBtn[aria-pressed='true'] {
   color: #0baa95;
 }
-.simulating #scene .part-tag {
-  font-size: 14px;
-  font-weight: 650;
-}
 html[data-theme='dark'] :is(#diagram, #legend) {
   color: #dceced;
-}
-.hydraulics-page .part-tag {
-  paint-order: stroke;
-  stroke: white;
-  stroke-width: 4px;
 }
 .hydraulics-page .part {
   cursor: move;
@@ -234,19 +225,18 @@ html[data-theme='dark'] :is(#diagram, #legend) {
 }
 /* Dark mode: same palette as the Pneumatics page (light ink, dark paper). Attribute overrides
    instead of a CSS filter: cheaper on iPad and keeps simulation colours meaningful. */
-html[data-theme='dark'] .hydraulics-page #scene .sym :is([stroke='#213e4b']),
-html[data-theme='dark'] .hydraulics-page #scene .sym[stroke='#213e4b'] {
+html[data-theme='dark'] .hydraulics-page #scene .sym :is([stroke='#202923']),
+html[data-theme='dark'] .hydraulics-page #scene .sym[stroke='#202923'] {
   stroke: #dfe8e3;
 }
-html[data-theme='dark'] .hydraulics-page #scene .sym [fill='#213e4b'] {
+html[data-theme='dark'] .hydraulics-page #scene .sym [fill='#4f5f58'] {
+  fill: #9fb1aa;
+}
+html[data-theme='dark'] .hydraulics-page #scene .sym [fill='#202923'] {
   fill: #dfe8e3;
 }
 html[data-theme='dark'] .hydraulics-page #scene .sym [fill='white'] {
   fill: #1f2a31;
-}
-html[data-theme='dark'] .hydraulics-page #scene .part-tag {
-  stroke: #16232a;
-  fill: #dbe8ec;
 }
 .hydraulics-page fieldset#properties {
   border: 0;

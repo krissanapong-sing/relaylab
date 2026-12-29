@@ -149,6 +149,34 @@ async function measure() {
         look('canvas' + tag, doc.querySelector('.canvas-controls'));
         look('status' + tag, doc.querySelector('.statusbar'));
       };
+      // Drawings: ports, device names, terminal names and lines look alike whatever the subject.
+      const marks = (tag) => {
+        const css = (el, ...names) => {
+          const c = frame.contentWindow.getComputedStyle(el);
+          return names.map((n) => n + ' ' + c.getPropertyValue(n)).join(', ');
+        };
+        const port = doc.querySelector('#canvas .port'),
+          name = doc.querySelector('#canvas :is(.component-tag, .part-tag)'),
+          line = doc.querySelector(
+            '#canvas :is(.native-symbol .reference-geometry path, .building-symbol path, .sym line, .sym path)',
+          ),
+          pin = [
+            ...doc.querySelectorAll(
+              '#canvas :is(.native-terminal-label, .terminal-name, .sym text)',
+            ),
+          ].find((t) => /^\d+$|^(L|N|A|B|P|T|[AX][12])$/.test(t.textContent));
+        const m = port.getScreenCTM(),
+          zoom = Math.hypot(m.a, m.b);
+        parts['port' + tag] = {
+          shape: port.tagName,
+          radius:
+            Math.round(parseFloat(frame.contentWindow.getComputedStyle(port).r) * zoom * 10) / 10,
+          look: css(port, 'display', 'fill', 'stroke', 'stroke-width'),
+        };
+        parts['device name' + tag] = { look: css(name, 'fill', 'font-weight') };
+        parts['terminal name' + tag] = { look: css(pin, 'fill', 'font-weight') };
+        parts['line' + tag] = { look: css(line, 'stroke') };
+      };
       if (!get('startOwn').hidden) await click('startOwn');
       doc.activeElement?.blur();
       await wait(700); // until the autosave note stands still
@@ -186,6 +214,7 @@ async function measure() {
       look('badge', get('exampleBadge'));
       look('lockedCard', doc.querySelector('.component-card'));
       parts['locked mode'] = { text: get('modeLabel').textContent };
+      marks(' example');
       await click('runBtn');
       await wait(150);
       screen(' running');

@@ -133,3 +133,20 @@ function menuSpeed() {
   menu.onchange = () => (bar.value = menu.value);
   bar.addEventListener('change', () => (menu.value = bar.value));
 }
+
+// Port circles keep their size on the screen; names grow when zoomed out (projector), as on the
+// electrical pages.
+export function screenSizes(svg, scale, connecting) {
+  const touch = matchMedia('(pointer: coarse)').matches;
+  svg.style.setProperty('--port-r', (touch || connecting ? 4.5 : 3.5) / scale + 'px');
+  svg.style.setProperty('--tag-size', Math.max(14, Math.min(22, 12 / scale)) + 'px');
+}
+
+// Where the name of a fluid part goes: centred above it, or beside its first top port, so that the
+// line leaving that port never runs through the name. ports: port positions relative to the part.
+export function nameBesidePort(ports) {
+  const top = ports.filter((p) => p.y <= -35 && Math.abs(p.y) >= Math.abs(p.x));
+  if (!top.length) return null;
+  const first = top.reduce((a, b) => (b.x < a.x ? b : a));
+  return { x: first.x - 9, y: first.y };
+}

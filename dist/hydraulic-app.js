@@ -7,10 +7,12 @@ import {
   emptyNote,
   askReplace,
   setupMenu,
+  screenSizes,
+  nameBesidePort,
   NOTHING_SELECTED,
-} from './shared-ui.js?v=6f6b1864';
+} from './shared-ui.js?v=cb406239';
 import { askStudent, handInName, titleBlock } from './student-name.js?v=da912dda';
-import { showExport } from './export-dialog.js?v=93a31bbf';
+import { showExport } from './export-dialog.js?v=ff4418bd';
 import { keepCode } from './circuit-code.js?v=8258b0ae';
 import { bendsAround, crosses, symbolBoxes } from './wire-avoid.js?v=d2eca98d';
 import {
@@ -33,7 +35,7 @@ import {
   portLabel,
   key,
 } from './hydraulic-model.js?v=33b5eedb';
-import { symbol, targets, esc } from './hydraulic-symbols.js?v=ebac5b87';
+import { symbol, targets, esc } from './hydraulic-symbols.js?v=d3912aff';
 import {
   wireRoute,
   routePath,
@@ -192,7 +194,6 @@ function paintSimulation() {
     if (reading) {
       const label = el.querySelector('.part-tag');
       label.textContent = tag(c) + ' · ' + reading;
-      if (READOUT.includes(c.type)) label.setAttribute('x', -58);
     }
   });
   $('timeLabel').textContent = `Time ${s.t.toFixed(2)} s`;
@@ -458,6 +459,7 @@ function setMode(m) {
   pending = null;
   for (const id of ['select', 'wire', 'pan', 'box'])
     $(id + 'Btn').classList.toggle('active', id === m);
+  document.body.classList.toggle('wire-mode', m === 'wire');
   if (m === 'wire' || m === 'pan') group.clear();
   if (examples.locked) {
     render();
@@ -505,6 +507,7 @@ function controls() {
       ? 'Example · read-only'
       : 'Design mode';
   $('exampleBadge').hidden = !locked;
+  document.body.classList.toggle('read-only', !!locked);
   const mine = draftParts() > 0;
   $('mineBtn').hidden = !!sim?.running || !mine;
   $('moreMenu').querySelector('[data-action=mineBtn]').hidden = $('mineBtn').hidden;
@@ -931,18 +934,21 @@ function hitRect(c) {
   const b = frameCache.get(cfgKey(c)) || { x: -20, y: -20, w: 40, h: 40 };
   return `<rect class="hit" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="transparent" stroke="none"/>`;
 }
+const besidePort = (c) =>
+  nameBesidePort(
+    TYPES[c.type].ports.flatMap((_, i) => {
+      if (!portEnabled(c, i)) return [];
+      const p = portPoint(c, i);
+      return [{ x: p.x - c.x, y: p.y - c.y }];
+    }),
+  );
 function partTag(c) {
-  const b = frameCache.get(cfgKey(c));
-  // Keep the tag clear of the pipe leaving a top-centre fitting.
-  const offset =
-    examples.locked &&
-    TYPES[c.type].ports.some((_, i) => {
-      const pt = portPoint(c, i);
-      return pt.x === c.x && pt.y < c.y;
-    })
-      ? -36
-      : 0;
-  return `<text class="part-tag" x="${offset}" y="${(b?.y ?? -62) - 8}" text-anchor="middle" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="12" fill="#4a6b76">${esc(tag(c))}</text>`;
+  const b = frameCache.get(cfgKey(c)),
+    beside = besidePort(c),
+    // a mirrored part has its port letter on this side too
+    x = beside ? beside.x - (isMirrored(c) ? 13 : 0) : 0,
+    y = beside?.y ?? (b?.y ?? -62) - 8;
+  return `<text class="part-tag" x="${x}" y="${y}" text-anchor="${beside ? 'end' : 'middle'}" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="14" font-weight="600" fill="#202923">${esc(tag(c))}</text>`;
 }
 function fitPartFrames() {
   for (const el of $('scene').querySelectorAll('[data-part]')) {
@@ -951,7 +957,7 @@ function fitPartFrames() {
     if (!c || !sym || NODE.has(c.type)) continue;
     const b = partBox(c, sym);
     if (!b) continue;
-    el.querySelector(':scope > .part-tag')?.setAttribute('y', b.y - 8);
+    if (!besidePort(c)) el.querySelector(':scope > .part-tag')?.setAttribute('y', b.y - 8);
     const hit = el.querySelector(':scope > .hit');
     if (hit) {
       const w = Math.max(b.w, 44 / view.scale),
@@ -988,6 +994,7 @@ function render() {
   properties();
   const { w, h } = size();
   svg.setAttribute('viewBox', `${view.x} ${view.y} ${w / view.scale} ${h / view.scale}`);
+  screenSizes(svg, view.scale, mode === 'wire' || !!pending);
   $('scene').innerHTML =
     `<rect x="${view.x}" y="${view.y}" width="${w / view.scale}" height="${h / view.scale}" fill="${grid ? 'url(#dots)' : 'none'}"/>` +
     drawing();

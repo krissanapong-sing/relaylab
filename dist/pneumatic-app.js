@@ -7,15 +7,17 @@ import {
   emptyNote,
   askReplace,
   setupMenu,
+  screenSizes,
+  nameBesidePort,
   NOTHING_SELECTED,
-} from './shared-ui.js?v=6f6b1864';
+} from './shared-ui.js?v=cb406239';
 import { partGuide } from './pneumatic-guides.js?v=88f64154';
 import { askStudent, handInName, titleBlock } from './student-name.js?v=da912dda';
-import { showExport } from './export-dialog.js?v=93a31bbf';
+import { showExport } from './export-dialog.js?v=ff4418bd';
 import { keepCode } from './circuit-code.js?v=8258b0ae';
 import { bendsAround, crosses, symbolBoxes } from './wire-avoid.js?v=d2eca98d';
 import { fileName, readCircuit } from './circuit-file.js?v=5637f078';
-import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=9ce69b35';
+import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=05db0b5b';
 import {
   TYPES,
   MOVERS,
@@ -51,7 +53,7 @@ import {
   getPortNaming,
   PORT_NAMING_KEY,
 } from './pneumatic-model.js?v=d056a71d';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=100a67ad';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=d606f2a3';
 import {
   wireRoute,
   routePath,
@@ -340,6 +342,7 @@ function setMode(m) {
   pending = null;
   for (const id of ['select', 'wire', 'pan', 'box'])
     $(id + 'Btn').classList.toggle('active', id === m);
+  document.body.classList.toggle('wire-mode', m === 'wire');
   if (m === 'wire' || m === 'pan') group.clear();
   status(
     m === 'box'
@@ -365,6 +368,7 @@ function controls() {
   $('projectName').disabled = locked || running;
   $('docLabel').textContent = doc.title;
   $('exampleBadge').hidden = !locked;
+  document.body.classList.toggle('read-only', !!locked);
   const mine = locked && draftParts() > 0;
   $('mineBtn').hidden = running || !mine;
   $('moreMenu').querySelector('[data-action=mineBtn]').hidden = $('mineBtn').hidden;
@@ -373,6 +377,7 @@ function controls() {
   showMode();
   runLabel();
   $('statusDot').classList.toggle('running', running);
+  document.body.classList.toggle('simulating', running || !!sim.time);
   $('counts').textContent = [
     many(
       doc.components.filter((c) => !NODE.has(c.type) && !TYPES[c.type].drawing).length,
@@ -899,6 +904,8 @@ function wireHandles() {
       .join('')
   );
 }
+// Like on the electrical pages: open circles mark the ports on the screen, not on pictures.
+const PORT_MARK = /<circle class="port"[^>]*\/>/g;
 function drawing(exporting = false) {
   const ports = portMap(),
     // The scene is redrawn many times a second: a negative delay keeps the pulses moving on
@@ -927,7 +934,7 @@ function drawing(exporting = false) {
   const view2 = { ...sim, ports: net.ports };
   const parts = doc.components.map(
     (c) =>
-      `<g data-part="${c.id}" class="part" transform="translate(${c.x} ${c.y})">${(selection === c.id || group.has(c.id)) && !exporting ? (NODE.has(c.type) ? '<circle r="11" fill="none" stroke="#10a488" stroke-width="2" pointer-events="none"/>' : '<rect class="sel-box" x="-40" y="-40" width="80" height="80" rx="7" fill="none" stroke="#10a488" stroke-dasharray="5 4" pointer-events="none"/>') : ''}${NODE.has(c.type) ? '' : partTag(c)}${NODE.has(c.type) ? '' : hitRect(c)}<g class="sym">${symbol(c, view2)}</g></g>`,
+      `<g data-part="${c.id}" class="part" transform="translate(${c.x} ${c.y})">${(selection === c.id || group.has(c.id)) && !exporting ? (NODE.has(c.type) ? '<circle r="11" fill="none" stroke="#10a488" stroke-width="2" pointer-events="none"/>' : '<rect class="sel-box" x="-40" y="-40" width="80" height="80" rx="7" fill="none" stroke="#10a488" stroke-dasharray="5 4" pointer-events="none"/>') : ''}${NODE.has(c.type) ? '' : partTag(c)}${NODE.has(c.type) ? '' : hitRect(c)}<g class="sym">${exporting ? symbol(c, view2).replace(PORT_MARK, '') : symbol(c, view2)}</g></g>`,
   );
   // Distance-rule marks: label each roller valve at the rod-tip position that trips it.
   const marks = [];
@@ -956,7 +963,7 @@ function drawing(exporting = false) {
       x = cyl.x + stops[Number(end)],
       on = TYPES[v.type].mech ? sim.emech?.[v.id] : sim.mech?.[v.id];
     marks.push(
-      `<g pointer-events="none"><line x1="${x}" y1="${cyl.y - 4}" x2="${x}" y2="${cyl.y - 30}" stroke="${on ? '#0a9a81' : '#7c97a1'}" stroke-width="${on ? 2.5 : 1.5}" stroke-dasharray="3 2"/><text x="${x}" y="${cyl.y - 34}" text-anchor="middle" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="11" fill="${on ? '#0a9a81' : '#4a6b76'}">${esc(tag(v))}</text></g>`,
+      `<g pointer-events="none"><line x1="${x}" y1="${cyl.y - 4}" x2="${x}" y2="${cyl.y - 30}" stroke="${on ? '#0a9a81' : '#7c97a1'}" stroke-width="${on ? 2.5 : 1.5}" stroke-dasharray="3 2"/><text x="${x}" y="${cyl.y - 34}" text-anchor="middle" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="11" fill="${on ? '#0a9a81' : '#4f5f58'}">${esc(tag(v))}</text></g>`,
     );
   }
   let selected = '';
@@ -1130,21 +1137,28 @@ function hitRect(c) {
   return `<rect class="hit" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="transparent" stroke="none"/>`;
 }
 // Name of a part: above it; for control-circuit parts on the left, as in the course book.
+const besidePort = (c) =>
+  nameBesidePort(
+    TYPES[c.type].ports.filter((_, i) => portEnabled(c, i)).map(([x, y]) => ({ x, y })),
+  );
 function partTag(c) {
   if (TYPES[c.type].drawing) return '';
   if (c.type === 'distributor')
     return (
       '<text class="part-tag" x="' +
       (c.outlets * 20 - 100) +
-      '" y="32" text-anchor="middle" fill="#4a6b76" font-size="13">' +
+      '" y="32" text-anchor="middle" fill="#202923" font-size="14" font-weight="600">' +
       esc(tag(c)) +
       '</text>'
     );
 
-  const b = frameCache.get(cfgKey(c));
+  const b = frameCache.get(cfgKey(c)),
+    beside = !isElectric(c) && besidePort(c);
+  if (beside)
+    return `<text class="part-tag" x="${beside.x}" y="${beside.y}" text-anchor="end" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="14" font-weight="600" fill="#202923">${esc(tag(c))}</text>`;
   return isElectric(c)
-    ? `<text class="part-tag" x="${(b?.x ?? -16) - 10}" y="5" text-anchor="end" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="14" font-weight="600" fill="#2d4f5a">${esc(tag(c))}</text>`
-    : `<text class="part-tag" x="0" y="${(b?.y ?? -62) - 8}" text-anchor="middle" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="12" fill="#4a6b76">${esc(tag(c))}</text>`;
+    ? `<text class="part-tag" x="${(b?.x ?? -16) - 10}" y="5" text-anchor="end" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="14" font-weight="600" fill="#202923">${esc(tag(c))}</text>`
+    : `<text class="part-tag" x="0" y="${(b?.y ?? -62) - 8}" text-anchor="middle" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="14" font-weight="600" fill="#202923">${esc(tag(c))}</text>`;
 }
 function fitPartFrames(parts) {
   for (const el of parts) {
@@ -1154,7 +1168,7 @@ function fitPartFrames(parts) {
     const b = partBox(c, sym);
     if (!b) continue;
     if (isElectric(c)) el.querySelector(':scope > .part-tag')?.setAttribute('x', b.x - 6);
-    else if (c.type !== 'distributor')
+    else if (c.type !== 'distributor' && !besidePort(c))
       el.querySelector(':scope > .part-tag')?.setAttribute('y', b.y - 8);
     const hit = el.querySelector(':scope > .hit');
     if (hit) {
@@ -1215,6 +1229,7 @@ function render() {
   properties();
   const { w, h } = size();
   svg.setAttribute('viewBox', `${view.x} ${view.y} ${w / view.scale} ${h / view.scale}`);
+  screenSizes(svg, view.scale, mode === 'wire' || !!pending);
   paintScene([
     `<rect x="${view.x}" y="${view.y}" width="${w / view.scale}" height="${h / view.scale}" fill="${grid ? 'url(#dots)' : 'none'}"/>`,
     ...drawing(),

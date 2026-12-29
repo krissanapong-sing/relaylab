@@ -91,7 +91,7 @@ export function referenceSymbol(
       const x = (Number(n.dx) * 2) / 3,
         y = (Number(n.dy) * 2) / 3,
         dir = Number(n.direction);
-      return `<text class="native-terminal-label" x="${x + (dir === 1 ? -6 : 6)}" y="${y + (dir === 0 ? 9 : dir === 2 ? -5 : -5)}">${esc(n.tag)}</text>`;
+      return `<text class="native-terminal-label" x="${x + (dir === 1 ? -9 : 9)}" y="${y + (dir === 0 ? 14 : -8)}">${esc(n.tag)}</text>`;
     })
     .join('');
   const leftmost = Math.min(0, ...d.terminals.map(([x]) => x)),
