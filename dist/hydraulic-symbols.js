@@ -194,15 +194,20 @@ function body(c, live) {
       return path('M0 26V60') + circle(0, 0, 26) + arrow(-13, 13, 14, -14);
     case 'filter':
       return path('M0 -60V-28M0 28V60M0 -28L28 0L0 28L-28 0Z') + path('M-28 0H28', '5 4');
-    case 'check':
     case 'pilotCheck':
+      // p. 377: check valve in a box; the pilot line X reaches the seat from the inlet side and opens it.
       return (
-        path('M0 60V8M0 -60V' + (c.spring === 'With' || c.type === 'pilotCheck' ? -42 : -12)) +
+        box(-26, -42, 52, 84) +
+        path('M0 60V8M0 -60V-36') +
         check +
-        (c.spring === 'With' || c.type === 'pilotCheck'
-          ? group('translate(0 -12) rotate(-90) scale(.78)', spring)
-          : '') +
-        (c.type === 'pilotCheck' ? pilot('M-60 0H-26V19H0') + arrow(0, 19, 0, 5) : '')
+        group('translate(0 -12) rotate(-90) scale(.63)', spring) +
+        pilot('M-60 0H-34V24H-16L-5 9')
+      );
+    case 'check':
+      return (
+        path('M0 60V8M0 -60V' + (c.spring === 'With' ? -42 : -12)) +
+        check +
+        (c.spring === 'With' ? group('translate(0 -12) rotate(-90) scale(.78)', spring) : '')
       );
     case 'throttle':
       return path('M0 -60V60') + restriction;
@@ -214,11 +219,11 @@ function body(c, live) {
       );
     case 'flowControl':
       return (
-        box(-22, -36, 78, 72) +
+        // p. 393: a restriction in a box; the arrow on the line says that the flow is held constant.
+        box(-26, -36, 52, 72) +
         path('M0 -60V60') +
-        group('scale(.8)', restriction) +
-        arrow(34, 24, 34, -23) +
-        path('M24 0Q34 -13 44 0')
+        at(0, 6, group('scale(.85)', restriction)) +
+        arrow(0, 0, 0, -36)
       );
     case 'relief':
     case 'sequence':
@@ -242,7 +247,9 @@ function body(c, live) {
         (cushioned ? box(-60, -12, 8, 24) + box(52, -12, 8, 24) + arrow(-48, 34, -28, -34) : '') +
         (c.type === 'single' && c.return === 'Spring'
           ? at(x + 6, 0, group('scale(' + (54 - x) / 38 + ' 1.9)', spring))
-          : '')
+          : '') +
+        // p. 403: the rod chamber breathes to the open air
+        (c.type === 'single' ? path('M44 24L50 35L56 24') : '')
       );
     }
     case 'motor':
@@ -260,7 +267,10 @@ function body(c, live) {
           : '')
       );
     case 'accumulator':
-      return path('M0 60V34M-20 -14A20 20 0 0 1 20 -14V14A20 20 0 0 1 -20 14ZM-20 0H20');
+      // p. 355: a membrane, with the hollow triangle (gas) above it
+      return path(
+        'M0 60V34M-20 -14A20 20 0 0 1 20 -14V14A20 20 0 0 1 -20 14ZM-20 0H20M-6 -9H6L0 0Z',
+      );
     // --- FluidSIM 5 batch H-1 (own drawings after the guide's symbols) ---
     case 'pumpVariable':
       return shaft + path('M0 -60V60') + pump + arrow(-30, 30, 30, -30);
@@ -271,7 +281,8 @@ function body(c, live) {
         path('M0 60V44M0 -60V-44') +
         circle(0, 36, 7) +
         circle(0, -36, 7) +
-        path('M0 29Q-22 0 0 -29')
+        path('M-10 34L0 46L10 34M-10 -34L0 -46L10 -34') +
+        path('M0 29Q-24 0 0 -29')
       );
     case 'cooler':
     case 'heater': {
@@ -293,7 +304,8 @@ function body(c, live) {
         path('M0 60V8M0 -60V' + (sprung ? -36 : -12)) +
         check +
         (sprung ? group('translate(0 -12) rotate(-90) scale(.6)', spring) : '') +
-        pilot('M60 -20H40V-4H10')
+        // X acts on the back of the valve, the outlet side
+        pilot('M60 -20H38V-48H22V-40')
       );
     }
     case 'doubleCheck': {
@@ -336,8 +348,9 @@ function body(c, live) {
       return (
         box(-60, -40, 120, 70) +
         path('M0 60V10M0 10H-40V-60M0 10H40V-60') +
-        at(-40, -14, group('scale(.6)', path('M-15 -12Q-1 0 -15 12M15 -12Q1 0 15 12'))) +
-        at(40, -14, group('scale(.6)', path('M-15 -12Q-1 0 -15 12M15 -12Q1 0 15 12'))) +
+        [-40, 40]
+          .map((x) => arrow(x, 0, x, -36) + at(x, -10, path('M-14 -9L-4 0L-14 9M14 -9L4 0L14 9')))
+          .join('') +
         circle(0, 10, 2.5, ink)
       );
     case 'reliefPilot':
@@ -351,34 +364,40 @@ function body(c, live) {
         pilot('M0 40H-38V0H-24') +
         circle(0, 40, 2, ink) +
         box(24, -12, 22, 24) +
-        solid('M24 0L40 -8V8Z') +
+        // the triangle points at the main stage for the internal drain, away from it for drain Y
+        solid(drainY ? 'M46 0L30 -9V9Z' : 'M24 0L40 -9V9Z') +
         at(46, 0, group('scale(.7)', spring)) +
         arrow(48, 14, 74, -14) +
-        (drainY ? drain('M60 12V60H80') : pilot('M35 12V40H0'))
+        (drainY ? drain('M60 12V60H80') : drain('M46 -12V-40H0') + circle(0, -40, 2, ink))
       );
     }
     case 'counterbalance':
-      // p. 380: relief-type valve with external pilot X and a bypass check T→P.
+      // p. 381: in one housing, a relief valve opened by the load (dashed, from P) or by pilot X, its
+      // spring chamber drained to T, and a check valve that lets the oil pass freely from T to P.
       return (
-        path('M0 -60V60') +
+        box(-84, -46, 144, 92) +
+        path('M0 -60V60M0 39H-64V-39H0') +
         box(-24, -24, 48, 48) +
         arrow(13, 24, 13, -24) +
-        pilot('M0 40H-38V0H-24') +
-        circle(0, 40, 2, ink) +
-        at(24, 0, group('scale(.8)', spring)) +
-        arrow(26, 14, 56, -14) +
-        pilot('M80 0H56V-30H6') +
-        path('M0 46H-52V-46H0') +
-        at(-52, 0, group('rotate(180)', check))
+        [39, -39].map((y) => circle(0, y, 2.5, ink)).join('') +
+        pilot('M0 32H40V12H24') +
+        box(24, -20, 20, 20) +
+        solid('M25 -10L43 -19V-1Z') +
+        pilot('M80 0H70V-10H44') +
+        at(-24, 0, group('scale(-.6 1)', spring)) +
+        arrow(-30, 16, -44, -18) +
+        drain('M-36 -8V-39') +
+        circle(-36, -39, 2, ink) +
+        at(-64, 0, group('rotate(180)', check))
       );
     case 'reducing3':
-      // p. 384: reducing valve P→A with a relieving path A→T.
+      // p. 384: the double arrow says that oil passes from P to A, or back out of A to T.
       return (
         path('M0 -60V60') +
         box(-24, -24, 48, 48) +
-        arrow(0, 24, 0, -24) +
-        path('M12 -14V24H60V60') +
-        blocked(12, -24) +
+        arrow(0, 0, 0, -24) +
+        arrow(0, 0, 0, 24) +
+        path('M14 24V42H60V60') +
         pilot('M0 -40H-38V0H-24') +
         circle(0, -40, 2, ink) +
         at(24, -6, group('scale(.6)', spring)) +
@@ -394,8 +413,12 @@ function body(c, live) {
         path('M-18 -18L18 18M18 -18L-18 18')
       );
     }
-    case 'flowMeter': // p. 407: circle with flow arrow in the line
-      return path('M0 -60V-26M0 26V60') + circle(0, 0, 26) + arrow(0, 16, 0, -16);
+    case 'flowMeter': // p. 407: two arcs in a circle
+      return (
+        path('M0 -60V-26M0 26V60') +
+        circle(0, 0, 26) +
+        path('M-18 -18Q4 0 -18 18M18 -18Q-4 0 18 18')
+      );
     case 'semiRotary': {
       // p. 405: half disc with two inlet arrows and a swing arrow; live: shaft angle.
       const a = s ? s.angle[c.id] || 0 : 0;
@@ -405,7 +428,9 @@ function body(c, live) {
         solid('M-40 -27L-26 -20L-40 -13Z') +
         solid('M-40 13L-26 20L-40 27Z') +
         path('M0 -6H22V6H0') +
-        path('M8 -30A30 30 0 0 1 8 30', '6 4') +
+        path('M6 -27Q20 0 6 27') +
+        at(5, -29, group('rotate(-115)', solid('M0 0L-10 -4V4Z'))) +
+        at(5, 29, group('rotate(115)', solid('M0 0L-10 -4V4Z'))) +
         (s ? at(30, -34, group('rotate(' + a + ')', path('M0 0V-10') + circle(0, -9, 2, ink))) : '')
       );
     }

@@ -453,7 +453,7 @@ html[data-theme='dark']
 html[data-theme='dark'] #canvas [fill='#7c97a1'] {
   fill: #a9bac1;
 }
-html[data-theme='dark'] #canvas [fill='#fff'] {
+html[data-theme='dark'] #canvas :is([fill='#fff'], [fill='#f3f7f9']) {
   fill: #1f2a31;
 }
 html[data-theme='dark'] #canvas text[stroke='#fff'] {
