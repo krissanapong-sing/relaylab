@@ -34,8 +34,8 @@ import {
   portEnabled,
   portLabel,
   key,
-} from './hydraulic-model.js?v=33b5eedb';
-import { symbol, targets, esc } from './hydraulic-symbols.js?v=ad42df4c';
+} from './hydraulic-model.js?v=a81e9d33';
+import { symbol, targets, esc } from './hydraulic-symbols.js?v=7b6d0dbf';
 import {
   wireRoute,
   routePath,
@@ -46,14 +46,14 @@ import {
   simplifyRoute,
   snapToGrid,
 } from './wire-routing.js?v=cc7fc65c';
-import { EXAMPLES, exampleSession } from './hydraulic-examples.js?v=96a5547b';
+import { EXAMPLES, exampleSession } from './hydraulic-examples.js?v=1ac898aa';
 import {
   simulation,
   reliefSetting,
   flowingPipes,
   colours,
   pipeColour,
-} from './hydraulic-runtime.js?v=56a5c534';
+} from './hydraulic-runtime.js?v=730d005f';
 const examples = exampleSession();
 const $ = (id) => document.getElementById(id),
   svg = $('canvas');
@@ -359,7 +359,7 @@ const tag = (c) => c.label || '';
 const NODE = new Set(['tubeNode']);
 import { draftGuard, hideConflict, showConflict } from './draft-guard.js?v=53a6cb6e';
 import { fileName, readCircuit } from './circuit-file.js?v=5637f078';
-import { cutaways } from './cutaway-buttons.js?v=c593c40c';
+import { cutaways } from './cutaway-buttons.js?v=52e91625';
 // Parts that show a live reading next to their tag while simulating.
 const DRIVES = ['powerUnit', 'electricMotor'];
 const READOUT = [
@@ -2147,7 +2147,7 @@ $('boardBtn').onclick = async () => {
   $('boardLabels').setAttribute('aria-pressed', 'true');
   $('boardRun').disabled = !doc.components.length;
   try {
-    const { openBoard } = await import('./hydraulic-board3d.js?v=70a142a4');
+    const { openBoard } = await import('./hydraulic-board3d.js?v=f5b832f5');
     if (generation !== boardGeneration || !boardDialog.open) return;
     board = openBoard($('boardHost'), {
       doc,
@@ -2205,3 +2205,5 @@ svg.addEventListener('pointermove', (e) => {
   const p = point(e);
   $('cursorLabel').textContent = `X: ${Math.round(p.x / 20) * 20}  Y: ${Math.round(p.y / 20) * 20}`;
 });
+// Everything above has run: tells the guard in the page's head that the page is complete.
+document.documentElement.dataset.ready = '1';
