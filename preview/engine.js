@@ -1,3 +1,4 @@
+import { isCode } from './circuit-code.js?v=8258b0ae';
 import { commercialState, commercialEdges } from './commercial-devices.js?v=186e2fd9';
 import { buildingEdges, solveBuilding } from './building-engine.js?v=437101c4';
 import { catalog, coilTypes, kind } from './catalog.js?v=69e9bb87';
@@ -765,5 +766,6 @@ export function validateDocument(doc) {
       throw Error('ข้อมูลสายไฟไม่ถูกต้อง');
     ids.add(w.id);
   }
+  if (!isCode(doc.code)) delete doc.code;
   return doc;
 }

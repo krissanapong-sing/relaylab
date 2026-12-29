@@ -1,4 +1,5 @@
-import { askStudent, handInName, titleBlock } from './student-name.js?v=b6e684f4';
+import { askStudent, handInName, titleBlock } from './student-name.js?v=da912dda';
+import { keepCode } from './circuit-code.js?v=8258b0ae';
 import { bendsAround, crosses, symbolBoxes } from './wire-avoid.js?v=d2eca98d';
 import {
   TYPES,
@@ -19,8 +20,8 @@ import {
   portEnabled,
   portLabel,
   key,
-} from './hydraulic-model.js?v=b24bc6fc';
-import { symbol, targets, esc } from './hydraulic-symbols.js?v=a2fe492e';
+} from './hydraulic-model.js?v=97ceffc9';
+import { symbol, targets, esc } from './hydraulic-symbols.js?v=e6ee289d';
 import {
   wireRoute,
   routePath,
@@ -31,14 +32,14 @@ import {
   simplifyRoute,
   snapToGrid,
 } from './wire-routing.js?v=cc7fc65c';
-import { EXAMPLES, exampleSession } from './hydraulic-examples.js?v=aec3ab2e';
+import { EXAMPLES, exampleSession } from './hydraulic-examples.js?v=ff64aca3';
 import {
   simulation,
   reliefSetting,
   flowingPipes,
   colours,
   pipeColour,
-} from './hydraulic-runtime.js?v=edbb72c9';
+} from './hydraulic-runtime.js?v=6a0596d1';
 const examples = exampleSession();
 const $ = (id) => document.getElementById(id),
   svg = $('canvas');
@@ -378,7 +379,9 @@ const how = cutaways(
     ),
 );
 function save() {
-  if (examples.locked || autosaveBlocked) return;
+  if (examples.locked) return;
+  keepCode(doc);
+  if (autosaveBlocked) return;
   if (guard.conflict(JSON.stringify(doc))) {
     saveState('ยังไม่ได้บันทึก · งานนี้ถูกบันทึกจากอีกแท็บ', true);
     showConflict({
@@ -1903,10 +1906,16 @@ $('pngSaveBtn').onclick = async () => {
     status('เพิ่มอุปกรณ์ก่อนส่งออกภาพ');
     return;
   }
+  save();
   const who = await askStudent();
   if (!who) return;
   try {
-    const block = titleBlock(bounds(), { title: doc.title, subject: 'Hydraulics', who }),
+    const block = titleBlock(bounds(), {
+        title: doc.title,
+        subject: 'Hydraulics',
+        who,
+        code: doc.code,
+      }),
       b = block.box,
       scale = Math.min(2, 4096 / Math.max(b.w, b.h)),
       img = new Image(),
@@ -2011,7 +2020,7 @@ $('boardBtn').onclick = async () => {
   $('boardLabels').setAttribute('aria-pressed', 'true');
   $('boardRun').disabled = !doc.components.length;
   try {
-    const { openBoard } = await import('./hydraulic-board3d.js?v=c20d53c7');
+    const { openBoard } = await import('./hydraulic-board3d.js?v=a2a66b03');
     if (generation !== boardGeneration || !boardDialog.open) return;
     board = openBoard($('boardHost'), {
       doc,

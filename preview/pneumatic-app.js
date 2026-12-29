@@ -1,8 +1,9 @@
 import { partGuide } from './pneumatic-guides.js?v=88f64154';
-import { askStudent, handInName, titleBlock } from './student-name.js?v=b6e684f4';
+import { askStudent, handInName, titleBlock } from './student-name.js?v=da912dda';
+import { keepCode } from './circuit-code.js?v=8258b0ae';
 import { bendsAround, crosses, symbolBoxes } from './wire-avoid.js?v=d2eca98d';
 import { fileName, readCircuit } from './circuit-file.js?v=5637f078';
-import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=f106e510';
+import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=9ef969c9';
 import {
   TYPES,
   MOVERS,
@@ -37,8 +38,8 @@ import {
   setPortNaming,
   getPortNaming,
   PORT_NAMING_KEY,
-} from './pneumatic-model.js?v=317b38d2';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=3cc30e44';
+} from './pneumatic-model.js?v=a4690542';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=81167d2c';
 import {
   wireRoute,
   routePath,
@@ -145,7 +146,7 @@ const hasSwitches = () => doc.components.some(isSwitch);
 const POTENTIAL = { '+': '#cf3b31', 0: '#2a66c0' };
 import { draftGuard, hideConflict, showConflict } from './draft-guard.js?v=ee82e645';
 import { cutaways } from './cutaway-buttons.js?v=c593c40c';
-import { sideState } from './pneumatic-model.js?v=317b38d2';
+import { sideState } from './pneumatic-model.js?v=a4690542';
 const LIB = Object.fromEntries(LIBRARY().map((e) => [e.key, e]));
 const how = cutaways(
   'air',
@@ -219,7 +220,9 @@ const how = cutaways(
   },
 );
 function save() {
-  if (locked || autosaveBlocked) return;
+  if (locked) return;
+  keepCode(doc);
+  if (autosaveBlocked) return;
   try {
     validateDoc(JSON.parse(JSON.stringify(doc))); // never store a draft that would not reopen
   } catch (err) {
@@ -2388,10 +2391,16 @@ $('pngSaveBtn').onclick = async () => {
     status('เพิ่มอุปกรณ์ก่อนส่งออกภาพ');
     return;
   }
+  save();
   const who = await askStudent();
   if (!who) return;
   try {
-    const block = titleBlock(bounds(), { title: doc.title, subject: 'Pneumatics', who }),
+    const block = titleBlock(bounds(), {
+        title: doc.title,
+        subject: 'Pneumatics',
+        who,
+        code: doc.code,
+      }),
       b = block.box,
       scale = Math.min(2, 4096 / Math.max(b.w, b.h)),
       img = new Image(),
@@ -2477,7 +2486,7 @@ $('boardBtn').onclick = async () => {
   $('boardLabels').setAttribute('aria-pressed', 'true');
   $('boardRun').disabled = !doc.components.length;
   try {
-    const { openBoard } = await import('./pneumatic-board3d.js?v=3c5693c5');
+    const { openBoard } = await import('./pneumatic-board3d.js?v=18dcbd27');
     if (generation !== boardGeneration || !boardDialog.open) return;
     board = openBoard($('boardHost'), {
       doc,

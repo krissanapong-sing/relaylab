@@ -1,5 +1,5 @@
-import { initialHydraulicState, stepHydraulic, valvePassages } from './hydraulic-sim.js?v=b25d8dc2';
-import { TYPES } from './hydraulic-model.js?v=b24bc6fc';
+import { initialHydraulicState, stepHydraulic, valvePassages } from './hydraulic-sim.js?v=7a17aa10';
+import { TYPES } from './hydraulic-model.js?v=97ceffc9';
 
 export const manual = (kind) => ['Lever', 'Pushbutton', 'Solenoid'].includes(kind);
 export const colours = { high: '#ed3949', pressure: '#ef8819', return: '#248bf2', idle: '#84939f' };

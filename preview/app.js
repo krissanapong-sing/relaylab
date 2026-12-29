@@ -44,11 +44,13 @@ import {
 } from './catalog.js?v=69e9bb87';
 import {
   askStudent,
+  codeText,
   dateText,
   handInName,
   nameLine,
   titleBlock,
-} from './student-name.js?v=b6e684f4';
+} from './student-name.js?v=da912dda';
+import { keepCode } from './circuit-code.js?v=8258b0ae';
 import { bendsAround, crosses, symbolBoxes } from './wire-avoid.js?v=d2eca98d';
 import {
   nearestPort,
@@ -56,7 +58,7 @@ import {
   overlappingWires,
   insertWireJunction,
 } from './editor-geometry.js?v=c3682a5d';
-import { initialRuntime, runStep, validateDocument } from './engine.js?v=a254669e';
+import { initialRuntime, runStep, validateDocument } from './engine.js?v=ae5179ff';
 import { symbol, icon, escapeHTML as esc } from './symbols.js?v=3bf479a4';
 import { contactTerminalTags } from './terminal-numbers.js?v=c4ccdba3';
 import { example, examples as allExamples } from './examples.js?v=0b67a65e';
@@ -493,6 +495,7 @@ function askWhichDraft() {
   });
 }
 function persist() {
+  if (!doc.sourceExample) keepCode(doc);
   clearTimeout(saveTimer);
   $('saveStatus').textContent = 'Saving…';
   saveTimer = setTimeout(flushPersistence, 350);
@@ -2152,7 +2155,12 @@ function exportSVG(opts = {}) {
   }
   const block =
     opts.who &&
-    titleBlock(b, { title: shownName(doc.name), subject: subject.title, who: opts.who });
+    titleBlock(b, {
+      title: shownName(doc.name),
+      subject: subject.title,
+      who: opts.who,
+      code: doc.code,
+    });
   if (block) b = block.box;
   const clone = svg.cloneNode(true);
   if (opts.tight) clone.querySelector('#exampleMark')?.remove();
@@ -2211,6 +2219,7 @@ function showExport() {
     'EXPORT YOUR CIRCUIT',
   );
   $('svgExport').onclick = async () => {
+    persist();
     const who = await askStudent();
     if (who)
       download(
@@ -2220,6 +2229,7 @@ function showExport() {
   };
   $('jsonExport').onclick = saveFile;
   $('printExport').onclick = async () => {
+    persist();
     const who = await askStudent();
     if (!who) return;
     let line = document.querySelector('.print-name');
@@ -2228,7 +2238,12 @@ function showExport() {
       line.className = 'print-name';
       document.body.append(line);
     }
-    line.textContent = [shownName(doc.name), nameLine(who), dateText(new Date())]
+    line.textContent = [
+      shownName(doc.name),
+      nameLine(who),
+      dateText(new Date()),
+      codeText(doc.code),
+    ]
       .filter(Boolean)
       .join(' · ');
     $('modal').close();
@@ -2249,6 +2264,7 @@ async function savePNG() {
     return;
   }
   pngBusy = true;
+  persist();
   const who = await askStudent();
   if (!who) {
     pngBusy = false;
