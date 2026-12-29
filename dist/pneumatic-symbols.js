@@ -1079,7 +1079,7 @@ function sensorSymbol(c, state, mini) {
     line(18, -9, 40, -9) +
     line(40, -9, 40, 0) +
     `<rect x="-18" y="-18" width="36" height="36" fill="${on ? LIVE : '#fff'}" ${on ? 'stroke="#0a8f6e" stroke-width="2.4"' : ''}/>` +
-    '<path d="M0 -17L6 -11L0 -5L-6 -11ZM-2 -15V-7M2 -15V-7"/>' +
+    '<path d="M0 -15.5L5.5 -10L0 -4.5L-5.5 -10ZM-1.8 -13.5V-6.5M1.8 -13.5V-6.5"/>' +
     mark +
     // NO output contact in the lower half: open, or closed while detecting
     line(-13, 12, -6, 12) +
