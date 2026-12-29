@@ -1,5 +1,5 @@
 import { TYPES, portEnabled, key, localPorts, isMirrored } from './hydraulic-model.js?v=50611e64';
-import { manual } from './hydraulic-runtime.js?v=16d979ab';
+import { manual } from './hydraulic-runtime.js?v=f0181722';
 export const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,

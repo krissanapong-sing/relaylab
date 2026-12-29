@@ -276,6 +276,7 @@ const snapshot = () => {
   if (!doc.sourceExample) keepCode(doc);
   return JSON.stringify(doc);
 };
+if (doc.sourceExample) $('saveStatus').textContent = 'Example · not saved';
 let contactTagKey = null,
   contactTagMap = new Map();
 function contactTags() {
@@ -466,7 +467,7 @@ function flushPersistence() {
   try {
     localStorage.setItem(subject.storageKey, snapshot());
     guard.sync();
-    $('saveStatus').textContent = 'Saved in this browser';
+    $('saveStatus').textContent = 'Auto-saved in this browser';
   } catch {
     $('saveStatus').textContent = 'Save failed · download a file to keep your work';
   }
@@ -1542,7 +1543,7 @@ function renderRuntime() {
   $('runBtn')
     .querySelector('use')
     .setAttribute('href', running ? '#ui-pause' : '#ui-play');
-  $('resetBtn').classList.toggle('idle', !running && !paused && !rt.time && !rt.faults.length);
+  $('resetBtn').disabled = !running && !paused && !rt.time && !rt.faults.length;
   document.body.classList.toggle('paused', paused);
   document.body.classList.toggle('simulation-active', running || paused);
   const notices = running || paused ? rt.notices || [] : [];
