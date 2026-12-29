@@ -1328,4 +1328,13 @@ button:disabled {
   body[data-subject] #moreMenu summary span {
     display: none !important;
   }
+  body[data-subject] .more-menu-items :is([data-action='newBtn'], [data-action='simOptionsBtn']) {
+    display: block !important;
+  }
+}
+
+@media (max-width: 600px) {
+  .example-badge .wide-only {
+    display: none;
+  }
 }

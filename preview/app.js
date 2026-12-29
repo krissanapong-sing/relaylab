@@ -503,7 +503,7 @@ document.addEventListener('visibilitychange', () => {
 });
 function edit(fn) {
   if (doc.sourceExample) {
-    toast('วงจรตัวอย่างสำหรับฝึก · เลือก “ใหม่” เพื่อสร้างวงจรส่งงาน');
+    toast('วงจรตัวอย่างสำหรับฝึก · กด “New circuit” เพื่อสร้างวงจรส่งงาน');
     return;
   }
   if (running || paused) {
@@ -658,7 +658,7 @@ function library() {
   document.querySelectorAll('.component-card').forEach((b) => {
     b.onclick = () => {
       if (doc.sourceExample) {
-        toast('วงจรตัวอย่างสำหรับฝึก · เลือก “ใหม่” เพื่อสร้างวงจรส่งงาน');
+        toast('วงจรตัวอย่างสำหรับฝึก · กด “New circuit” เพื่อสร้างวงจรส่งงาน');
         return;
       }
       if (running || paused) {
@@ -1041,7 +1041,9 @@ function renderCanvas() {
   $('counts').textContent = `${doc.components.length} components · ${doc.wires.length} wires`;
   $('docLabel').textContent = shownName(doc.name).replace(/^วงจรตัวอย่าง · /, '');
   $('exampleBadge').hidden = !doc.sourceExample;
-  $('mineBtn').hidden = !doc.sourceExample || running || !setAside();
+  const aside = !!doc.sourceExample && !!setAside();
+  $('mineBtn').hidden = running || !aside;
+  $('startOwn').hidden = !doc.sourceExample || running || aside;
   const mark = $('exampleMark');
   mark.replaceChildren();
   if (doc.sourceExample) {
@@ -1153,7 +1155,7 @@ function propertiesBase() {
   if (doc.sourceExample) {
     const c = doc.components.find((c) => selected.has(c.id));
     $('properties').innerHTML =
-      '<div class="property-empty"><strong>วงจรตัวอย่าง · อ่านอย่างเดียว</strong>กดเริ่มจำลองเพื่อทดลองสวิตช์และปุ่มกด<br>เลือก “ใหม่” เพื่อสร้างวงจรของคุณเอง</div>' +
+      '<div class="property-empty"><strong>วงจรตัวอย่าง · อ่านอย่างเดียว</strong>กดเริ่มจำลองเพื่อทดลองสวิตช์และปุ่มกด<br>กด “New circuit” เพื่อสร้างวงจรของคุณเอง</div>' +
       (c ? '' : exampleGuide()) +
       (c
         ? `<div class="inspector-hero">${icon(c.type)}<div><b>${esc(c.label || catalog[c.type].name)}</b><small>${esc(c.tag)}</small></div></div>`
@@ -2092,7 +2094,7 @@ function download(blob, name) {
 const safeName = () => doc.name.replace(/[\\/:*?"<>|]/g, '_').slice(0, 90) || 'circuit';
 function blockExampleExport() {
   if (!doc.sourceExample) return false;
-  toast('วงจรตัวอย่างใช้สำหรับฝึก · เลือก “ใหม่” เพื่อสร้างวงจรส่งงาน');
+  toast('วงจรตัวอย่างใช้สำหรับฝึก · กด “New circuit” เพื่อสร้างวงจรส่งงาน');
   return true;
 }
 function saveFile() {
@@ -2377,6 +2379,7 @@ $('firstComponent').onclick = () => {
 $('firstExample').onclick = showExamples;
 $('newBtn').onclick = () => confirmReplace(blank);
 $('mineBtn').onclick = openMine;
+$('startOwn').onclick = () => $('newBtn').click();
 $('openBtn').onclick = () => $('fileInput').click();
 $('exportBtn').onclick = showExport;
 $('pngSaveBtn').onclick = savePNG;
