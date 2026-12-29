@@ -6,7 +6,11 @@ export const esc = (s) =>
     (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch],
   );
 const ink = '#213e4b';
-const path = (d, dash) => `<path d="${d}"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`;
+// Two line weights, the same in every subject: 1.8 for lines, housings and flow paths, 1.15 for
+// springs, setting arrows, needles, pilot and drain lines.
+const FINE = ' stroke-width="1.15"';
+const path = (d, dash) => `<path d="${d}"${dash ? ` stroke-dasharray="${dash}"${FINE}` : ''}/>`;
+const fine = (d) => `<path d="${d}"${FINE}/>`;
 const pilot = (d) => path(d, '8 5');
 const drain = (d) => path(d, '3 3');
 const circle = (x, y, r, fill = 'white') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/>`;
@@ -22,7 +26,16 @@ function arrow(x, y, u, v) {
     path(`M${x} ${y}L${u} ${v}`) + at(u, v, group('rotate(' + angle + ')', solid('M0 0L-10 -4V4Z')))
   );
 }
-const spring = path('M0 0H4L7 -8L13 8L19 -8L25 8L31 -8L34 0H38');
+// w long, h high to each side; drawn to size so that its line keeps its weight
+const coil = (w, h) => {
+  const k = w / 38,
+    f = (v) => +(v * k).toFixed(2);
+  return fine(
+    `M0 0H${f(4)}L${f(7)} ${-h}L${f(13)} ${h}L${f(19)} ${-h}L${f(25)} ${h}L${f(31)} ${-h}L${f(34)} 0H${f(38)}`,
+  );
+};
+const spring = coil(38, 8);
+const setting = (x, y, u, v) => arrow(x, y, u, v).replace('<path', '<path' + FINE);
 const shaft = path('M-40 -3H-26M-40 3H-26');
 // The body reflects as a unit. Counter-reflect lettering at its own anchor.
 function bodyText(c, x, y, value, size) {
@@ -34,11 +47,11 @@ const tank = path('M-28 -10V14H28V-10M0 -40V4');
 function drive(kind) {
   switch (kind) {
     case 'Lever':
-      return path('M0 0H12L24 -23M6 -4L12 0L6 4') + circle(25, -26, 4);
+      return path('M0 -4H15M0 4H15M12 11L23 -21') + circle(24.4, -25, 4); // guide p. 364
     case 'Pushbutton':
       return path('M0 0H23M23 -13V13M23 -13H28M23 13H28');
     case 'Solenoid':
-      return box(0, -13, 28, 26) + path('M0 13L28 -13');
+      return box(0, -13, 28, 26) + fine('M0 13L28 -13');
     case 'Hydraulic pilot':
       return box(0, -13, 26, 26) + solid('M0 0L17 -9V9Z') + pilot('M26 0H40');
     case 'Detent':
@@ -147,7 +160,7 @@ function pressureValve(type) {
     pilot(`M0 ${sense}H-38V0H-24`) +
     circle(0, sense, 2, ink) +
     at(24, 0, spring) +
-    arrow(27, 17, 58, -17) +
+    setting(27, 17, 58, -17) +
     (type === 'relief' ? '' : drain('M24 14H32V20H80'))
   );
 }
@@ -162,12 +175,12 @@ function unit(c) {
     box(-14, -14, 28, 28) +
     arrow(-7, -14, -7, 14) +
     pilot('M0 -30H-19V-7H-14') +
-    at(14, 0, group('scale(.57)', spring)) +
-    arrow(16, 10, 34, -10)
+    at(14, 0, coil(21.7, 4.6)) +
+    setting(16, 10, 34, -10)
   );
 }
 const check = path('M-13 -5L0 8L13 -5') + circle(0, -4, 8);
-const restriction = path('M-15 -12Q-1 0 -15 12M15 -12Q1 0 15 12') + arrow(-20, 20, 20, -20);
+const restriction = path('M-15 -12Q-1 0 -15 12M15 -12Q1 0 15 12') + setting(-20, 20, 20, -20);
 function body(c, live) {
   if (c.type.startsWith('valve')) return directional(c, live);
   const s = live?.state;
@@ -187,11 +200,11 @@ function body(c, live) {
         return (
           path('M0 26V60') +
           circle(0, 0, 26) +
-          group('rotate(' + deg + ')', arrow(0, 0, 0, -21)) +
+          group('rotate(' + deg + ')', setting(0, 0, 0, -21)) +
           circle(0, 0, 2, ink)
         );
       }
-      return path('M0 26V60') + circle(0, 0, 26) + arrow(-13, 13, 14, -14);
+      return path('M0 26V60') + circle(0, 0, 26) + setting(-13, 13, 14, -14);
     case 'filter':
       return path('M0 -60V-28M0 28V60M0 -28L28 0L0 28L-28 0Z') + path('M-28 0H28', '5 4');
     case 'pilotCheck':
@@ -200,22 +213,26 @@ function body(c, live) {
         box(-26, -42, 52, 84) +
         path('M0 60V8M0 -60V-36') +
         check +
-        group('translate(0 -12) rotate(-90) scale(.63)', spring) +
+        group('translate(0 -12) rotate(-90)', coil(23.9, 5)) +
         pilot('M-60 0H-34V24H-16L-5 9')
       );
     case 'check':
       return (
         path('M0 60V8M0 -60V' + (c.spring === 'With' ? -42 : -12)) +
         check +
-        (c.spring === 'With' ? group('translate(0 -12) rotate(-90) scale(.78)', spring) : '')
+        (c.spring === 'With' ? group('translate(0 -12) rotate(-90)', coil(29.6, 6.2)) : '')
       );
     case 'throttle':
       return path('M0 -60V60') + restriction;
     case 'oneWay':
       return (
-        path('M0 -60V-33H-24V33H0V60M0 -33H24V-8M24 12V33H0') +
-        at(-24, 0, restriction) +
-        at(24, 0, group('rotate(180)', check))
+        // p. 392: the throttle on the line, the check valve on a branch beside it, one housing
+        box(-26, -44, 76, 88) +
+        path('M0 -60V60M0 -32H32V-8M32 12V32H0') +
+        group('scale(.82)', restriction) +
+        at(32, 0, group('rotate(180)', check)) +
+        circle(0, -32, 2.5, ink) +
+        circle(0, 32, 2.5, ink)
       );
     case 'flowControl':
       return (
@@ -243,11 +260,11 @@ function body(c, live) {
           : '') +
         box(x, -24, 6, 48) +
         box(x + 6, -5, s ? 120 : 111, 10) +
-        // pp. 402: shock absorbers drawn as small chambers at the stroke ends with an arrow.
-        (cushioned ? box(-60, -12, 8, 24) + box(52, -12, 8, 24) + arrow(-48, 34, -28, -34) : '') +
-        (c.type === 'single' && c.return === 'Spring'
-          ? at(x + 6, 0, group('scale(' + (54 - x) / 38 + ' 1.9)', spring))
+        // p. 402: adjustable end-position cushioning, a pad on both sides of the piston and an arrow.
+        (cushioned
+          ? box(x - 4, -11, 4, 22) + box(x + 6, -11, 4, 22) + setting(x - 7, 33, x + 13, -35)
           : '') +
+        (c.type === 'single' && c.return === 'Spring' ? at(x + 6, 0, coil(54 - x, 23)) : '') +
         // p. 403: the rod chamber breathes to the open air
         (c.type === 'single' ? path('M44 24L50 35L56 24') : '')
       );
@@ -257,6 +274,11 @@ function body(c, live) {
         path('M0 -60V60M26 -3H40M26 3H40') +
         circle(0, 0, 26) +
         solid('M0 8L-9 24H9Z' + (c.direction === 'Two directions' ? 'M0 -8L-9 -24H9Z' : '')) +
+        (c.direction === 'Two directions'
+          ? path('M-32 -14Q-39 0 -32 14') +
+            at(-31, -17, group('rotate(-65)', solid('M0 0L-9 -3.5V3.5Z'))) +
+            at(-31, 17, group('rotate(65)', solid('M0 0L-9 -3.5V3.5Z')))
+          : '') +
         (s
           ? at(
               50,
@@ -273,7 +295,7 @@ function body(c, live) {
       );
     // --- FluidSIM 5 batch H-1 (own drawings after the guide's symbols) ---
     case 'pumpVariable':
-      return shaft + path('M0 -60V60') + pump + arrow(-30, 30, 30, -30);
+      return shaft + path('M0 -60V60') + pump + setting(-30, 30, 30, -30);
     case 'accumulator2': // p. 355: plain capsule
       return path('M0 60V34M-20 -14A20 20 0 0 1 20 -14V14A20 20 0 0 1 -20 14Z');
     case 'hose': // p. 354: hose between two quick-action couplings
@@ -286,11 +308,12 @@ function body(c, live) {
       );
     case 'cooler':
     case 'heater': {
-      // p. 356: diamond; arrows out of the diamond for a cooler, into it for a heater.
+      // p. 356: diamond with the line through it; heat arrows across the flow, outward for a cooler,
+      // inward for a heater.
       const out = c.type === 'cooler';
       return (
-        path('M0 -60V-28M0 28V60M0 -28L28 0L0 28L-28 0Z') +
-        (out ? arrow(0, 0, 0, -26) + arrow(0, 0, 0, 26) : arrow(0, -26, 0, -3) + arrow(0, 26, 0, 3))
+        path('M0 -28L28 0L0 28L-28 0Z M0 -60V60') +
+        (out ? arrow(0, 0, 27, 0) + arrow(0, 0, -27, 0) : arrow(27, 0, 1, 0) + arrow(-27, 0, -1, 0))
       );
     }
     case 'shutoff': // p. 376: two triangles tip to tip
@@ -303,7 +326,7 @@ function body(c, live) {
         box(-26, -40, 52, 80) +
         path('M0 60V8M0 -60V' + (sprung ? -36 : -12)) +
         check +
-        (sprung ? group('translate(0 -12) rotate(-90) scale(.6)', spring) : '') +
+        (sprung ? group('translate(0 -12) rotate(-90)', coil(22.8, 4.8)) : '') +
         // X acts on the back of the valve, the outlet side
         pilot('M60 -20H38V-48H22V-40')
       );
@@ -343,7 +366,7 @@ function body(c, live) {
     case 'orifice': // p. 392: short restriction (chevrons)
       return path('M0 -60V60M-18 -16L-4 0L-18 16M18 -16L4 0L18 16');
     case 'orificeAdjustable':
-      return path('M0 -60V60M-18 -16L-4 0L-18 16M18 -16L4 0L18 16') + arrow(-20, 22, 20, -22);
+      return path('M0 -60V60M-18 -16L-4 0L-18 16M18 -16L4 0L18 16') + setting(-20, 22, 20, -22);
     case 'flowDivider': // p. 393: P splits through two measuring orifices to A and B
       return (
         box(-60, -40, 120, 70) +
@@ -366,8 +389,8 @@ function body(c, live) {
         box(24, -12, 22, 24) +
         // the triangle points at the main stage for the internal drain, away from it for drain Y
         solid(drainY ? 'M46 0L30 -9V9Z' : 'M24 0L40 -9V9Z') +
-        at(46, 0, group('scale(.7)', spring)) +
-        arrow(48, 14, 74, -14) +
+        at(46, 0, coil(26.6, 5.6)) +
+        setting(48, 14, 74, -14) +
         (drainY ? drain('M60 12V60H80') : drain('M46 -12V-40H0') + circle(0, -40, 2, ink))
       );
     }
@@ -384,8 +407,8 @@ function body(c, live) {
         box(24, -20, 20, 20) +
         solid('M25 -10L43 -19V-1Z') +
         pilot('M80 0H70V-10H44') +
-        at(-24, 0, group('scale(-.6 1)', spring)) +
-        arrow(-30, 16, -44, -18) +
+        at(-24, 0, group('scale(-1 1)', coil(22.8, 8))) +
+        setting(-30, 16, -44, -18) +
         drain('M-36 -8V-39') +
         circle(-36, -39, 2, ink) +
         at(-64, 0, group('rotate(180)', check))
@@ -400,17 +423,17 @@ function body(c, live) {
         path('M14 24V42H60V60') +
         pilot('M0 -40H-38V0H-24') +
         circle(0, -40, 2, ink) +
-        at(24, -6, group('scale(.6)', spring)) +
-        arrow(26, 6, 50, -18)
+        at(24, -6, coil(22.8, 4.8)) +
+        setting(26, 6, 50, -18)
       );
     case 'differentialGauge':
-      return path('M-60 0H-26M26 0H60') + circle(0, 0, 26) + arrow(-13, 13, 14, -14);
+      return path('M-60 0H-26M26 0H60') + circle(0, 0, 26) + setting(-13, 13, 14, -14);
     case 'pressureIndicator': {
       const on = s && (s.pressure?.[c.id + ':0'] || 0) > c.pressure;
       return (
         path('M0 26V60') +
         circle(0, 0, 26, on ? '#ffd34d' : 'white') +
-        path('M-18 -18L18 18M18 -18L-18 18')
+        fine('M-18.4 -18.4L18.4 18.4M18.4 -18.4L-18.4 18.4')
       );
     }
     case 'flowMeter': // p. 407: two arcs in a circle
@@ -454,7 +477,7 @@ export function symbol(c, live) {
     })
     .join('');
   const drawing = isMirrored(c) ? group('scale(-1 1)', body(c, live)) : body(c, live);
-  return `<g transform="rotate(${c.rotation})" fill="none" stroke="${ink}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${drawing}${letters}</g>`;
+  return `<g transform="rotate(${c.rotation})" fill="none" stroke="${ink}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">${drawing}${letters}</g>`;
 }
 export function targets(c, scale) {
   return localPorts(c)

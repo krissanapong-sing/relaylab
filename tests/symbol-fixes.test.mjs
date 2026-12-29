@@ -4,6 +4,8 @@ import { EXAMPLES, TYPES, example, isValve, defaultsFor } from '../dist/pneumati
 import { symbol } from '../dist/pneumatic-symbols.js';
 import { symbol as hydraulicSymbol } from '../dist/hydraulic-symbols.js';
 import { defaultsFor as hydraulicDefaults } from '../dist/hydraulic-model.js';
+import { referenceSymbols } from '../dist/reference-symbols.js';
+import { symbol as electricalSymbol } from '../dist/symbols.js';
 
 test('every free R / S port of a way valve in the examples carries the exhaust mark', () => {
   for (const k of Object.keys(EXAMPLES)) {
@@ -86,4 +88,48 @@ test('two-hand block (p. 451): output 2 leaves the quick exhaust valve at the to
     TYPES.twoHandZSB.ports.map((p) => p[2]),
     ['11', '12', '2', '3'],
   );
+});
+
+// 29 Dec, Tawan: symbols must be right in every subject. The electrical ones were compared with the
+// EN 60617 collection of QElectroTech (sorted by clause number), the fluid ones with the FluidSIM 5 guide.
+const reference = (type) => referenceSymbols[type].shapes;
+test('RCCB is a switch-disconnector tripped by a summation transformer, without the breaker cross', () => {
+  const cross = (x) => `M ${x - 5},32 L ${x + 5},42`;
+  assert.ok(reference('breaker2p').mainPath1.attrs.d.includes(cross(30)));
+  assert.ok(reference('rcboBreaker2p').mainPath1.attrs.d.includes(cross(60)));
+  for (const type of ['rccbBreaker2p', 'rccbBreaker4p'])
+    for (const shape of Object.values(reference(type))) {
+      assert.doesNotMatch(shape.attrs.d, /32 L [\d.]+,42/, type);
+      assert.match(shape.attrs.d, /A [\d.]+,5\.5/, type + ' transformer');
+    }
+});
+
+test('emergency stop has its detent, and positive opening on break contacts', () => {
+  const detent = /L [\d.-]+,67 L/;
+  for (const kind of ['NO', 'NC', 'CON', 'NONC'])
+    assert.match(reference('emergency' + kind).mainPath1.fine, detent, kind);
+  assert.match(reference('emergencyNC').mainPath1.fine, /A 8,8/);
+  assert.doesNotMatch(reference('emergencyNO').mainPath1.fine, /A 8,8/);
+});
+
+test('coolers and heaters: the line runs through and the heat arrows stand across it', () => {
+  for (const type of ['cooler', 'heater']) {
+    const s = hydraulic(type);
+    assert.match(s, /M0 -60V60/, type);
+    assert.match(s, /M(0|27) 0L(27|1) 0/, type);
+  }
+});
+
+test('two line weights, the same in all four subjects', () => {
+  const widths = (s) =>
+    [...s.matchAll(/stroke-width="([\d.]+)"/g)].map((m) => Number(m[1])).filter((w) => w < 3);
+  for (const type of ['throttle', 'single', 'gauge', 'nonReturn', 'pushNO', 'contactTonNO'])
+    if (TYPES[type])
+      for (const w of widths(symbol({ id: 'v', type, ...defaultsFor(type) }, {}, true)))
+        assert.ok([1.8, 1.15].includes(w), type + ' ' + w);
+  for (const type of ['throttle', 'relief', 'pilotCheck', 'cooler', 'gauge'])
+    for (const w of widths(hydraulic(type))) assert.ok([1.8, 1.15].includes(w), type + ' ' + w);
+  // the electrical set is drawn at two thirds of its size
+  const drawn = widths(electricalSymbol({ type: 'sim_emergencyNC', tag: 'S0' }, { preview: true }));
+  assert.deepEqual([...new Set(drawn)].sort(), [1.72, 2.7]);
 });

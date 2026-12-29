@@ -710,7 +710,7 @@ h2 > span {
   stroke-width: 2.2;
 }
 .component {
-  color: #506a60;
+  color: #263d37;
   cursor: move;
 }
 .component.selected {
@@ -973,7 +973,7 @@ dialog::backdrop {
 }
 .native-symbol {
   color: #202923;
-  stroke-width: 1.3333;
+  stroke-width: 1.8;
 }
 .native-symbol .native-terminal-label {
   font:

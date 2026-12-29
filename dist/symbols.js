@@ -1,8 +1,8 @@
-import { plantSymbol } from './plant-symbols.js?v=289bc633';
-import { buildingSymbol } from './building-symbols.js?v=49ac850f';
-import { catalog } from './catalog.js?v=69e9bb87';
-import { referenceSymbol } from './reference-renderer.js?v=9a766d1a';
-import { applicationPicture } from './load-pictures.js?v=8ed9260e';
+import { plantSymbol } from './plant-symbols.js?v=e27a2eb3';
+import { buildingSymbol } from './building-symbols.js?v=2da4b31b';
+import { catalog } from './catalog.js?v=860c7d7e';
+import { referenceSymbol } from './reference-renderer.js?v=8e566553';
+import { applicationPicture } from './load-pictures.js?v=34f8a6aa';
 export const escapeHTML = (s) =>
   String(s ?? '').replace(
     /[&<>"']/g,
@@ -62,7 +62,7 @@ export function symbol(
       (-d.width / 2 + 4) +
       '" y="-28" width="' +
       (d.width - 8) +
-      '" height="56" rx="3" stroke-dasharray="4 3"/>';
+      '" height="56" rx="3" stroke-width="1.15" stroke-dasharray="4 3"/>';
     for (let i = 0; i < d.poles; i++) {
       const [x] = d.terminals[i];
       body +=
@@ -140,10 +140,9 @@ export function symbol(
       contactEnd = tripped ? 50 : -10,
       linkEnd = 20 + ((contactEnd - 20) * 16) / 28;
     body =
-      path(
-        'M-68 -13.333H-28V13.333H-68Z M-48 -40V-6.667H-34.667V6.667H-48V40 M20 -40V-16 M-20 40V12H-10 M60 40V12H50',
-      ) +
-      `<path stroke-dasharray="4 3" d="M-28 0H${linkEnd}"/>` +
+      '<path stroke-width="1.15" d="M-68 -13.333H-28V13.333H-68Z"/>' +
+      path('M-48 -40V-6.667H-34.667V6.667H-48V40 M20 -40V-16 M-20 40V12H-10 M60 40V12H50') +
+      `<path stroke-width="1.15" stroke-dasharray="3.7 2.4" d="M-28 0H${linkEnd}"/>` +
       line(20, -16, contactEnd, 12);
     body += [
       [20, -40, '11'],
@@ -231,10 +230,11 @@ export function symbol(
     if (s === 'timer')
       body += `<text class="symbol-letter" x="0" y="5">${{ ton: 't↑', toff: 't↓', pulse: 'TP', flasher: '↔\uFE0E', tontoff: 't↕\uFE0E' }[c.type]}</text>`;
     else if (s === 'counter')
+      // EN 60617-08-05-02: pulse meter, a coil with the counting mark beside it
       body =
-        line(0, -40, 0, -8) +
-        line(0, 8, 0, 40) +
-        `<rect x="-22" y="-8" width="44" height="16"/><text class="symbol-letter" x="0" y="4" style="font-size:11px">${count ?? 'CT'}</text>`;
+        line(0, -40, 0, -9) +
+        line(0, 9, 0, 40) +
+        `<rect x="-20" y="-9" width="40" height="18"/><rect x="20" y="-9" width="18" height="18"/><circle cx="29" r="4.5" stroke-width="1.15"/><text class="symbol-letter" x="0" y="4.5" style="font-size:12px">${count ?? ''}</text>`;
     else if (s === 'solenoid') body += path('M-19 18L19 -18');
     else if (c.type.startsWith('latch'))
       body += `<text class="symbol-letter" x="0" y="5">${c.type === 'latchSet' ? 'S' : 'R'}</text>`;
@@ -270,7 +270,7 @@ export function symbol(
   const label =
     s === 'text' || c.type === 'wireJunction' || preview
       ? ''
-      : `<text class="component-tag" x="${labelX}" y="0" text-anchor="middle" transform="rotate(${labelAngle} ${labelX} 0)">${tag}</text>${['timer', 'counter'].includes(s) ? `<text class="tiny" x="32" y="14">${s === 'counter' ? '≥ ' + c.preset : c.delay + ' s'}</text>` : ''}`;
+      : `<text class="component-tag" x="${labelX}" y="0" text-anchor="middle" transform="rotate(${labelAngle} ${labelX} 0)">${tag}</text>${['timer', 'counter'].includes(s) ? `<text class="tiny" x="${s === 'counter' ? 12 : 32}" y="${s === 'counter' ? 23 : 14}">${s === 'counter' ? '≥ ' + c.preset : c.delay + ' s'}</text>` : ''}`;
   return `<g class="symbol ${on ? 'energized' : ''}" style="--active:${c.color || '#13a88a'}">${body}${label}</g>`;
 }
 export function icon(type, pad = 8) {

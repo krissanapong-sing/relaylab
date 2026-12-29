@@ -7,7 +7,7 @@ here, from a small set of primitives that follow IEC 60617 conventions.
 Coordinates are the symbol's own box (e.g. 0..120 x 0..120); terminals sit on its edges.
 Run:  python3 tools/draw-symbols.py [--review]
 """
-import json, math, sys
+import json, math, re, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -29,6 +29,17 @@ def M(x, y):
 
 def line(x1, y1, x2, y2):
     return f"M {n(x1)},{n(y1)} L {n(x2)},{n(y2)}"
+
+
+def thin(*parts):
+    """Mechanical links, operators and marks inside a symbol: drawn in the fine line weight."""
+    return "«" + P(*parts) + "»"
+
+
+def split_weights(d):
+    """Separate the fine lines of a drawing from its conductors, contacts and outlines."""
+    fine = " ".join(p for p in re.findall("«([^»]*)»", d) if p.strip())
+    return re.sub(" +", " ", re.sub("«[^»]*»", "", d)).strip(), fine
 
 
 def poly(*pts, close=False):
@@ -107,51 +118,63 @@ def link(bx, to_x):
 def op_push(bx, L=30):
     """Push button: dashed stem and an 'E' shaped button head."""
     x = bx - L
-    return P(link(bx, x), poly((x + 9, OP_Y - 10), (x, OP_Y - 10), (x, OP_Y + 10), (x + 9, OP_Y + 10)))
+    return thin(link(bx, x), poly((x + 9, OP_Y - 10), (x, OP_Y - 10), (x, OP_Y + 10), (x + 9, OP_Y + 10)))
 
 
-def op_mushroom(bx, L=30):
-    """Emergency stop: mushroom head (half disc) on the stem."""
+def op_mushroom(bx, L=36, positive=False):
+    """Emergency stop (EN 60617-07-07-06): mushroom head, a detent (the V: it stays in until reset)
+    and, for a break contact, the arrow in a circle for positive (direct) opening."""
     x = bx - L
-    return P(link(bx, x), line(x, OP_Y - 10, x, OP_Y + 10), arc(x, OP_Y - 10, x, OP_Y + 10, 10, 0) + " Z")
+    v = x + 20
+    parts = [line(bx - 1.2, OP_Y, bx - 5, OP_Y), line(bx - 7.5, OP_Y, v + 5, OP_Y),
+             poly((v + 5, OP_Y), (v, OP_Y + 7), (v - 5, OP_Y)), dashes(x, v - 5, OP_Y),
+             line(x, OP_Y - 10, x, OP_Y + 10), arc(x, OP_Y - 10, x, OP_Y + 10, 10, 0) + " Z"]
+    if positive:
+        cx, cy = x + 13, OP_Y - 17
+        parts += [circle(cx, cy, 8), line(cx - 4.5, cy, cx + 4.5, cy), poly((cx + 1, cy - 3.2), (cx + 4.5, cy), (cx + 1, cy + 3.2))]
+    return thin(*parts)
+
+
+def op_mushroom_nc(bx):
+    return op_mushroom(bx, positive=True)
 
 
 def op_latch(bx, L=30):
     """Stay-put manual switch: stepped handle."""
     x = bx - L
-    return P(link(bx, x), poly((x + 9, OP_Y - 10), (x, OP_Y - 10), (x, OP_Y + 10), (x - 9, OP_Y + 10)))
+    return thin(link(bx, x), poly((x + 9, OP_Y - 10), (x, OP_Y - 10), (x, OP_Y + 10), (x - 9, OP_Y + 10)))
 
 
 def op_roller(bx, L=26):
     x = bx - L
-    return P(link(bx, x), circle(x - 10, OP_Y, 10))
+    return thin(link(bx, x - 10), circle(x - 10, OP_Y, 10))
 
 
 def op_cam(bx):
     """Cam follower: a small triangle riding on the blade."""
-    return poly((bx - 1, OP_Y + 10), (bx - 13, OP_Y - 6), (bx - 1.5, OP_Y - 12), close=True)
+    return thin(poly((bx - 1, OP_Y + 10), (bx - 13, OP_Y - 6), (bx - 1.5, OP_Y - 12), close=True))
 
 
 def op_box(bx, L=26, letter=None):
     x = bx - L
-    return P(link(bx, x), rect(x - 20, OP_Y - 10, 20, 20))
+    return thin(link(bx, x), rect(x - 20, OP_Y - 10, 20, 20))
 
 
 def op_float(bx, L=26):
     """Liquid level: float body with a short mast."""
     x = bx - L
-    return P(link(bx, x), arc(x - 26, OP_Y, x, OP_Y, 17, 1), arc(x - 26, OP_Y, x, OP_Y, 17, 0), line(x - 13, OP_Y - 5.5, x - 13, OP_Y - 12))
+    return thin(link(bx, x), arc(x - 26, OP_Y, x, OP_Y, 17, 1), arc(x - 26, OP_Y, x, OP_Y, 17, 0), line(x - 13, OP_Y - 5.5, x - 13, OP_Y - 12))
 
 
 def op_temp(bx, L=28):
     """Temperature: theta sign."""
     x = bx - L
-    return P(link(bx, x), ellipse(x - 6, OP_Y, 5.5, 10), line(x - 11.5, OP_Y, x - 0.5, OP_Y))
+    return thin(link(bx, x), ellipse(x - 6, OP_Y, 5.5, 10), line(x - 11.5, OP_Y, x - 0.5, OP_Y))
 
 
 def op_pressure_box(bx, L=26):
     x = bx - L
-    return P(link(bx, x), rect(x - 20, OP_Y - 10, 20, 20))
+    return thin(link(bx, x), rect(x - 20, OP_Y - 10, 20, 20))
 
 
 def letter_P(x, y, s=1.0):
@@ -171,20 +194,19 @@ def delay_op(bx, kind):
     y1, y2 = OP_Y - 2.5, OP_Y + 2.5
     if kind == "on":
         x = bx - 38
-        return P(line(bx - 1, y1, x, y1), line(bx - 1, y2, x, y2), arc(x + 9.5, OP_Y - 9.5, x + 9.5, OP_Y + 9.5, 9.5, 0))
+        return thin(line(bx - 1, y1, x, y1), line(bx - 1, y2, x, y2), arc(x + 9.5, OP_Y - 9.5, x + 9.5, OP_Y + 9.5, 9.5, 0))
     if kind == "off":
         x = bx - 30
-        return P(line(bx - 1, y1, x, y1), line(bx - 1, y2, x, y2), arc(x - 9.5, OP_Y - 9.5, x - 9.5, OP_Y + 9.5, 9.5, 1))
+        return thin(line(bx - 1, y1, x, y1), line(bx - 1, y2, x, y2), arc(x - 9.5, OP_Y - 9.5, x - 9.5, OP_Y + 9.5, 9.5, 1))
     # on-off: two arcs back to back, ")(", touching where the lines end
     x = bx - 34
-    return P(line(bx - 1, y1, x, y1), line(bx - 1, y2, x, y2),
+    return thin(line(bx - 1, y1, x, y1), line(bx - 1, y2, x, y2),
              arc(x - 9.5, OP_Y - 9.5, x - 9.5, OP_Y + 9.5, 9.5, 1), arc(x + 9.5, OP_Y - 9.5, x + 9.5, OP_Y + 9.5, 9.5, 0))
 
 
 def thermal_op(bx):
     """Overload auxiliary (95-96 / 97-98): thermal step linkage."""
-    x = bx - 28
-    return P(line(bx - 1, OP_Y, x, OP_Y), line(x, OP_Y, x, OP_Y + 10), line(x + 8, OP_Y, x + 8, OP_Y + 10))
+    return thin(poly((bx - 1, OP_Y), (bx - 9, OP_Y), (bx - 9, OP_Y - 11), (bx - 21, OP_Y - 11), (bx - 21, OP_Y), (bx - 29, OP_Y)))
 
 
 VARIANT_OP = {2: lambda b: delay_op(b, "on"), 3: lambda b: delay_op(b, "off"),
@@ -219,7 +241,7 @@ def contact_with(kind, on, op, link_style="solid"):
     if kind == "nonc":
         c1, b1 = nc_contact(30, on)
         c2, b2 = no_contact(90, on)
-        return P(c1, c2, dashes(b1 + 1.2, b2 - 1.2, OP_Y), op(b1))
+        return P(c1, c2, thin(dashes(b1 + 1.2, b2 - 1.2, OP_Y)), op(b1))
     raise ValueError(kind)
 
 
@@ -286,15 +308,15 @@ def coils():
     plain = coil_box()
     fill = rect(36, 48, 48, 24)
     out["coil"] = {"mainPath1": plain, "mainFill1": fill}
-    xbox = P(rect(36, 48, 14, 24), line(36, 48, 50, 72), line(50, 48, 36, 72))
+    xbox = P(line(50, 48, 50, 72), thin(line(36, 48, 50, 72), line(50, 48, 36, 72)))
     out["coilDelayOn"] = {"mainPath1": P(plain, xbox), "mainFill1": fill}
     out["coilDelayOff"] = {"mainPath1": P(plain, line(50, 48, 50, 72)), "mainFill1": fill, "mainFill2": rect(36, 48, 14, 24)}
     wide = P(rect(22, 48, 76, 24), line(60, 0, 60, 48), line(60, 72, 60, 120))
-    out["coilDelayOnOff"] = {"mainPath1": P(wide, line(36, 48, 36, 72), line(50, 48, 50, 72), line(36, 48, 50, 72), line(50, 48, 36, 72)),
+    out["coilDelayOnOff"] = {"mainPath1": P(wide, line(36, 48, 36, 72), line(50, 48, 50, 72), thin(line(36, 48, 50, 72), line(50, 48, 36, 72))),
                              "mainFill1": rect(22, 48, 76, 24), "mainFill2": rect(22, 48, 14, 24)}
-    out["coilFlasher"] = {"mainPath1": P(plain, line(50, 48, 50, 72), poly((37.5, 63), (40.5, 63), (40.5, 57), (45.5, 57), (45.5, 63), (48.5, 63))), "mainFill1": fill}
-    out["coilLatch"] = {"mainPath1": P(plain, poly((45, 65), (60, 65), (60, 55), (75, 55))), "mainFill1": fill}
-    out["coilSolenoid"] = {"mainPath1": P(plain, line(84, 60, 92, 60), poly((91, 48), (103, 48), (91, 72), (103, 72), close=True)), "mainFill1": fill}
+    out["coilFlasher"] = {"mainPath1": P(plain, line(50, 48, 50, 72), thin(poly((38.5, 63), (40.8, 63), (40.8, 57), (45.2, 57), (45.2, 63), (47.5, 63)))), "mainFill1": fill}
+    out["coilLatch"] = {"mainPath1": P(plain, thin(poly((45, 65), (60, 65), (60, 55), (75, 55)))), "mainFill1": fill}
+    out["coilSolenoid"] = {"mainPath1": P(plain, thin(line(84, 60, 97, 60), poly((91, 48), (103, 48), (91, 72), (103, 72), close=True))), "mainFill1": fill}
     return out
 
 
@@ -315,7 +337,7 @@ def contactor(poles, nc=False):
             parts += [c, cap]
             blades.append(b)
         if poles > 1:
-            parts.append(dashes(min(blades) + 1.2, max(blades) - 1.2, OP_Y))
+            parts.append(thin(dashes(min(blades) + 1.2, max(blades) - 1.2, OP_Y)))
         out[f"mainPath{s}"] = P(*parts)
     return out
 
@@ -328,7 +350,7 @@ def batch1():
         s[f"contact{base}DelayOn"] = delay_contact(kind, "on")
         s[f"contact{base}DelayOff"] = delay_contact(kind, "off")
         s[f"button{base}"] = switch(kind, op_push)
-        s[f"emergency{base}"] = switch(kind, op_mushroom)
+        s[f"emergency{base}"] = switch(kind, op_mushroom if kind == "no" else op_mushroom_nc)
         s[f"switch{base}"] = switch(kind, op_latch)
         s[f"roller{base}"] = roller(kind) if kind != "nonc" else roller_nonc()
     s["buttonCrossover"] = crossover(op_push)
@@ -415,6 +437,11 @@ def label_with_wave(s, cx, y, size, weight="Bold"):
     return P(text(s, x0, y, size, "start", weight), wave(x0 + tw + size * 0.08, y - size * 0.37, ww, size * 0.17, size * 0.13))
 
 
+def machine(letter, phases, cx, y, size=30):
+    """IEC 60617 machine lettering: the kind of machine above, phases and the wave below."""
+    return P(text(letter, cx, y, size), label_with_wave(phases, cx, y + size * 0.98, size * 0.86))
+
+
 def disc(cx, cy, r):
     return circle(cx, cy, r) + " Z"
 
@@ -449,9 +476,9 @@ def triangle_ring(cx, cy, size, t):
 def loads():
     out = {}
     lead = P(line(30, 0, 30, 36), line(30, 84, 30, 120))
-    lamp_body = P(circle(30, 60, 24), line(13, 43, 47, 77), line(47, 43, 13, 77))
+    lamp_body = P(circle(30, 60, 24), thin(line(13, 43, 47, 77), line(47, 43, 13, 77)))
     out["lamp"] = {"mainPath1": P(lead, lamp_body), "mainFill1": disc(30, 60, 24)}
-    out["lampBlink"] = {"mainPath1": P(lead, lamp_body, poly((56, 64), (60, 64), (60, 56), (68, 56), (68, 64), (72, 64))), "mainFill1": disc(30, 60, 24)}
+    out["lampBlink"] = {"mainPath1": P(lead, lamp_body, thin(poly((57.5, 64), (61, 64), (61, 56), (68, 56), (68, 64), (71.5, 64)))), "mainFill1": disc(30, 60, 24)}
     feed = P(poly((30, 0), (30, 48), (42, 48)), poly((30, 120), (30, 72), (42, 72)))
     # buzzer: half disc with its flat side to the right
     buz = f"M 62,38.5 A 21.5,21.5 0 0 0 62,81.5 Z"
@@ -479,14 +506,14 @@ def motors():
     band = ring_band(90, 90, 66.5, 73.5, 180, 360)
     cw, ccw = arrow_head_down(158, 76), arrow_head_down(22, 76)
     out["motor3ph"] = {"mainPath1": P(motor_leads([30, 90, 150]), body), "fillPath1": fill,
-                       "textPath1": label_with_wave("M3", 90, 102, 34), "strokePath1": band, "pathFill3": cw, "pathFill4": ccw}
+                       "textPath1": machine("M", "3", 90, 88), "strokePath1": band, "pathFill3": cw, "pathFill4": ccw}
     out["motor1ph"] = {"mainPath": P(motor_leads([60, 120]), body), "fillPath1": fill,
-                       "textPath1": label_with_wave("M1", 90, 102, 34)}
+                       "textPath1": machine("M", "1", 90, 88)}
     for ref, sub, m1, m2 in (("motorDhalander", "Dahlander", text("1", 90, 157, 38), text("2", 90, 157, 38)),
                              ("motorTwoSpeeds", "Two Speeds", text("1", 90, 157, 38), text("2", 90, 157, 38)),
                              ("motorStarDelta", "Star/Delta", text("Y", 90, 155, 38), triangle_ring(90, 141, 31, 4.6))):
         out[ref] = {"mainPath1": P(motor_leads([30, 90, 150]), motor_leads([30, 90, 150], top=False), body), "fillPath1": fill,
-                    "textPath1": P(label_with_wave("M3", 90, 88, 32), text(sub, 90, 112, 19, weight="Bold")),
+                    "textPath1": P(machine("M", "3", 90, 65, 27), text(sub, 90, 115, 18, weight="SemiBold")),
                     "strokePath1": band, "strokePath2": m1, "strokePath3": m2, "pathFill3": cw, "pathFill4": ccw}
     # DC motor: circle, brushes above and below, 'M' over the DC sign
     dc_band = ring_band(60, 90, 41.5, 48.5, 180, 360)
@@ -499,7 +526,7 @@ def motors():
     gx = [30, 90, 150]
     out["generator3ph"] = {"mainPath1": P(motor_leads(gx), line(210, 0, 210, 20), line(210, 20, 160, 90),
                                           line(60, 180, 60, 90 + math.sqrt(70 ** 2 - 30 ** 2)), line(120, 180, 120, 90 + math.sqrt(70 ** 2 - 30 ** 2)), body),
-                           "fillPath1": fill, "textPath1": label_with_wave("GS3", 90, 102, 30)}
+                           "fillPath1": fill, "textPath1": machine("GS", "3", 90, 88, 28)}
     return out
 
 
@@ -529,15 +556,15 @@ def sources():
     out["sourceL1L2L3N"] = {"mainPath1": P(*(source_symbol(x, l)[0] for l, x in xs4.items())),
                             "textPath1": source_label(210, "N"), "textPath2": source_label(150, "L1"),
                             "textPath3": source_label(90, "L2"), "textPath4": source_label(30, "L3")}
-    out["sourceGnd"] = {"mainPath": P(line(30, 0, 30, 100), line(5, 100, 55, 100), line(15, 109, 45, 109), line(23.5, 118, 36.5, 118))}
+    out["sourceGnd"] = {"mainPath": P(line(30, 0, 30, 84), circle(30, 92, 26), line(13, 84, 47, 84), line(19, 93, 41, 93), line(25, 102, 35, 102))}  # protective earth: the earth sign in a circle
     out["battery"] = {"mainPath1": P(line(30, 0, 30, 52.5), line(2, 52.5, 58, 52.5), line(16, 67.5, 44, 67.5), line(30, 67.5, 30, 120))}
     # AC/DC power supplies: box split by a diagonal, ~ above, = below
     ps = P(*(line(x, 0, x, 42) for x in (15, 75, 135, 195)), *(line(x, 138, x, 180) for x in (15, 75, 135, 195)),
-           rect(15, 42, 180, 96), line(15, 138, 195, 42),
-           wave(40, 70, 36, 8, 0).replace(" Z", ""), line(144, 106, 176, 106), line(144, 115, 176, 115))
+           rect(15, 42, 180, 96), thin(line(15, 138, 195, 42)),
+           wave(40, 70, 36, 8, 0).replace(" Z", ""), line(144, 106, 176, 106), *(line(x, 115, x + 7.5, 115) for x in (144, 156.2, 168.5)))
     out["powerSupply"] = {"mainPath1": ps}
     ps2 = P(line(30, 0, 30, 34), line(90, 0, 90, 34), line(30, 86, 30, 120), line(90, 86, 90, 120),
-            rect(26, 34, 68, 52), line(26, 86, 94, 34), wave(33, 48, 22, 5.5, 0).replace(" Z", ""), line(66, 69, 86, 69), line(66, 75, 86, 75))
+            rect(26, 34, 68, 52), thin(line(26, 86, 94, 34)), wave(33, 48, 22, 5.5, 0).replace(" Z", ""), line(66, 69, 86, 69), *(line(x, 75.5, x + 4.4, 75.5) for x in (66, 73.8, 81.6)))
     out["powerSupply2"] = {"mainPath1": ps2}
     return out
 
@@ -622,7 +649,7 @@ def breaker(W, poles, kind):
             c, b = no_contact(x, closed)
             parts.append(c)
             blades.append(b)
-            if kind in ("cb", "tm", "rccb"):
+            if kind in ("cb", "tm"):
                 parts.append(cross_mark(x, FIX))
             if kind in ("iso", "fuse_sw"):
                 parts.append(iso_bar(x, FIX))
@@ -630,16 +657,21 @@ def breaker(W, poles, kind):
                 parts.append(fuse_on_blade(x, closed))
             if kind == "tm":
                 b1, b2 = blade_point(x, closed, 50), blade_point(x, closed, 68)
-                parts.append(poly((b1 - 2, 50), (b1 - 7, 50), (b1 - 7, 44.5), (b1 - 13, 44.5), (b1 - 13, 50), (b1 - 18, 50)))
-                parts.append(P(line(b2 - 1.5, 68, b2 - 6, 68), poly((b2 - 6, 64), (b2 - 18, 68), (b2 - 6, 72), close=True)))
-            if kind == "rccb":
-                parts.append(P(poly((b - 2, OP_Y - 4), (b - 12, OP_Y), (b - 2, OP_Y + 4), close=True),
-                               line(b - 12, OP_Y, b - 20, OP_Y), line(b - 20, OP_Y - 4, b - 20, OP_Y + 4)))
+                # thermal release (step) and electromagnetic release (arc), EN 60617-02-08-01 and -02
+                parts.append(thin(poly((b1 - 1, 51), (b1 - 6, 51), (b1 - 6, 44), (b1 - 14, 44), (b1 - 14, 51), (b1 - 19, 51))))
+                parts.append(thin(line(b2 - 1, 70, b2 - 6, 70), arc(b2 - 6, 70, b2 - 14, 70, 4.2, 0), line(b2 - 14, 70, b2 - 19, 70)))
+            if kind == "rccb":  # switch-disconnector: an RCCB does not trip on overcurrent
+                parts.append(P(iso_bar(x, FIX), circle(x, FIX + 4.5, 4.5)))
+        if kind == "rccb":
+            # the summation current transformer round all conductors trips the switch
+            cx, rx = W / 2, (xs[-1] - xs[0]) / 2 + 15
+            parts.append(ellipse(cx, 91, rx, 5.5))
+            left = cx - rx - 9
+            parts.append(thin(dashes(left, cx - rx, 91), vdashes(left, OP_Y, 91), dashes(left, blades[0] - 1.2, OP_Y)))
         if kind == "iso":
             parts.append(op_latch(blades[0], 30))
         if poles > 1:
-            start = blades[0] - (30 if kind == "iso" else 0)
-            parts.append(dashes(blades[0] + 1.2 if kind != "iso" else blades[0] + 1.2, blades[-1] - 1.2, OP_Y))
+            parts.append(thin(dashes(blades[0] + 1.2, blades[-1] - 1.2, OP_Y)))
         out[f"mainPath{s}"] = P(*parts)
     return out
 
@@ -655,18 +687,18 @@ def overload(W, poles):
     left, right = xs[0] - 22 if poles > 1 else xs[0] - 20, xs[-1] + 22 if poles > 1 else xs[-1] + 20
     box = rect(left, 44, right - left, 32)
     steps = P(*(poly((x, 0), (x, 52), (x + 12, 52), (x + 12, 68), (x, 68), (x, 120)) for x in xs))
-    return {"mainPath1": P(box, steps), "mainFill1": box}
+    return {"mainPath1": P(steps, thin(box)), "mainFill1": box}
 
 
 def i_greater(x, y):
     """'I>' (overcurrent release) drawn with strokes, centred on x, middle at y."""
-    return P(line(x - 10, y - 9, x - 10, y + 9), line(x - 14, y - 9, x - 6, y - 9), line(x - 14, y + 9, x - 6, y + 9),
+    return thin(line(x - 10, y - 9, x - 10, y + 9), line(x - 14, y - 9, x - 6, y - 9), line(x - 14, y + 9, x - 6, y + 9),
              poly((x + 1, y - 8), (x + 14, y), (x + 1, y + 8)))
 
 
 def handle_box(x, y, r=15):
     """Manual operator of a motor breaker: square with a cross, and a push stem to the left."""
-    return P(rect(x - r, y - r, 2 * r, 2 * r), line(x, y - r, x, y + r), line(x - r, y, x + r, y))
+    return thin(rect(x - r, y - r, 2 * r, 2 * r), line(x, y - r, x, y + r), line(x - r, y, x + r, y))
 
 
 def motor_breaker(W, poles, rcbo=False):
@@ -682,22 +714,21 @@ def motor_breaker(W, poles, rcbo=False):
             parts += [line(x, 0, x, FIX), line(x, PIV, *tip), cross_mark(x, FIX)]
             blades.append(blade_x(x, PIV, *tip))
         parts.append(handle_box(hx, OP_Y))
-        parts.append(P(line(hx - 32, OP_Y - 7, hx - 32, OP_Y + 7), dashes(hx - 32, hx - 15, OP_Y)))
-        parts.append(dashes(hx + 15, blades[-1] - 1.2, OP_Y))
+        parts.append(thin(line(hx - 32, OP_Y - 7, hx - 32, OP_Y + 7), dashes(hx - 32, hx - 15, OP_Y),
+                          dashes(hx + 15, blades[-1] - 1.2, OP_Y)))
         if rcbo:
             cx, rx = (xs[0] + xs[-1]) / 2, (xs[-1] - xs[0]) / 2 + 40
             parts += [line(x, PIV, x, H) for x in xs]
             parts.append(ellipse(cx, 156, rx - 8, 29))
-            parts.append(P(vdashes(hx, OP_Y + 15, 156), dashes(hx, cx - rx + 7, 156)))
+            parts.append(thin(vdashes(hx, OP_Y + 15, 156), dashes(hx, cx - rx + 7, 156)))
         else:
             left, right = xs[0] - 40, xs[-1] + 40
             top, mid, bot = 126, 154, 188
-            parts.append(rect(left, top, right - left, bot - top))
-            parts.append(line(left, mid, right, mid))
+            parts.append(thin(rect(left, top, right - left, bot - top), line(left, mid, right, mid)))
             for x in xs:
                 parts += [line(x, PIV, x, top), poly((x, top), (x, top + 7), (x + 14, top + 7), (x + 14, top + 18), (x, top + 18), (x, mid)), line(x, bot, x, H)]
                 parts.append(i_greater(x, 171))
-            parts.append(P(vdashes(hx, OP_Y + 15, 171), dashes(hx, left - 1, 140), dashes(hx, left - 1, 171)))
+            parts.append(thin(vdashes(hx, OP_Y + 15, 171), dashes(hx, left - 1, 140), dashes(hx, left - 1, 171)))
         out[f"mainPath{s}"] = P(*parts)
     return out
 
@@ -723,9 +754,12 @@ def batch3():
     s["rcboBreaker4p"] = motor_breaker(300, 4, rcbo=True)
     for p, W in ((1, 60), (2, 120), (3, 180)):
         s[f"overload{p}p"] = overload(W, p)
-    tri = poly((90, 45), (110, 85), (70, 85), close=True)
+    # phase-failure relay (EN 60617-07-17-12): "m < 3", fewer than three phases present
+    m = P(line(60, 76, 60, 60), "M 60,66 A 6,6 0 0 1 72,66 L 72,76 M 72,66 A 6,6 0 0 1 84,66 L 84,76")
+    lt = poly((103, 57), (91, 66), (103, 75))
+    three = "M 110,58 A 5.6,5 0 1 1 115,66 M 115,66 A 6,5.4 0 1 1 109.5,74"
     box = rect(8, 38, 164, 56)
-    s["phaseFailure"] = {"mainPath1": P(line(30, 0, 30, 38), line(90, 0, 90, 38), line(150, 0, 150, 38), box, tri), "fillPath1": box}
+    s["phaseFailure"] = {"mainPath1": P(line(30, 0, 30, 38), line(90, 0, 90, 38), line(150, 0, 150, 38), box, m, lt, three), "fillPath1": box}
     return s
 
 
@@ -741,7 +775,7 @@ def fuse_n(W, poles):
             if i < poles - 1:
                 parts.append(fuse_on_blade(x, closed))
             blades.append(b)
-        parts.append(dashes(blades[0] + 1.2, blades[-1] - 1.2, OP_Y))
+        parts.append(thin(dashes(blades[0] + 1.2, blades[-1] - 1.2, OP_Y)))
         out[f"mainPath{s}"] = P(*parts)
     return out
 
@@ -767,6 +801,11 @@ def build():
     return drawn, missing
 
 
+def shape_data(d):
+    main, fine = split_weights(d)
+    return {"tag": "path", "attrs": {"d": main}, "styles": {}, **({"fine": fine} if fine else {})}
+
+
 def bake(drawn):
     """Replace every drawing in the symbol data with the line work above.
     Terminals (nodes), states (frames) and symbol info are kept as they are."""
@@ -774,7 +813,7 @@ def bake(drawn):
     for name, data in ref.items():
         if name not in drawn:
             raise SystemExit(f"{name} has no drawing")
-        data["shapes"] = {sid: {"tag": "path", "attrs": {"d": d}, "styles": {}} for sid, d in drawn[name].items()}
+        data["shapes"] = {sid: shape_data(d) for sid, d in drawn[name].items()}
     body = json.dumps(ref, ensure_ascii=False, separators=(",", ":"))
     REF.write_text(body, encoding="utf-8")
     (ROOT / "dist" / "reference-symbols.js").write_text("export const referenceSymbols=" + body + ";\n", encoding="utf-8")
@@ -786,7 +825,7 @@ if __name__ == "__main__":
     print(len(drawn), "symbols drawn")
     for m in missing:
         print(" !", m)
-    out = {name: {sid: {"tag": "path", "attrs": {"d": d}, "styles": {}} for sid, d in shapes.items()} for name, shapes in drawn.items()}
+    out = {name: {sid: shape_data(d) for sid, d in shapes.items()} for name, shapes in drawn.items()}
     (ROOT / "dist" / "_new-shapes.json").write_text(json.dumps(out), encoding="utf-8")
     if missing:
         raise SystemExit("not baked: drawings missing")
