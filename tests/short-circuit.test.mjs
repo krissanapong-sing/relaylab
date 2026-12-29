@@ -182,3 +182,51 @@ test('A fault that the opened device does not clear still pauses the run', () =>
   assert.equal(rt.status, 'fault');
   assert.ok(rt.faults.some((f) => /H9/.test(f.message)));
 });
+
+test('A short and an earth leak in the same moment: the branch fuse and the RCD open, the run goes on', () => {
+  const s = sheet(),
+    l = s.add('l1', 'L1'),
+    n = s.add('neutral', 'N'),
+    pe = s.add('sim_sourcePE', 'PE'),
+    q = s.add('sim_breaker1p', 'Q', { initial: true }),
+    f = s.add('sim_breaker1p', 'F', { initial: true }),
+    healthy = s.add('lamp', 'H1'),
+    rcd = s.add('sim_rccbBreaker2p', 'Q2', { initial: true }),
+    leak = s.add('lamp', 'H2');
+  s.wire(l, 0, q, 0);
+  s.wire(q, 1, healthy, 0);
+  s.wire(healthy, 1, n, 0);
+  s.wire(q, 1, f, 0);
+  s.wire(f, 1, n, 0);
+  s.wire(l, 0, rcd, 0);
+  s.wire(n, 0, rcd, 2);
+  s.wire(rcd, 1, leak, 0);
+  s.wire(leak, 1, pe, 0);
+  let rt = runStep(s.doc, initialRuntime(), 0);
+  rt = runStep(s.doc, rt, 0.5);
+  assert.equal(rt.time, 0.5);
+  assert.deepEqual(rt.faults, []);
+  assert.deepEqual(rt.trips.map((t) => t.trip).sort(), [f.id, rcd.id].sort());
+  assert.ok(rt.powered[healthy.id]);
+  assert.ok(!(q.id in rt.manual));
+});
+
+test('Each device names the short that it cleared', () => {
+  const s = sheet(),
+    src = s.add('sim_sourceL1L2L3', 'X1'),
+    n = s.add('neutral', 'N'),
+    f = s.add('sim_breaker1p', 'F', { initial: true }),
+    g = s.add('sim_breaker1p', 'G', { initial: true }),
+    g2 = s.add('sim_breaker1p', 'G2', { initial: true });
+  s.wire(src, 0, f, 0);
+  s.wire(f, 1, n, 0);
+  s.wire(src, 1, g, 0);
+  s.wire(g, 1, g2, 0);
+  s.wire(g2, 1, src, 2);
+  const rt = runStep(s.doc, initialRuntime(), 0),
+    of = (d) => rt.trips.find((t) => t.trip === d.id);
+  assert.equal(rt.trips.length, 2);
+  assert.match(of(f).message, /L1 ↔ N/);
+  assert.match(of(g2).message, /L2 ↔ L3/);
+  assert.ok(!of(f).nodes.some((x) => of(g2).nodes.includes(x)));
+});

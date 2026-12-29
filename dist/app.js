@@ -44,19 +44,21 @@ import {
 } from './catalog.js?v=69e9bb87';
 import {
   askStudent,
+  codeText,
   dateText,
   handInName,
   nameLine,
   titleBlock,
-} from './student-name.js?v=b6e684f4';
+} from './student-name.js?v=da912dda';
+import { keepCode } from './circuit-code.js?v=8258b0ae';
 import { bendsAround, crosses, symbolBoxes } from './wire-avoid.js?v=d2eca98d';
 import {
   nearestPort,
   nearestWire,
   overlappingWires,
   insertWireJunction,
-} from './editor-geometry.js?v=c3682a5d';
-import { initialRuntime, runStep, validateDocument } from './engine.js?v=a254669e';
+} from './editor-geometry.js?v=1e18b5a8';
+import { initialRuntime, runStep, validateDocument } from './engine.js?v=c2fe6119';
 import { symbol, icon, escapeHTML as esc } from './symbols.js?v=3bf479a4';
 import { contactTerminalTags } from './terminal-numbers.js?v=c4ccdba3';
 import { example, examples as allExamples } from './examples.js?v=0b67a65e';
@@ -275,7 +277,11 @@ try {
   doc = example(subject.startExample);
 }
 doc = upgradeDocument(doc);
-const snapshot = () => JSON.stringify(doc);
+const snapshot = () => {
+  // The code comes before the first undo step, so undo never leads back to a circuit without it.
+  if (!doc.sourceExample) keepCode(doc);
+  return JSON.stringify(doc);
+};
 let contactTagKey = null,
   contactTagMap = new Map();
 function contactTags() {
@@ -493,6 +499,8 @@ function askWhichDraft() {
   });
 }
 function persist() {
+  dropPrintName();
+  if (!doc.sourceExample) keepCode(doc);
   clearTimeout(saveTimer);
   $('saveStatus').textContent = 'Saving…';
   saveTimer = setTimeout(flushPersistence, 350);
@@ -517,6 +525,7 @@ function edit(fn) {
 }
 function load(d) {
   stop();
+  dropPrintName();
   doc = upgradeDocument(d);
   selected.clear();
   pending = null;
@@ -935,9 +944,15 @@ function startWireDrag(w, index, type, p) {
   };
   render();
 }
+// Bends drawn by the student: automatic routing leaves such a wire alone.
+function markOwn(w) {
+  if (w.points.length) w.own = true;
+  else delete w.own;
+}
 function addWireBend(w, index) {
   edit(() => {
     w.points = addDogleg(wireRoute(w, portMap()), index).slice(1, -1);
+    markOwn(w);
     selected = new Set([w.id]);
   });
 }
@@ -1213,7 +1228,11 @@ function propertiesBase() {
         render();
       };
       $('addBendBtn').onclick = () => addWireBend(wire);
-      $('autoRouteBtn').onclick = () => edit(() => (wire.points = measureBends()(wire)));
+      $('autoRouteBtn').onclick = () =>
+        edit(() => {
+          delete wire.own;
+          wire.points = measureBends()(wire);
+        });
     }
     bindTools();
     return;
@@ -1641,7 +1660,9 @@ function autoWires(ids) {
   );
   if (!near.length) return [];
   const bends = measureBends();
-  return near.filter((w) => !w.points.length || sameBends(w.points, bends(w))).map((w) => w.id);
+  return near
+    .filter((w) => !w.own && (!w.points.length || sameBends(w.points, bends(w))))
+    .map((w) => w.id);
 }
 function settleWires(ids) {
   if (!ids?.length) return;
@@ -1662,7 +1683,8 @@ function makeWay(ids) {
   if (!under.length) return;
   const before = measureBends(ids),
     now = measureBends();
-  for (const w of under) if (!w.points.length || sameBends(w.points, before(w))) w.points = now(w);
+  for (const w of under)
+    if (!w.own && (!w.points.length || sameBends(w.points, before(w)))) w.points = now(w);
 }
 function connect(port) {
   if (doc.sourceExample) return;
@@ -1689,7 +1711,8 @@ function connect(port) {
           to: port,
           points: start.points,
         };
-        if (!w.points.length) w.points = measureBends()(w);
+        if (w.points.length) w.own = true;
+        else w.points = measureBends()(w);
         doc.wires.push(w);
       }
       pending = null;
@@ -1857,6 +1880,7 @@ svg.addEventListener('pointerdown', (e) => {
           from: start.from,
           to: key,
           points: start.points,
+          ...(start.points.length && { own: true }),
         });
         pending = null;
       } else {
@@ -1957,6 +1981,7 @@ function processPointerMove(e) {
     const newPoints = changed ? route.slice(1, -1) : gesture.originalPoints;
     if (JSON.stringify(w.points) !== JSON.stringify(newPoints)) {
       w.points = newPoints.map((q) => ({ ...q }));
+      if (changed) markOwn(w);
       gesture.moved = changed;
       renderCanvas();
     }
@@ -2126,6 +2151,7 @@ function blockExampleExport() {
 }
 function saveFile() {
   if (blockExampleExport()) return;
+  persist();
   download(
     new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' }),
     (doc.sourceExample && !safeName().startsWith('วงจรตัวอย่าง') ? 'วงจรตัวอย่าง - ' : '') +
@@ -2152,7 +2178,12 @@ function exportSVG(opts = {}) {
   }
   const block =
     opts.who &&
-    titleBlock(b, { title: shownName(doc.name), subject: subject.title, who: opts.who });
+    titleBlock(b, {
+      title: shownName(doc.name),
+      subject: subject.title,
+      who: opts.who,
+      code: doc.code,
+    });
   if (block) b = block.box;
   const clone = svg.cloneNode(true);
   if (opts.tight) clone.querySelector('#exampleMark')?.remove();
@@ -2203,6 +2234,13 @@ function exportSVG(opts = {}) {
   clone.prepend(style);
   return new XMLSerializer().serializeToString(clone);
 }
+// The name line belongs to one print from the Export window. It goes when the sheet changes and
+// before a print started from the browser's own menu.
+let printing = false;
+const dropPrintName = () => document.querySelector('.print-name')?.remove();
+window.addEventListener('beforeprint', () => {
+  if (!printing) dropPrintName();
+});
 function showExport() {
   if (blockExampleExport()) return;
   modal(
@@ -2211,6 +2249,7 @@ function showExport() {
     'EXPORT YOUR CIRCUIT',
   );
   $('svgExport').onclick = async () => {
+    persist();
     const who = await askStudent();
     if (who)
       download(
@@ -2220,6 +2259,7 @@ function showExport() {
   };
   $('jsonExport').onclick = saveFile;
   $('printExport').onclick = async () => {
+    persist();
     const who = await askStudent();
     if (!who) return;
     let line = document.querySelector('.print-name');
@@ -2228,12 +2268,21 @@ function showExport() {
       line.className = 'print-name';
       document.body.append(line);
     }
-    line.textContent = [shownName(doc.name), nameLine(who), dateText(new Date())]
+    line.textContent = [
+      shownName(doc.name),
+      nameLine(who),
+      dateText(new Date()),
+      codeText(doc.code),
+    ]
       .filter(Boolean)
       .join(' · ');
     $('modal').close();
     fit();
-    setTimeout(() => window.print(), 100);
+    setTimeout(() => {
+      printing = true;
+      window.print();
+      printing = false;
+    }, 100);
   };
   $('pngExport').onclick = savePNG;
 }
@@ -2249,6 +2298,7 @@ async function savePNG() {
     return;
   }
   pngBusy = true;
+  persist();
   const who = await askStudent();
   if (!who) {
     pngBusy = false;
