@@ -86,7 +86,7 @@ import {
   REPLACE_TITLE,
   REPLACE_BODY,
 } from './shared-ui.js?v=cb406239';
-import { cutaways } from './cutaway-buttons.js?v=c593c40c';
+import { cutaways } from './cutaway-buttons.js?v=52e91625';
 // Wire junction dots: small and in the wire colour, like the Pneumatics page (screen px).
 const JUNCTION_R = 3;
 const subject = subjectOf(document.body.dataset.subject);
@@ -2559,3 +2559,5 @@ document.fonts?.ready.then(() => {
   keepNamesClearOfSymbols();
   updateSelectionBounds();
 });
+// Everything above has run: tells the guard in the page's head that the page is complete.
+document.documentElement.dataset.ready = '1';

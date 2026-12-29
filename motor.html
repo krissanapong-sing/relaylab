@@ -9,6 +9,61 @@
       content="RelayLab เว็บออกแบบและจำลองวงจรรีเลย์ฟรี วางอุปกรณ์ ต่อสาย และทดลองวงจรได้ในเบราว์เซอร์"
     />
     <title>RelayLab — Electric Motors and Control</title>
+    <script id="loadGuard">
+      // If a file is missing or is of another version, the page would stay without parts. Fetch the
+      // files again and reload once by itself; if that does not help, offer a button.
+      (() => {
+        const KEY = 'relaylab.reloaded:' + location.pathname;
+        let broken = false;
+        addEventListener(
+          'error',
+          (e) => {
+            const t = e.target;
+            if (t.tagName === 'SCRIPT' || (t.tagName === 'LINK' && t.rel === 'stylesheet')) broken = true;
+          },
+          true,
+        );
+        const again = async () => {
+          const files = new Set(
+            performance
+              .getEntriesByType('resource')
+              .map((r) => r.name)
+              .concat([...document.querySelectorAll('script[src],link[rel=stylesheet]')].map((n) => n.src || n.href))
+              .filter((u) => u.startsWith(location.origin) && /\.(js|css)(\?|$)/.test(u)),
+          );
+          const all = Promise.allSettled([...files].map((u) => fetch(u, { cache: 'reload' })));
+          await Promise.race([all, new Promise((done) => setTimeout(done, 8000))]);
+          location.reload();
+        };
+        addEventListener('load', () =>
+          setTimeout(() => {
+            let tried = true;
+            try {
+              if (document.documentElement.dataset.ready && !broken) return sessionStorage.removeItem(KEY);
+              tried = !!sessionStorage.getItem(KEY);
+              sessionStorage.setItem(KEY, '1');
+            } catch {
+              if (document.documentElement.dataset.ready && !broken) return;
+            }
+            if (!tried && navigator.onLine) return void again();
+            const box = document.createElement('div');
+            box.id = 'loadFailed';
+            box.setAttribute('role', 'alert');
+            box.style.cssText =
+              'position:fixed;z-index:9999;left:50%;top:50%;transform:translate(-50%,-50%);width:min(340px,calc(100vw - 32px));box-sizing:border-box;padding:22px;border-radius:14px;background:#fff;color:#173f38;box-shadow:0 12px 48px #0006;font:16px/1.6 "IBM Plex Sans Thai",Inter,sans-serif;text-align:center';
+            box.innerHTML =
+              '<b style="font-size:18px">หน้าเว็บโหลดไม่ครบ</b><p style="margin:6px 0 16px">ตรวจอินเทอร์เน็ต แล้วกดโหลดใหม่<br>งานที่บันทึกไว้ในเครื่องนี้ไม่ถูกลบ</p><button type="button" style="min-height:44px;padding:0 24px;border:0;border-radius:9px;background:#08775f;color:#fff;font:inherit;font-weight:600;cursor:pointer">โหลดใหม่</button>';
+            const button = box.querySelector('button');
+            button.onclick = () => {
+              button.disabled = true;
+              button.textContent = 'กำลังโหลด…';
+              again();
+            };
+            document.body.append(box);
+          }),
+        );
+      })();
+    </script>
     <link rel="stylesheet" href="style.css?v=4689c12c" />
     <link rel="stylesheet" href="bright.css?v=db65b7c0" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
@@ -516,7 +571,7 @@
     </dialog>
     <div id="toast" role="status" aria-live="polite"></div>
     <input id="fileInput" type="file" accept=".json,.relaylab,application/json" hidden />
-    <script type="module" src="app.js?v=ae34c6c7"></script>
+    <script type="module" src="app.js?v=c840597f"></script>
     <script>
       (()=>{const b=document.getElementById('themeBtn');if(!b)return;const sync=()=>{const d=document.documentElement.dataset.theme==='dark';b.setAttribute('aria-pressed',String(d));b.title=b.ariaLabel=d?'Day mode':'Night mode';};sync();b.onclick=()=>{const d=document.documentElement.dataset.theme!=='dark';if(d)document.documentElement.dataset.theme='dark';else delete document.documentElement.dataset.theme;try{localStorage.setItem('relaylab.theme',d?'dark':'light')}catch{}sync();};})();
     </script>
