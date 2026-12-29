@@ -21,9 +21,9 @@ const nav = (html) =>
   ].map(([, href, attrs, text]) => ({ href, text, current: attrs.includes('aria-current') }));
 
 test('every page shows the same subject tabs, with its own tab marked current', () => {
-  const tabs = ['Fundamentals Electrical', 'Motor Control', 'Pneumatics', 'Hydraulics'];
+  const tabs = ['Electrical', 'Motor Control', 'Pneumatics', 'Hydraulics'];
   for (const [file, current] of [
-    ['fundamentals.html', 'Fundamentals Electrical'],
+    ['fundamentals.html', 'Electrical'],
     ['motor.html', 'Motor Control'],
     ['pneumatics.html', 'Pneumatics'],
     ['hydraulics.html', 'Hydraulics'],

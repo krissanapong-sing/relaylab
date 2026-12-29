@@ -1,4 +1,4 @@
-import { askStudent, handInName, titleBlock } from './student-name.js?v=183e42f7';
+import { askStudent, handInName, titleBlock } from './student-name.js?v=d2fb6c2f';
 import { bendsAround, symbolBoxes } from './wire-avoid.js?v=d2eca98d';
 import {
   TYPES,
@@ -332,7 +332,7 @@ function saveState(text, problem = false) {
 const tag = (c) => c.label || '';
 const NODE = new Set(['tubeNode']);
 import { draftGuard, hideConflict, showConflict } from './draft-guard.js?v=ee82e645';
-import { fileName, readCircuit } from './circuit-file.js?v=582c1732';
+import { fileName, readCircuit } from './circuit-file.js?v=5637f078';
 import { cutaways } from './cutaway-buttons.js?v=c593c40c';
 // Parts that show a live reading next to their tag while simulating.
 const DRIVES = ['powerUnit', 'electricMotor'];

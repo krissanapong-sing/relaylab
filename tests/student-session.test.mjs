@@ -110,7 +110,7 @@ test('a broken file and a file of another subject are answered in plain Thai', (
     /วิชา Pneumatics/,
   );
   assert.equal(
-    readCircuit('{"format":"relaylab"}', 'Fundamentals Electrical / Motor Control').format,
+    readCircuit('{"format":"relaylab"}', 'Electrical / Motor Control').format,
     'relaylab',
   );
   assert.equal(fileName('งานที่ 1: A/B', '.png'), 'งานที่ 1 A B.png');

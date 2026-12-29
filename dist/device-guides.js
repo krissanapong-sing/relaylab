@@ -635,7 +635,7 @@ const guides = {
       'ต่อสายเดินคู่เข้า COM ทำให้ไฟติดได้จากสวิตช์ตัวเดียว',
     ],
     tryIt:
-      'ที่หน้า Fundamentals Electrical กด Examples แล้วเปิด Two-way lighting ในโหมด 3D สลับ S1 และ S2 ทีละตัว แล้วใช้ "ตามสาย" ไล่ดูว่าไฟเดินผ่านสายเดินคู่เส้นไหน',
+      'ที่หน้า Electrical กด Examples แล้วเปิด Two-way lighting ในโหมด 3D สลับ S1 และ S2 ทีละตัว แล้วใช้ "ตามสาย" ไล่ดูว่าไฟเดินผ่านสายเดินคู่เส้นไหน',
     sources: [S.bcSwitching, S.bcSpdt, S.bcSingle],
   },
   socket: {
@@ -904,8 +904,7 @@ const guides = {
       'เชื่อม N กับ PE ในตู้ย่อยหรือหลัง RCD (เชื่อมได้จุดเดียวที่ตู้เมน ก่อนเมนสวิตช์)',
       'นำสาย N ของวงจรใต้ RCD ไปเข้าบัส N ที่ไม่ผ่าน RCD ทำให้ RCD ทริป',
     ],
-    tryIt:
-      'ที่หน้า Fundamentals Electrical กด Examples แล้วเปิด House distribution แล้วไล่สาย N ของแต่ละวงจรไปที่บัสบาร์',
+    tryIt: 'ที่หน้า Electrical กด Examples แล้วเปิด House distribution แล้วไล่สาย N ของแต่ละวงจรไปที่บัสบาร์',
     sources: [S.meaEarth, S.diwEarth, S.ietCU, S.eigResidential, S.seColours],
   },
   connection: {
@@ -1439,7 +1438,7 @@ const guides = {
       'ใช้ลูกย่อยพิกัดใหญ่กว่าสาย',
     ],
     tryIt:
-      'ที่หน้า Fundamentals Electrical กด Examples แล้วเปิด B6 House distribution สับลูกย่อยไปที่ OFF ทีละตัวระหว่างจำลอง ดูว่าวงจรไหนดับ',
+      'ที่หน้า Electrical กด Examples แล้วเปิด B6 House distribution สับลูกย่อยไปที่ OFF ทีละตัวระหว่างจำลอง ดูว่าวงจรไหนดับ',
     sources: [S.meaEarth, S.diwEarth, S.eigTN, S.ietCU, S.eigResidential],
   },
   fluorescent: {
@@ -1454,7 +1453,7 @@ const guides = {
     ordered: true,
     mistakes: ['ต่อหลอดตรงเข้าไฟโดยไม่มีบัลลาสต์ กระแสพุ่งจนหลอดเสีย', 'ต่อสตาร์ตเตอร์อนุกรมแทนต่อคร่อมหลอด'],
     tryIt:
-      'ที่หน้า Fundamentals Electrical กด Examples แล้วเปิด B5 Fluorescent lamp ไล่สายจากสวิตช์ ผ่านบัลลาสต์ ไส้หลอดข้างหนึ่ง สตาร์ตเตอร์ แล้วไส้อีกข้าง',
+      'ที่หน้า Electrical กด Examples แล้วเปิด B5 Fluorescent lamp ไล่สายจากสวิตช์ ผ่านบัลลาสต์ ไส้หลอดข้างหนึ่ง สตาร์ตเตอร์ แล้วไส้อีกข้าง',
     sources: [S.bcBallast, S.hyperFluor],
   },
   photoSwitch: {
