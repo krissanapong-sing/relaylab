@@ -648,3 +648,20 @@ html[data-theme='dark'] :is(.prop, .plug-grid label) {
 .hydraulics-page .panel-heading h2 {
   letter-spacing: 0;
 }
+
+.menu-speed {
+  display: none;
+}
+@media (max-width: 600px) {
+  .menu-speed {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 4px 14px;
+  }
+  .menu-speed select {
+    min-height: 44px;
+    min-width: 90px;
+  }
+}

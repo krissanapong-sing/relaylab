@@ -4,7 +4,7 @@ import { catalog, coilTypes, kind } from './catalog.js?v=69e9bb87';
 import { resolveBond } from './earthing.js?v=cb1fdd01';
 import { supplySystems } from './supply-systems.js?v=9622e551';
 import { circuitNotices } from './circuit-notices.js?v=a19aad1b';
-import { clearShort, shortText } from './short-circuit.js?v=0f0e25a7';
+import { clearShort, shortText } from './short-circuit.js?v=048458ef';
 import { checkProtection, peTerminals } from './protection-checks.js?v=ab1e0d0d';
 import { advancePlant, plantContacts, solvePlant, equipment } from './plant-model.js?v=a4237a3a';
 const sourceNames = {
@@ -594,19 +594,23 @@ export function step(doc, rt, dt = 0) {
           node: nodes[0],
           nodes,
           trip: d.id,
+          way: d.way,
           value: d.value,
           message: `${d.name} ${d.fuse ? 'ขาด' : 'ทริป'}: ลัดวงจร ${shortText(solved)} · หยุดจำลองแล้วแก้จุดที่ลัด${d.fuse ? 'ก่อนเปลี่ยนฟิวส์' : 'ก่อนสับขึ้นใหม่'}`,
         }));
       }
       // A tripped RCD or breaker is open: show the circuit behind it without supply.
       const trips = faults.filter((f) => f.trip).map((f) => [f.trip, f.value ?? 0]);
-      if (trips.length)
+      if (trips.length) {
         solved = graph(
           doc,
           { ...rt, time, manual: { ...rt.manual, ...Object.fromEntries(trips) } },
           tags,
           instrumentOutputs,
         );
+        // Faults that the opened device has cleared are over; the others still stop the run.
+        faults = [...faults.filter((f) => f.trip), ...solved.faults.filter((f) => !f.trip)];
+      }
       break;
     }
     const next = Object.create(null);
@@ -683,7 +687,9 @@ export function runStep(doc, rt, dt = 0) {
           ...Object.fromEntries(trips.map((f) => [f.trip, f.value ?? 0])),
         },
         trips: [
-          ...(next.trips || []).filter((t) => !trips.some((f) => f.trip === t.trip)),
+          ...(next.trips || []).filter(
+            (t) => !trips.some((f) => f.trip === t.trip && f.way === t.way),
+          ),
           ...trips,
         ],
       },

@@ -114,6 +114,13 @@ test('An RCD trip also opens the device and lets the rest of the circuit go on',
   s.wire(other, 1, n, 0);
   const first = step(s.doc, initialRuntime());
   assert.equal(first.faults.find((f) => f.trip)?.trip, rcd.id);
+  let rt = runStep(s.doc, initialRuntime(), 0);
+  rt = runStep(s.doc, rt, 0.5);
+  assert.deepEqual(rt.faults, []);
+  assert.equal(rt.time, 0.5, 'time goes on');
+  assert.equal(rt.manual[rcd.id], 0);
+  assert.ok(rt.powered[other.id] && !rt.powered[lamp.id]);
+  assert.match(rt.trips[0].message, /รั่วลงดิน/);
 });
 
 test('In a six-way consumer unit only the branch of the short trips', () => {
@@ -132,4 +139,46 @@ test('In a six-way consumer unit only the branch of the short trips', () => {
   assert.match(rt.trips[0].message, /^CU1 วงจรย่อย 2 ทริป/);
   assert.equal(rt.manual[cu.id], 127 & ~2);
   assert.equal(rt.powered[lamp.id], true);
+});
+
+test('Shorts in two branches at once: each branch trips, the main and the healthy branch stay on', () => {
+  const s = sheet(),
+    l = s.add('sim_sourceL1', 'L1'),
+    n = s.add('sim_sourceN', 'N'),
+    cu = s.add('consumerUnit6', 'CU1', { initial: 127 }),
+    lamp = s.add('sim_lamp', 'H1');
+  s.wire(l, 0, cu, 0);
+  s.wire(n, 0, cu, 1);
+  s.wire(cu, 3, lamp, 0);
+  s.wire(lamp, 1, cu, 11);
+  s.wire(cu, 4, cu, 12);
+  s.wire(cu, 5, cu, 13);
+  let rt = runStep(s.doc, initialRuntime(), 0);
+  assert.equal(rt.manual[cu.id], 127 - 2 - 4);
+  assert.ok(rt.powered[lamp.id]);
+  assert.equal(rt.trips.length, 2);
+
+  const t = twoBranches(),
+    f3 = t.add('sim_breaker1p', 'F3', { initial: true });
+  t.wire(t.q1, 1, f3, 0);
+  t.wire(f3, 1, t.n, 0);
+  rt = runStep(t.doc, { ...initialRuntime(), manual: { [t.s2.id]: true } }, 0);
+  assert.deepEqual(rt.trips.map((x) => x.trip).sort(), [t.f2.id, f3.id].sort());
+  assert.ok(rt.powered[t.lamp.id]);
+});
+
+test('A fault that the opened device does not clear still pauses the run', () => {
+  const s = sheet(),
+    l = s.add('l1', 'L1'),
+    pe = s.add('sim_sourcePE', 'PE'),
+    n = s.add('neutral', 'N'),
+    q = s.add('sim_breaker1p', 'F1', { initial: true }),
+    lamp = s.add('lamp', 'H9');
+  s.wire(l, 0, q, 0);
+  s.wire(q, 1, n, 0);
+  s.wire(l, 0, lamp, 0);
+  s.wire(lamp, 1, pe, 0);
+  const rt = runStep(s.doc, initialRuntime(), 0);
+  assert.equal(rt.status, 'fault');
+  assert.ok(rt.faults.some((f) => /H9/.test(f.message)));
 });
