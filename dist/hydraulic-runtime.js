@@ -1,5 +1,5 @@
-import { initialHydraulicState, stepHydraulic, valvePassages } from './hydraulic-sim.js?v=dd979aec';
-import { TYPES } from './hydraulic-model.js?v=591b3da3';
+import { initialHydraulicState, stepHydraulic, valvePassages } from './hydraulic-sim.js?v=b25d8dc2';
+import { TYPES } from './hydraulic-model.js?v=b24bc6fc';
 
 export const manual = (kind) => ['Lever', 'Pushbutton', 'Solenoid'].includes(kind);
 export const colours = { high: '#ed3949', pressure: '#ef8819', return: '#248bf2', idle: '#84939f' };
@@ -138,7 +138,8 @@ export function simulation(doc) {
     running = false;
   const samples = [],
     held = new Map(),
-    latched = new Set();
+    latched = new Set(),
+    off = new Set(); // electric motors and power units switched off during the run
   const record = () => samples.push({ t: state.t, x: state.x });
   return {
     get state() {
@@ -164,7 +165,14 @@ export function simulation(doc) {
     release(pointer) {
       held.delete(pointer);
     },
+    get off() {
+      return Object.fromEntries([...off].map((id) => [id, true]));
+    },
     press(c, side, pointer) {
+      if (side === 'drive') {
+        if (running) off.has(c.id) ? off.delete(c.id) : off.add(c.id);
+        return;
+      }
       const kind = c[side + 'Act'],
         key = c.id + ':' + side;
       if (!running || !manual(kind)) return;
@@ -178,7 +186,7 @@ export function simulation(doc) {
     advance(seconds, speed) {
       const dt = Math.min(0.05, seconds * speed);
       if (!running || !(dt > 0)) return;
-      state = stepHydraulic(doc, state, dt, { running, pressed: this.pressed });
+      state = stepHydraulic(doc, state, dt, { running, pressed: this.pressed, off: this.off });
       if (state.t - samples.at(-1).t >= 0.04) {
         record();
         while (samples[0].t < state.t - 20) samples.shift();

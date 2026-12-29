@@ -17,8 +17,8 @@ import {
   portEnabled,
   portLabel,
   key,
-} from './hydraulic-model.js?v=591b3da3';
-import { symbol, targets, esc } from './hydraulic-symbols.js?v=e2b50afe';
+} from './hydraulic-model.js?v=b24bc6fc';
+import { symbol, targets, esc } from './hydraulic-symbols.js?v=a2fe492e';
 import {
   wireRoute,
   routePath,
@@ -29,14 +29,14 @@ import {
   simplifyRoute,
   snapToGrid,
 } from './wire-routing.js?v=cc7fc65c';
-import { EXAMPLES, exampleSession } from './hydraulic-examples.js?v=431e4e1d';
+import { EXAMPLES, exampleSession } from './hydraulic-examples.js?v=aec3ab2e';
 import {
   simulation,
   reliefSetting,
   flowingPipes,
   colours,
   pipeColour,
-} from './hydraulic-runtime.js?v=f98a8fe9';
+} from './hydraulic-runtime.js?v=edbb72c9';
 const examples = exampleSession();
 const $ = (id) => document.getElementById(id),
   svg = $('canvas');
@@ -114,6 +114,7 @@ function paintSimulation() {
     state: s,
     pressed: sim.pressed,
     latched: sim.latched,
+    off: sim.off,
     scale: view.scale,
     relief: reliefSetting(doc),
   };
@@ -128,7 +129,8 @@ function paintSimulation() {
   const parts = $('scene').querySelectorAll('[data-part]');
   doc.components.forEach((c, i) => {
     const id = c.id;
-    if (!s.cell[id] && !(id in s.x) && !READOUT.includes(c.type)) return;
+    if (!s.cell[id] && !(id in s.x) && !READOUT.includes(c.type) && !DRIVES.includes(c.type))
+      return;
     const el = parts[i];
     const reading =
       c.type === 'gauge'
@@ -155,6 +157,7 @@ function paintSimulation() {
       s.cell[id],
       live.pressed[id + ':left'],
       live.pressed[id + ':right'],
+      live.off[id],
     ].join('/');
     if (el.dataset.live === stamp) return;
     el.dataset.live = stamp;
@@ -328,8 +331,9 @@ const tag = (c) => c.label || '';
 const NODE = new Set(['tubeNode']);
 import { draftGuard, hideConflict, showConflict } from './draft-guard.js?v=ee82e645';
 import { fileName, readCircuit } from './circuit-file.js?v=582c1732';
-import { cutaways } from './cutaway-buttons.js?v=d2d3b9d5';
+import { cutaways } from './cutaway-buttons.js?v=c593c40c';
 // Parts that show a live reading next to their tag while simulating.
+const DRIVES = ['powerUnit', 'electricMotor'];
 const READOUT = [
   'gauge',
   'motor',
@@ -1915,7 +1919,7 @@ $('boardBtn').onclick = async () => {
   $('boardLabels').setAttribute('aria-pressed', 'true');
   $('boardRun').disabled = !doc.components.length;
   try {
-    const { openBoard } = await import('./hydraulic-board3d.js?v=5beed5fb');
+    const { openBoard } = await import('./hydraulic-board3d.js?v=c20d53c7');
     if (generation !== boardGeneration || !boardDialog.open) return;
     board = openBoard($('boardHost'), {
       doc,
@@ -1933,6 +1937,7 @@ $('boardBtn').onclick = async () => {
         state: sim?.state,
         running: !!sim?.running,
         pressed: sim?.pressed,
+        off: sim?.off,
       }),
     });
     boardFrame();

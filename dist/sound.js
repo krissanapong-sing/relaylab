@@ -20,7 +20,8 @@ export function createSound() {
     hum = null,
     noiseBuf = null;
   let prevCoils = null,
-    prevFault = false;
+    prevFault = false,
+    prevTrips = 0;
 
   function audio() {
     if (ctx) return ctx;
@@ -149,12 +150,14 @@ export function createSound() {
     if (!active) {
       prevCoils = null;
       prevFault = false;
+      prevTrips = 0;
       if (ctx) silence();
       return;
     }
     const coils = {};
     for (const c of doc.components) if (coilTypes.has(c.type)) coils[c.id] = !!rt.tags[c.tag];
-    const fault = rt.faults.length > 0;
+    const fault = rt.faults.length > 0,
+      tripped = rt.trips?.length || 0;
     if (enabled && audio()) {
       if (ctx.state === 'suspended') ctx.resume();
       // One clack per update, however many coils changed together, so a big circuit doesn't roar.
@@ -164,7 +167,7 @@ export function createSound() {
         if (v !== (prevCoils?.[id] ?? false)) v ? on++ : off++;
       if (on) click(Math.min(1.3, 0.8 + on * 0.15), true);
       else if (off) click(Math.min(1.1, 0.6 + off * 0.15), false);
-      if (fault && !prevFault) trip();
+      if ((fault && !prevFault) || tripped > prevTrips) trip();
       const sounding = running && !fault;
       const buzzers = sounding && doc.components.some((c) => isBuzzer(c) && rt.powered[c.id]);
       const motors = sounding
@@ -181,6 +184,7 @@ export function createSound() {
     }
     prevCoils = coils;
     prevFault = fault;
+    prevTrips = tripped;
   }
 
   function setEnabled(v) {

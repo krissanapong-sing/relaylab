@@ -7,7 +7,8 @@ export function groupFaults(faults) {
       : fault.message;
     if (!groups.has(message)) groups.set(message, { message, nodes: [] });
     const group = groups.get(message);
-    if (fault.node && !group.nodes.includes(fault.node)) group.nodes.push(fault.node);
+    for (const node of fault.nodes || [fault.node])
+      if (node && !group.nodes.includes(node)) group.nodes.push(node);
   }
   return [...groups.values()];
 }

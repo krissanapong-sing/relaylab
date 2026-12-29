@@ -1,9 +1,9 @@
 import { readCircuit } from './circuit-file.js?v=582c1732';
 import { draftGuard, hideConflict, showConflict } from './draft-guard.js?v=ee82e645';
-import { guideCard } from './device-guides.js?v=95aefb69';
+import { guideCard } from './device-guides.js?v=1bf6733b';
 import { exampleGuideCard } from './example-guides.js?v=66be384b';
 import { conductorClass, conductorCSS, conductorPath } from './wire-colors.js?v=ba5e9a69';
-import { createSound } from './sound.js?v=3d240889';
+import { createSound } from './sound.js?v=14b157fb';
 const sound = createSound();
 const conductorStyle = document.createElement('style');
 conductorStyle.textContent = conductorCSS;
@@ -13,7 +13,7 @@ import {
   groupWirePositions,
   translateGroupWires,
 } from './group-selection.js?v=1fd10517';
-import { groupFaults } from './fault-display.js?v=d76514ed';
+import { groupFaults } from './fault-display.js?v=acdfb455';
 import { matchesCatalogSearch } from './catalog-search.js?v=0c0fed6a';
 import { runtimeSummary } from './runtime-display.js?v=c4d63eb8';
 import {
@@ -48,7 +48,7 @@ import {
   overlappingWires,
   insertWireJunction,
 } from './editor-geometry.js?v=c3682a5d';
-import { initialRuntime, step, validateDocument } from './engine.js?v=2f36bbb1';
+import { initialRuntime, runStep, validateDocument } from './engine.js?v=ac174989';
 import { symbol, icon, escapeHTML as esc } from './symbols.js?v=37ef20d1';
 import { contactTerminalTags } from './terminal-numbers.js?v=c4ccdba3';
 import { example, examples as allExamples } from './examples.js?v=0b67a65e';
@@ -68,9 +68,9 @@ import {
   addDogleg,
   snapToGrid,
 } from './wire-routing.js?v=cc7fc65c';
-import { setupEquipment } from './wiring-view-76.js?v=b55a0b16';
+import { setupEquipment } from './wiring-view-76.js?v=4262f80f';
 // Fundamentals Electrical and Motor Control share this editor; the page's <body data-subject> picks one.
-import { cutaways } from './cutaway-buttons.js?v=d2d3b9d5';
+import { cutaways } from './cutaway-buttons.js?v=c593c40c';
 // Wire junction dots: small and in the wire colour, like the Pneumatics page (screen px).
 const JUNCTION_R = 3;
 const subject = subjectOf(document.body.dataset.subject);
@@ -602,7 +602,7 @@ function showExamples() {
 function help() {
   modal(
     'พื้นที่ทดลองวงจรของทุกคน',
-    `<div class="help-content"><p>RelayLab รุ่นทดลอง · ใช้ทุกเครื่องมือฟรี ไม่มีบัญชีและไม่มีการชำระเงิน</p><h3>ความหมายของไอคอน</h3><div class="help-icons"><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-new"/></svg>วงจรใหม่</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-open"/></svg>เปิดไฟล์</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-png"/></svg>บันทึกรูป PNG</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-export"/></svg>ส่งออก</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-undo"/></svg>ย้อนกลับ (Ctrl+Z)</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-redo"/></svg>ทำซ้ำ</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-select"/></svg>เลือก / ย้าย (V)</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-wire"/></svg>ต่อสาย (W)</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-box"/></svg>ลากคลุมเลือกหลายชิ้น</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-pan"/></svg>เลื่อนพื้นที่ (H)</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-rotate"/></svg>หมุน 90° (R)</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-dup"/></svg>ทำสำเนา</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-del"/></svg>ลบ</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-step"/></svg>เดินเวลา 0.1 s</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-cube"/></svg>ดูอุปกรณ์ 3D</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-play"/></svg>เริ่ม / พักจำลอง</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-stop"/></svg>หยุดและรีเซ็ต</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-library"/></svg>คลังอุปกรณ์</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-details"/></svg>รายละเอียด</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-expand"/></svg>ขยายพื้นที่วาด</span></div><h3>เริ่มออกแบบ</h3><ol><li>เลือกอุปกรณ์จากคลัง แล้วแตะพื้นที่ว่างเพื่อวาง บนคอมลากจากคลังมาวางได้</li><li>แตะสี่เหลี่ยมที่ขั้วอุปกรณ์ต้นทาง แล้วแตะขั้วปลายทางเพื่อต่อสาย แตะพื้นที่ว่างระหว่างทางเพื่อกำหนดมุมสาย</li><li>ใช้ปุ่มอุปกรณ์และรายละเอียดเพื่อเปิด–ปิดแผง กดเต็มพื้นที่เพื่อซ่อนทั้งสองแผง ปุ่มหมุดใช้ยึดแผงหรือปล่อยให้ลอยและพับเก็บเมื่อแตะพื้นที่วงจร</li><li>เลือกอุปกรณ์เพื่อเปลี่ยนชื่อ แท็ก สี และเวลา ตั้งแท็กหน้าสัมผัสให้ตรงกับคอยล์ เช่น KM1</li><li>กดเริ่มจำลอง แล้วแตะสวิตช์ หรือกดปุ่มค้างเพื่อทดสอบ กดหยุดเพื่อกลับไปแก้ไข</li></ol><h3>จุดต่อและสายจั๊ม</h3><p>กดต่อสาย แล้วแตะสี่เหลี่ยมที่ขั้วต้นทางและปลายทาง แตะสายเดิมเพื่อสร้างจุดจั๊ม จุดทึบจะเชื่อมสายที่ผ่านจุดนั้น สายที่ตัดกันแต่ไม่เชื่อมจะแสดงเส้นโค้งคร่อม จุดกลมทึบคือจุดแยกหรือรวมสายที่เชื่อมกัน ส่วนสี่เหลี่ยมที่ขั้วเป็นเครื่องหมายช่วยต่อสายในโหมดแก้ไข และซ่อนขณะจำลอง สายที่ซ้อนแนวกันเฉย ๆ ไม่เชื่อมกัน ปุ่มยกเลิกใช้ยกเลิกสายที่ยังต่อไม่เสร็จ</p><h3>ย้ายทั้งวงจร</h3><p>กดปุ่มกรอบเส้นประ “ลากคลุมเลือก” แล้วลากครอบอุปกรณ์ที่ต้องการ จากนั้นลากภายในกรอบกลุ่มเพื่อย้าย อุปกรณ์ที่มีจุดกึ่งกลางในกรอบจะถูกเลือก สายภายในกลุ่มจะขยับตามพร้อมจุดหักมุม กดย้อนกลับได้</p><h3>จัดสายให้อ่านง่าย</h3><p>ลากช่วงสายโดยตรงเพื่อเลื่อนแนวสาย สายและมุมที่ขยับจะเข้ากริดอัตโนมัติ แตะเลือกสายแล้วลากจุดสี่เหลี่ยมเพื่อเลื่อนช่วง หรือลากจุดกลมเพื่อย้ายมุม ใช้ปุ่มเพิ่มช่วงหักมุมเพื่อทำทางอ้อม ปลายสายจะยังเชื่อมขั้วเดิม กดย้อนกลับได้ทุกครั้ง ลากสายให้ซ้อนแนวกันได้ หากมีหลายสายซ้อนกัน ให้เปิดรายละเอียดแล้วกดเลือกสายที่ซ้อนถัดไป</p><h3>คอมพิวเตอร์ มือถือ และ iPad</h3><p>ลากด้วยนิ้วเพื่อย้ายอุปกรณ์ ใช้สองนิ้วซูมหรือเลื่อนพื้นที่ บนคอมใช้ล้อเมาส์ซูม และเลือกเครื่องมือเลื่อนเพื่อเลื่อนพื้นที่ บนจอเล็กเปิดคลังด้วยปุ่ม “อุปกรณ์”</p><p><kbd>V</kbd> เลือก · <kbd>W</kbd> ต่อสาย · <kbd>H</kbd> เลื่อน · <kbd>R</kbd> หมุน · <kbd>F</kbd> พอดี · <kbd>Esc</kbd> ยกเลิก · <kbd>Space</kbd> เล่น/พัก · <kbd>Ctrl Z</kbd> ย้อนกลับ · <kbd>Ctrl D</kbd> สำเนา · กด Shift เพื่อเลือกหลายชิ้น</p><h3>ระบบจำลอง</h3><p>จำลองตรรกะรีเลย์แบบอุดมคติ มี NO/NC ไทเมอร์ TON/TOF/TP กระพริบ เคาน์เตอร์ และรีเลย์จำค่า แสดงสายที่มีศักย์ไฟ ตรวจลัดวงจรและวงจรสั่น มอเตอร์สามเฟสต้องต่อ L1/L2/L3 คนละขั้ว เซนเซอร์และอุปกรณ์ป้องกันสลับสถานะด้วยมือ</p><div class="notice">ใช้เพื่อเรียนรู้ตรรกะการควบคุม ไม่ใช่การคำนวณแรงดัน กระแส กำลัง หรือการรับรองความปลอดภัยของวงจรจริง ไดโอดใช้แบบทิศทางอุดมคติ ไม่ใช่รูปคลื่น AC</div><h3>ไฟล์และความเป็นส่วนตัว</h3><p>งานบันทึกอัตโนมัติเฉพาะเบราว์เซอร์นี้ ดาวน์โหลดไฟล์ .relaylab เพื่อเก็บหรือย้ายข้ามเครื่อง นำเข้าเฉพาะรูปแบบ RelayLab ส่งออก SVG/PNG หรือพิมพ์เป็น PDF ได้ฟรี</p><p>RelayLab พัฒนาขึ้นใหม่อย่างอิสระ สัญลักษณ์ทั้งหมดวาดขึ้นเองตามรูปแบบมาตรฐาน IEC 60617 ตัวอักษรในสัญลักษณ์ใช้ฟอนต์ Inter (SIL Open Font License)</p></div>`,
+    `<div class="help-content"><p>RelayLab รุ่นทดลอง · ใช้ทุกเครื่องมือฟรี ไม่มีบัญชีและไม่มีการชำระเงิน</p><h3>ความหมายของไอคอน</h3><div class="help-icons"><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-new"/></svg>วงจรใหม่</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-open"/></svg>เปิดไฟล์</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-png"/></svg>บันทึกรูป PNG</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-export"/></svg>ส่งออก</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-undo"/></svg>ย้อนกลับ (Ctrl+Z)</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-redo"/></svg>ทำซ้ำ</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-select"/></svg>เลือก / ย้าย (V)</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-wire"/></svg>ต่อสาย (W)</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-box"/></svg>ลากคลุมเลือกหลายชิ้น</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-pan"/></svg>เลื่อนพื้นที่ (H)</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-rotate"/></svg>หมุน 90° (R)</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-dup"/></svg>ทำสำเนา</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-del"/></svg>ลบ</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-step"/></svg>เดินเวลา 0.1 s</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-cube"/></svg>ดูอุปกรณ์ 3D</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-play"/></svg>เริ่ม / พักจำลอง</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-stop"/></svg>หยุดและรีเซ็ต</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-library"/></svg>คลังอุปกรณ์</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-details"/></svg>รายละเอียด</span><span class="help-icon"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-expand"/></svg>ขยายพื้นที่วาด</span></div><h3>เริ่มออกแบบ</h3><ol><li>เลือกอุปกรณ์จากคลัง แล้วแตะพื้นที่ว่างเพื่อวาง บนคอมลากจากคลังมาวางได้</li><li>แตะสี่เหลี่ยมที่ขั้วอุปกรณ์ต้นทาง แล้วแตะขั้วปลายทางเพื่อต่อสาย แตะพื้นที่ว่างระหว่างทางเพื่อกำหนดมุมสาย</li><li>ใช้ปุ่มอุปกรณ์และรายละเอียดเพื่อเปิด–ปิดแผง กดเต็มพื้นที่เพื่อซ่อนทั้งสองแผง ปุ่มหมุดใช้ยึดแผงหรือปล่อยให้ลอยและพับเก็บเมื่อแตะพื้นที่วงจร</li><li>เลือกอุปกรณ์เพื่อเปลี่ยนชื่อ แท็ก สี และเวลา ตั้งแท็กหน้าสัมผัสให้ตรงกับคอยล์ เช่น KM1</li><li>กดเริ่มจำลอง แล้วแตะสวิตช์ หรือกดปุ่มค้างเพื่อทดสอบ กดหยุดเพื่อกลับไปแก้ไข</li></ol><h3>จุดต่อและสายจั๊ม</h3><p>กดต่อสาย แล้วแตะสี่เหลี่ยมที่ขั้วต้นทางและปลายทาง แตะสายเดิมเพื่อสร้างจุดจั๊ม จุดทึบจะเชื่อมสายที่ผ่านจุดนั้น สายที่ตัดกันแต่ไม่เชื่อมจะแสดงเส้นโค้งคร่อม จุดกลมทึบคือจุดแยกหรือรวมสายที่เชื่อมกัน ส่วนสี่เหลี่ยมที่ขั้วเป็นเครื่องหมายช่วยต่อสายในโหมดแก้ไข และซ่อนขณะจำลอง สายที่ซ้อนแนวกันเฉย ๆ ไม่เชื่อมกัน ปุ่มยกเลิกใช้ยกเลิกสายที่ยังต่อไม่เสร็จ</p><h3>ย้ายทั้งวงจร</h3><p>กดปุ่มกรอบเส้นประ “ลากคลุมเลือก” แล้วลากครอบอุปกรณ์ที่ต้องการ จากนั้นลากภายในกรอบกลุ่มเพื่อย้าย อุปกรณ์ที่มีจุดกึ่งกลางในกรอบจะถูกเลือก สายภายในกลุ่มจะขยับตามพร้อมจุดหักมุม กดย้อนกลับได้</p><h3>จัดสายให้อ่านง่าย</h3><p>ลากช่วงสายโดยตรงเพื่อเลื่อนแนวสาย สายและมุมที่ขยับจะเข้ากริดอัตโนมัติ แตะเลือกสายแล้วลากจุดสี่เหลี่ยมเพื่อเลื่อนช่วง หรือลากจุดกลมเพื่อย้ายมุม ใช้ปุ่มเพิ่มช่วงหักมุมเพื่อทำทางอ้อม ปลายสายจะยังเชื่อมขั้วเดิม กดย้อนกลับได้ทุกครั้ง ลากสายให้ซ้อนแนวกันได้ หากมีหลายสายซ้อนกัน ให้เปิดรายละเอียดแล้วกดเลือกสายที่ซ้อนถัดไป</p><h3>คอมพิวเตอร์ มือถือ และ iPad</h3><p>ลากด้วยนิ้วเพื่อย้ายอุปกรณ์ ใช้สองนิ้วซูมหรือเลื่อนพื้นที่ บนคอมใช้ล้อเมาส์ซูม และเลือกเครื่องมือเลื่อนเพื่อเลื่อนพื้นที่ บนจอเล็กเปิดคลังด้วยปุ่ม “อุปกรณ์”</p><p><kbd>V</kbd> เลือก · <kbd>W</kbd> ต่อสาย · <kbd>H</kbd> เลื่อน · <kbd>R</kbd> หมุน · <kbd>F</kbd> พอดี · <kbd>Esc</kbd> ยกเลิก · <kbd>Space</kbd> เล่น/พัก · <kbd>Ctrl Z</kbd> ย้อนกลับ · <kbd>Ctrl D</kbd> สำเนา · กด Shift เพื่อเลือกหลายชิ้น</p><h3>ระบบจำลอง</h3><p>จำลองตรรกะรีเลย์แบบอุดมคติ มี NO/NC ไทเมอร์ TON/TOF/TP กระพริบ เคาน์เตอร์ และรีเลย์จำค่า แสดงสายที่มีศักย์ไฟ ตรวจลัดวงจรและวงจรสั่น เมื่อลัดวงจร เบรกเกอร์หรือฟิวส์ตัวที่อยู่ใกล้จุดลัดที่สุดจะตัดเอง แตะที่ตัวนั้นเพื่อสับกลับหลังแก้จุดลัด มอเตอร์สามเฟสต้องต่อ L1/L2/L3 คนละขั้ว เซนเซอร์และอุปกรณ์ป้องกันสลับสถานะด้วยมือ</p><div class="notice">ใช้เพื่อเรียนรู้ตรรกะการควบคุม ไม่ใช่การคำนวณแรงดัน กระแส กำลัง หรือการรับรองความปลอดภัยของวงจรจริง ไดโอดใช้แบบทิศทางอุดมคติ ไม่ใช่รูปคลื่น AC</div><h3>ไฟล์และความเป็นส่วนตัว</h3><p>งานบันทึกอัตโนมัติเฉพาะเบราว์เซอร์นี้ ดาวน์โหลดไฟล์ .relaylab เพื่อเก็บหรือย้ายข้ามเครื่อง นำเข้าเฉพาะรูปแบบ RelayLab ส่งออก SVG/PNG หรือพิมพ์เป็น PDF ได้ฟรี</p><p>RelayLab พัฒนาขึ้นใหม่อย่างอิสระ สัญลักษณ์ทั้งหมดวาดขึ้นเองตามรูปแบบมาตรฐาน IEC 60617 ตัวอักษรในสัญลักษณ์ใช้ฟอนต์ Inter (SIL Open Font License)</p></div>`,
     'QUICK START',
   );
 }
@@ -1476,7 +1476,7 @@ const actions = {
     }),
 };
 function focusFault(index) {
-  const fault = groupFaults(rt.faults)[index];
+  const fault = groupFaults([...rt.faults, ...(rt.trips || [])])[index];
   if (!fault?.nodes.length) return;
   focusedFaultNodes = new Set(fault.nodes);
   const ports = portMap(),
@@ -1523,13 +1523,18 @@ function renderRuntime() {
   document.body.classList.toggle('paused', paused);
   document.body.classList.toggle('simulation-active', running || paused);
   const notices = running || paused ? rt.notices || [] : [];
-  $('simLog').hidden = !logExpanded && !rt.faults.length && !notices.length;
+  const problems = [...rt.faults, ...(rt.trips || [])];
+  $('simLog').hidden = !logExpanded && !problems.length && !notices.length;
   $('logToggle').setAttribute('aria-expanded', String(!$('simLog').hidden));
-  $('logToggle').classList.toggle('has-error', !!rt.faults.length);
-  const errors = groupFaults(rt.faults).map(
+  $('logToggle').classList.toggle('has-error', !!problems.length);
+  const errors = groupFaults(problems).map(
     (f, i) =>
       `<div class="fault-row"><p class="error">⚠ ${esc(f.message)}</p>${f.nodes.length ? `<button data-fault-index="${i}">ดูจุดที่เกี่ยวข้อง (${f.nodes.length} ขั้ว)</button>` : ''}</div>`,
   );
+  if (rt.faults.some((f) => f.message.startsWith('ลัดวงจร: ')))
+    errors.push(
+      '<p class="notice-row">ℹ ไม่มีเบรกเกอร์หรือฟิวส์หน้าจุดที่ลัด ระบบจึงหยุดจำลอง · วงจรจริงต้องมีอุปกรณ์ป้องกันที่ต้นสาย</p>',
+    );
   errors.push(...notices.map((n) => `<p class="notice-row">ℹ ${esc(n.message)}</p>`));
   const events = rt.events
     .slice(-5)
@@ -1542,7 +1547,7 @@ function renderRuntime() {
     .forEach((b) => (b.onclick = () => focusFault(Number(b.dataset.faultIndex))));
 }
 function advance(dt) {
-  rt = step(doc, rt, dt);
+  rt = runStep(doc, rt, dt);
   if (rt.faults.length) {
     running = false;
     paused = true;
@@ -1587,6 +1592,7 @@ setInterval(() => {
 }, 50);
 function manual(c, pressed) {
   for (const member of buttonMembers(doc, c)) rt.manual[member.id] = pressed;
+  if (rt.trips?.some((t) => t.trip === c.id)) rt.trips = rt.trips.filter((t) => t.trip !== c.id);
   advance(0);
 }
 function connect(port) {

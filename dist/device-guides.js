@@ -69,6 +69,10 @@ const S = {
     'Schneider Electric FAQ · กระแสทริป 1.13 / 1.45 × In และเวลา 1 ชั่วโมงตาม IEC 60898-1',
     'https://www.se.com/th/en/faqs/FA369327/',
   ],
+  seSelectivity: [
+    'Schneider Electric · Selectivity guide (ตัวที่อยู่เหนือจุดลัดติดกันตัดตัวเดียว)',
+    'https://download.schneider-electric.com/doc/LVPED318033EN/LVPED318033EN.pdf',
+  ],
   seStarDelta: [
     'Schneider Electric TeSys Giga guide · สตาร์–เดลตาต้องมีอินเตอร์ล็อกทั้งทางกลและทางไฟฟ้า',
     'https://www.productinfo.schneider-electric.com/tesysgigainstallationguide/tesys-giga-series-giga-contactors-and-giga-thermal-overload-relays-installation-guide/English/TeSys%E2%84%A2%20Giga%20Series%20Giga%20Contactors%20and%20Giga%20Thermal%20Overload%20Relays%20Installation%20Guide_0000447511.xml/$/PanGu_3ContactorStar-Delta_0000449442',
@@ -564,8 +568,9 @@ const guides = {
       'เลือกขนาดเบรกเกอร์ตามโหลด โดยไม่ดูขนาดสาย เบรกเกอร์ต้องไม่เกินกระแสที่สายทนได้',
       'เข้าใจว่าเบรกเกอร์กันไฟดูด ต้องใช้ RCD/RCBO เพิ่ม',
     ],
-    tryIt: 'ในวงจรตู้ไฟบ้าน สับ Q1 ลงระหว่างจำลอง แล้วดูว่าไฟดับแค่วงจรไหน เต้ารับยังมีไฟไหม',
-    sources: [S.seMcbTime, S.abbMcb, S.seMcb],
+    tryIt:
+      'ในวงจรตู้ไฟบ้าน สับ Q1 ลงระหว่างจำลอง แล้วดูว่าไฟดับแค่วงจรไหน เต้ารับยังมีไฟไหม · ลองต่อ L ถึง N ผ่านสวิตช์หลังเบรกเกอร์ลูกย่อย เบรกเกอร์ตัวที่อยู่ใกล้จุดลัดที่สุดจะทริปเอง แก้จุดลัดแล้วแตะเบรกเกอร์เพื่อสับกลับ (แบบจำลองไม่คำนวณกระแส จึงถือว่าทุกจุดลัดทริปทันทีและตัดเลือกได้สมบูรณ์)',
+    sources: [S.seMcbTime, S.abbMcb, S.seMcb, S.seSelectivity],
   },
   lamp: {
     title: 'หลอดไฟแสดงสถานะ (Pilot Lamp) และหลอดไส้',

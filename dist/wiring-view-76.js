@@ -1,4 +1,4 @@
-import { guideBody, guideTitle } from './device-guides.js?v=95aefb69';
+import { guideBody, guideTitle } from './device-guides.js?v=1bf6733b';
 export function setupEquipment(options) {
   const { read, run, stop, exportSVG } = options;
   const id = (name) => document.getElementById(name);
@@ -129,7 +129,9 @@ export function setupEquipment(options) {
           ? 'paused'
           : 'ready';
     state.textContent =
-      rt.faults[0]?.message || (running ? 'Simulating' : paused ? 'Paused' : 'Ready');
+      rt.faults[0]?.message ||
+      rt.trips?.at(-1)?.message ||
+      (running ? 'Simulating' : paused ? 'Paused' : 'Ready');
     bench?.update();
     updateDiagram();
   }

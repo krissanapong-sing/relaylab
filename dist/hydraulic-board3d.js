@@ -15,14 +15,14 @@ import {
   V,
 } from './realism3d.js?v=38fbf7f1';
 import { rack, tubeCurve, openViewer } from './board-viewer3d.js?v=134dd6e8';
-import { buildPart, coupling, FRONT, PACK } from './hydraulic-parts3d.js?v=fe6f9af4';
-import { TYPES, key, portLabel } from './hydraulic-model.js?v=591b3da3';
+import { buildPart, coupling, FRONT, PACK } from './hydraulic-parts3d.js?v=71bccced';
+import { TYPES, key, portLabel } from './hydraulic-model.js?v=b24bc6fc';
 import {
   colours,
   flowingPipes,
   pipeColour,
   reliefSetting,
-} from './hydraulic-runtime.js?v=f98a8fe9';
+} from './hydraulic-runtime.js?v=edbb72c9';
 
 const SCALE = 1.04,
   RETURN = '@return',
@@ -117,7 +117,7 @@ function powerPack(scene, k, units, feeds, suction, width) {
   box(body, 0xe3b04b, -wide / 2 + 28, 70, 78, 9, 46, 3);
   round(body, dark, wide / 2 - 30, 144, -45, 16, 14, 'y', 18); // filler and breather
   // motor and pump, coupled horizontally
-  round(body, 0x5f7480, -38, 176, -8, 34, 92, 'x', 24);
+  const motorBody = round(body, 0x5f7480, -38, 176, -8, 34, 92, 'x', 24);
   for (let i = 0; i < 10; i++) {
     const a = (i * Math.PI) / 5;
     box(body, 0x4d606b, -38, 176 + 35 * Math.sin(a), -8 + 35 * Math.cos(a), 84, 4, 4);
@@ -171,6 +171,7 @@ function powerPack(scene, k, units, feeds, suction, width) {
     inlet: body.localToWorld(inlet.clone().add(V(0, 0, 12))),
     extra: wide + 150,
     fan,
+    motorBody,
     label: k.label(
       body,
       [...new Set(units.map((c) => c.label).filter(Boolean))].join(' · '),
@@ -212,10 +213,16 @@ export function buildBoard(input, quality = 'low') {
   };
   for (const c of panelParts) add(c);
   if (taps) add({ id: RETURN, type: '@return', taps });
+  // One motor on the floor: a tap switches it off and on, as on the sheet.
+  const drives = packParts.filter((c) => ['powerUnit', 'electricMotor'].includes(c.type));
   const pack = packParts.length ? powerPack(scene, kit, packParts, feeds, suction, width) : null;
   if (pack) {
     parts.set('@pack', { root: pack.root, c: {}, ports: pack.outlets, update: () => false });
     labels.push(...[pack.label].filter(Boolean));
+    if (drives.length === 1) {
+      pack.motorBody.userData.control = drives[0].id + ':drive';
+      buttons.push(pack.motorBody);
+    }
     shadow(pack.root, 0, 380, 300);
   }
   scene.updateMatrixWorld(true);
@@ -261,7 +268,7 @@ export function buildBoard(input, quality = 'low') {
   const extra = pack?.extra ?? 0,
     span = width + extra + 32;
   stage(scene, kit, span);
-  function update({ state, running, pressed = {} }) {
+  function update({ state, running, pressed = {}, off = {} }) {
     let changed = false;
     const live = !!state?.flow;
     for (const p of parts.values()) if (p.update(state ?? {}, pressed)) changed = true;
@@ -283,7 +290,7 @@ export function buildBoard(input, quality = 'low') {
       );
     }
     if (drain) paint(drain, returning ? colours.return : colours.idle);
-    if (pack && running) {
+    if (pack && running && !(drives.length && drives.every((c) => off[c.id]))) {
       pack.fan.rotation.x += 0.5;
       changed = true;
     }

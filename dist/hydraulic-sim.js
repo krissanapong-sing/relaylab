@@ -15,7 +15,7 @@
 //
 // Port letters, valve cells and centres follow the H1 symbols (checked against the course book):
 // 4/2 normal (right, spring) cell P-B, A-T; actuating the LEFT side selects the LEFT cell (P-A, B-T).
-import { TYPES, portLabel } from './hydraulic-model.js?v=591b3da3';
+import { TYPES, portLabel } from './hydraulic-model.js?v=b24bc6fc';
 
 const BAR = 1e5,
   LPM = 1 / 60000, // m³/s per L/min
@@ -256,13 +256,30 @@ export function stepHydraulic(doc, prev, dt, inputs = {}) {
     extraC = new Map();
   let part = null;
   const el = (id, a, b, fn) => a !== b && elems.push({ id, a, b, fn, type: part.type });
+  // Electric motors and power units the student has switched off during the run. The oil in the
+  // line can then push back through the standing pump to the tank (a stored-pressure circuit
+  // needs a check valve after the pump).
+  const stopped = inputs.off || {};
+  const standing = (c, P, T) =>
+    P !== T &&
+    elems.push({
+      id: c.id,
+      a: T,
+      b: P,
+      type: c.type,
+      fn: (t, p) => {
+        const [q, g] = oneWay(0.3 * kOpen, p - t, 0);
+        return [-q, g];
+      },
+    });
   for (const c of doc.components) {
     const t = c.type;
     part = c;
     if (t === 'powerUnit') {
       const P = netOf(c, 'P'),
         T = netOf(c, 'T');
-      if (run) sources.push({ id: c.id, to: P, from: T, q: c.flow * LPM });
+      if (run && !stopped[c.id]) sources.push({ id: c.id, to: P, from: T, q: c.flow * LPM });
+      if (stopped[c.id]) standing(c, P, T);
       el(c.id + ':relief', P, T, (a, b) => [
         gRelief * Math.max(0, a - b - c.pressure * BAR),
         gRelief,
@@ -500,7 +517,8 @@ export function stepHydraulic(doc, prev, dt, inputs = {}) {
     const drive = motors.reduce((m, d) =>
       Math.hypot(d.x - c.x, d.y - c.y) < Math.hypot(m.x - c.x, m.y - c.y) ? d : m,
     );
-    if (run)
+    if (stopped[drive.id]) standing(c, P, T);
+    if (run && !stopped[drive.id])
       sources.push({
         id: c.id,
         to: P,
@@ -789,6 +807,15 @@ export function stepHydraulic(doc, prev, dt, inputs = {}) {
             `${name(c)} ใช้สัญญาณนำด้าน${side === 'left' ? 'ซ้าย' : 'ขวา'} แต่ยังไม่ได้ต่อท่อนำ ${side === 'left' ? 'X' : 'Y'}`,
           );
   }
+  if (
+    run &&
+    Object.keys(stopped).length &&
+    doc.components.some((c) => /^accumulator2?$/.test(c.type) && s.pressure[c.id + ':0'] > 1) &&
+    doc.components.some(
+      (c) => ['powerUnit', 'pump', 'pumpVariable'].includes(c.type) && (s.flow[c.id] || 0) < -0.05,
+    )
+  )
+    warn('ปั๊มหยุดแล้วน้ำมันจาก Accumulator ไหลย้อนผ่านปั๊มลงถัง · ใส่ Check valve หลังปั๊มเพื่อเก็บแรงดันไว้');
   s.warnings = warnings;
   return s;
 }
