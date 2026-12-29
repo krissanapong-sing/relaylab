@@ -48,15 +48,15 @@ import {
   handInName,
   nameLine,
   titleBlock,
-} from './student-name.js?v=d2fb6c2f';
-import { bendsAround, symbolBoxes } from './wire-avoid.js?v=d2eca98d';
+} from './student-name.js?v=b6e684f4';
+import { bendsAround, crosses, symbolBoxes } from './wire-avoid.js?v=d2eca98d';
 import {
   nearestPort,
   nearestWire,
   overlappingWires,
   insertWireJunction,
 } from './editor-geometry.js?v=c3682a5d';
-import { initialRuntime, runStep, validateDocument } from './engine.js?v=ac174989';
+import { initialRuntime, runStep, validateDocument } from './engine.js?v=a254669e';
 import { symbol, icon, escapeHTML as esc } from './symbols.js?v=3bf479a4';
 import { contactTerminalTags } from './terminal-numbers.js?v=c4ccdba3';
 import { example, examples as allExamples } from './examples.js?v=0b67a65e';
@@ -688,6 +688,8 @@ function placeSelected(p) {
   edit(() => {
     const c = placeDevice(doc, type, snap(p.x), snap(p.y));
     selected = new Set([c.id]);
+    renderCanvas();
+    makeWay(selected);
   });
   library();
   updateMode();
@@ -1607,25 +1609,28 @@ function manual(c, pressed) {
 }
 // Wires joined without bends of the student's own go around the symbols. measure() reads the
 // drawing once; the function it returns works out the bends of one wire.
-function measureBends() {
+function boxesOf(wanted) {
+  const byId = new Map(doc.components.map((c) => [c.id, c]));
+  return symbolBoxes(
+    $('componentLayer'),
+    [...$('componentLayer').querySelectorAll('[data-component]')].flatMap((g) => {
+      if (!wanted(g.dataset.component)) return [];
+      const type = byId.get(g.dataset.component)?.type;
+      if (!type || type === 'wireJunction' || /text|arrow|^sim_junction/i.test(type)) return [];
+      return [g.querySelector('.reference-geometry') || g.querySelector('.symbol')].filter(Boolean);
+    }),
+  );
+}
+function measureBends(without = new Set()) {
   const ports = portMap(),
-    byId = new Map(doc.components.map((c) => [c.id, c])),
-    boxes = symbolBoxes(
-      $('componentLayer'),
-      [...$('componentLayer').querySelectorAll('[data-component]')].flatMap((g) => {
-        const type = byId.get(g.dataset.component)?.type;
-        if (!type || type === 'wireJunction' || /text|arrow|^sim_junction/i.test(type)) return [];
-        return [g.querySelector('.reference-geometry') || g.querySelector('.symbol')].filter(
-          Boolean,
-        );
-      }),
-    );
+    boxes = boxesOf((id) => !without.has(id)),
+    terminals = [...ports].filter(([k]) => !without.has(k.split(':')[0])).map(([, p]) => p);
   return (w) => {
     const a = ports.get(w.from),
       b = ports.get(w.to);
     if (!a || !b) return [];
     const others = doc.wires.filter((o) => o.id !== w.id).map((o) => wireRoute(o, ports));
-    return bendsAround(a, b, boxes, others, [...ports.values()]);
+    return bendsAround(a, b, boxes, others, terminals);
   };
 }
 const sameBends = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -1642,6 +1647,22 @@ function settleWires(ids) {
   if (!ids?.length) return;
   const bends = measureBends();
   for (const w of doc.wires) if (ids.includes(w.id)) w.points = bends(w);
+}
+// A part placed or moved onto a line joined without own bends: the line goes around it. Other
+// lines stay as they are. The drawing must already show the part.
+function makeWay(ids) {
+  const parts = boxesOf((id) => ids.has(id)),
+    ports = portMap(),
+    under = doc.wires.filter(
+      (w) =>
+        !ids.has(w.from.split(':')[0]) &&
+        !ids.has(w.to.split(':')[0]) &&
+        crosses(wireRoute(w, ports), parts),
+    );
+  if (!under.length) return;
+  const before = measureBends(ids),
+    now = measureBends();
+  for (const w of under) if (!w.points.length || sameBends(w.points, before(w))) w.points = now(w);
 }
 function connect(port) {
   if (doc.sourceExample) return;
@@ -1703,6 +1724,8 @@ svg.addEventListener('pointerdown', (e) => {
       pending.points = gesture.points;
       renderCanvas();
     }
+    if (gesture?.kind === 'move' && gesture.moved)
+      makeWay(new Set(gesture.positions.map((q) => q.id)));
     if (['move', 'wire-segment', 'wire-bend'].includes(gesture?.kind) && gesture.moved) {
       doc = JSON.parse(gesture.start);
       renderCanvas();
@@ -2026,6 +2049,8 @@ function pointerEnd(e) {
     settleWires(gesture.auto);
     if (!gesture.moved) renderCanvas();
   }
+  if (gesture?.kind === 'move' && gesture.moved)
+    makeWay(new Set(gesture.positions.map((q) => q.id)));
   if (['move', 'wire-segment', 'wire-bend'].includes(gesture?.kind) && gesture.moved) {
     history.push(gesture.start);
     future = [];
@@ -2076,6 +2101,8 @@ svg.addEventListener('drop', (e) => {
   edit(() => {
     const c = placeDevice(doc, type, snap(p.x), snap(p.y));
     selected = new Set([c.id]);
+    renderCanvas();
+    makeWay(selected);
   });
   placing = null;
   library();

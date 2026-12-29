@@ -3133,6 +3133,23 @@ html[data-theme='dark'] .example-badge button {
   font-size: 16px;
   font-weight: 400;
 }
+.student-last {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px dashed #7fa79b;
+  border-radius: 9px;
+  background: #f1f8f5;
+  color: #17594a;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+}
+html[data-theme='dark'] .student-last {
+  border-color: #42706a;
+  background: #14312f;
+  color: #bfe8dc;
+}
 .student-dialog p {
   margin: 8px 0 14px;
   font-size: 12px;

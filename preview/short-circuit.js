@@ -8,69 +8,63 @@ const BREAKER =
   FUSE = /^(fuse[234]?|fuseSwitch[234]?|sim_fuse\dp|sim_fuseSwitch\dpn?)$/;
 export const SHORT = 'ลัดวงจร: ';
 
-// Settings of a device with one protective pole group open: [value, name] for each way to clear.
+// What can open in a device now: [{ way, name, open(v) }], open() giving the setting after it.
 function openings(c, rt) {
   const v = Number(rt.manual[c.id] ?? c.initial ?? 0);
   if (c.type === 'consumerUnit6') {
     if (!(v & 64)) return [];
-    return [
-      ...[0, 1, 2, 3, 4, 5]
-        .filter((i) => v & (1 << i))
-        .map((i) => [v & ~(1 << i), `${c.tag || 'CU'} วงจรย่อย ${i + 1}`]),
-      [v & ~64, `${c.tag || 'CU'} เมน`],
-    ];
+    return [6, 0, 1, 2, 3, 4, 5]
+      .filter((i) => v & (1 << i))
+      .map((i) => ({
+        way: i,
+        name: `${c.tag || 'CU'} ${i === 6 ? 'เมน' : 'วงจรย่อย ' + (i + 1)}`,
+        open: (now) => now & ~(1 << i),
+      }));
   }
   if (!BREAKER.test(c.type) && !FUSE.test(c.type)) return [];
   // A cartridge fuse is whole in frame 0 and blown in frame 1; breakers are closed in frame 1.
   const frames = catalog[c.type].reference?.contacts?.[0]?.enableFrames?.split(',').map(Number) || [
     0, 1,
   ];
-  return frames[v] ? [[frames.indexOf(0), c.tag || catalog[c.type].name]] : [];
+  return frames[v]
+    ? [{ way: 0, name: c.tag || catalog[c.type].name, open: () => frames.indexOf(0) }]
+    : [];
 }
 const shorts = (solved) => solved.faults.filter((f) => f.message.startsWith(SHORT));
 // Terminals that still have a phase or DC+: the more, the less of the circuit lost its supply.
 const live = (solved) =>
   Object.values(solved.potentials).filter((p) => p.some((n) => /^(L|DC\+)/.test(n))).length;
 
-// solve(manual) works out the circuit with these switch positions. Returns the devices that open,
-// [{ id, value, name, fuse }], or null when no breaker or fuse can clear the short.
+// solve(manual) works out the circuit with these switch positions. Returns what opens,
+// [{ id, way, value, name, fuse }], or null when no breaker or fuse can clear the short.
+// Several shorts at once are cleared each by its own device: with everything open, the devices
+// close again from the supply outwards, and those that would close onto a short stay open.
 export function clearShort(doc, rt, solved, solve) {
-  const before = shorts(solved);
-  if (!before.length) return null;
+  if (!shorts(solved).length) return null;
   const devices = doc.components.flatMap((c) =>
-    openings(c, rt).map(([value, name]) => ({ id: c.id, value, name, fuse: FUSE.test(c.type) })),
+    openings(c, rt).map((o) => ({ ...o, id: c.id, fuse: FUSE.test(c.type) })),
   );
   if (!devices.length) return null;
-  const manual = { ...rt.manual },
-    opened = [];
-  let left = before.length;
-  while (left) {
-    let best = null;
-    for (const d of devices) {
-      if (opened.some((o) => o.id === d.id)) continue;
-      const next = solve({ ...manual, [d.id]: d.value }),
-        n = shorts(next).length;
-      if (n >= left) continue;
-      const score = [n, -live(next)];
-      if (
-        !best ||
-        score[0] < best.score[0] ||
-        (score[0] === best.score[0] && score[1] < best.score[1])
-      )
-        best = { d, score };
+  const settings = (open) => {
+    const manual = { ...rt.manual };
+    for (const d of open) {
+      const c = doc.components.find((x) => x.id === d.id);
+      manual[d.id] = d.open(Number(manual[d.id] ?? c.initial ?? 0));
     }
-    if (!best) return null; // part of the short lies ahead of every device
-    opened.push(best.d);
-    manual[best.d.id] = best.d.value;
-    left = best.score[0];
+    return manual;
+  };
+  if (shorts(solve(settings(devices))).length) return null; // a short ahead of every device
+  // The nearer a device is to the supply, the less stays live when it opens.
+  const order = devices
+    .map((d) => ({ d, left: live(solve(settings([d]))) }))
+    .sort((a, b) => a.left - b.left);
+  let open = devices;
+  for (const { d } of order) {
+    const rest = open.filter((o) => o !== d);
+    if (!shorts(solve(settings(rest))).length) open = rest;
   }
-  // A device opened early may turn out not to be needed.
-  for (const d of [...opened])
-    if (opened.length > 1) {
-      const rest = Object.fromEntries(opened.filter((o) => o !== d).map((o) => [o.id, o.value]));
-      if (!shorts(solve({ ...rt.manual, ...rest })).length) opened.splice(opened.indexOf(d), 1);
-    }
-  return opened;
+  const manual = settings(open);
+  return open.map(({ id, way, name, fuse }) => ({ id, way, name, fuse, value: manual[id] }));
 }
 export function shortText(solved) {
   const names = new Set(

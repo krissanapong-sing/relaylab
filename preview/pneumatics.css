@@ -249,12 +249,22 @@ html[data-theme='dark'] .legend {
   background: #fff;
   font-size: 12px;
 }
+.pneu-step {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 8px;
+  border: 1px solid #d9e6e1;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 12px;
+}
 .pneu-speed button.active {
   background: #e9f5ef;
   border-color: #51ac8d;
   color: #187454;
   font-weight: 650;
 }
+html[data-theme='dark'] .pneu-step,
 html[data-theme='dark'] .pneu-speed button {
   background: #16232a;
   color: #dbe8ec;
@@ -797,6 +807,9 @@ html[data-theme='dark'] #canvas [fill='#eef3f5'] {
   max-width: calc(100% - 16px);
 }
 @media (max-width: 380px) {
+  .pneumatics-page .canvas-controls {
+    flex-wrap: wrap;
+  }
   .pneumatics-page .canvas-controls button {
     min-width: 40px;
     padding-inline: 4px;
