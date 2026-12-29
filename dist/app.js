@@ -42,6 +42,7 @@ import {
   upgradeDocument,
   referenceSymbols,
 } from './catalog.js?v=69e9bb87';
+import { bendsAround, symbolBoxes } from './wire-avoid.js?v=d2eca98d';
 import {
   nearestPort,
   nearestWire,
@@ -1201,7 +1202,7 @@ function propertiesBase() {
         render();
       };
       $('addBendBtn').onclick = () => addWireBend(wire);
-      $('autoRouteBtn').onclick = () => edit(() => (wire.points = []));
+      $('autoRouteBtn').onclick = () => edit(() => (wire.points = measureBends()(wire)));
     }
     bindTools();
     return;
@@ -1595,6 +1596,44 @@ function manual(c, pressed) {
   if (rt.trips?.some((t) => t.trip === c.id)) rt.trips = rt.trips.filter((t) => t.trip !== c.id);
   advance(0);
 }
+// Wires joined without bends of the student's own go around the symbols. measure() reads the
+// drawing once; the function it returns works out the bends of one wire.
+function measureBends() {
+  const ports = portMap(),
+    byId = new Map(doc.components.map((c) => [c.id, c])),
+    boxes = symbolBoxes(
+      $('componentLayer'),
+      [...$('componentLayer').querySelectorAll('[data-component]')].flatMap((g) => {
+        const type = byId.get(g.dataset.component)?.type;
+        if (!type || type === 'wireJunction' || /text|arrow|^sim_junction/i.test(type)) return [];
+        return [g.querySelector('.reference-geometry') || g.querySelector('.symbol')].filter(
+          Boolean,
+        );
+      }),
+    );
+  return (w) => {
+    const a = ports.get(w.from),
+      b = ports.get(w.to);
+    if (!a || !b) return [];
+    const others = doc.wires.filter((o) => o.id !== w.id).map((o) => wireRoute(o, ports));
+    return bendsAround(a, b, boxes, others, [...ports.values()]);
+  };
+}
+const sameBends = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// Wires at the parts being moved whose bends were worked out here: they are worked out again.
+function autoWires(ids) {
+  const near = doc.wires.filter(
+    (w) => ids.has(w.from.split(':')[0]) !== ids.has(w.to.split(':')[0]),
+  );
+  if (!near.length) return [];
+  const bends = measureBends();
+  return near.filter((w) => !w.points.length || sameBends(w.points, bends(w))).map((w) => w.id);
+}
+function settleWires(ids) {
+  if (!ids?.length) return;
+  const bends = measureBends();
+  for (const w of doc.wires) if (ids.includes(w.id)) w.points = bends(w);
+}
 function connect(port) {
   if (doc.sourceExample) return;
   if (!pending) {
@@ -1613,13 +1652,16 @@ function connect(port) {
           (w) =>
             (w.from === start.from && w.to === port) || (w.to === start.from && w.from === port),
         )
-      )
-        doc.wires.push({
+      ) {
+        const w = {
           id: crypto.randomUUID(),
           from: start.from,
           to: port,
           points: start.points,
-        });
+        };
+        if (!w.points.length) w.points = measureBends()(w);
+        doc.wires.push(w);
+      }
       pending = null;
     });
   }
@@ -1896,6 +1938,10 @@ function processPointerMove(e) {
     const dx = snap(p.x - gesture.origin.x),
       dy = snap(p.y - gesture.origin.y);
     if (dx === gesture.lastDx && dy === gesture.lastDy) return;
+    if (!gesture.auto) {
+      gesture.auto = autoWires(new Set(gesture.positions.map((q) => q.id)));
+      for (const w of doc.wires) if (gesture.auto.includes(w.id)) w.points = [];
+    }
     gesture.lastDx = dx;
     gesture.lastDy = dy;
     gesture.moved = !!(dx || dy);
@@ -1966,6 +2012,10 @@ function pointerEnd(e) {
   if (gesture?.kind === 'momentary') {
     const c = doc.components.find((c) => c.id === gesture.id);
     if (c) manual(c, false);
+  }
+  if (gesture?.kind === 'move' && gesture.auto?.length) {
+    settleWires(gesture.auto);
+    if (!gesture.moved) renderCanvas();
   }
   if (['move', 'wire-segment', 'wire-bend'].includes(gesture?.kind) && gesture.moved) {
     history.push(gesture.start);

@@ -1,3 +1,4 @@
+import { bendsAround, symbolBoxes } from './wire-avoid.js?v=d2eca98d';
 import {
   TYPES,
   FIELDS,
@@ -524,7 +525,7 @@ $('properties').addEventListener('click', (e) => {
   if (examples.locked || !b || !w) return;
   if (b.dataset.tube === 'delete') return remove();
   snapshot();
-  if (b.dataset.tube === 'auto') delete w.points;
+  if (b.dataset.tube === 'auto') setBends(w, measureBends()(w));
   else {
     const pts = addDogleg(route(w)).slice(1, -1);
     if (pts.length > MAX_BENDS) {
@@ -657,6 +658,53 @@ function route(w, ports = portMap()) {
 }
 function wirePath(w, ports) {
   return routePath(route(w, ports));
+}
+// Lines joined without bends of the student's own go around the symbols: measureBends() reads
+// the drawing once, the function it returns works out the bends of one line.
+function measureBends() {
+  const ports = portMap(),
+    byId = new Map(doc.components.map((c) => [c.id, c])),
+    boxes = symbolBoxes(
+      $('scene'),
+      [...$('scene').querySelectorAll('[data-part]')].flatMap((g) => {
+        const c = byId.get(g.dataset.part);
+        if (!c || NODE.has(c.type) || c.type === 'junction' || !TYPES[c.type].ports.length)
+          return [];
+        return [g.querySelector('.sym')].filter(Boolean);
+      }),
+    );
+  return (w) => {
+    const a = ports.get(key(...w.a)),
+      b = ports.get(key(...w.b));
+    if (!a || !b) return [];
+    return bendsAround(
+      a,
+      b,
+      boxes,
+      doc.wires.filter((o) => o.id !== w.id).map((o) => route(o, ports)),
+      [...ports.values()],
+    );
+  };
+}
+function setBends(w, points) {
+  if (points.length) w.points = points;
+  else delete w.points;
+}
+// Lines at the parts being moved whose bends were worked out here: they are worked out again.
+function autoWires(ids) {
+  const near = doc.wires.filter((w) => ids.has(w.a[0]) !== ids.has(w.b[0]));
+  if (!near.length) return [];
+  const bends = measureBends(),
+    auto = near.filter(
+      (w) => !w.points?.length || JSON.stringify(w.points) === JSON.stringify(bends(w)),
+    );
+  for (const w of auto) delete w.points;
+  return auto;
+}
+function settleWires(auto) {
+  if (!auto?.length) return;
+  const bends = measureBends();
+  for (const w of auto) setBends(w, bends(w));
 }
 // Point on a tube nearest to p, on the grid, and where it splits the route.
 function splitAt(w, p, ports = portMap()) {
@@ -966,12 +1014,9 @@ function connect(p) {
     return false;
   }
   if (!branching) snapshot();
-  doc.wires.push({
-    id: uid('w'),
-    a: pending,
-    b: p,
-    ...(start.points.length ? { points: start.points } : {}),
-  });
+  const line = { id: uid('w'), a: pending, b: p };
+  setBends(line, start.points.length ? start.points : measureBends()(line));
+  doc.wires.push(line);
   pending = null;
   tubeBar();
   changed();
@@ -1018,7 +1063,10 @@ svg.addEventListener(
     e.stopImmediatePropagation();
     e.preventDefault();
     // The first finger's gesture stops here: keep a finished move, drop the rest.
-    if (['part', 'segment', 'bend', 'group'].includes(gesture?.type) && gesture.moved) changed();
+    if (['part', 'segment', 'bend', 'group'].includes(gesture?.type) && gesture.moved) {
+      settleWires(gesture.auto);
+      changed();
+    }
     gesture = { type: 'pinch', ...pinchInfo() };
     render();
   },
@@ -1275,6 +1323,7 @@ svg.addEventListener('pointermove', (e) => {
     if (!gesture.moved && Math.hypot(p.x - gesture.px, p.y - gesture.py) > 4 / view.scale) {
       snapshot();
       gesture.moved = true;
+      gesture.auto = autoWires(new Set(gesture.parts.map(([c]) => c.id)));
     }
     if (gesture.moved) {
       for (const [c, x, y] of gesture.parts) {
@@ -1292,6 +1341,7 @@ svg.addEventListener('pointermove', (e) => {
     if (!gesture.moved && Math.hypot(dx, dy) > 4 / view.scale) {
       snapshot();
       gesture.moved = true;
+      gesture.auto = autoWires(new Set([gesture.c.id]));
     }
     if (gesture.moved) {
       gesture.c.x = Math.round((gesture.x + dx) / 20) * 20;
@@ -1371,7 +1421,10 @@ function endGesture() {
     tubeBar();
     render();
   }
-  if (['part', 'segment', 'bend', 'group'].includes(gesture?.type) && gesture.moved) changed();
+  if (['part', 'segment', 'bend', 'group'].includes(gesture?.type) && gesture.moved) {
+    settleWires(gesture.auto);
+    changed();
+  }
   if (gesture?.type === 'marquee') {
     const { a, b } = gesture,
       l = Math.min(a.x, b.x),
