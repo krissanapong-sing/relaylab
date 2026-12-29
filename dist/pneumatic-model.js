@@ -1,6 +1,7 @@
 // Teaching model: connectivity, supply/exhaust and trapped chambers, with a simple physical
 // layer (pressure in bar, load force, stroke, areas) calibrated against FluidSIM-P 3.6 speeds.
 // Not a compressible-flow or sizing calculation.
+import { isCode } from './circuit-code.js?v=8258b0ae';
 import { emptyProgram, readProgram } from './logic-module.js?v=f8037210';
 import {
   ELECTRIC,
@@ -2804,6 +2805,7 @@ export function validateDoc(raw) {
   return {
     format: 'relaylab-pneumatic',
     version: 1,
+    ...(isCode(raw.code) && { code: raw.code }),
     // Untitled circuits are "New circuit" (as on the electrical page); older drafts stored a
     // Thai default name, which is renamed the same way.
     title: /^วงจรนิว[เแ]มติกส์(ของฉัน)?$/.test(raw.title || '')

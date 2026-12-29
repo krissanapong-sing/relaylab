@@ -39,6 +39,7 @@ export function askStudent() {
     ${last ? `<button type="button" class="student-last">ใช้ข้อมูลล่าสุด: ${esc(last)}</button>` : ''}
     ${field('name', 'ชื่อ–นามสกุล', 'required')}${field('id', 'รหัสนักศึกษา', 'inputmode="numeric" required')}${field('group', 'กลุ่ม / ห้อง (ไม่บังคับ)')}
     <p>ตรวจชื่อและรหัสว่าเป็นของคุณเอง · เก็บไว้ในเบราว์เซอร์เครื่องนี้เท่านั้น</p>
+    <p>ภาพจะมีรหัสวงจรด้วย ภาพที่มาจากวงจรเดียวกันมีรหัสเดียวกัน แม้เปลี่ยนชื่อ</p>
     <div class="student-actions"><button value="save" class="primary">ใส่ชื่อแล้วบันทึกภาพ</button><button value="plain" formnovalidate>ไม่ใส่ชื่อ</button><button value="cancel" type="button">ยกเลิก</button></div></form>`;
   document.body.append(dialog);
   return new Promise((resolve) => {
@@ -69,15 +70,16 @@ export const nameLine = (who) =>
   [who.name, who.id && 'รหัส ' + who.id, who.group && 'กลุ่ม ' + who.group]
     .filter(Boolean)
     .join(' · ');
+export const codeText = (code) => (code ? 'รหัสวงจร ' + code : '');
 export const dateText = (now) =>
   now.toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' });
 
 // The strip above the circuit in the exported picture: { svg, box } with the enlarged picture area.
-export function titleBlock(b, { title, subject, who, now = new Date() }, measure = widthOf) {
+export function titleBlock(b, { title, subject, who, code, now = new Date() }, measure = widthOf) {
   const lines = [
       [title || 'RelayLab', 1, 700],
       [nameLine(who), 1, 600],
-      [`${subject} · RelayLab · ${dateText(now)}`, 0.72, 400],
+      [[subject, 'RelayLab', dateText(now), codeText(code)].filter(Boolean).join(' · '), 0.72, 400],
     ].filter(([text]) => text),
     wide = Math.max(b.w, 320);
   let size = Math.min(26, Math.max(15, wide / 42));
@@ -89,7 +91,7 @@ export function titleBlock(b, { title, subject, who, now = new Date() }, measure
   let y = pad;
   const text = lines.map(([value, k, weight]) => {
     y += size * k * 1.45;
-    return `<text x="${x + 20}" dy="0" y="@${y - size * k * 0.35}@" font-size="${(size * k).toFixed(2)}" font-weight="${weight}">${esc(value)}</text>`;
+    return `<text x="${x + 20}" dy="0" y="@${y - size * k * 0.35}@" font-size="${(size * k).toFixed(2)}" font-weight="${weight}">${esc(value).replace(codeText(code) || /$^/, '<tspan font-weight="700">$&</tspan>')}</text>`;
   });
   const h = y + pad,
     top = b.y - h;

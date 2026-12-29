@@ -1,3 +1,4 @@
+import { isCode } from './circuit-code.js?v=8258b0ae';
 export const STORE = 'relaylab.hydraulics.v1';
 export const GROUPS = [
   'Power Supply',
@@ -655,6 +656,7 @@ export function validateDoc(d) {
     )
       invalid();
   }
+  if (!isCode(d.code)) delete d.code;
   return d;
 }
 export function saveDraft(storage, d) {
