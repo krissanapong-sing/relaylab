@@ -105,3 +105,20 @@ test('pressure thresholds, relief selection, return circulation and idle gauge b
     if (gauge) assert.ok(![...flowing].some((w) => [w.a, w.b].some(([id]) => id === gauge.id)));
   }
 });
+
+test('Double speed moves twice as far in the same small steps; Step moves on while paused', () => {
+  const run = (speed, frames) => {
+    const sim = simulation(example('closed'));
+    sim.run();
+    for (let i = 0; i < frames; i++) sim.advance(0.05, speed);
+    return sim;
+  };
+  const fast = run(2, 10),
+    slow = run(1, 20);
+  assert.ok(Math.abs(fast.state.t - 1) < 1e-9 && Math.abs(slow.state.t - 1) < 1e-9);
+  assert.deepEqual(fast.state.x, slow.state.x);
+  fast.pause();
+  fast.step(0.1);
+  assert.ok(Math.abs(fast.state.t - 1.1) < 1e-9);
+  assert.equal(fast.running, false);
+});

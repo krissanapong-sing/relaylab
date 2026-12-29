@@ -1,5 +1,6 @@
 import { partGuide } from './pneumatic-guides.js?v=88f64154';
 import { askStudent, handInName, titleBlock } from './student-name.js?v=da912dda';
+import { showExport } from './export-dialog.js?v=abcd8242';
 import { keepCode } from './circuit-code.js?v=8258b0ae';
 import { bendsAround, crosses, symbolBoxes } from './wire-avoid.js?v=d2eca98d';
 import { fileName, readCircuit } from './circuit-file.js?v=5637f078';
@@ -256,7 +257,7 @@ function save() {
   try {
     storage.setItem(STORE, JSON.stringify(doc));
     guard.sync();
-    saveState('Auto-saved · บันทึกในเบราว์เซอร์แล้ว');
+    saveState('Auto-saved in this browser');
   } catch {
     saveState('บันทึกอัตโนมัติไม่ได้ กรุณาส่งออกไฟล์เก็บไว้', true);
   }
@@ -315,7 +316,7 @@ const sourceLabel = (id) => (sim.off[id] ? 'Turn air on · เปิดลม' :
 function runLabel() {
   $('boardRun').textContent = running ? 'Pause' : 'Run';
   const b = $('runBtn'),
-    t = running ? 'หยุดพัก' : 'เริ่มจำลอง';
+    t = running ? 'พักจำลอง' : 'เริ่มจำลอง';
   b.innerHTML = `<svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-${running ? 'pause' : 'play'}" /></svg><span>${t}</span>`;
   b.title = t;
   b.setAttribute('aria-label', t);
@@ -348,8 +349,7 @@ function controls() {
   $('statusDot').classList.toggle('running', running);
   $('counts').textContent =
     `${doc.components.filter((c) => !NODE.has(c.type) && !TYPES[c.type].drawing).length} components · ${doc.wires.filter((w) => !electricWire(w)).length} tubes · ${doc.wires.filter(electricWire).length} wires`;
-  for (const id of ['undoBtn', 'redoBtn', 'deleteBtn', 'wireBtn'])
-    $(id).disabled = locked || running;
+  for (const id of ['undoBtn', 'redoBtn']) $(id).disabled = locked || running;
   $('undoBtn').disabled = locked || running || !history.length;
   $('redoBtn').disabled = locked || running || !future.length;
   $('exportBtn').disabled = locked;
@@ -1148,7 +1148,18 @@ function paintScene(pieces) {
   }
   painted = keys;
 }
+// Buttons that need a selection, or a circuit, are grey without one, as on the electrical pages.
+function toolState() {
+  const free = !locked && !running,
+    part = group.size > 0 || doc.components.some((c) => c.id === selection);
+  $('duplicateBtn').disabled = !free || !part;
+  $('deleteBtn').disabled = !free || (!part && !doc.wires.some((w) => w.id === selection));
+  $('wireBtn').disabled = $('boxBtn').disabled = !free || !doc.components.length;
+  $('runBtn').disabled = $('stepBtn').disabled = !doc.components.length;
+  $('resetBtn').disabled = !running && !(sim.time > 0);
+}
 function render() {
+  toolState();
   if (board) return;
   tubeBar();
   markPlacing();
@@ -1253,7 +1264,7 @@ function load(d, isExample = false) {
   controls();
   fit();
   if (!locked) save();
-  else saveState('Example · not saved · ตัวอย่างไม่ถูกบันทึก');
+  else saveState('Example · not saved');
   status(
     locked && doc.components.some((c) => TYPES[c.type].stepper)
       ? 'ตัวอย่างอ่านอย่างเดียว · เริ่มจำลองเพื่อดูลำดับอัตโนมัติ'
@@ -2376,13 +2387,24 @@ $('exportBtn').onclick = () => {
     status('วงจรตัวอย่างส่งออกไม่ได้ · เลือก “My circuit” เพื่อส่งออกงานของคุณ');
     return;
   }
+  showExport({
+    title: () => doc.title,
+    picture: pictureSVG,
+    savePNG,
+    saveFile,
+    download,
+    hasParts: () => doc.components.length > 0,
+    status,
+  });
+};
+function saveFile() {
   save();
   download(
     new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' }),
     fileName(doc.title, '.pneumatic.json'),
   );
   status('ส่งออกไฟล์วงจรแล้ว');
-};
+}
 $('openBtn').onclick = () => $('file').click();
 $('file').onchange = async () => {
   const f = $('file').files[0];
@@ -2400,32 +2422,34 @@ $('file').onchange = async () => {
     $('file').value = '';
   }
 };
-$('pngSaveBtn').onclick = async () => {
+// The circuit as a picture of its own, with the strip for name, number and circuit code.
+function pictureSVG(who) {
+  save();
+  const block = titleBlock(bounds(), {
+      title: doc.title,
+      subject: 'Pneumatics',
+      who,
+      code: doc.code,
+    }),
+    b = block.box;
+  return {
+    box: b,
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" font-family="Inter, IBM Plex Sans Thai, sans-serif" width="${b.w}" height="${b.h}" viewBox="${b.x} ${b.y} ${b.w} ${b.h}"><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="white"/>${block.svg}${drawing(true).join('')}</svg>`,
+  };
+}
+$('pngSaveBtn').onclick = savePNG;
+async function savePNG() {
   if (!doc.components.length) {
     status('เพิ่มอุปกรณ์ก่อนส่งออกภาพ');
     return;
   }
-  save();
   const who = await askStudent();
   if (!who) return;
   try {
-    const block = titleBlock(bounds(), {
-        title: doc.title,
-        subject: 'Pneumatics',
-        who,
-        code: doc.code,
-      }),
-      b = block.box,
+    const { svg: picture, box: b } = pictureSVG(who),
       scale = Math.min(2, 4096 / Math.max(b.w, b.h)),
       img = new Image(),
-      u = URL.createObjectURL(
-        new Blob(
-          [
-            `<svg xmlns="http://www.w3.org/2000/svg" font-family="Inter, IBM Plex Sans Thai, sans-serif" width="${b.w}" height="${b.h}" viewBox="${b.x} ${b.y} ${b.w} ${b.h}"><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="white"/>${block.svg}${drawing(true).join('')}</svg>`,
-          ],
-          { type: 'image/svg+xml' },
-        ),
-      );
+      u = URL.createObjectURL(new Blob([picture], { type: 'image/svg+xml' }));
     try {
       await new Promise((resolve, reject) => {
         img.onload = resolve;
@@ -2446,7 +2470,7 @@ $('pngSaveBtn').onclick = async () => {
   } catch {
     status('ส่งออกภาพไม่สำเร็จ ลองลดขนาดวงจรแล้วส่งออกอีกครั้ง', true);
   }
-};
+}
 document.addEventListener('keydown', (e) => {
   if (e.target.matches('input,select,textarea') || document.querySelector('dialog[open]')) return;
   if (e.key === 'Escape') {

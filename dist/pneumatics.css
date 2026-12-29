@@ -570,12 +570,6 @@ html[data-theme='dark'] #canvas [fill='#245fae'] {
 html[data-theme='dark'] #canvas [fill='#0b6f8c'] {
   fill: #5fc8ea;
 }
-.toolbar #boardBtn {
-  color: #08799b;
-  background: #e2f4fa;
-  min-width: 44px !important;
-  min-height: 44px !important;
-}
 #boardDialog {
   --panel: #fff;
   --ink: #214452;

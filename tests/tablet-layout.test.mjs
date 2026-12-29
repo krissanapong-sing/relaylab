@@ -73,14 +73,7 @@ async function measure() {
         );
       }
       if (name === 'hydraulics') {
-        for (const id of [
-          'speed',
-          'runBtn',
-          'resetBtn',
-          'focusToggle',
-          'inspectorToggle',
-          'diagramBtn',
-        ]) {
+        for (const id of ['runBtn', 'resetBtn', 'focusToggle', 'inspectorToggle', 'diagramBtn']) {
           size(get(id));
           check(box(get(id)).right <= width, id + ' clipped');
         }
@@ -181,7 +174,7 @@ async function runExamples() {
     click('examplesBtn');
     doc.querySelector('[data-example="' + name + '"]').click();
     click('runBtn');
-    check(get('runBtn').title === 'Pause', name + ' Run');
+    check(get('runBtn').title === 'พักจำลอง', name + ' Run');
     if (name === 'closed') {
       click('diagramBtn');
       const cell = () => doc.querySelector('#scene [data-cell]').dataset.cell;
@@ -226,7 +219,10 @@ async function runExamples() {
     check(parseFloat(elapsed) >= 3, name + ' stalled ' + elapsed);
     click('runBtn');
     await wait(60);
-    check(get('clock').textContent === elapsed && get('runBtn').title === 'Run', name + ' Pause');
+    check(
+      get('clock').textContent === elapsed && get('runBtn').title === 'จำลองต่อ',
+      name + ' Pause',
+    );
     if (name === 'closed') {
       check(doc.querySelector('#diagramPlot polyline').points.length > 40, 'diagram samples');
       click('diagramClose');

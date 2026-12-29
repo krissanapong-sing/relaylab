@@ -42,14 +42,8 @@ import {
   upgradeDocument,
   referenceSymbols,
 } from './catalog.js?v=69e9bb87';
-import {
-  askStudent,
-  codeText,
-  dateText,
-  handInName,
-  nameLine,
-  titleBlock,
-} from './student-name.js?v=da912dda';
+import { askStudent, handInName, titleBlock } from './student-name.js?v=da912dda';
+import { printPicture } from './export-dialog.js?v=abcd8242';
 import { keepCode } from './circuit-code.js?v=8258b0ae';
 import { bendsAround, crosses, symbolBoxes } from './wire-avoid.js?v=d2eca98d';
 import {
@@ -282,6 +276,7 @@ const snapshot = () => {
   if (!doc.sourceExample) keepCode(doc);
   return JSON.stringify(doc);
 };
+if (doc.sourceExample) $('saveStatus').textContent = 'Example · not saved';
 let contactTagKey = null,
   contactTagMap = new Map();
 function contactTags() {
@@ -472,7 +467,7 @@ function flushPersistence() {
   try {
     localStorage.setItem(subject.storageKey, snapshot());
     guard.sync();
-    $('saveStatus').textContent = 'Saved in this browser';
+    $('saveStatus').textContent = 'Auto-saved in this browser';
   } catch {
     $('saveStatus').textContent = 'Save failed · download a file to keep your work';
   }
@@ -499,7 +494,6 @@ function askWhichDraft() {
   });
 }
 function persist() {
-  dropPrintName();
   if (!doc.sourceExample) keepCode(doc);
   clearTimeout(saveTimer);
   $('saveStatus').textContent = 'Saving…';
@@ -525,7 +519,6 @@ function edit(fn) {
 }
 function load(d) {
   stop();
-  dropPrintName();
   doc = upgradeDocument(d);
   selected.clear();
   pending = null;
@@ -1550,7 +1543,7 @@ function renderRuntime() {
   $('runBtn')
     .querySelector('use')
     .setAttribute('href', running ? '#ui-pause' : '#ui-play');
-  $('resetBtn').classList.toggle('idle', !running && !paused && !rt.time && !rt.faults.length);
+  $('resetBtn').disabled = !running && !paused && !rt.time && !rt.faults.length;
   document.body.classList.toggle('paused', paused);
   document.body.classList.toggle('simulation-active', running || paused);
   const notices = running || paused ? rt.notices || [] : [];
@@ -2234,18 +2227,11 @@ function exportSVG(opts = {}) {
   clone.prepend(style);
   return new XMLSerializer().serializeToString(clone);
 }
-// The name line belongs to one print from the Export window. It goes when the sheet changes and
-// before a print started from the browser's own menu.
-let printing = false;
-const dropPrintName = () => document.querySelector('.print-name')?.remove();
-window.addEventListener('beforeprint', () => {
-  if (!printing) dropPrintName();
-});
 function showExport() {
   if (blockExampleExport()) return;
   modal(
     'นำวงจรไปใช้ต่อ',
-    `<div class="export-options"><button id="svgExport">SVG <small>ภาพเวกเตอร์ คมชัดทุกขนาด</small></button><button id="pngExport">PNG <small>ภาพความละเอียด 2×</small></button><button id="printExport">พิมพ์ / PDF <small>เลือกบันทึกเป็น PDF ในหน้าพิมพ์</small></button><button id="jsonExport">ไฟล์โครงการ <small>แก้ไขต่อบนเครื่องอื่น</small></button></div><p class="modal-note">ส่งออกฟรีทุกแบบ · ไฟล์โครงการใช้รูปแบบ RelayLab</p>`,
+    `<div class="export-options"><button id="svgExport">SVG <small>ภาพเวกเตอร์ ขยายแล้วไม่แตก</small></button><button id="pngExport">PNG <small>ภาพความละเอียด 2×</small></button><button id="printExport">พิมพ์ / PDF <small>เลือกบันทึกเป็น PDF ในหน้าพิมพ์</small></button><button id="jsonExport">ไฟล์โครงการ <small>แก้ไขต่อบนเครื่องอื่น</small></button></div><p class="modal-note">ส่งออกฟรีทุกแบบ · ไฟล์โครงการใช้รูปแบบ RelayLab</p>`,
     'EXPORT YOUR CIRCUIT',
   );
   $('svgExport').onclick = async () => {
@@ -2262,27 +2248,8 @@ function showExport() {
     persist();
     const who = await askStudent();
     if (!who) return;
-    let line = document.querySelector('.print-name');
-    if (!line) {
-      line = document.createElement('div');
-      line.className = 'print-name';
-      document.body.append(line);
-    }
-    line.textContent = [
-      shownName(doc.name),
-      nameLine(who),
-      dateText(new Date()),
-      codeText(doc.code),
-    ]
-      .filter(Boolean)
-      .join(' · ');
     $('modal').close();
-    fit();
-    setTimeout(() => {
-      printing = true;
-      window.print();
-      printing = false;
-    }, 100);
+    printPicture(exportSVG({ who }));
   };
   $('pngExport').onclick = savePNG;
 }

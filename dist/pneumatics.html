@@ -6,11 +6,11 @@
     <meta name="theme-color" content="#087caa" />
     <meta name="description" content="วาดและจำลองวงจรนิวเมติกส์พื้นฐาน ทดลองวาล์วและกระบอกสูบ" />
     <title>RelayLab — Pneumatics</title>
-    <link rel="stylesheet" href="style.css?v=a39e3533" />
-    <link rel="stylesheet" href="bright.css?v=b2034ce3" />
+    <link rel="stylesheet" href="style.css?v=0e803390" />
+    <link rel="stylesheet" href="bright.css?v=aab144a2" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="dark.css?v=7f735297" />
-    <link rel="stylesheet" href="pneumatics.css?v=19fb18e3" />
+    <link rel="stylesheet" href="pneumatics.css?v=940d5876" />
     <script>
       try{if(localStorage.getItem('relaylab.theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}
     </script>
@@ -93,9 +93,9 @@
         ></a
       >
       <div class="project-title">
-        <input id="projectName" aria-label="Circuit name" maxlength="80" /><span
-          id="autosave"
-        ></span>
+        <input id="projectName" aria-label="Circuit name" maxlength="80" /><span id="autosave"
+          >Auto-saved in this browser</span
+        >
       </div>
       <nav class="mode-switch" aria-label="วิชา">
         <a href="fundamentals.html" title="Fundamentals Electrical">Electrical</a
@@ -126,7 +126,11 @@
       <details class="more-menu" id="moreMenu">
         <summary aria-label="Menu">☰ <span>Menu</span></summary>
         <div class="more-menu-items">
-          <button data-action="libraryToggle">
+          <button data-action="stepBtn" class="menu-step">
+            <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <use href="#ui-step" /></svg
+            >Step 0.1 s</button
+          ><button data-action="libraryToggle">
             <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
               <use href="#ui-library" /></svg
             >Component Library</button
@@ -198,7 +202,7 @@
           <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
             <use href="#ui-png" />
           </svg></button
-        ><button id="exportBtn" title="ส่งออกไฟล์วงจร" aria-label="ส่งออกไฟล์วงจร">
+        ><button id="exportBtn" title="ส่งออก" aria-label="ส่งออก">
           <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
             <use href="#ui-export" />
           </svg>
@@ -233,18 +237,6 @@
         </button>
       </div>
       <div class="tool-group edit-actions">
-        <button
-          id="boardBtn"
-          title="3D board · แผงฝึก 3 มิติ"
-          aria-label="3D board · แผงฝึก 3 มิติ"
-          aria-haspopup="dialog"
-          aria-controls="boardDialog"
-          aria-expanded="false"
-        >
-          <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <use href="#ui-cube" />
-          </svg>
-        </button>
         <button id="duplicateBtn" title="ทำสำเนา Ctrl+D" aria-label="ทำสำเนา">
           <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
             <use href="#ui-dup" />
@@ -255,6 +247,7 @@
       </div>
       <div class="run-controls">
         <select id="speed" aria-label="ความเร็วการจำลอง">
+          <option value="0.1">0.1×</option>
           <option value="0.25">0.25×</option>
           <option value="0.5">0.5×</option>
           <option value="1" selected>1×</option>
@@ -263,6 +256,17 @@
         ><button id="stepBtn" title="เดินเวลา 0.1 วินาที" aria-label="เดินเวลา 0.1 วินาที">
           <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
             <use href="#ui-step" />
+          </svg></button
+        ><button
+          id="boardBtn"
+          title="3D board · แผงฝึก 3 มิติ"
+          aria-label="3D board · แผงฝึก 3 มิติ"
+          aria-haspopup="dialog"
+          aria-controls="boardDialog"
+          aria-expanded="false"
+        >
+          <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <use href="#ui-cube" />
           </svg></button
         ><button id="runBtn" class="primary" title="เริ่มจำลอง" aria-label="เริ่มจำลอง">
           <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-play" /></svg
@@ -275,8 +279,8 @@
       <div class="tool-group panel-right">
         <button
           id="inspectorToggle"
-          title="แผงจำลอง"
-          aria-label="แผงจำลอง"
+          title="รายละเอียด"
+          aria-label="รายละเอียด"
           aria-controls="inspectorPanel"
           aria-expanded="true"
         >
@@ -294,7 +298,7 @@
       <aside class="library" id="libraryPanel" aria-label="คลังอุปกรณ์">
         <div class="panel-heading">
           <div>
-            <h2 class="panel-title"><span class="pt-long">Component </span>Library</h2>
+            <h2 class="panel-title">Library</h2>
           </div>
           <div class="panel-heading-actions">
             <button
@@ -525,7 +529,7 @@
       </p>
     </dialog>
     <input id="file" type="file" accept=".pneumatic.json,.json" hidden />
-    <script type="module" src="pneumatic-app.js?v=dc98147e"></script>
+    <script type="module" src="pneumatic-app.js?v=0a1211ec"></script>
     <script>
       (()=>{const b=document.getElementById('themeBtn');if(!b)return;const sync=()=>{const d=document.documentElement.dataset.theme==='dark';b.setAttribute('aria-pressed',String(d));b.title=b.ariaLabel=d?'Day mode':'Night mode';};sync();b.onclick=()=>{const d=document.documentElement.dataset.theme!=='dark';if(d)document.documentElement.dataset.theme='dark';else delete document.documentElement.dataset.theme;try{localStorage.setItem('relaylab.theme',d?'dark':'light')}catch{}sync();};})();
     </script>

@@ -1,4 +1,5 @@
 import { askStudent, handInName, titleBlock } from './student-name.js?v=da912dda';
+import { showExport } from './export-dialog.js?v=abcd8242';
 import { keepCode } from './circuit-code.js?v=8258b0ae';
 import { bendsAround, crosses, symbolBoxes } from './wire-avoid.js?v=d2eca98d';
 import {
@@ -21,7 +22,7 @@ import {
   portLabel,
   key,
 } from './hydraulic-model.js?v=50611e64';
-import { symbol, targets, esc } from './hydraulic-symbols.js?v=01e6b561';
+import { symbol, targets, esc } from './hydraulic-symbols.js?v=2a67110f';
 import {
   wireRoute,
   routePath,
@@ -39,7 +40,7 @@ import {
   flowingPipes,
   colours,
   pipeColour,
-} from './hydraulic-runtime.js?v=16d979ab';
+} from './hydraulic-runtime.js?v=f0181722';
 const examples = exampleSession();
 const $ = (id) => document.getElementById(id),
   svg = $('canvas');
@@ -57,16 +58,15 @@ for (const el of document.querySelectorAll('[data-colour]'))
 
 function simulationControls() {
   const running = sim?.running;
-  const label = running ? 'Pause' : 'Run';
+  const label = running ? 'พักจำลอง' : sim ? 'จำลองต่อ' : 'เริ่มจำลอง';
   const button = $('runBtn');
   button.title = label;
   button.setAttribute('aria-label', label);
   button.querySelector('span').textContent = label;
   button.querySelector('use').setAttribute('href', running ? '#ui-pause' : '#ui-play');
   $('legend').hidden = !sim;
-  $('resetBtn').disabled = !sim;
   document.body.classList.toggle('simulating', !!sim);
-  $('boardRun').textContent = label;
+  $('boardRun').textContent = running ? 'Pause' : 'Run';
 }
 function resetSimulation() {
   cancelAnimationFrame(frame);
@@ -84,19 +84,32 @@ $('resetBtn').onclick = () => {
   controls();
   render();
 };
+// Step: 0.1 s at a time, pausing first, to follow a sequence.
+$('stepBtn').onclick = () => {
+  if (sim?.running) {
+    sim.pause();
+    holds.clear();
+    cancelAnimationFrame(frame);
+  } else if (!sim) startSimulation();
+  sim.step(0.1);
+  controls();
+  render();
+  plot();
+};
+function startSimulation() {
+  group.clear();
+  if (!doc.components.some((c) => c.id === selection)) selection = null;
+  setMode('select');
+  status('');
+  sim = simulation(doc);
+}
 $('runBtn').onclick = () => {
   if (sim?.running) {
     sim.pause();
     holds.clear();
     cancelAnimationFrame(frame);
   } else {
-    if (!sim) {
-      group.clear();
-      if (!doc.components.some((c) => c.id === selection)) selection = null;
-      setMode('select');
-      status('');
-      sim = simulation(doc);
-    }
+    if (!sim) startSimulation();
     sim.run();
     previous = performance.now();
     frame = requestAnimationFrame(tick);
@@ -410,7 +423,7 @@ function save() {
   try {
     examples.save(storage, doc);
     guard.sync();
-    saveState('Auto-saved · บันทึกในเบราว์เซอร์แล้ว');
+    saveState('Auto-saved in this browser');
   } catch {
     saveState('บันทึกอัตโนมัติไม่ได้ กรุณาส่งออกไฟล์เก็บไว้', true);
   }
@@ -481,16 +494,7 @@ function controls() {
       ? 'Read-only'
       : 'Design mode';
   $('exampleBadge').hidden = !locked;
-  for (const id of [
-    'projectName',
-    'properties',
-    'wireBtn',
-    'boxBtn',
-    'rotateBtn',
-    'duplicateBtn',
-    'deleteBtn',
-    'exportBtn',
-  ])
+  for (const id of ['projectName', 'properties', 'exportBtn'])
     $(id).disabled = locked || (!!sim && !['properties', 'projectName', 'exportBtn'].includes(id));
   document
     .querySelectorAll('[data-add],[data-action="exportBtn"]')
@@ -937,7 +941,19 @@ function fitPartFrames() {
     }
   }
 }
+// Buttons that need a selection, or a circuit, are grey without one, as on the electrical pages.
+function toolState() {
+  const free = !examples.locked && !sim,
+    part = group.size > 0 || doc.components.some((c) => c.id === selection);
+  $('rotateBtn').disabled = !free || !part;
+  $('duplicateBtn').disabled = !free || !part;
+  $('deleteBtn').disabled = !free || (!part && !doc.wires.some((w) => w.id === selection));
+  $('wireBtn').disabled = $('boxBtn').disabled = !free || !doc.components.length;
+  $('runBtn').disabled = $('stepBtn').disabled = !doc.components.length;
+  $('resetBtn').disabled = !sim;
+}
 function render() {
+  toolState();
   tubeBar();
   markPlacing();
   properties();
@@ -1003,7 +1019,7 @@ function load(d, { name, restored } = {}) {
   if (name) {
     $('exampleTitle').textContent = d.title;
     $('exampleHint').textContent = EXAMPLES[name].th;
-    saveState('Example · อ่านอย่างเดียว');
+    saveState('Example · not saved');
     dismissFloatingPanels();
   }
   setMode('select');
@@ -1892,13 +1908,24 @@ function download(blob, name) {
 }
 $('exportBtn').onclick = () => {
   if (examples.locked) return;
+  showExport({
+    title: () => doc.title,
+    picture: pictureSVG,
+    savePNG,
+    saveFile,
+    download,
+    hasParts: () => doc.components.length > 0,
+    status,
+  });
+};
+function saveFile() {
   save();
   download(
     new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' }),
     fileName(doc.title, '.hydraulic.json'),
   );
   status('ส่งออกไฟล์วงจรแล้ว');
-};
+}
 $('openBtn').onclick = () => $('file').click();
 $('file').onchange = async () => {
   const f = $('file').files[0];
@@ -1915,32 +1942,34 @@ $('file').onchange = async () => {
     $('file').value = '';
   }
 };
-$('pngSaveBtn').onclick = async () => {
+// The circuit as a picture of its own, with the strip for name, number and circuit code.
+function pictureSVG(who) {
+  save();
+  const block = titleBlock(bounds(), {
+      title: doc.title,
+      subject: 'Hydraulics',
+      who,
+      code: doc.code,
+    }),
+    b = block.box;
+  return {
+    box: b,
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" font-family="Inter, IBM Plex Sans Thai, sans-serif" width="${b.w}" height="${b.h}" viewBox="${b.x} ${b.y} ${b.w} ${b.h}"><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="white"/>${block.svg}${drawing(true)}</svg>`,
+  };
+}
+$('pngSaveBtn').onclick = savePNG;
+async function savePNG() {
   if (!doc.components.length) {
     status('เพิ่มอุปกรณ์ก่อนส่งออกภาพ');
     return;
   }
-  save();
   const who = await askStudent();
   if (!who) return;
   try {
-    const block = titleBlock(bounds(), {
-        title: doc.title,
-        subject: 'Hydraulics',
-        who,
-        code: doc.code,
-      }),
-      b = block.box,
+    const { svg: picture, box: b } = pictureSVG(who),
       scale = Math.min(2, 4096 / Math.max(b.w, b.h)),
       img = new Image(),
-      u = URL.createObjectURL(
-        new Blob(
-          [
-            `<svg xmlns="http://www.w3.org/2000/svg" font-family="Inter, IBM Plex Sans Thai, sans-serif" width="${b.w}" height="${b.h}" viewBox="${b.x} ${b.y} ${b.w} ${b.h}"><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="white"/>${block.svg}${drawing(true)}</svg>`,
-          ],
-          { type: 'image/svg+xml' },
-        ),
-      );
+      u = URL.createObjectURL(new Blob([picture], { type: 'image/svg+xml' }));
     try {
       await new Promise((resolve, reject) => {
         img.onload = resolve;
@@ -1961,7 +1990,7 @@ $('pngSaveBtn').onclick = async () => {
   } catch {
     status('ส่งออกภาพไม่สำเร็จ ลองลดขนาดวงจรแล้วส่งออกอีกครั้ง', true);
   }
-};
+}
 document.addEventListener('keydown', (e) => {
   if (e.target.matches('input,select,textarea') || document.querySelector('dialog[open]')) return;
   if (e.key === 'Escape') {
@@ -2034,7 +2063,7 @@ $('boardBtn').onclick = async () => {
   $('boardLabels').setAttribute('aria-pressed', 'true');
   $('boardRun').disabled = !doc.components.length;
   try {
-    const { openBoard } = await import('./hydraulic-board3d.js?v=4cd6af35');
+    const { openBoard } = await import('./hydraulic-board3d.js?v=fbd4f9e3');
     if (generation !== boardGeneration || !boardDialog.open) return;
     board = openBoard($('boardHost'), {
       doc,
