@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Inter:wght@400;500;600;650;700;800&display=swap');
+@import './fonts.css?v=1bc938b6';
 /* Home page: small and light, so it opens fast on an iPad in a full classroom. */
 :root {
   --ink: #12303f;
