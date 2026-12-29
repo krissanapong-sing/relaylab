@@ -7,10 +7,10 @@
     <meta name="description" content="ออกแบบวงจรไฮดรอลิกส์ด้วยสัญลักษณ์วาล์ว ปั๊ม และกระบอกสูบ" />
     <title>RelayLab — Hydraulics</title>
     <link rel="stylesheet" href="style.css?v=0e803390" />
-    <link rel="stylesheet" href="bright.css?v=b2034ce3" />
+    <link rel="stylesheet" href="bright.css?v=aab144a2" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="dark.css?v=7f735297" />
-    <link rel="stylesheet" href="hydraulics.css?v=42e13cbc" />
+    <link rel="stylesheet" href="hydraulics.css?v=0279b8d0" />
     <script>
       try{if(localStorage.getItem('relaylab.theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}
     </script>
@@ -60,6 +60,7 @@
           <path d="M6 6h6v12h6" />
         </g>
         <g id="ui-pause"><path stroke-width="4" d="M8 4v16m8-16v16" /></g>
+        <g id="ui-step"><path d="M5 5l10 7-10 7z M19 5v14" /></g>
         <g id="ui-play"><path fill="currentColor" d="m7 4 13 8-13 8z" /></g>
         <g id="ui-panels">
           <rect x="2" y="4" width="20" height="16" rx="2" />
@@ -87,9 +88,9 @@
         ></a
       >
       <div class="project-title">
-        <input id="projectName" aria-label="Circuit name" maxlength="80" /><span
-          id="autosave"
-        ></span>
+        <input id="projectName" aria-label="Circuit name" maxlength="80" /><span id="autosave"
+          >Auto-saved in this browser</span
+        >
       </div>
       <nav class="mode-switch" aria-label="วิชา">
         <a href="fundamentals.html" title="Fundamentals Electrical">Electrical</a
@@ -124,7 +125,11 @@
             >Speed
             <select id="speedMenu" aria-label="Simulation speed"></select
           ></label>
-          <button data-action="libraryToggle">
+          <button data-action="stepBtn" class="menu-step">
+            <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <use href="#ui-step" /></svg
+            >Step 0.1 s</button
+          ><button data-action="libraryToggle">
             <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
               <use href="#ui-library" /></svg
             >Component Library</button
@@ -231,23 +236,12 @@
         </button>
       </div>
       <div class="tool-group edit-actions">
-        <button id="rotateBtn" title="Rotate · หมุน 90° (R)" aria-label="Rotate">
+        <button id="rotateBtn" title="หมุน 90° (R)" aria-label="หมุน 90°">
           <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
             <use href="#ui-rotate" />
           </svg>
         </button>
-        <button
-          id="boardBtn"
-          title="3D board · แผงฝึก 3 มิติ"
-          aria-label="3D board · แผงฝึก 3 มิติ"
-          aria-haspopup="dialog"
-          aria-controls="boardDialog"
-          aria-expanded="false"
-        >
-          <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <use href="#ui-cube" />
-          </svg>
-        </button>
+
         <button id="duplicateBtn" title="ทำสำเนา Ctrl+D" aria-label="ทำสำเนา">
           <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
             <use href="#ui-dup" />
@@ -257,17 +251,34 @@
         </button>
       </div>
       <div class="run-controls">
-        <select id="speed" aria-label="Simulation speed">
-          <option value="1">1×</option>
-          <option value="0.5">0.5×</option>
-          <option value="0.25">0.25×</option>
+        <select id="speed" aria-label="ความเร็วการจำลอง">
           <option value="0.1">0.1×</option>
+          <option value="0.25">0.25×</option>
+          <option value="0.5">0.5×</option>
+          <option value="1" selected>1×</option>
+          <option value="2">2×</option>
+          <option value="5">5×</option>
         </select>
-        <button id="runBtn" class="primary" title="Run" aria-label="Run">
+        <button id="stepBtn" title="เดินเวลา 0.1 วินาที" aria-label="เดินเวลา 0.1 วินาที">
+          <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <use href="#ui-step" />
+          </svg></button
+        ><button
+          id="boardBtn"
+          title="3D board · แผงฝึก 3 มิติ"
+          aria-label="3D board · แผงฝึก 3 มิติ"
+          aria-haspopup="dialog"
+          aria-controls="boardDialog"
+          aria-expanded="false"
+        >
+          <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <use href="#ui-cube" />
+          </svg></button
+        ><button id="runBtn" class="primary" title="เริ่มจำลอง" aria-label="เริ่มจำลอง">
           <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-play" /></svg
           ><span>Run</span>
         </button>
-        <button id="resetBtn" aria-label="Reset" title="Reset">
+        <button id="resetBtn" aria-label="หยุดและรีเซ็ต" title="หยุดและรีเซ็ต">
           <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M5 5h14v14H5z" fill="currentColor" /></svg
           ><span>Reset</span>
@@ -276,8 +287,8 @@
       <div class="tool-group panel-right">
         <button
           id="inspectorToggle"
-          title="Properties"
-          aria-label="Properties"
+          title="รายละเอียด"
+          aria-label="รายละเอียด"
           aria-controls="inspectorPanel"
           aria-expanded="true"
         >
@@ -295,7 +306,7 @@
       <aside class="library" id="libraryPanel" aria-label="คลังอุปกรณ์">
         <div class="panel-heading">
           <div>
-            <h2 class="panel-title"><span class="pt-long">Component </span>Library</h2>
+            <h2 class="panel-title">Library</h2>
           </div>
           <div class="panel-heading-actions">
             <button
@@ -310,7 +321,9 @@
         </div>
         <div class="search-box">
           <span>⌕</span
-          ><input id="search" placeholder="Search…" aria-label="Search components" /><kbd>/</kbd>
+          ><input id="search" placeholder="Search components…" aria-label="Search components" /><kbd
+            >/</kbd
+          >
         </div>
         <div id="categories" class="categories">
           <select id="categorySelect" aria-label="หมวดอุปกรณ์"></select>
@@ -466,7 +479,7 @@
       </p>
     </dialog>
     <input id="file" type="file" accept=".hydraulic.json,.json" hidden />
-    <script type="module" src="hydraulic-app.js?v=f06ca265"></script>
+    <script type="module" src="hydraulic-app.js?v=12e1bd4e"></script>
     <script>
       (()=>{const b=document.getElementById('themeBtn');if(!b)return;const sync=()=>{const d=document.documentElement.dataset.theme==='dark';b.setAttribute('aria-pressed',String(d));b.title=b.ariaLabel=d?'Day mode':'Night mode';};sync();b.onclick=()=>{const d=document.documentElement.dataset.theme!=='dark';if(d)document.documentElement.dataset.theme='dark';else delete document.documentElement.dataset.theme;try{localStorage.setItem('relaylab.theme',d?'dark':'light')}catch{}sync();};})();
     </script>

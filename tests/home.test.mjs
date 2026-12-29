@@ -77,7 +77,7 @@ test('iPad portrait: New circuit stays reachable while the toolbar hides it', ()
   const css = page('bright.css');
   assert.match(
     css,
-    /max-width: 940px\) \{\s*body\[data-subject\] \.toolbar :is\(\.file-actions[\s\S]{0,260}\.more-menu-items\s*:is\(\[data-action='newBtn'\][^{]*\{\s*display: block !important/,
+    /max-width: 940px\) \{\s*body \.toolbar :is\(\.file-actions[\s\S]{0,260}\.more-menu-items\s*:is\(\[data-action='newBtn'\][^{]*\{\s*display: block !important/,
   );
   for (const f of ['fundamentals.html', 'motor.html']) assert.match(page(f), /id="startOwn"/, f);
 });

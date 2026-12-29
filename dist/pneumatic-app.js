@@ -257,7 +257,7 @@ function save() {
   try {
     storage.setItem(STORE, JSON.stringify(doc));
     guard.sync();
-    saveState('Auto-saved · บันทึกในเบราว์เซอร์แล้ว');
+    saveState('Auto-saved in this browser');
   } catch {
     saveState('บันทึกอัตโนมัติไม่ได้ กรุณาส่งออกไฟล์เก็บไว้', true);
   }
@@ -316,7 +316,7 @@ const sourceLabel = (id) => (sim.off[id] ? 'Turn air on · เปิดลม' :
 function runLabel() {
   $('boardRun').textContent = running ? 'Pause' : 'Run';
   const b = $('runBtn'),
-    t = running ? 'หยุดพัก' : 'เริ่มจำลอง';
+    t = running ? 'พักจำลอง' : 'เริ่มจำลอง';
   b.innerHTML = `<svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-${running ? 'pause' : 'play'}" /></svg><span>${t}</span>`;
   b.title = t;
   b.setAttribute('aria-label', t);
@@ -349,8 +349,7 @@ function controls() {
   $('statusDot').classList.toggle('running', running);
   $('counts').textContent =
     `${doc.components.filter((c) => !NODE.has(c.type) && !TYPES[c.type].drawing).length} components · ${doc.wires.filter((w) => !electricWire(w)).length} tubes · ${doc.wires.filter(electricWire).length} wires`;
-  for (const id of ['undoBtn', 'redoBtn', 'deleteBtn', 'wireBtn'])
-    $(id).disabled = locked || running;
+  for (const id of ['undoBtn', 'redoBtn']) $(id).disabled = locked || running;
   $('undoBtn').disabled = locked || running || !history.length;
   $('redoBtn').disabled = locked || running || !future.length;
   $('exportBtn').disabled = locked;
@@ -1149,7 +1148,18 @@ function paintScene(pieces) {
   }
   painted = keys;
 }
+// Buttons that need a selection, or a circuit, are grey without one, as on the electrical pages.
+function toolState() {
+  const free = !locked && !running,
+    part = group.size > 0 || doc.components.some((c) => c.id === selection);
+  $('duplicateBtn').disabled = !free || !part;
+  $('deleteBtn').disabled = !free || (!part && !doc.wires.some((w) => w.id === selection));
+  $('wireBtn').disabled = $('boxBtn').disabled = !free || !doc.components.length;
+  $('runBtn').disabled = $('stepBtn').disabled = !doc.components.length;
+  $('resetBtn').disabled = !running && !(sim.time > 0);
+}
 function render() {
+  toolState();
   if (board) return;
   tubeBar();
   markPlacing();
@@ -1254,7 +1264,7 @@ function load(d, isExample = false) {
   controls();
   fit();
   if (!locked) save();
-  else saveState('Example · not saved · ตัวอย่างไม่ถูกบันทึก');
+  else saveState('Example · not saved');
   status(
     locked && doc.components.some((c) => TYPES[c.type].stepper)
       ? 'ตัวอย่างอ่านอย่างเดียว · เริ่มจำลองเพื่อดูลำดับอัตโนมัติ'

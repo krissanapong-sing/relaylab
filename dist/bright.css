@@ -501,9 +501,6 @@ button:disabled {
   height: 17px;
   vertical-align: -3px;
 }
-.toolbar #resetBtn.idle {
-  color: #637688;
-}
 @media (min-width: 601px) and (max-width: 1200px) {
   .toolbar .file-actions button,
   .toolbar #resetBtn {
@@ -966,11 +963,6 @@ button:disabled {
     display: none;
   }
 }
-@media (max-width: 1150px) {
-  .panel-title .pt-long {
-    display: none;
-  }
-}
 /* phone: panels as bottom sheets */
 @media (max-width: 600px) {
   .library,
@@ -1324,11 +1316,11 @@ button:disabled {
 /* iPad portrait: New and Simulation options are also in Menu; without them and the word "Menu"
    the panel and full-area buttons fit on the row. */
 @media (min-width: 601px) and (max-width: 940px) {
-  body[data-subject] .toolbar :is(.file-actions, #simOptionsBtn),
-  body[data-subject] #moreMenu summary span {
+  body .toolbar :is(.file-actions, #simOptionsBtn),
+  body #moreMenu summary span {
     display: none !important;
   }
-  body[data-subject] .more-menu-items :is([data-action='newBtn'], [data-action='simOptionsBtn']) {
+  body .more-menu-items :is([data-action='newBtn'], [data-action='simOptionsBtn']) {
     display: block !important;
   }
 }
@@ -1336,5 +1328,13 @@ button:disabled {
 @media (max-width: 600px) {
   .example-badge .wide-only {
     display: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .panel-heading-actions .panel-pin,
+  .panel-heading-actions .panel-close {
+    min-width: 44px !important;
+    min-height: 44px !important;
   }
 }
