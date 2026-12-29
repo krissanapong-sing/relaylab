@@ -143,7 +143,7 @@ test('RL-05: a draft saved by another tab is noticed, own saves and empty sheets
   assert.equal(b.conflict('mine'), null);
   save(0);
   assert.equal(b.conflict('mine'), null);
-  assert.equal(b.hasWork(), false);
+  assert.equal(b.parts(), 0);
   save(3, { sourceExample: { title: 'x' } });
   assert.equal(b.conflict('mine'), null);
   data.k = '{broken';

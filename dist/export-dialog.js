@@ -1,5 +1,6 @@
 // The Export window of Pneumatics and Hydraulics: the same four choices as on the electrical
 // pages (picture as SVG or PNG, print / PDF, project file).
+import { modalTop } from './shared-ui.js?v=6f6b1864';
 import { askStudent, handInName } from './student-name.js?v=da912dda';
 
 // Prints the exported picture alone, on white paper also in night mode. An <img> keeps the page's
@@ -30,11 +31,11 @@ export async function printPicture(svg) {
 // picture(who) returns { svg }; the other functions come from the page.
 export function showExport({ title, picture, savePNG, saveFile, download, hasParts, status }) {
   const dialog = document.createElement('dialog');
-  dialog.className = 'student-dialog export-dialog';
+  dialog.className = 'export-dialog';
   dialog.setAttribute('aria-labelledby', 'exportTitle');
-  dialog.innerHTML = `<h2 id="exportTitle">นำวงจรไปใช้ต่อ</h2>
+  dialog.innerHTML = `${modalTop('EXPORT YOUR CIRCUIT', 'นำวงจรไปใช้ต่อ', 'exportTitle')}
     <div class="export-options"><button id="svgExport">SVG <small>ภาพเวกเตอร์ ขยายแล้วไม่แตก</small></button><button id="pngExport">PNG <small>ภาพความละเอียด 2×</small></button><button id="printExport">พิมพ์ / PDF <small>เลือกบันทึกเป็น PDF ในหน้าพิมพ์</small></button><button id="jsonExport">ไฟล์โครงการ <small>แก้ไขต่อบนเครื่องอื่น</small></button></div>
-    <div class="student-actions"><button id="exportCancel">ยกเลิก</button></div>`;
+    <p class="modal-note">ส่งออกฟรีทุกแบบ · ไฟล์โครงการใช้รูปแบบ RelayLab</p>`;
   document.body.append(dialog);
   dialog.addEventListener('close', () => dialog.remove());
   const on = (id, run) =>
@@ -57,6 +58,6 @@ export function showExport({ title, picture, savePNG, saveFile, download, hasPar
   on('pngExport', savePNG);
   on('printExport', withName(printPicture));
   on('jsonExport', saveFile);
-  on('exportCancel');
+  dialog.querySelector('[data-close]').onclick = () => dialog.close();
   dialog.showModal();
 }

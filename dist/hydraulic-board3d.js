@@ -15,14 +15,14 @@ import {
   V,
 } from './realism3d.js?v=38fbf7f1';
 import { rack, tubeCurve, openViewer } from './board-viewer3d.js?v=134dd6e8';
-import { buildPart, coupling, FRONT, PACK } from './hydraulic-parts3d.js?v=8113fba5';
-import { TYPES, key, portLabel } from './hydraulic-model.js?v=50611e64';
+import { buildPart, coupling, FRONT, PACK } from './hydraulic-parts3d.js?v=59f72f60';
+import { TYPES, key, portLabel } from './hydraulic-model.js?v=33b5eedb';
 import {
   colours,
   flowingPipes,
   pipeColour,
   reliefSetting,
-} from './hydraulic-runtime.js?v=f0181722';
+} from './hydraulic-runtime.js?v=56a5c534';
 
 const SCALE = 1.04,
   RETURN = '@return',

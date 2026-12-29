@@ -3207,21 +3207,6 @@ html[data-theme='dark'] .student-actions button:not(.primary) {
     object-position: top;
   }
 }
-.export-dialog {
-  width: min(560px, calc(100vw - 32px));
-}
-.export-dialog .export-options button {
-  min-height: 88px;
-  border-radius: 12px;
-  background: #fff;
-  color: inherit;
-}
-.export-dialog .student-actions {
-  margin-top: 16px;
-}
-html[data-theme='dark'] .export-dialog .export-options button {
-  background: #12232a;
-}
 html[data-theme='dark'] .export-options button small {
   color: #a9bdc2;
 }

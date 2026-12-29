@@ -1,6 +1,17 @@
+import {
+  many,
+  helpIcons,
+  exampleCard,
+  partHero,
+  partTools,
+  emptyNote,
+  askReplace,
+  setupMenu,
+  NOTHING_SELECTED,
+} from './shared-ui.js?v=6f6b1864';
 import { partGuide } from './pneumatic-guides.js?v=88f64154';
 import { askStudent, handInName, titleBlock } from './student-name.js?v=da912dda';
-import { showExport } from './export-dialog.js?v=abcd8242';
+import { showExport } from './export-dialog.js?v=93a31bbf';
 import { keepCode } from './circuit-code.js?v=8258b0ae';
 import { bendsAround, crosses, symbolBoxes } from './wire-avoid.js?v=d2eca98d';
 import { fileName, readCircuit } from './circuit-file.js?v=5637f078';
@@ -110,7 +121,8 @@ if (!storage) {
   }
 const guard = draftGuard(storage, STORE);
 // Student work that New circuit or Open file would replace: on the sheet, or saved while an example is open.
-const workAtRisk = () => (locked ? guard.hasWork() : doc.components.length > 0);
+const draftParts = () => (locked ? guard.parts() : 0);
+const workAtRisk = () => (locked ? draftParts() : doc.components.length) > 0;
 sim = initialState(doc);
 net = solve(doc, sim);
 const uid = (p) => {
@@ -145,7 +157,7 @@ const electricWire = (w) => isElectric(partOf(w.a[0]));
 const hasSwitches = () => doc.components.some(isSwitch);
 // Potential colours of the control circuit while simulating (+24 V red, 0 V blue).
 const POTENTIAL = { '+': '#cf3b31', 0: '#2a66c0' };
-import { draftGuard, hideConflict, showConflict } from './draft-guard.js?v=ee82e645';
+import { draftGuard, hideConflict, showConflict } from './draft-guard.js?v=53a6cb6e';
 import { cutaways } from './cutaway-buttons.js?v=c593c40c';
 import { sideState } from './pneumatic-model.js?v=057d110e';
 const LIB = Object.fromEntries(LIBRARY().map((e) => [e.key, e]));
@@ -279,7 +291,7 @@ function changed() {
 }
 function editable() {
   if (locked) {
-    status('วงจรตัวอย่างอ่านอย่างเดียว · เลือก “My circuit” หรือ “New circuit” เพื่อออกแบบ');
+    status('วงจรตัวอย่างอ่านอย่างเดียว · กด “งานของฉัน” หรือ “New circuit” เพื่อออกแบบ');
     return false;
   }
   if (running) {
@@ -316,7 +328,7 @@ const sourceLabel = (id) => (sim.off[id] ? 'Turn air on · เปิดลม' :
 function runLabel() {
   $('boardRun').textContent = running ? 'Pause' : 'Run';
   const b = $('runBtn'),
-    t = running ? 'พักจำลอง' : 'เริ่มจำลอง';
+    t = running ? 'พักจำลอง' : sim.time ? 'จำลองต่อ' : 'เริ่มจำลอง';
   b.innerHTML = `<svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-${running ? 'pause' : 'play'}" /></svg><span>${t}</span>`;
   b.title = t;
   b.setAttribute('aria-label', t);
@@ -340,20 +352,45 @@ function setMode(m) {
   );
   render();
 }
+const showMode = () =>
+  ($('modeLabel').textContent = running
+    ? 'Simulating'
+    : sim.time
+      ? 'Paused'
+      : locked
+        ? 'Example · read-only'
+        : 'Design mode');
 function controls() {
   $('projectName').value = doc.title;
   $('projectName').disabled = locked || running;
-  $('docLabel').textContent = locked ? 'Example · read-only' : 'My circuit';
+  $('docLabel').textContent = doc.title;
   $('exampleBadge').hidden = !locked;
-  $('modeLabel').textContent = running ? 'Simulating' : 'Design mode';
+  const mine = locked && draftParts() > 0;
+  $('mineBtn').hidden = running || !mine;
+  $('moreMenu').querySelector('[data-action=mineBtn]').hidden = $('mineBtn').hidden;
+  $('startOwn').hidden = !locked || running || mine;
+  $('simPanel').hidden = !running && !sim.time;
+  showMode();
+  runLabel();
   $('statusDot').classList.toggle('running', running);
-  $('counts').textContent =
-    `${doc.components.filter((c) => !NODE.has(c.type) && !TYPES[c.type].drawing).length} components · ${doc.wires.filter((w) => !electricWire(w)).length} tubes · ${doc.wires.filter(electricWire).length} wires`;
+  $('counts').textContent = [
+    many(
+      doc.components.filter((c) => !NODE.has(c.type) && !TYPES[c.type].drawing).length,
+      'component',
+    ),
+    many(doc.wires.filter((w) => !electricWire(w)).length, 'tube'),
+    many(doc.wires.filter(electricWire).length, 'wire'),
+  ].join(' · ');
   for (const id of ['undoBtn', 'redoBtn']) $(id).disabled = locked || running;
   $('undoBtn').disabled = locked || running || !history.length;
   $('redoBtn').disabled = locked || running || !future.length;
-  $('exportBtn').disabled = locked;
-  document.querySelectorAll('[data-add]').forEach((b) => (b.disabled = locked || running));
+  for (const b of document.querySelectorAll(
+    '#exportBtn,#pngSaveBtn,[data-action="exportBtn"],[data-action="pngSaveBtn"]',
+  ))
+    b.disabled = locked;
+  document
+    .querySelectorAll('[data-add]')
+    .forEach((b) => b.setAttribute('aria-disabled', locked || running));
   $('controls').innerHTML =
     doc.components
       .flatMap((c) => {
@@ -371,6 +408,20 @@ function controls() {
       .join('') || '<p class="pneu-sub">เพิ่มแหล่งจ่ายลมและวาล์ว หรือเปิดวงจรตัวอย่าง</p>';
   properties();
 }
+function heroOf(c) {
+  const ports = TYPES[c.type].ports.map((_, i) => portLabel(c, i)).filter(Boolean);
+  return partHero(
+    `<svg viewBox="-60 -60 120 120" aria-hidden="true"><g class="preview">${symbol(c, {}, true)}</g></svg>`,
+    TYPES[c.type].name,
+    Object.values(LIB).find((e) => e.type === c.type)?.group || '',
+    ports.length ? 'Ports: ' + ports.join(' · ') : '',
+  );
+}
+const exampleNote = () =>
+  emptyNote(
+    'วงจรตัวอย่าง · อ่านอย่างเดียว',
+    `กดเริ่มจำลองเพื่อทดลอง<br>กด “New circuit” เพื่อสร้างวงจรของคุณเอง`,
+  ) + `<p class="pneu-sub"><b>${esc(doc.title)}</b><br>${esc(exampleText)}</p>`;
 // Properties of the selected part (design mode): label, valve body options, actuators.
 const FIELD_LABELS = {
   text: 'Text · ข้อความ',
@@ -379,7 +430,7 @@ const FIELD_LABELS = {
   height: 'Height · ความสูง',
   dashed: 'Dashed · เส้นประ',
   outlets: 'Outlets · จำนวนช่องจ่ายลม',
-  label: 'Label · ชื่ออุปกรณ์',
+  label: 'Tag · ชื่ออุปกรณ์',
   normal: 'Normal position · สภาวะปกติ',
   centre: 'Centre position · ตำแหน่งกลาง',
   leftAct: 'Left actuator · ตัวขับซ้าย',
@@ -422,11 +473,11 @@ function tubeProperties(w) {
     [en, th] = el ? ['Wire', 'สายไฟ'] : ['Tube', 'ท่อลม'],
     thShort = el ? 'สาย' : 'ท่อ';
   $('properties').innerHTML =
-    `<h3>Properties · ${en}</h3><p class="pneu-sub"><b>${en} · ${th}</b><br>${esc(name(w.a))} → ${esc(name(w.b))}<br>ลากสี่เหลี่ยมบน${thShort}เพื่อขยับช่วง${thShort} · ลากจุดเพื่อย้ายมุม</p>` +
+    `<p class="pneu-sub"><b>${en} · ${th}</b><br>${esc(name(w.a))} → ${esc(name(w.b))}<br>ลากสี่เหลี่ยมบน${thShort}เพื่อขยับช่วง${thShort} · ลากจุดเพื่อย้ายมุม</p>` +
     (el
       ? ''
       : `<label class="prop"><span>Line · ชนิดเส้น</span><select data-line ${dis}><option value="working">Working line · เส้นงาน</option><option value="pilot" ${w.line === 'pilot' ? 'selected' : ''}>Pilot line · เส้นไพลอต</option></select></label>`) +
-    `<div class="prop-buttons"><button data-tube="bend" ${dis}>Add bend · เพิ่มจุดหักมุม</button><button data-tube="auto" ${dis}>Auto route · จัด${thShort}อัตโนมัติ</button><button data-tube="delete" ${dis}>Delete · ลบ${thShort}</button></div>`;
+    `<div class="wire-tools"><button data-tube="bend" ${dis}>＋ เพิ่มช่วงหักมุม</button><button data-tube="auto" ${dis}>⌁ จัด${thShort}อัตโนมัติ</button><button data-tube="delete" ${dis}>⌫ ลบ${thShort}นี้</button></div>`;
 }
 // Program window of a logic module, loaded when it is first opened.
 async function openLogic(id) {
@@ -482,18 +533,13 @@ function groupProperties() {
   propsKey = k;
   const dis = locked || running ? 'disabled' : '';
   $('properties').innerHTML =
-    `<h3>Properties · Group</h3><p class="pneu-sub"><b>เลือก ${n} ชิ้น</b><br>ลากชิ้นใดชิ้นหนึ่งเพื่อย้ายทั้งกลุ่ม · ท่อที่อยู่ในกลุ่มย้ายตาม</p>` +
-    `<div class="prop-buttons"><button data-groupact="dup" ${dis}>Duplicate · ทำสำเนา</button><button data-groupact="delete" ${dis}>Delete · ลบทั้งกลุ่ม</button><button data-groupact="clear">Deselect · ยกเลิกการเลือก</button></div>`;
+    emptyNote(`เลือก ${n} รายการ`, 'ลากชิ้นใดชิ้นหนึ่งเพื่อย้ายทั้งกลุ่ม<br>ท่อที่อยู่ในกลุ่มย้ายตาม') +
+    partTools(['duplicate', 'delete'], dis);
 }
 $('properties').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-groupact]');
-  if (!b) return;
-  if (b.dataset.groupact === 'dup') duplicate();
-  if (b.dataset.groupact === 'delete') remove();
-  if (b.dataset.groupact === 'clear') {
-    group.clear();
-    render();
-  }
+  const act = e.target.closest('[data-act]')?.dataset.act;
+  if (act === 'duplicate') duplicate();
+  if (act === 'delete') remove();
 });
 function properties() {
   how.properties(group.size > 1 ? null : doc.components.find((c) => c.id === selection));
@@ -506,10 +552,10 @@ function properties() {
       c && (!running || TYPES[c.type].meter || TYPES[c.type].logic)
         ? JSON.stringify([c, locked, cylinders, running])
         : '';
-  if (k === propsKey) return; // unchanged: keep the form (and any focus) as it is
-  propsKey = k;
+  if ((k || 'none' + [locked, running, doc.title]) === propsKey) return; // unchanged: keep the form (and any focus) as it is
+  propsKey = k || 'none' + [locked, running, doc.title];
   if (!k) {
-    $('properties').innerHTML = '';
+    $('properties').innerHTML = running ? '' : locked ? exampleNote() : NOTHING_SELECTED;
     return;
   }
   const t = TYPES[c.type],
@@ -570,7 +616,9 @@ function properties() {
             return `<label class="prop"><span>${lab}</span><input data-field="${name}" maxlength="${f.max}" value="${esc(c[name])}" placeholder="${esc(tag(c))}" ${dis}></label>`;
           });
   $('properties').innerHTML =
-    `<h3>Properties · ${esc(tag(c))}</h3><p class="pneu-sub"><b>${esc(t.name)}</b><br>${esc(portWords(c.type, t.hint))}</p>` +
+    heroOf(c) +
+    partGuide(c.type) +
+    `<p class="pneu-sub">${esc(portWords(c.type, t.hint))}</p>` +
     (valveMissing(c).length
       ? `<p class="pneu-sub warn-note">ยังต้องกำหนด: ${esc(valveMissing(c).join(' · '))}</p>`
       : '') +
@@ -584,8 +632,8 @@ function properties() {
       : '') +
     (running || NODE.has(c.type)
       ? ''
-      : `<div class="prop-buttons"><button data-groupact="dup" ${locked ? 'disabled' : ''}>Duplicate · ทำสำเนา</button></div>`) +
-    partGuide(c.type);
+      : partTools(['duplicate', 'delete'], locked ? 'disabled' : ''));
+  cropPreviews($('properties').querySelectorAll('.inspector-hero svg'));
 }
 $('properties').addEventListener(
   'toggle',
@@ -1172,7 +1220,7 @@ function render() {
     ...drawing(),
   ]);
   $('zoomLabel').textContent = Math.round(view.scale * 100) + '%';
-  $('timeLabel').textContent = `Time ${sim.time.toFixed(1)} s`;
+  $('timeLabel').textContent = `Time ${sim.time.toFixed(2)} s`;
   $('readings').innerHTML =
     (doc.components
       .filter((c) => [...MOVERS, 'airMotor', 'timeDelay', 'gauge', 'pressureSeq'].includes(c.type))
@@ -1199,7 +1247,7 @@ function render() {
       : '');
 }
 function bounds() {
-  if (!doc.components.length) return { x: 0, y: 0, w: 900, h: 600 };
+  if (!doc.components.length) return { x: 0, y: 0, w: 800, h: 600 };
   const pts = [
       ...doc.components,
       ...doc.components
@@ -1230,13 +1278,15 @@ function bounds() {
 function fit() {
   const b = bounds(),
     s = size(),
-    // On a phone the zoom bar covers the bottom of the sheet.
-    h = innerWidth <= 600 ? Math.max(120, s.h - 62) : s.h;
+    // The zoom bar covers the bottom of the sheet and the note on an example its top.
+    top = $('exampleBadge').hidden ? 0 : 62,
+    h = doc.components.length || innerWidth <= 600 ? Math.max(120, s.h - 62 - top) : s.h;
   view.scale = Math.min(1.3, Math.max(0.15, Math.min(s.w / b.w, h / b.h) * 0.88));
   // An empty sheet has nothing to fit: start at a size where a finger can wire the parts.
-  if (!doc.components.length) view.scale = Math.max(0.75, view.scale);
+  if (!doc.components.length)
+    view.scale = Math.max(0.75, Math.min(1.1, (s.w - 80) / b.w, (s.h - 80) / b.h));
   view.x = b.x + b.w / 2 - s.w / view.scale / 2;
-  view.y = b.y + b.h / 2 - h / view.scale / 2;
+  view.y = b.y + b.h / 2 - (top + h / 2) / view.scale;
   render();
 }
 function zoom(f) {
@@ -1248,6 +1298,7 @@ function zoom(f) {
   view.y = cy - s.h / view.scale / 2;
   render();
 }
+let exampleText = ''; // what the open example shows
 function load(d, isExample = false) {
   stop();
   doc = d;
@@ -1904,8 +1955,8 @@ $('catalog').innerHTML = LIBRARY()
   .join('');
 how.library($('catalog'));
 // Crop each library preview to its symbol so small parts (supply, tee) are as legible as valves.
-function cropPreviews() {
-  document.querySelectorAll('#catalog svg').forEach((svgEl) => {
+function cropPreviews(list = document.querySelectorAll('#catalog svg')) {
+  list.forEach((svgEl) => {
     try {
       const b = svgEl.querySelector('.preview').getBBox();
       if (!b.width || !b.height) return;
@@ -1918,7 +1969,7 @@ function cropPreviews() {
     } catch {}
   });
 }
-requestAnimationFrame(cropPreviews);
+requestAnimationFrame(() => cropPreviews());
 function assignAccessoryLabel(c) {
   const prefix = TYPES[c.type].short;
   if (!['0Z', '0V', '1V'].includes(prefix)) return;
@@ -2016,11 +2067,12 @@ $('catalog').addEventListener('click', (e) => {
   if (!b || !editable()) return;
   setMode('select');
   placing = b.dataset.add;
+  if (!pins.library || narrow()) togglePanel('library', false);
   markPlacing();
   status('แตะพื้นที่เพื่อวาง ' + LIB[placing].name + ' · Esc ยกเลิก');
 });
 $('exampleList').innerHTML = Object.entries(EXAMPLES)
-  .map(([k, e]) => `<button data-example="${k}">${esc(e.title)}<span>${esc(e.th)}</span></button>`)
+  .map(([k, e]) => exampleCard(`data-example="${k}"`, e.title, e.th))
   .join('');
 document.querySelectorAll('[data-example]').forEach(
   (b) =>
@@ -2028,15 +2080,30 @@ document.querySelectorAll('[data-example]').forEach(
       $('examplesDialog').close();
       // An example would replace the sheet: choose between the two tabs' work first.
       if (!locked && save() === false) return;
+      exampleText = EXAMPLES[b.dataset.example].th;
       load(example(b.dataset.example), true);
     }),
 );
+// New circuit and Open file ask first when they would replace the student's own work.
+function replaceWith(d, message) {
+  const go = () => {
+    if (locked) guard.sync(); // the student has just chosen to replace the stored draft
+    load(d);
+    if (message) status(message);
+  };
+  if (!workAtRisk()) return go();
+  askReplace({
+    keep() {
+      if (locked) $('mineBtn').onclick();
+      saveFile();
+    },
+    go,
+  });
+}
 $('newBtn').onclick = () => {
-  if (workAtRisk() && !confirm('เริ่มวงจรใหม่แทนงานของฉัน? ควรส่งออกไฟล์เก็บไว้ก่อน')) return;
-  if (locked) guard.sync(); // the confirmation above was about the stored draft
-  load(emptyDoc());
+  replaceWith(emptyDoc());
 };
-$('draftBtn').onclick = () => {
+$('mineBtn').onclick = () => {
   $('examplesDialog').close();
   if (!locked) return; // already on the sheet
   try {
@@ -2104,10 +2171,10 @@ $('stepBtn').onclick = () => {
   }
   for (let i = 0; i < 10; i++) net = step(doc, sim, 0.01);
   record();
+  controls();
   render();
   status(`เดินเวลา 0.1 s · เวลา ${sim.time.toFixed(1)} s`);
 };
-$('stepPanel').onclick = () => $('stepBtn').click();
 function travel(redo = false) {
   if (!editable()) return;
   const from = redo ? future : history,
@@ -2169,13 +2236,41 @@ $('resetBtn').onclick = () => {
 $('zoomIn').onclick = () => zoom(1.2);
 $('zoomOut').onclick = () => zoom(1 / 1.2);
 $('fitBtn').onclick = fit;
+$('helpIcons').innerHTML = helpIcons({
+  wire: 'ต่อท่อ / สายไฟ (W)',
+  rotate: null,
+  cube: 'ดูแผงฝึก 3D',
+});
+$('firstComponent').onclick = () => {
+  togglePanel('library', true);
+  ($('catalog').querySelector('[data-add]:not([hidden])') || $('search')).focus({
+    preventScroll: true,
+  });
+};
+$('firstExample').onclick = () => $('examplesBtn').click();
+$('startOwn').onclick = () => $('newBtn').click();
 $('helpBtn').onclick = $('quickHelp').onclick = () => $('helpDialog').showModal();
-$('examplesBtn').onclick = () => $('examplesDialog').showModal();
+$('examplesBtn').onclick = () => {
+  const mine = draftParts();
+  $('mineCard')?.remove();
+  if (mine) {
+    $('exampleList').insertAdjacentHTML(
+      'afterbegin',
+      exampleCard('id="mineCard"', 'งานของฉัน', `กลับไปวงจรที่สร้างไว้ (${mine} ชิ้น)`),
+    );
+    $('mineCard').onclick = () => $('mineBtn').onclick();
+  }
+  $('examplesDialog').showModal();
+};
 // The home page links to <page>#examples to open this list straight away.
 if (location.hash === '#examples') setTimeout(() => $('examplesBtn').click(), 0);
 document
   .querySelectorAll('dialog [data-close]')
   .forEach((b) => (b.onclick = () => b.closest('dialog').close()));
+for (const id of ['helpDialog', 'examplesDialog'])
+  $(id).addEventListener('click', (e) => {
+    if (e.target === $(id)) $(id).close(); // a tap beside the window
+  });
 $('pressureBtn').onclick = () => {
   showPressure = !showPressure;
   $('pressureBtn').classList.toggle('active', showPressure);
@@ -2231,6 +2326,10 @@ try {
 let focusMode = false,
   focusPanels = null;
 function syncPanels() {
+  // The picture of the selected part can only be measured once its panel is on the screen.
+  requestAnimationFrame(() =>
+    cropPreviews($('properties').querySelectorAll('.inspector-hero svg')),
+  );
   if (innerWidth <= 900 && panels.library && panels.inspector) panels.inspector = false;
   const left = innerWidth >= 1600 ? 280 : innerWidth <= 1150 ? 215 : 254,
     right = innerWidth >= 1600 ? 260 : innerWidth <= 1150 ? 195 : 234;
@@ -2263,7 +2362,7 @@ function syncPanels() {
   }
   document.body.classList.toggle('focus-mode', focusMode);
   focusLabel(focusMode);
-  if (panels.library) requestAnimationFrame(cropPreviews);
+  if (panels.library) requestAnimationFrame(() => cropPreviews());
   try {
     localStorage.setItem(panelStorageKey, JSON.stringify(panels));
   } catch {}
@@ -2286,6 +2385,7 @@ function dismissFloatingPanels(keepInspector = false) {
   if (changed) syncPanels();
 }
 function togglePanel(k, value = !panels[k]) {
+  if (!value && $(k + 'Panel').contains(document.activeElement)) document.activeElement.blur();
   panels[k] = value;
   if ((innerWidth <= 900 || (tabletTouch.matches && !pins.library && !pins.inspector)) && value)
     panels[k === 'library' ? 'inspector' : 'library'] = false;
@@ -2318,39 +2418,7 @@ function focusLabel(focus) {
 }
 syncPanels();
 window.addEventListener('resize', syncPanels);
-document.querySelectorAll('#speedButtons [data-speed]').forEach(
-  (b) =>
-    (b.onclick = () => {
-      setSpeed(b.dataset.speed);
-    }),
-);
-// Speed: any value from 0.1× to 5× with the slider (fine steps for slow demonstrations), plus
-// quick buttons; the toolbar list shows the same value (a custom entry when it is not listed).
-function setSpeed(v) {
-  v = Math.round(Math.min(5, Math.max(0.1, Number(v) || 1)) * 100) / 100;
-  const sel = $('speed');
-  let opt = [...sel.options].find((o) => Number(o.value) === v);
-  sel.querySelector('option[data-custom]')?.remove();
-  if (!opt) {
-    opt = new Option(v + '×', String(v));
-    opt.dataset.custom = '';
-    sel.add(opt);
-  }
-  sel.value = opt.value;
-  $('speedRange').value = v;
-  $('speedValue').textContent = v.toFixed(2) + '×';
-  document
-    .querySelectorAll('#speedButtons [data-speed]')
-    .forEach((b) => b.classList.toggle('active', Number(b.dataset.speed) === v));
-}
-$('speed').onchange = () => setSpeed($('speed').value);
-$('speedRange').oninput = () => setSpeed($('speedRange').value);
-$('moreMenu').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-action]');
-  if (!b) return;
-  $('moreMenu').open = false;
-  $(b.dataset.action).click();
-});
+setupMenu();
 // Category + search filter, like the electrical library.
 $('categorySelect').innerHTML = ['All', ...GROUPS]
   .map((g) => `<option value="${esc(g)}">${g === 'All' ? 'All categories' : esc(g)}</option>`)
@@ -2369,8 +2437,8 @@ $('search').oninput = () => {
     n += hit;
   });
   $('categoryLabel').textContent = cat === 'All' ? 'All components' : cat;
-  $('catalogCount').textContent = `(${n})`;
-  requestAnimationFrame(cropPreviews);
+  $('catalogCount').textContent = n;
+  requestAnimationFrame(() => cropPreviews());
 };
 $('categorySelect').onchange = $('search').oninput;
 $('search').oninput();
@@ -2384,7 +2452,7 @@ function download(blob, name) {
 }
 $('exportBtn').onclick = () => {
   if (locked) {
-    status('วงจรตัวอย่างส่งออกไม่ได้ · เลือก “My circuit” เพื่อส่งออกงานของคุณ');
+    status('วงจรตัวอย่างใช้สำหรับฝึก · กด “New circuit” เพื่อสร้างวงจรส่งงาน');
     return;
   }
   showExport({
@@ -2412,10 +2480,7 @@ $('file').onchange = async () => {
   try {
     if (f.size > 1000000) throw Error('ไฟล์ใหญ่เกิน 1 MB');
     const d = validateDoc(readCircuit(await f.text(), 'Pneumatics'));
-    if (workAtRisk() && !confirm('เปิดไฟล์นี้แทนงานของฉัน?')) return;
-    if (locked) guard.sync(); // the confirmation above was about the stored draft
-    load(d);
-    status('เปิดไฟล์วงจรนิวเมติกส์แล้ว');
+    replaceWith(d, 'เปิดไฟล์วงจรนิวเมติกส์แล้ว');
   } catch (e) {
     status('เปิดไฟล์ไม่ได้: ' + e.message, true);
   } finally {
@@ -2480,6 +2545,7 @@ document.addEventListener('keydown', (e) => {
     group.clear();
     status('ยกเลิกการเลือกแล้ว');
     render();
+    if (focusMode) $('focusToggle').click();
   }
   if (e.key === 'Backspace' && pending?.points.length) {
     e.preventDefault();
@@ -2504,7 +2570,13 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     travel(e.shiftKey);
   }
-  if (e.key.toLowerCase() === 'f' && !e.ctrlKey && !e.metaKey) fit();
+  if (!mod && ['v', 'w', 'h'].includes(k) && !(k === 'w' && (locked || running)))
+    setMode({ v: 'select', w: 'wire', h: 'pan' }[k]);
+  if (k === ' ' && !e.target.closest?.('button,summary,a,[data-control]')) {
+    e.preventDefault();
+    $('runBtn').click();
+  }
+  if (k === 'f' && !mod) fit();
   if (e.key === '/') {
     // as on the electrical page: jump to the library search
     e.preventDefault();
@@ -2597,7 +2669,10 @@ function frame(now) {
   board?.frame();
   requestAnimationFrame(frame);
 }
+const showEmpty = () =>
+  ($('emptyState').hidden = doc.components.length > 0 || !!placing || running);
 function markPlacing() {
+  showEmpty();
   document
     .querySelectorAll('#catalog [data-add]')
     .forEach((b) => b.classList.toggle('selected', b.dataset.add === placing));
@@ -2607,3 +2682,7 @@ if (startupWarning) saveState(startupWarning, true);
 controls();
 fit();
 requestAnimationFrame(frame);
+svg.addEventListener('pointermove', (e) => {
+  const p = point(e);
+  $('cursorLabel').textContent = `X: ${Math.round(p.x / 20) * 20}  Y: ${Math.round(p.y / 20) * 20}`;
+});
