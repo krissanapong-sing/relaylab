@@ -1,18 +1,19 @@
-import { plantSymbol } from './plant-symbols.js?v=e27a2eb3';
-import { buildingSymbol } from './building-symbols.js?v=6854e7bf';
+import { pinName, uprightWords } from './pin-name.js?v=f6329a17';
+import { plantSymbol } from './plant-symbols.js?v=e3230bed';
+import { buildingSymbol } from './building-symbols.js?v=a9f44ee7';
 import { catalog } from './catalog.js?v=860c7d7e';
-import { referenceSymbol } from './reference-renderer.js?v=2022540e';
+import { referenceSymbol } from './reference-renderer.js?v=fe6822c7';
 import { applicationPicture } from './load-pictures.js?v=34f8a6aa';
 export const escapeHTML = (s) =>
   String(s ?? '').replace(
     /[&<>"']/g,
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
   );
-function motorEarth(d) {
+function motorEarth(d, rotation) {
   const [x, y] = d.terminals[d.nodeLabels.indexOf('PE')];
   const radius =
     d.shape === 'motorSCL4' ? 26 : d.reference.info.type === 'motorDc' ? 30 : (70 * 2) / 3;
-  return `<g class="motor-pe" pointer-events="none"><path d="M${radius} 0H${x}" stroke="#23623c" stroke-width="2"/><text class="motor-pe-label" x="${x}" y="${y - 7}" text-anchor="middle" font-size="10" font-weight="700" fill="#23623c" stroke="none">PE</text></g>`;
+  return `<g class="motor-pe" pointer-events="none"><path d="M${radius} 0H${x}" stroke="#23623c" stroke-width="2"/>${pinName(x, y, 1, rotation, 'PE', 'class="motor-pe-label" font-size="10" font-weight="700" fill="#23623c" stroke="none"', { outside: x - radius < 30 })}</g>`;
 }
 export function symbol(
   c,
@@ -32,7 +33,10 @@ export function symbol(
   if (d.shape === 'splitButtonPair')
     return referenceSymbol({ ...c, type: 'sim_buttonNONC' }, { preview, frame: 0 });
   if (d.shape === 'plant')
-    return plantSymbol(d, escapeHTML(c.tag), frame, preview, escapeHTML(status || ''));
+    return uprightWords(
+      plantSymbol(d, escapeHTML(c.tag), frame, preview, escapeHTML(status || '')),
+      c.rotation,
+    );
   if (d.shape === 'building') return buildingSymbol(c, { on, closed, preview, frame }, escapeHTML);
   if (d.reference) {
     const drawing = referenceSymbol(c, {
@@ -42,7 +46,7 @@ export function symbol(
       variant,
       labels,
     });
-    return d.group === 'Motors' ? drawing + motorEarth(d) : drawing;
+    return d.group === 'Motors' ? drawing + motorEarth(d, c.rotation) : drawing;
   }
   const s = d.shape,
     tag = escapeHTML(c.tag);
@@ -73,6 +77,7 @@ export function symbol(
         line(x, 22, x, 40);
       body += '<text x="' + (x + 8) + '" y="4" font-size="11">' + (i + 1) + '</text>';
     }
+    body = uprightWords(body, c.rotation);
   } else if (s === 'commercial') {
     const w = d.width;
     body = '<rect x="' + -w / 2 + '" y="-31" width="' + w + '" height="62" rx="4"/>';
@@ -90,6 +95,7 @@ export function symbol(
     body += '<text class="tiny" text-anchor="middle" y="-2">' + d.model + '</text>';
     if (!preview && status)
       body += '<text class="tiny" text-anchor="middle" y="12">' + escapeHTML(status) + '</text>';
+    body = uprightWords(body, c.rotation);
   } else if (s === 'applicationLoad') {
     const threePhase = d.supply === '3~',
       halfWidth = threePhase ? (70 * 2) / 3 : 28,
@@ -100,15 +106,26 @@ export function symbol(
       )
       .join('');
     body += `<rect x="${-halfWidth}" y="${-halfHeight}" width="${2 * halfWidth}" height="${2 * halfHeight}" rx="5" style="fill:${on ? (c.type === 'warningBeacon' ? '#ffcd51' : '#b4edcf') : '#fff'}"/>${applicationPicture(d, on && !preview, frame, preview ? undefined : process)}`;
-    if (d.supply === '3~') body += '<text class="tiny" x="24" y="-30">3~</text>';
+    if (d.supply === '3~')
+      body += uprightWords('<text class="tiny" x="24" y="-30">3~</text>', c.rotation);
     if (!preview) {
       body += d.terminals
-        .map(
-          ([x, y], i) =>
-            `<text class="tiny" text-anchor="middle" x="${x + (y ? 8 : -7)}" y="${y + (y ? 12 : -5)}">${d.nodeLabels[i]}</text>`,
+        .map(([x, y], i) =>
+          pinName(
+            x,
+            y,
+            y ? 0 : 1,
+            c.rotation,
+            d.nodeLabels[i],
+            'class="terminal-name" font-size="11"',
+            { outside: threePhase || !y },
+          ),
         )
         .join('');
-      body += `<text class="tiny" text-anchor="middle" y="${threePhase ? 60 : 35}">${on ? (d.supply === '3~' && frame === 2 ? 'หมุนกลับทิศ' : d.activeText) : d.name.split(' · ')[0]}</text>`;
+      body += uprightWords(
+        `<text class="tiny" text-anchor="middle" y="${threePhase ? 60 : 35}">${on ? (d.supply === '3~' && frame === 2 ? 'หมุนกลับทิศ' : d.activeText) : d.name.split(' · ')[0]}</text>`,
+        c.rotation,
+      );
     }
   } else if (s === 'battery')
     body =
@@ -120,19 +137,22 @@ export function symbol(
     body =
       path('M-60 -40H-40L-20 -20 M60 -40H40L20 -20 M-60 40H-40L-20 20 M60 40H40L20 20') +
       `<circle r="26" fill="${active ? escapeHTML(c.color) : 'white'}"/>` +
-      '<text class="symbol-letter" x="0" y="1">M</text><text class="tiny" x="0" y="16" text-anchor="middle">1~</text>';
+      `<g transform="rotate(${-Number(c.rotation || 0)})"><text class="symbol-letter" x="0" y="1">M</text><text class="tiny" x="0" y="16" text-anchor="middle">1~</text></g>`;
     body += [
       [-60, -40, 'U1'],
       [60, -40, 'U2'],
       [-60, 40, 'Z1'],
       [60, 40, 'Z2'],
     ]
-      .map(
-        ([x, y, n]) => `<text class="tiny" x="${x}" y="${y - 8}" text-anchor="middle">${n}</text>`,
+      .map(([x, y, n]) =>
+        pinName(x, y, x < 0 ? 3 : 1, c.rotation, n, 'class="terminal-name" font-size="11"'),
       )
       .join('');
-    body += motorEarth(d);
-    body += '<text class="tiny" x="0" y="63" text-anchor="middle">SCL(F) · 4-terminal</text>';
+    body += motorEarth(d, c.rotation);
+    body += uprightWords(
+      '<text class="tiny" x="0" y="63" text-anchor="middle">SCL(F) · 4-terminal</text>',
+      c.rotation,
+    );
     if (active && state)
       body += `<g transform="rotate(${-Number(c.rotation || 0)})"><path class="motor-arrow" d="${ccw ? 'M34 0A34 34 0 0 0 -34 0' : 'M-34 0A34 34 0 0 1 34 0'}" fill="none" stroke="#ff0000" stroke-width="6"/><path class="motor-arrow" d="${ccw ? 'M-44 -8L-34 10L-24 -8Z' : 'M24 -8L34 10L44 -8Z'}" fill="#ff0000" stroke="none"/><text class="motor-direction-label" x="0" y="-57" text-anchor="middle">${ccw ? '↺ CCW' : '↻ CW'}</text></g>`;
   } else if (s === 'overloadChangeover') {
@@ -149,8 +169,8 @@ export function symbol(
       [-20, 40, '12'],
       [60, 40, '14'],
     ]
-      .map(
-        ([x, y, n]) => `<text class="tiny" x="${x + 8}" y="${y < 0 ? y + 12 : y - 8}">${n}</text>`,
+      .map(([x, y, n]) =>
+        pinName(x, y, y < 0 ? 0 : 2, c.rotation, n, 'class="terminal-name" font-size="11"'),
       )
       .join('');
   } else if (s === 'generator')

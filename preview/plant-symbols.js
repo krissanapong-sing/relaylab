@@ -90,7 +90,8 @@ export function plantSymbol(d, tag, frame, preview, status) {
           // Keep outer labels inside the body too, including the last limit-switch terminal.
           const labelX = Math.max(-half + 17, Math.min(half - 17, x));
           if (actuator[d.glyph])
-            return `<text x="${x + 4}" y="${top + 12}" stroke="none" fill="currentColor" font-size="9">${d.nodeLabels[i]}</text>`;
+            // the last name goes left of its line: on the right it would touch the frame
+            return `<text x="${x > half - 20 ? x - 17 : x + 4}" y="${top + 12}" stroke="none" fill="currentColor" font-size="9">${d.nodeLabels[i]}</text>`;
           return text(labelX, top + 15, d.nodeLabels[i]);
         })
         .join('');

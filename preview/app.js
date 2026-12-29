@@ -53,9 +53,9 @@ import {
   insertWireJunction,
 } from './editor-geometry.js?v=2647e61a';
 import { initialRuntime, runStep, validateDocument } from './engine.js?v=4452204d';
-import { symbol, icon, escapeHTML as esc } from './symbols.js?v=27d67b5e';
+import { symbol, icon, escapeHTML as esc } from './symbols.js?v=1cb4d7fe';
 import { contactTerminalTags } from './terminal-numbers.js?v=c4ccdba3';
-import { example, examples as allExamples } from './examples.js?v=03281bfd';
+import { example, examples as allExamples } from './examples.js?v=25448b68';
 import {
   subjectOf,
   subjectGroups,
@@ -370,18 +370,17 @@ function keepNamesClearOfSymbols() {
       right = (a.right - m.e) / k,
       top = (a.top - m.f) / k,
       bottom = (a.bottom - m.f) / k;
-    // A wire arriving from the left would run through the name, so such parts carry it above (or below when wires arrive there too).
+    // A wire arriving from the left would run through the name, so such parts carry it above (or at the upper left when wires arrive there too).
     const pins = [...group.querySelectorAll('.port-hit')].map((p) =>
         new DOMPoint(Number(p.getAttribute('cx')), Number(p.getAttribute('cy'))).matrixTransform(m),
       ),
-      h = a.bottom - a.top,
       w = a.right - a.left,
       pinLeft = pins.some(
         (p) =>
           p.y > a.top - 2 &&
           p.y < a.bottom + 2 &&
           (p.x < a.left - 1 ||
-            (p.x <= a.left + 2 && p.y > a.top + h * 0.2 && p.y < a.bottom - h * 0.2)),
+            (p.x <= a.left + 2 && Math.abs(p.y - (a.top + a.bottom) / 2) < 26 * k)),
       ),
       pinTop = pins.some(
         (p) =>
@@ -393,7 +392,8 @@ function keepNamesClearOfSymbols() {
     if (pinLeft)
       updates.push(
         pinTop
-          ? { text, x: (left + right) / 2, y: bottom + gap, anchor: 'middle', baseline: 'hanging' }
+          ? // lines on the left and on top: beside the top line, over the shoulder of the part
+            { text, x: (left + right) / 2 - 14, y: top + 6, anchor: 'end', baseline: 'central' }
           : { text, x: (left + right) / 2, y: top - gap, anchor: 'middle', baseline: 'auto' },
       );
     else
