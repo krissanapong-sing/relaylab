@@ -20,13 +20,14 @@
     }
   };
   // Number of parts in a saved circuit, or 0 if there is none (or it cannot be read).
+  // An example left open is not the student's work; the circuit set aside for it is.
   function saved(key) {
-    try {
-      const doc = JSON.parse(read(key));
-      return Array.isArray(doc?.components) ? doc.components.length : 0;
-    } catch {
-      return 0;
-    }
+    for (const k of [key, key + '.mine'])
+      try {
+        const doc = JSON.parse(read(k));
+        if (Array.isArray(doc?.components) && !doc.sourceExample) return doc.components.length;
+      } catch {}
+    return 0;
   }
   const counts = Object.fromEntries(Object.entries(SUBJECTS).map(([id, s]) => [id, saved(s.key)]));
   for (const card of document.querySelectorAll('.subject')) {

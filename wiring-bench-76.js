@@ -15,7 +15,7 @@ import { mountPanel, dressDevice, cableSleeves } from './electrical-finish.js?v=
 import { buildElectricalPart } from './electrical-parts.js?v=f83f7bbb';
 import { buildPlantPart, updatePlantPart } from './plant-parts.js?v=49989a0d';
 import * as T from './vendor/three.module.min.js';
-import { OrbitControls } from './vendor/OrbitControls.js';
+import { orbitControls } from './orbit-controls3d.js?v=eafb7846';
 import { SVGRenderer } from './vendor/SVGRenderer.js';
 
 export { qualityFor, rememberQuality };
@@ -125,6 +125,9 @@ export function fitCabinet(camera, cabinet) {
   camera.updateMatrixWorld();
   return { distance, target };
 }
+// The host outlives the bench. A listener written inside createBench would keep every closed bench
+// (scene, textures) in memory, about 3 MB each time.
+const noSelection = (e) => e.preventDefault();
 export function createBench(host, options) {
   const { read, kind, manual, catalog } = options;
   const quality = options.quality ?? qualityFor(navigator);
@@ -160,7 +163,7 @@ export function createBench(host, options) {
   scene.add(sun, sun.target);
   const environment = renderer.isWebGLRenderer ? studio(scene, renderer) : null;
 
-  const controls = new OrbitControls(camera, surface);
+  const controls = orbitControls(camera, surface);
   controls.maxPolarAngle = Math.PI * 0.48;
   controls.minDistance = 2;
   const captions = [];
@@ -261,7 +264,7 @@ export function createBench(host, options) {
   surface.addEventListener('pointercancel', release);
   // A long press on a phone would otherwise open the system menu instead of holding the button.
   surface.addEventListener('contextmenu', (e) => e.preventDefault());
-  host.addEventListener('selectstart', (e) => e.preventDefault());
+  host.addEventListener('selectstart', noSelection);
   window.addEventListener('blur', release);
   function draw() {
     if (!host.clientWidth || !host.clientHeight) return;

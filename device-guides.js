@@ -65,6 +65,14 @@ const S = {
     'Schneider Electric FAQ · เส้นโค้ง B, C, D ของ Acti9',
     'https://www.se.com/au/en/faqs/FA290880/',
   ],
+  seMcbTime: [
+    'Schneider Electric FAQ · กระแสทริป 1.13 / 1.45 × In และเวลา 1 ชั่วโมงตาม IEC 60898-1',
+    'https://www.se.com/th/en/faqs/FA369327/',
+  ],
+  seStarDelta: [
+    'Schneider Electric TeSys Giga guide · สตาร์–เดลตาต้องมีอินเตอร์ล็อกทั้งทางกลและทางไฟฟ้า',
+    'https://www.productinfo.schneider-electric.com/tesysgigainstallationguide/tesys-giga-series-giga-contactors-and-giga-thermal-overload-relays-installation-guide/English/TeSys%E2%84%A2%20Giga%20Series%20Giga%20Contactors%20and%20Giga%20Thermal%20Overload%20Relays%20Installation%20Guide_0000447511.xml/$/PanGu_3ContactorStar-Delta_0000449442',
+  ],
   siuMotor: [
     'Southern Illinois University · Induction motor (synchronous speed, slip)',
     'https://www.engr.siu.edu/staff2/spezia/Web332b/Lecture%20Notes/Lesson%2012a_et332b.pdf',
@@ -542,7 +550,7 @@ const guides = {
     title: 'เซอร์กิตเบรกเกอร์ลูกย่อย (MCB)',
     what: 'สวิตช์ตัดวงจรอัตโนมัติเมื่อกระแสเกินหรือลัดวงจร ป้องกันสายไฟไม่ให้ร้อนจนเสียหาย สับกลับใช้ใหม่ได้ไม่ต้องเปลี่ยนฟิวส์',
     how: [
-      'ตัวตัดทางความร้อน (ไบเมทัล): กระแสเกินพิกัดเล็กน้อยแต่นาน ไบเมทัลโค้งแล้วปลดกลไก ตัดช้า (วินาทีถึงนาที)',
+      'ตัวตัดทางความร้อน (ไบเมทัล): กระแสเกินพิกัดเล็กน้อยแต่นาน ไบเมทัลโค้งแล้วปลดกลไก ตัดช้า ยิ่งเกินน้อยยิ่งใช้เวลานาน (ที่ 1.45 เท่าของพิกัด ต้องตัดภายใน 1 ชั่วโมง)',
       'ตัวตัดทางแม่เหล็ก: กระแสสูงมากจากการลัดวงจร ขดลวดดึงแกนเหล็กปลดกลไกทันที (มิลลิวินาที)',
     ],
     table: [
@@ -557,7 +565,7 @@ const guides = {
       'เข้าใจว่าเบรกเกอร์กันไฟดูด ต้องใช้ RCD/RCBO เพิ่ม',
     ],
     tryIt: 'ในวงจรตู้ไฟบ้าน สับ Q1 ลงระหว่างจำลอง แล้วดูว่าไฟดับแค่วงจรไหน เต้ารับยังมีไฟไหม',
-    sources: [S.abbMcb, S.seMcb],
+    sources: [S.seMcbTime, S.abbMcb, S.seMcb],
   },
   lamp: {
     title: 'หลอดไฟแสดงสถานะ (Pilot Lamp) และหลอดไส้',
@@ -855,11 +863,11 @@ const guides = {
       'U1 V1 W1 = ต้นขดลวด · U2 V2 W2 = ปลายขดลวด · มอเตอร์ต้องเป็นพิกัดเดลตา 400 V (ป้าย 400 V Δ / 690 V Y)',
     mistakes: [
       'ใช้มอเตอร์ป้าย 230 V Δ / 400 V Y ในระบบ 400 V แบบสตาร์–เดลตา ขดลวดจะได้แรงดันเกินตอนเดลตา',
-      'ให้คอนแทคเตอร์สตาร์และเดลตาต่อพร้อมกัน ทำให้ลัดวงจร',
+      'ไม่มีอินเตอร์ล็อกระหว่างคอนแทคเตอร์สตาร์กับเดลตา ถ้าต่อพร้อมกันจะลัดวงจร',
     ],
     tryIt:
       'ที่หน้า Motor Control กด Examples แล้วเปิด Star / Delta control แล้วไล่สายจาก KM3 ไปที่ W2 U2 V2',
-    sources: [S.eepStarDelta, S.iaeiStarters, S.isuMotor],
+    sources: [S.seStarDelta, S.eepStarDelta, S.iaeiStarters, S.isuMotor],
   },
   multiSpeedMotor: {
     title: 'มอเตอร์ 2 ความเร็ว (ขดลวดแยก / ดาห์แลนเดอร์)',

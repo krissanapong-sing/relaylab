@@ -1,6 +1,7 @@
+import { readCircuit } from './circuit-file.js?v=582c1732';
 import { draftGuard, hideConflict, showConflict } from './draft-guard.js?v=ee82e645';
-import { guideCard } from './device-guides.js?v=dc3b22ea';
-import { exampleGuideCard } from './example-guides.js?v=5e7d3e6d';
+import { guideCard } from './device-guides.js?v=95aefb69';
+import { exampleGuideCard } from './example-guides.js?v=66be384b';
 import { conductorClass, conductorCSS, conductorPath } from './wire-colors.js?v=ba5e9a69';
 import { createSound } from './sound.js?v=3d240889';
 const sound = createSound();
@@ -27,7 +28,7 @@ import {
   isLinkedButton,
   buttonMembers,
   copySelection,
-} from './split-button.js?v=8f59b798';
+} from './split-button.js?v=6776857e';
 import { targetOptions, equipment, sensorType } from './plant-model.js?v=a4237a3a';
 import {
   catalog,
@@ -47,10 +48,10 @@ import {
   overlappingWires,
   insertWireJunction,
 } from './editor-geometry.js?v=c3682a5d';
-import { initialRuntime, step, validateDocument } from './engine.js?v=1c051d1c';
+import { initialRuntime, step, validateDocument } from './engine.js?v=2f36bbb1';
 import { symbol, icon, escapeHTML as esc } from './symbols.js?v=37ef20d1';
 import { contactTerminalTags } from './terminal-numbers.js?v=c4ccdba3';
-import { example, examples as allExamples } from './examples.js?v=4da9fe44';
+import { example, examples as allExamples } from './examples.js?v=0b67a65e';
 import {
   subjectOf,
   subjectGroups,
@@ -67,7 +68,7 @@ import {
   addDogleg,
   snapToGrid,
 } from './wire-routing.js?v=cc7fc65c';
-import { setupEquipment } from './wiring-view-76.js?v=fe44f20a';
+import { setupEquipment } from './wiring-view-76.js?v=b55a0b16';
 // Fundamentals Electrical and Motor Control share this editor; the page's <body data-subject> picks one.
 import { cutaways } from './cutaway-buttons.js?v=d2d3b9d5';
 // Wire junction dots: small and in the wire colour, like the Pneumatics page (screen px).
@@ -256,6 +257,13 @@ try {
   const saved = localStorage.getItem(subject.storageKey);
   doc = saved ? validateDocument(JSON.parse(saved)) : example(subject.startExample);
 } catch {
+  // Keep a draft that cannot be read: the next autosave would write over it.
+  try {
+    localStorage.setItem(
+      subject.storageKey + '.unreadable',
+      localStorage.getItem(subject.storageKey),
+    );
+  } catch {}
   doc = example(subject.startExample);
 }
 doc = upgradeDocument(doc);
@@ -518,8 +526,46 @@ function modal(title, body, eyebrow = 'RELAYLAB') {
   $('modalContent').innerHTML = body;
   if (!$('modal').open) $('modal').showModal();
 }
+// Opening an example never costs the student's own circuit: it is set aside here and comes back
+// with "My circuit", as on the Pneumatics and Hydraulics pages.
+const MINE = subject.storageKey + '.mine';
+function setAside() {
+  try {
+    const raw = localStorage.getItem(MINE);
+    return raw ? validateDocument(JSON.parse(raw)) : null;
+  } catch {
+    return null;
+  }
+}
+function clearAside() {
+  try {
+    localStorage.removeItem(MINE);
+  } catch {}
+}
+function openExample(kind) {
+  if (!doc.sourceExample && doc.components.length) {
+    try {
+      if (setAside()) throw Error('another circuit is already set aside');
+      localStorage.setItem(MINE, snapshot());
+    } catch {
+      confirmReplace(() => example(kind));
+      return;
+    }
+    toast('เก็บงานของคุณไว้แล้ว · กดปุ่ม “งานของฉัน” เพื่อกลับไปทำต่อ');
+  }
+  if ($('modal').open) $('modal').close();
+  load(example(kind));
+}
+function openMine() {
+  const mine = setAside();
+  if (!mine) return;
+  if ($('modal').open) $('modal').close();
+  load(mine);
+  clearAside();
+}
 function confirmReplace(next) {
-  if (doc.sourceExample) {
+  const aside = doc.sourceExample ? setAside() : null;
+  if (doc.sourceExample ? !aside : !doc.components.length) {
     if ($('modal').open) $('modal').close();
     load(next());
     return;
@@ -529,24 +575,29 @@ function confirmReplace(next) {
     `<p class="help-content">งานปัจจุบันเก็บอัตโนมัติเฉพาะเบราว์เซอร์นี้ การเปิดโครงการอื่นจะเปลี่ยนงานที่บันทึกอัตโนมัติ หากต้องการเก็บหรือส่งงาน กรุณาดาวน์โหลดไฟล์ก่อน</p><div class="modal-actions"><button id="keepAndReplace">ดาวน์โหลดงานเดิมแล้วเปิด</button><button id="replace" class="primary">เปิดโครงการใหม่</button></div>`,
   );
   $('keepAndReplace').onclick = () => {
+    const d = next();
+    if (aside) openMine();
     saveFile();
     $('modal').close();
-    load(next());
+    load(d);
   };
   $('replace').onclick = () => {
     $('modal').close();
+    clearAside();
     load(next());
   };
 }
 function showExamples() {
+  const mine = doc.sourceExample ? setAside() : null;
   modal(
     'วงจรตัวอย่างเพื่อศึกษา',
-    `<p class="modal-note">ชุดวงจรฝึกที่จัดทำใหม่ ไม่ใช่ข้อสอบรับรองของกรมพัฒนาฝีมือแรงงาน<br>ฝึกการต่อสายและลำดับทำงาน ไม่คำนวณกระแสจริง พิกัดสาย เวลาทริป หรือความต้านทานหลักดิน<br>RCCB/RCBO เปิด–ปิดด้วยมือได้ และทริปเองเมื่อมีไฟรั่วลง PE หรือกระแส L กับ N ไม่กลับผ่านตัวเดียวกัน</p><div class="examples-grid">${examples.map(([key, , title, description]) => `<button class="example-card" data-example="${key}"><span><b>${title}</b><small>${esc(description)}</small></span></button>`).join('')}</div><p class="modal-note">วงจรตัวอย่างสำหรับศึกษาและฝึกทดลอง ไม่ใช่ผลงานที่สร้างเองสำหรับส่งงาน<br>แตะเลือกวงจร แล้วกดเริ่มจำลอง · ปุ่มกดจะทำงานขณะกดค้าง · สวิตช์แตะเพื่อสลับสถานะ<br>ตัวอย่างสตาร์–เดลตามีทั้งวงจรควบคุมและวงจรกำลัง</p>`,
+    `<p class="modal-note">ชุดวงจรฝึกที่จัดทำใหม่ ไม่ใช่ข้อสอบรับรองของกรมพัฒนาฝีมือแรงงาน<br>ฝึกการต่อสายและลำดับทำงาน ไม่คำนวณกระแสจริง พิกัดสาย เวลาทริป หรือความต้านทานหลักดิน<br>RCCB/RCBO เปิด–ปิดด้วยมือได้ และทริปเองเมื่อมีไฟรั่วลง PE หรือกระแส L กับ N ไม่กลับผ่านตัวเดียวกัน</p><div class="examples-grid">${mine ? `<button class="example-card" id="mineCard"><span><b>งานของฉัน · ${esc(shownName(mine.name))}</b><small>กลับไปวงจรที่สร้างไว้ (${mine.components.length} ชิ้น)</small></span></button>` : ''}${examples.map(([key, , title, description]) => `<button class="example-card" data-example="${key}"><span><b>${title}</b><small>${esc(description)}</small></span></button>`).join('')}</div><p class="modal-note">วงจรตัวอย่างสำหรับศึกษาและฝึกทดลอง ไม่ใช่ผลงานที่สร้างเองสำหรับส่งงาน<br>แตะเลือกวงจร แล้วกดเริ่มจำลอง · ปุ่มกดจะทำงานขณะกดค้าง · สวิตช์แตะเพื่อสลับสถานะ<br>ตัวอย่างสตาร์–เดลตามีทั้งวงจรควบคุมและวงจรกำลัง</p>`,
     'CIRCUIT EXAMPLES',
   );
   document
     .querySelectorAll('[data-example]')
-    .forEach((b) => (b.onclick = () => confirmReplace(() => example(b.dataset.example))));
+    .forEach((b) => (b.onclick = () => openExample(b.dataset.example)));
+  if (mine) $('mineCard').onclick = openMine;
 }
 function help() {
   modal(
@@ -612,7 +663,6 @@ function library() {
       library();
       updateMode();
       if (!pins.library || innerWidth <= 600) togglePanel('library', false);
-      toast('แตะพื้นที่ทำงานเพื่อวาง ' + catalog[placing].name);
     };
     b.ondragstart = (e) => {
       if (doc.sourceExample) {
@@ -682,6 +732,8 @@ function fit() {
   const b = bounds(),
     r = svg.getBoundingClientRect();
   view.scale = Math.max(0.2, Math.min(1.1, Math.min((r.width - 80) / b.w, (r.height - 80) / b.h)));
+  // An empty sheet has nothing to fit: start at a size where a finger can wire the parts.
+  if (!doc.components.length) view.scale = Math.max(0.75, view.scale);
   view.x = b.x - (r.width / view.scale - b.w) / 2;
   view.y = b.y - (r.height / view.scale - b.h) / 2;
   updateView();
@@ -889,7 +941,11 @@ function isClosed(c) {
   return !!v;
 }
 const renderedMarkup = new WeakMap();
+// While the simulation runs most frames change nothing: the same markup is not parsed again.
+const layerMarkup = new WeakMap();
 function reconcile(layer, markup, attribute) {
+  if (running && layerMarkup.get(layer) === markup) return false;
+  layerMarkup.set(layer, markup);
   const temp = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   temp.innerHTML = markup;
   const existing = new Map([...layer.children].map((n) => [n.getAttribute(attribute), n]));
@@ -914,6 +970,7 @@ function reconcile(layer, markup, attribute) {
     cursor = node.nextSibling;
   }
   for (const old of existing.values()) old.remove();
+  return true;
 }
 function wireClass(w) {
   const ps = rt.potentials[w.from] || [],
@@ -963,17 +1020,20 @@ function renderCanvas() {
       return `<g data-component="${esc(c.id)}" class="component ${c.type === 'wireJunction' ? 'wire-junction' : ''} ${selected.has(c.id) ? 'selected' : ''} ${d.terminals.some((_, i) => focusedFaultNodes.has(c.id + ':' + i)) ? 'fault-focused' : ''} ${(running || paused) && interactive.has(c.type) ? 'sim-interactive' : ''}" transform="translate(${c.x} ${c.y}) rotate(${c.rotation})"><rect class="selection-box" x="${-width / 2 - 9}" y="${-height / 2 - 6}" width="${width + 62}" height="${height + 12}" rx="6"/><rect class="hit-area" x="${-width / 2 - 8}" y="${-height / 2}" width="${width + 56}" height="${height}"/>${symbol(c, { on, status: rt.motorStates[c.id], count: rt.devices[c.id]?.count, process: rt.plant?.[c.id], closed: isClosed(c), frame: refFrame(c), variant: refVariant(c), labels: contactTags().get(c.id) })}${d.terminals.map(([x, y], i) => `<circle class="port-hit" cx="${x}" cy="${y}" r="${(matchMedia('(pointer:coarse)').matches ? 12 : 7) / view.scale}" data-port="${esc(c.id)}:${i}"/><rect class="port ${pending?.from === c.id + ':' + i ? 'pending' : ''}" cx="${x}" cy="${y}" data-port="${esc(c.id)}:${i}"><title>ขั้ว ${esc(terminalTag(c, i))} · ${esc(c.tag)}</title></rect>`).join('')}</g>`;
     })
     .join('');
-  reconcile($('componentLayer'), componentMarkup, 'data-component');
-  fixReferenceText();
-  keepNamesClearOfSymbols();
+  const changed = reconcile($('componentLayer'), componentMarkup, 'data-component');
+  if (changed) {
+    fixReferenceText();
+    keepNamesClearOfSymbols();
+  }
   $('overlayLayer').innerHTML = pending
     ? `<g class="wire pending"><path class="wire-path" d="${pathFor({ ...pending, to: 'pointer' }, new Map([...ports, ['pointer', pending.pointer || ports.get(pending.from)]]))}"/></g>`
     : '';
   $('overlayLayer').insertAdjacentHTML('beforeend', wireHandles() + groupOverlay());
-  updateHitTargets();
+  if (changed) updateHitTargets();
   $('counts').textContent = `${doc.components.length} components · ${doc.wires.length} wires`;
   $('docLabel').textContent = shownName(doc.name).replace(/^วงจรตัวอย่าง · /, '');
   $('exampleBadge').hidden = !doc.sourceExample;
+  $('mineBtn').hidden = !doc.sourceExample || running || !setAside();
   const mark = $('exampleMark');
   mark.replaceChildren();
   if (doc.sourceExample) {
@@ -1462,13 +1522,15 @@ function renderRuntime() {
   $('resetBtn').classList.toggle('idle', !running && !paused && !rt.time && !rt.faults.length);
   document.body.classList.toggle('paused', paused);
   document.body.classList.toggle('simulation-active', running || paused);
-  $('simLog').hidden = !logExpanded && !rt.faults.length;
+  const notices = running || paused ? rt.notices || [] : [];
+  $('simLog').hidden = !logExpanded && !rt.faults.length && !notices.length;
   $('logToggle').setAttribute('aria-expanded', String(!$('simLog').hidden));
   $('logToggle').classList.toggle('has-error', !!rt.faults.length);
   const errors = groupFaults(rt.faults).map(
     (f, i) =>
       `<div class="fault-row"><p class="error">⚠ ${esc(f.message)}</p>${f.nodes.length ? `<button data-fault-index="${i}">ดูจุดที่เกี่ยวข้อง (${f.nodes.length} ขั้ว)</button>` : ''}</div>`,
   );
+  errors.push(...notices.map((n) => `<p class="notice-row">ℹ ${esc(n.message)}</p>`));
   const events = rt.events
     .slice(-5)
     .reverse()
@@ -2001,6 +2063,7 @@ function exportSVG(opts = {}) {
   clone.setAttribute('viewBox', `${b.x} ${b.y} ${b.w} ${b.h}`);
   clone.setAttribute('width', b.w);
   clone.setAttribute('height', b.h);
+  clone.setAttribute('font-family', 'Inter, IBM Plex Sans Thai, sans-serif');
   clone.querySelector('#gridBg')?.remove();
   clone.querySelector('#overlayLayer')?.remove();
   const exportPlan = crossingPlan(doc.wires, portMap(), 1);
@@ -2150,7 +2213,9 @@ $('fileInput').onchange = async (e) => {
   if (!file) return;
   try {
     if (file.size > 10 * 1024 * 1024) throw Error('ไฟล์ต้องมีขนาดไม่เกิน 10 MB');
-    const d = validateDocument(JSON.parse(await file.text()));
+    const d = validateDocument(
+      readCircuit(await file.text(), 'Fundamentals Electrical / Motor Control'),
+    );
     confirmReplace(() => d);
   } catch (err) {
     toast(err.message || 'เปิดไฟล์ไม่สำเร็จ');
@@ -2219,6 +2284,7 @@ $('firstComponent').onclick = () => {
 };
 $('firstExample').onclick = showExamples;
 $('newBtn').onclick = () => confirmReplace(blank);
+$('mineBtn').onclick = openMine;
 $('openBtn').onclick = () => $('fileInput').click();
 $('exportBtn').onclick = showExport;
 $('pngSaveBtn').onclick = savePNG;
