@@ -167,7 +167,7 @@ html[data-theme='dark'] .toolbar #wireBtn.active {
   color: #ffcf7a !important;
   border-color: #7a5a20 !important;
 }
-html[data-theme='dark'] .toolbar #boxSelectBtn {
+html[data-theme='dark'] .toolbar :is(#boxSelectBtn, #boxBtn) {
   color: #c29cf0 !important;
 }
 html[data-theme='dark'] :is(.toolbar #deleteBtn, .toolbar #resetBtn) {

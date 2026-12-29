@@ -12,8 +12,8 @@ import {
   bowl,
   V,
 } from './realism3d.js?v=38fbf7f1';
-import { TYPES, isMirrored, key, localPorts, portEnabled } from './hydraulic-model.js?v=50611e64';
-import { CYLINDERS } from './hydraulic-sim.js?v=547bd1c1';
+import { TYPES, isMirrored, key, localPorts, portEnabled } from './hydraulic-model.js?v=33b5eedb';
+import { CYLINDERS } from './hydraulic-sim.js?v=e8ad8af6';
 
 const cast = 0x2f5f86, // painted cast iron bodies
   castDark = 0x21445f,

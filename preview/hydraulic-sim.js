@@ -15,7 +15,7 @@
 //
 // Port letters, valve cells and centres follow the H1 symbols (checked against the course book):
 // 4/2 normal (right, spring) cell P-B, A-T; actuating the LEFT side selects the LEFT cell (P-A, B-T).
-import { TYPES, portLabel } from './hydraulic-model.js?v=50611e64';
+import { TYPES, portLabel } from './hydraulic-model.js?v=33b5eedb';
 
 const BAR = 1e5,
   LPM = 1 / 60000, // m³/s per L/min
