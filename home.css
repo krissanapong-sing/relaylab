@@ -76,7 +76,7 @@ svg {
   color: #9ff3dc;
   font-weight: 400;
 }
-.symbols,
+.guide-link,
 .theme {
   min-height: 44px;
   display: inline-flex;
@@ -93,20 +93,17 @@ svg {
   text-decoration: none;
   cursor: pointer;
 }
-.symbols {
+.guide-link {
   padding: 0 14px;
-}
-.symbols i {
-  font-style: normal;
 }
 .theme {
   width: 44px;
 }
-.symbols:hover,
+.guide-link:hover,
 .theme:hover {
   background: #ffffff38;
 }
-.symbols svg,
+.guide-link svg,
 .theme svg {
   width: 22px;
   height: 22px;
@@ -378,13 +375,6 @@ button:focus-visible {
   .wrap {
     padding-inline: 14px;
   }
-  .symbols {
-    padding: 0 10px;
-    font-size: 14px;
-  }
-  .symbols i {
-    display: none;
-  }
   main {
     padding-block: 14px 22px;
   }
@@ -443,5 +433,112 @@ button:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .picture img {
     transition: none;
+  }
+}
+
+/* How-to page (guide.html) */
+.guide {
+  max-width: 1000px;
+}
+.guide h1 {
+  margin: 0;
+  font-size: clamp(24px, 3.4vw, 32px);
+  line-height: 1.3;
+}
+.guide h2 {
+  margin: 36px 0 12px;
+  font-size: 21px;
+}
+.guide p {
+  margin: 4px 0 0;
+}
+.guide .lead {
+  color: var(--muted);
+}
+.steps,
+.keys,
+.differ {
+  display: grid;
+  gap: 16px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.steps li,
+.differ li,
+.trouble details {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+}
+.steps li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  overflow: hidden;
+}
+.steps img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.steps div {
+  align-self: center;
+  padding: 18px 22px;
+}
+.steps h3,
+.differ h3 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+.keys {
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 4px 16px;
+}
+.keys li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+}
+.keys svg {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  color: var(--accent);
+}
+.differ {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.differ li {
+  padding: 16px 20px;
+}
+.differ a,
+.guide .lead a {
+  color: var(--accent);
+  font-weight: 600;
+}
+.differ a {
+  display: inline-block;
+  padding: 10px 0 2px;
+}
+.trouble details {
+  margin-top: 8px;
+}
+.trouble summary {
+  padding: 12px 18px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.trouble p {
+  padding: 0 18px 14px;
+  color: var(--muted);
+}
+@media (max-width: 600px) {
+  .steps li,
+  .differ {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .steps div {
+    padding: 14px 16px 16px;
   }
 }

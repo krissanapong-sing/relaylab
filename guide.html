@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#087caa" />
+    <meta name="description" content="วิธีใช้ RelayLab: วางอุปกรณ์ ต่อสาย จำลอง และบันทึกภาพส่งงาน" />
+    <title>RelayLab — วิธีใช้</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="home.css?v=01141d49" />
+    <script>
+      try{if(localStorage.getItem('relaylab.theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}
+    </script>
+  </head>
+  <body>
+    <header class="home-top">
+      <div class="wrap">
+        <a class="brand" href="./" aria-label="RelayLab หน้าหลัก">
+          <svg viewBox="0 0 32 32" aria-hidden="true">
+            <path d="M12 4h8M14 4v8l-7 13a3 3 0 0 0 2.6 4.5h12.8A3 3 0 0 0 25 25l-7-13V4" />
+            <path d="M10 21h12" />
+          </svg>
+          <span class="word"><b>Relay</b><span>Lab</span></span>
+        </a>
+        <a class="guide-link" href="./">หน้าหลัก</a>
+        <button id="themeBtn" type="button" class="theme" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path class="moon" d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" />
+            <g class="sun">
+              <circle cx="12" cy="12" r="4" />
+              <path
+                d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"
+              />
+            </g>
+          </svg>
+        </button>
+      </div>
+    </header>
+    <main class="wrap guide">
+      <h1>วิธีใช้ RelayLab</h1>
+      <p class="lead">ทำตาม 5 ขั้นนี้ จะได้วงจรหลอดไฟหนึ่งดวงพร้อมภาพส่งงาน ใช้วิธีเดียวกันได้ทั้ง 4 วิชา</p>
+      <ol class="steps">
+        <li>
+          <img
+            src="guide/start.webp"
+            width="880"
+            height="660"
+            alt="หน้า Electrical แสดงวงจรตัวอย่างและปุ่มสร้างวงจรใหม่"
+            loading="lazy"
+          />
+          <div>
+            <h3>1. เริ่มวงจรใหม่</h3>
+            <p>
+              หน้า Electrical และ Motor Control เปิดมาเป็น<b>วงจรตัวอย่าง</b> ซึ่งทดลองได้แต่แก้ไม่ได้ ให้กด
+              <b>+ สร้างวงจรใหม่</b> ส่วน Pneumatics และ Hydraulics เริ่มจากพื้นที่ว่างได้เลย
+            </p>
+          </div>
+        </li>
+        <li>
+          <img
+            src="guide/place.webp"
+            width="880"
+            height="660"
+            alt="คลังอุปกรณ์กับอุปกรณ์ที่วางแล้ว"
+            loading="lazy"
+          />
+          <div>
+            <h3>2. วางอุปกรณ์</h3>
+            <p>
+              ค้นหาชื่อในคลังอุปกรณ์ แตะอุปกรณ์ที่ต้องการ แล้วแตะตำแหน่งบนพื้นที่วงจร วงจรนี้วางเรียงจากบนลงล่าง:
+              <b>Power Phase L1</b>, <b>Selector Switch NO</b>, <b>Light</b> และ
+              <b>Power Phase N</b>
+            </p>
+          </div>
+        </li>
+        <li>
+          <img
+            src="guide/wire.webp"
+            width="880"
+            height="660"
+            alt="ขั้วต้นทางถูกเลือกเป็นสีส้ม รอแตะขั้วปลายทาง"
+            loading="lazy"
+          />
+          <div>
+            <h3>3. ต่อสายหรือท่อ</h3>
+            <p>
+              แตะขั้วต้นทาง แล้วแตะขั้วปลายทาง ต่อทีละคู่จาก L1 ลงไปถึง N แถบสีเขียวจะบอกว่ากำลังต่อจากอุปกรณ์ตัวไหน
+              ต่อผิดให้กดย้อนกลับ
+            </p>
+          </div>
+        </li>
+        <li>
+          <img
+            src="guide/run.webp"
+            width="880"
+            height="660"
+            alt="หลอดไฟติดเมื่อแตะสวิตช์ S1"
+            loading="lazy"
+          />
+          <div>
+            <h3>4. จำลองการทำงาน</h3>
+            <p>
+              กดปุ่มเริ่มสีเขียว แล้วแตะสวิตช์หรือกดปุ่มในวงจร ในวงจรไฟฟ้า สายที่มีไฟจะเปลี่ยนสี กดหยุดก่อนกลับไปแก้วงจร
+            </p>
+          </div>
+        </li>
+        <li>
+          <img
+            src="guide/save.webp"
+            width="880"
+            height="660"
+            alt="ช่องกรอกชื่อ รหัสนักศึกษา และกลุ่ม"
+            loading="lazy"
+          />
+          <div>
+            <h3>5. บันทึกภาพส่งงาน</h3>
+            <p>
+              กด <b>Save PNG</b> (บน iPad และมือถืออยู่ใน ☰) แล้วใส่ชื่อและรหัสนักศึกษา ชื่อจะอยู่บนภาพและในชื่อไฟล์
+              ถ้าใช้ iPad ร่วมกับเพื่อน ให้ตรวจชื่อทุกครั้ง
+            </p>
+          </div>
+        </li>
+      </ol>
+      <h2>ปุ่มที่ใช้บ่อย</h2>
+      <ul class="keys">
+        <li>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z" /></svg
+          ><span>คลังอุปกรณ์</span>
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 3 5 17 3-7 7-3z" /></svg
+          ><span>เลือกและย้าย</span>
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="4" cy="6" r="2" />
+            <circle cx="20" cy="18" r="2" />
+            <path d="M6 6h6v12h6" /></svg
+          ><span>ต่อสายหรือท่อ</span>
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.4l-3.6-3.6a2 2 0 0 1 2.8-2.8L6 15"
+            /></svg
+          ><span>เลื่อนพื้นที่</span>
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" /></svg
+          ><span>ย้อนกลับ</span>
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7" /></svg
+          ><span>ลบสิ่งที่เลือก</span>
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="currentColor" d="m7 4 13 8-13 8z" /></svg
+          ><span>เริ่มหรือพักจำลอง</span>
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="5" y="5" width="14" height="14" rx="1" fill="currentColor" /></svg
+          ><span>หยุดและรีเซ็ต</span>
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 6h6m4 0h8M3 12h12m4 0h2M3 18h3m4 0h11" />
+            <circle cx="11" cy="6" r="2" />
+            <circle cx="17" cy="12" r="2" />
+            <circle cx="8" cy="18" r="2" /></svg
+          ><span>ตั้งค่าอุปกรณ์ที่เลือก</span>
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 2 3 7v10l9 5 9-5V7z M3 7l9 5 9-5 M12 12v10" /></svg
+          ><span>ดูแบบ 3 มิติ</span>
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M4 4l6 6M20 4l-6 6M20 20l-6-6M4 20l6-6"
+            /></svg
+          ><span>ขยายพื้นที่วงจร</span>
+        </li>
+      </ul>
+      <h2>แต่ละวิชาต่างกันตรงไหน</h2>
+      <ul class="differ">
+        <li>
+          <h3>Electrical</h3>
+          <p>แตะสวิตช์เพื่อเปิดหรือปิด วงจรต้องครบทั้งสาย L และ N หลอดจึงติด</p>
+          <a href="fundamentals.html#examples">เปิดตัวอย่าง Electrical</a>
+        </li>
+        <li>
+          <h3>Motor Control</h3>
+          <p>ตั้งชื่อหน้าสัมผัสให้ตรงกับคอยล์ เช่น KM1 ไม่อย่างนั้นหน้าสัมผัสจะไม่ทำงานตามคอยล์</p>
+          <a href="motor.html#examples">เปิดตัวอย่าง Motor Control</a>
+        </li>
+        <li>
+          <h3>Pneumatics</h3>
+          <p>วาล์วแบบปุ่มกดให้กดค้าง ปล่อยแล้วสปริงดันกลับ กระบอกสูบสองทางต้องมีทั้งทางจ่ายและทางระบายลม</p>
+          <a href="pneumatics.html#examples">เปิดตัวอย่าง Pneumatics</a>
+        </li>
+        <li>
+          <h3>Hydraulics</h3>
+          <p>เริ่มจากชุดต้นกำลัง (Hydraulic power unit) และต่อทางน้ำมันกลับถังให้ครบ</p>
+          <a href="hydraulics.html#examples">เปิดตัวอย่าง Hydraulics</a>
+        </li>
+      </ul>
+      <h2>ติดปัญหา</h2>
+      <section class="trouble">
+        <details>
+          <summary>ปุ่มเป็นสีเทา แก้วงจรไม่ได้</summary>
+          <p>
+            กำลังเปิดวงจรตัวอย่างหรือกำลังจำลองอยู่ ถ้าเป็นตัวอย่าง ให้สร้างวงจรใหม่ หรือกลับไปงานของคุณ (ปุ่ม
+            “งานของฉัน” หรือ “My circuit”) ถ้ากำลังจำลอง ให้กดหยุด
+          </p>
+        </details>
+        <details>
+          <summary>วงจรที่ทำไว้หายไป</summary>
+          <p>
+            วงจรบันทึกอยู่ในเบราว์เซอร์ของเครื่องที่ใช้เท่านั้น เปิดจากเครื่องอื่น เบราว์เซอร์อื่น หรือโหมดส่วนตัวจะไม่เห็น
+            ก่อนเลิกเรียนให้กด Export (บน iPad และมือถืออยู่ใน ☰) เพื่อเก็บไฟล์วงจร แล้วเปิดต่อด้วย Open file
+          </p>
+        </details>
+        <details>
+          <summary>หาภาพที่บันทึกไม่เจอ</summary>
+          <p>บน iPad ภาพอยู่ในแอปไฟล์ (Files) โฟลเดอร์ดาวน์โหลด</p>
+        </details>
+        <details>
+          <summary>กดเริ่มแล้วไม่ทำงาน</summary>
+          <p>อ่านข้อความที่ขึ้นบนหน้าจอก่อน จากนั้นไล่สายจากแหล่งจ่ายทีละขั้ว เส้นที่ตัดกันโดยไม่มีจุดทึบไม่ได้ต่อถึงกัน</p>
+        </details>
+        <details>
+          <summary>เบรกเกอร์ปลดเองขณะจำลอง</summary>
+          <p>มีไฟลัดวงจรหลังเบรกเกอร์ตัวนั้น กดหยุด แก้สาย แล้วเริ่มใหม่</p>
+        </details>
+      </section>
+      <h2>ก่อนนำไปใช้กับของจริง</h2>
+      <p>
+        RelayLab ใช้เรียนหลักการและลำดับการทำงาน ไม่ใช่เครื่องมือเลือกขนาดสายหรือพิกัดอุปกรณ์ งานจริงต้องตัดแหล่งจ่าย
+        ตรวจว่าไม่มีไฟหรือความดันค้าง และทำภายใต้การดูแลของอาจารย์
+      </p>
+    </main>
+    <footer class="home-foot"><div class="wrap">RelayLab · เครื่องมือช่วยสอน</div></footer>
+    <script src="home.js?v=ca93ed16"></script>
+  </body>
+</html>
