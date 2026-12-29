@@ -27,7 +27,7 @@ test('every subject page links Motor Control to motor.html and the logo to the h
 test('the home page gives the full subject names, the tabs the short ones', () => {
   const html = page('index.html'),
     js = page('home.js');
-  for (const name of ['Fundamentals Electrical', 'Motor Electrical and Control']) {
+  for (const name of ['Fundamentals Electrical', 'Electric Motors and Control']) {
     assert.ok(html.includes(`<b>${name}</b>`), name);
     assert.ok(js.includes(`title: '${name}'`), name);
   }

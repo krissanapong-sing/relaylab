@@ -66,7 +66,7 @@ import {
   inSubject,
   pageGroup,
   adoptHouseWiring,
-} from './subjects.js?v=fd0a02ed';
+} from './subjects.js?v=5f350cbf';
 import {
   wireRoute,
   routePath,
@@ -103,7 +103,7 @@ function contactsClosed(part) {
 }
 const how = cutaways(
   'motor',
-  subject.title === 'Motor Electrical and Control'
+  subject.title === 'Electric Motors and Control'
     ? ['coil', 'contactor', 'timerOn', 'timerOff', 'overload', 'rcd', 'mcb']
     : ['rcd', 'mcb'],
   (type) => ({ type: cutawayType(type), poles: polesOf(type) }),
