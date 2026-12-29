@@ -33,3 +33,23 @@ test('a pneumatic pilot actuator is drawn with the hollow triangle (ISO 1219-1, 
   // the field "[" plus a closed triangle path pointing at the valve
   assert.match(symbol(c, {}, true), /<path d="M-\d+ 0L-\d+ -6V6Z" fill="#fff"\/>/);
 });
+
+// FluidSIM 5 User's Guide pp. 435–436 (Tawan, 29 Dec: the ball floated between the seats).
+test('shuttle and quick exhaust: the ball sits in the seat of the closed inlet, on a line through both seats', () => {
+  const ball = (type, logic) =>
+    Number(
+      symbol({ id: 'v', type }, { logic: { v: logic } }, true).match(
+        /class="ball" cx="(-?[\d.]+)" cy="0" r="4.5"/,
+      )[1],
+    );
+  // Seat at ±20 with 45° sides: the ball touches both sides when its centre is r·√2 from the tip.
+  const seated = 20 - 4.5 * Math.SQRT2;
+  for (const [type, left, right] of [
+    ['shuttle', 'Y', 'X'],
+    ['quickExhaust', 'R', 'P'],
+  ]) {
+    assert.ok(Math.abs(ball(type, left) + seated) < 0.1, type + ' left');
+    assert.ok(Math.abs(ball(type, right) - seated) < 0.1, type + ' right');
+    assert.ok(Math.abs(ball(type, undefined) + seated) < 0.1, type + ' at rest');
+  }
+});
