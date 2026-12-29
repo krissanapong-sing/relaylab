@@ -2697,3 +2697,5 @@ svg.addEventListener('pointermove', (e) => {
   const p = point(e);
   $('cursorLabel').textContent = `X: ${Math.round(p.x / 20) * 20}  Y: ${Math.round(p.y / 20) * 20}`;
 });
+// Everything above has run: tells the guard in the page's head that the page is complete.
+document.documentElement.dataset.ready = '1';
