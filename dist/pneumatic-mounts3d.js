@@ -77,7 +77,7 @@ export function sensorMounts(components) {
 }
 
 export function warnUnlinked(p, message = warning) {
-  const badge = p.label(p.root, '⚠', isValve(p.c) ? 44 : 22, 30, FRONT + 3);
+  const badge = p.label(p.root, '⚠\uFE0E', isValve(p.c) ? 44 : 22, 30, FRONT + 3);
   badge.scale.set(36, 18, 1);
   badge.material.color.setHex(0xffc044);
   badge.renderOrder = 6;

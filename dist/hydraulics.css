@@ -86,16 +86,6 @@ html[data-theme='dark'] .hyd-sub {
 #autosave.save-problem {
   color: #ffd0d0;
 }
-.hyd-menu-link {
-  display: block;
-  min-height: 44px;
-  padding: 12px;
-  color: #087caa;
-  text-decoration: none;
-}
-html[data-theme='dark'] .hyd-menu-link {
-  color: #7fd0ee;
-}
 html[data-theme='dark'] .hyd-status {
   background: #12323df2;
   border-color: #2b6375;
