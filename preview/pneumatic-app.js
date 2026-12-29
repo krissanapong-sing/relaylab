@@ -1,5 +1,6 @@
 import { partGuide } from './pneumatic-guides.js?v=88f64154';
 import { askStudent, handInName, titleBlock } from './student-name.js?v=da912dda';
+import { showExport } from './export-dialog.js?v=abcd8242';
 import { keepCode } from './circuit-code.js?v=8258b0ae';
 import { bendsAround, crosses, symbolBoxes } from './wire-avoid.js?v=d2eca98d';
 import { fileName, readCircuit } from './circuit-file.js?v=5637f078';
@@ -2376,13 +2377,24 @@ $('exportBtn').onclick = () => {
     status('วงจรตัวอย่างส่งออกไม่ได้ · เลือก “My circuit” เพื่อส่งออกงานของคุณ');
     return;
   }
+  showExport({
+    title: () => doc.title,
+    picture: pictureSVG,
+    savePNG,
+    saveFile,
+    download,
+    hasParts: () => doc.components.length > 0,
+    status,
+  });
+};
+function saveFile() {
   save();
   download(
     new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' }),
     fileName(doc.title, '.pneumatic.json'),
   );
   status('ส่งออกไฟล์วงจรแล้ว');
-};
+}
 $('openBtn').onclick = () => $('file').click();
 $('file').onchange = async () => {
   const f = $('file').files[0];
@@ -2400,32 +2412,34 @@ $('file').onchange = async () => {
     $('file').value = '';
   }
 };
-$('pngSaveBtn').onclick = async () => {
+// The circuit as a picture of its own, with the strip for name, number and circuit code.
+function pictureSVG(who) {
+  save();
+  const block = titleBlock(bounds(), {
+      title: doc.title,
+      subject: 'Pneumatics',
+      who,
+      code: doc.code,
+    }),
+    b = block.box;
+  return {
+    box: b,
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" font-family="Inter, IBM Plex Sans Thai, sans-serif" width="${b.w}" height="${b.h}" viewBox="${b.x} ${b.y} ${b.w} ${b.h}"><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="white"/>${block.svg}${drawing(true).join('')}</svg>`,
+  };
+}
+$('pngSaveBtn').onclick = savePNG;
+async function savePNG() {
   if (!doc.components.length) {
     status('เพิ่มอุปกรณ์ก่อนส่งออกภาพ');
     return;
   }
-  save();
   const who = await askStudent();
   if (!who) return;
   try {
-    const block = titleBlock(bounds(), {
-        title: doc.title,
-        subject: 'Pneumatics',
-        who,
-        code: doc.code,
-      }),
-      b = block.box,
+    const { svg: picture, box: b } = pictureSVG(who),
       scale = Math.min(2, 4096 / Math.max(b.w, b.h)),
       img = new Image(),
-      u = URL.createObjectURL(
-        new Blob(
-          [
-            `<svg xmlns="http://www.w3.org/2000/svg" font-family="Inter, IBM Plex Sans Thai, sans-serif" width="${b.w}" height="${b.h}" viewBox="${b.x} ${b.y} ${b.w} ${b.h}"><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="white"/>${block.svg}${drawing(true).join('')}</svg>`,
-          ],
-          { type: 'image/svg+xml' },
-        ),
-      );
+      u = URL.createObjectURL(new Blob([picture], { type: 'image/svg+xml' }));
     try {
       await new Promise((resolve, reject) => {
         img.onload = resolve;
@@ -2446,7 +2460,7 @@ $('pngSaveBtn').onclick = async () => {
   } catch {
     status('ส่งออกภาพไม่สำเร็จ ลองลดขนาดวงจรแล้วส่งออกอีกครั้ง', true);
   }
-};
+}
 document.addEventListener('keydown', (e) => {
   if (e.target.matches('input,select,textarea') || document.querySelector('dialog[open]')) return;
   if (e.key === 'Escape') {

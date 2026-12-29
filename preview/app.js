@@ -42,14 +42,8 @@ import {
   upgradeDocument,
   referenceSymbols,
 } from './catalog.js?v=69e9bb87';
-import {
-  askStudent,
-  codeText,
-  dateText,
-  handInName,
-  nameLine,
-  titleBlock,
-} from './student-name.js?v=da912dda';
+import { askStudent, handInName, titleBlock } from './student-name.js?v=da912dda';
+import { printPicture } from './export-dialog.js?v=abcd8242';
 import { keepCode } from './circuit-code.js?v=8258b0ae';
 import { bendsAround, crosses, symbolBoxes } from './wire-avoid.js?v=d2eca98d';
 import {
@@ -499,7 +493,6 @@ function askWhichDraft() {
   });
 }
 function persist() {
-  dropPrintName();
   if (!doc.sourceExample) keepCode(doc);
   clearTimeout(saveTimer);
   $('saveStatus').textContent = 'Saving…';
@@ -525,7 +518,6 @@ function edit(fn) {
 }
 function load(d) {
   stop();
-  dropPrintName();
   doc = upgradeDocument(d);
   selected.clear();
   pending = null;
@@ -2234,18 +2226,11 @@ function exportSVG(opts = {}) {
   clone.prepend(style);
   return new XMLSerializer().serializeToString(clone);
 }
-// The name line belongs to one print from the Export window. It goes when the sheet changes and
-// before a print started from the browser's own menu.
-let printing = false;
-const dropPrintName = () => document.querySelector('.print-name')?.remove();
-window.addEventListener('beforeprint', () => {
-  if (!printing) dropPrintName();
-});
 function showExport() {
   if (blockExampleExport()) return;
   modal(
     'นำวงจรไปใช้ต่อ',
-    `<div class="export-options"><button id="svgExport">SVG <small>ภาพเวกเตอร์ คมชัดทุกขนาด</small></button><button id="pngExport">PNG <small>ภาพความละเอียด 2×</small></button><button id="printExport">พิมพ์ / PDF <small>เลือกบันทึกเป็น PDF ในหน้าพิมพ์</small></button><button id="jsonExport">ไฟล์โครงการ <small>แก้ไขต่อบนเครื่องอื่น</small></button></div><p class="modal-note">ส่งออกฟรีทุกแบบ · ไฟล์โครงการใช้รูปแบบ RelayLab</p>`,
+    `<div class="export-options"><button id="svgExport">SVG <small>ภาพเวกเตอร์ ขยายแล้วไม่แตก</small></button><button id="pngExport">PNG <small>ภาพความละเอียด 2×</small></button><button id="printExport">พิมพ์ / PDF <small>เลือกบันทึกเป็น PDF ในหน้าพิมพ์</small></button><button id="jsonExport">ไฟล์โครงการ <small>แก้ไขต่อบนเครื่องอื่น</small></button></div><p class="modal-note">ส่งออกฟรีทุกแบบ · ไฟล์โครงการใช้รูปแบบ RelayLab</p>`,
     'EXPORT YOUR CIRCUIT',
   );
   $('svgExport').onclick = async () => {
@@ -2262,27 +2247,8 @@ function showExport() {
     persist();
     const who = await askStudent();
     if (!who) return;
-    let line = document.querySelector('.print-name');
-    if (!line) {
-      line = document.createElement('div');
-      line.className = 'print-name';
-      document.body.append(line);
-    }
-    line.textContent = [
-      shownName(doc.name),
-      nameLine(who),
-      dateText(new Date()),
-      codeText(doc.code),
-    ]
-      .filter(Boolean)
-      .join(' · ');
     $('modal').close();
-    fit();
-    setTimeout(() => {
-      printing = true;
-      window.print();
-      printing = false;
-    }, 100);
+    printPicture(exportSVG({ who }));
   };
   $('pngExport').onclick = savePNG;
 }
