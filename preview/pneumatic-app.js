@@ -294,7 +294,7 @@ const manualSides = (c) =>
 const sideSignals = (side) => (side === 'L' ? sim.active : sim.activeRight);
 function manualLabel(c, side) {
   const act = c[side === 'L' ? 'leftAct' : 'rightAct'],
-    arrow = manualSides(c).length > 1 ? (side === 'L' ? '◀ ' : '▶ ') : '';
+    arrow = manualSides(c).length > 1 ? (side === 'L' ? '◀\uFE0E ' : '▶\uFE0E ') : '';
   if (act === 'detent')
     return arrow + (sideSignals(side)[c.id] ? 'Release · ปลดค้าง' : 'Switch · โยกค้าง');
   return arrow + 'Hold · กดค้าง';
@@ -2445,7 +2445,7 @@ $('boardBtn').onclick = async () => {
   $('boardLabels').setAttribute('aria-pressed', 'true');
   $('boardRun').disabled = !doc.components.length;
   try {
-    const { openBoard } = await import('./pneumatic-board3d.js?v=2a3c70c7');
+    const { openBoard } = await import('./pneumatic-board3d.js?v=3c5693c5');
     if (generation !== boardGeneration || !boardDialog.open) return;
     board = openBoard($('boardHost'), {
       doc,
@@ -2494,7 +2494,7 @@ let shownWarning = '',
   warningSince = 0;
 function showWarnings(now) {
   const w = net.warnings,
-    text = w.length ? '⚠ ' + w[0] + (w.length > 1 ? ` (+${w.length - 1})` : '') : '';
+    text = w.length ? '⚠\uFE0E ' + w[0] + (w.length > 1 ? ` (+${w.length - 1})` : '') : '';
   if (text !== nextWarning) {
     nextWarning = text;
     warningSince = now;

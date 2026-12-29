@@ -13,7 +13,7 @@ import {
   groupWirePositions,
   translateGroupWires,
 } from './group-selection.js?v=1fd10517';
-import { groupFaults } from './fault-display.js?v=acdfb455';
+import { groupFaults, textForm } from './fault-display.js?v=e86907fc';
 import { matchesCatalogSearch } from './catalog-search.js?v=0c0fed6a';
 import { runtimeSummary } from './runtime-display.js?v=c4d63eb8';
 import {
@@ -57,7 +57,7 @@ import {
   insertWireJunction,
 } from './editor-geometry.js?v=c3682a5d';
 import { initialRuntime, runStep, validateDocument } from './engine.js?v=ac174989';
-import { symbol, icon, escapeHTML as esc } from './symbols.js?v=37ef20d1';
+import { symbol, icon, escapeHTML as esc } from './symbols.js?v=3bf479a4';
 import { contactTerminalTags } from './terminal-numbers.js?v=c4ccdba3';
 import { example, examples as allExamples } from './examples.js?v=0b67a65e';
 import {
@@ -76,7 +76,7 @@ import {
   addDogleg,
   snapToGrid,
 } from './wire-routing.js?v=cc7fc65c';
-import { setupEquipment } from './wiring-view-76.js?v=df1f2657';
+import { setupEquipment } from './wiring-view-76.js?v=328441a9';
 // Fundamentals Electrical and Motor Control share this editor; the page's <body data-subject> picks one.
 import { cutaways } from './cutaway-buttons.js?v=c593c40c';
 // Wire junction dots: small and in the wire colour, like the Pneumatics page (screen px).
@@ -1537,7 +1537,7 @@ function renderRuntime() {
   $('logToggle').classList.toggle('has-error', !!problems.length);
   const errors = groupFaults(problems).map(
     (f, i) =>
-      `<div class="fault-row"><p class="error">⚠ ${esc(f.message)}</p>${f.nodes.length ? `<button data-fault-index="${i}">ดูจุดที่เกี่ยวข้อง (${f.nodes.length} ขั้ว)</button>` : ''}</div>`,
+      `<div class="fault-row"><p class="error">${textForm('⚠ ' + esc(f.message))}</p>${f.nodes.length ? `<button data-fault-index="${i}">ดูจุดที่เกี่ยวข้อง (${f.nodes.length} ขั้ว)</button>` : ''}</div>`,
   );
   if (rt.faults.some((f) => f.message.startsWith('ลัดวงจร: ')))
     errors.push(
