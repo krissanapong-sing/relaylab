@@ -32,8 +32,12 @@ export function splitButton(doc, original, spread = 20) {
     }
   return halves;
 }
+// Live supplies stand at the top of a ladder diagram, as in every built-in example: their
+// terminal points down, so the first wire does not run back through the symbol.
+const TOP_SUPPLIES = /^sim_source(Plus|L[123]|L1L2L3N?)$/;
 export function placeDevice(doc, type, x, y) {
   const c = component(type === 'splitButtonPair' ? 'sim_buttonNONC' : type, x, y, doc.components);
+  if (TOP_SUPPLIES.test(type)) c.rotation = 180;
   doc.components.push(c);
   return type === 'splitButtonPair' ? splitButton(doc, c, 60)[0] : c;
 }

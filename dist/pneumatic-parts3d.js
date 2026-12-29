@@ -8,7 +8,7 @@ import {
   portEnabled,
   sideState,
   tagOf,
-} from './pneumatic-model.js?v=1ca0045b';
+} from './pneumatic-model.js?v=317b38d2';
 
 import {
   steel,

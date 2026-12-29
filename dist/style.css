@@ -251,6 +251,10 @@ h2 > span {
   border: 0;
   outline: none;
 }
+.search-box:focus-within {
+  outline: 2px solid #2a62d9;
+  outline-offset: 1px;
+}
 .search-box kbd {
   font-size: 9px;
   border: 1px solid #d9e0dd;
@@ -3056,4 +3060,31 @@ html[data-theme='dark'] .guide-try b {
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+.simulation-log .notice-row {
+  color: #7a4a08;
+  font-size: 12px;
+}
+html[data-theme='dark'] .simulation-log .notice-row {
+  color: #ffcf7a !important;
+}
+.example-badge {
+  pointer-events: none;
+}
+.example-badge button {
+  pointer-events: auto;
+  min-height: 40px;
+  margin-left: 8px;
+  padding: 4px 12px;
+  border: 1px solid #c58a2b;
+  border-radius: 8px;
+  background: #fff;
+  color: #7a4a08;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+html[data-theme='dark'] .example-badge button {
+  background: #2a2113;
+  color: #ffcf7a;
 }

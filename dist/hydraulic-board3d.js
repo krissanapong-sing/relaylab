@@ -14,7 +14,7 @@ import {
   chrome,
   V,
 } from './realism3d.js?v=38fbf7f1';
-import { rack, tubeCurve, openViewer } from './board-viewer3d.js?v=50cffe1c';
+import { rack, tubeCurve, openViewer } from './board-viewer3d.js?v=134dd6e8';
 import { buildPart, coupling, FRONT, PACK } from './hydraulic-parts3d.js?v=fe6f9af4';
 import { TYPES, key, portLabel } from './hydraulic-model.js?v=591b3da3';
 import {

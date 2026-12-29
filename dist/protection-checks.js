@@ -8,7 +8,7 @@ const RCD = /^(sim_)?rc(bo|cb)Breaker(2p|4p)$/;
 // Parts that draw no real load current: they never make an RCD see an imbalance.
 const NO_LOAD = new Set(['socketOutlet', 'panelVoltmeter', 'voltSelector', 'surgeProtector']);
 // Terminals marked PE, read from the printed terminal names, so new parts are covered as well.
-const peTerminals = (type) => {
+export const peTerminals = (type) => {
   const d = catalog[type],
     names =
       d?.nodeLabels || (d?.reference?.nodes[0]?.nodes || []).map((n) => n.tag || n.value || '');
