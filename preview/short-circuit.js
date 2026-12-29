@@ -36,7 +36,7 @@ const live = (solved) =>
   Object.values(solved.potentials).filter((p) => p.some((n) => /^(L|DC\+)/.test(n))).length;
 
 // solve(manual) works out the circuit with these switch positions. Returns what opens,
-// [{ id, way, value, name, fuse }], or null when no breaker or fuse can clear the short.
+// [{ id, way, value, name, fuse, text, nodes }] with the short each one clears, or null when no breaker or fuse can clear the short.
 // Several shorts at once are cleared each by its own device: with everything open, the devices
 // close again from the supply outwards, and those that would close onto a short stay open.
 export function clearShort(doc, rt, solved, solve) {
@@ -64,9 +64,21 @@ export function clearShort(doc, rt, solved, solve) {
     if (!shorts(solve(settings(rest))).length) open = rest;
   }
   const manual = settings(open);
-  return open.map(({ id, way, name, fuse }) => ({ id, way, name, fuse, value: manual[id] }));
+  return open.map((d) => {
+    const own = open.length > 1 ? solve(settings(open.filter((o) => o !== d))) : solved,
+      { id, way, name, fuse } = d;
+    return {
+      id,
+      way,
+      name,
+      fuse,
+      value: manual[id],
+      text: shortText(own),
+      nodes: shorts(own).map((f) => f.node),
+    };
+  });
 }
-export function shortText(solved) {
+function shortText(solved) {
   const names = new Set(
     shorts(solved).map((f) => f.message.slice(SHORT.length).split(' ↔ ').sort().join(' ↔ ')),
   );

@@ -3,7 +3,7 @@ import { askStudent, handInName, titleBlock } from './student-name.js?v=da912dda
 import { keepCode } from './circuit-code.js?v=8258b0ae';
 import { bendsAround, crosses, symbolBoxes } from './wire-avoid.js?v=d2eca98d';
 import { fileName, readCircuit } from './circuit-file.js?v=5637f078';
-import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=9ef969c9';
+import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=f6a24851';
 import {
   TYPES,
   MOVERS,
@@ -38,8 +38,8 @@ import {
   setPortNaming,
   getPortNaming,
   PORT_NAMING_KEY,
-} from './pneumatic-model.js?v=a4690542';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=81167d2c';
+} from './pneumatic-model.js?v=057d110e';
+import { symbol, defs, esc } from './pneumatic-symbols.js?v=c8e01e38';
 import {
   wireRoute,
   routePath,
@@ -146,7 +146,7 @@ const hasSwitches = () => doc.components.some(isSwitch);
 const POTENTIAL = { '+': '#cf3b31', 0: '#2a66c0' };
 import { draftGuard, hideConflict, showConflict } from './draft-guard.js?v=ee82e645';
 import { cutaways } from './cutaway-buttons.js?v=c593c40c';
-import { sideState } from './pneumatic-model.js?v=a4690542';
+import { sideState } from './pneumatic-model.js?v=057d110e';
 const LIB = Object.fromEntries(LIBRARY().map((e) => [e.key, e]));
 const how = cutaways(
   'air',
@@ -262,6 +262,8 @@ function save() {
   }
 }
 function snapshot() {
+  // Before the first undo step, so undo never leads back to a circuit without its code.
+  if (!locked) keepCode(doc);
   history.push(JSON.stringify(doc));
   if (history.length > 60) history.shift();
   future = [];
@@ -459,14 +461,17 @@ $('properties').addEventListener('click', (e) => {
   if (!b || !w || !editable() || running) return;
   if (b.dataset.tube === 'delete') return remove();
   snapshot();
-  if (b.dataset.tube === 'auto') setBends(w, measureBends()(w));
-  else {
+  if (b.dataset.tube === 'auto') {
+    delete w.own;
+    setBends(w, measureBends()(w));
+  } else {
     const pts = addDogleg(route(w)).slice(1, -1);
     if (pts.length > MAX_BENDS) {
       history.pop();
       return status('ท่อเส้นนี้มีจุดหักมุมมากเกินไป · กดจัดท่ออัตโนมัติแล้วเริ่มใหม่', true);
     }
     if (pts.length) w.points = pts;
+    markOwn(w);
   }
   changed();
 });
@@ -725,6 +730,11 @@ function measureBends(without = new Set()) {
     );
   };
 }
+// Bends drawn by the student: automatic routing leaves such a line alone.
+function markOwn(w) {
+  if (w.points?.length) w.own = true;
+  else delete w.own;
+}
 function setBends(w, points) {
   if (points.length) w.points = points;
   else delete w.points;
@@ -735,7 +745,7 @@ function autoWires(ids) {
   if (!near.length) return [];
   const bends = measureBends(),
     auto = near.filter(
-      (w) => !w.points?.length || JSON.stringify(w.points) === JSON.stringify(bends(w)),
+      (w) => !w.own && (!w.points?.length || JSON.stringify(w.points) === JSON.stringify(bends(w))),
     );
   for (const w of auto) delete w.points;
   return auto;
@@ -757,7 +767,7 @@ function makeWay(ids) {
   const before = measureBends(ids),
     now = measureBends();
   for (const w of under)
-    if (!w.points?.length || JSON.stringify(w.points) === JSON.stringify(before(w)))
+    if (!w.own && (!w.points?.length || JSON.stringify(w.points) === JSON.stringify(before(w))))
       setBends(w, now(w));
 }
 const movedParts = (g) =>
@@ -1360,6 +1370,7 @@ function connect(p) {
   if (!branching) snapshot();
   const line = { id: uid('w'), a: pending, b: p };
   setBends(line, start.points.length ? start.points : measureBends()(line));
+  if (start.points.length) markOwn(line);
   doc.wires.push(line);
   // A tube on a plugged port replaces the plug.
   for (const [id, n] of [pending, p]) {
@@ -1651,6 +1662,7 @@ svg.addEventListener('pointermove', (e) => {
     gesture.moved = true;
     if (pts.length) gesture.w.points = pts;
     else delete gesture.w.points;
+    markOwn(gesture.w);
     render();
     return;
   }
@@ -2051,6 +2063,7 @@ function cleanNodes() {
       w1.b = w2.a;
       if (pts.length) w1.points = pts;
       else delete w1.points;
+      if (w2.own) markOwn(w1);
       doc.wires = doc.wires.filter((w) => w.id !== w2.id);
       doc.components = doc.components.filter((c) => c !== n);
     }
@@ -2363,6 +2376,7 @@ $('exportBtn').onclick = () => {
     status('วงจรตัวอย่างส่งออกไม่ได้ · เลือก “My circuit” เพื่อส่งออกงานของคุณ');
     return;
   }
+  save();
   download(
     new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' }),
     fileName(doc.title, '.pneumatic.json'),
@@ -2486,7 +2500,7 @@ $('boardBtn').onclick = async () => {
   $('boardLabels').setAttribute('aria-pressed', 'true');
   $('boardRun').disabled = !doc.components.length;
   try {
-    const { openBoard } = await import('./pneumatic-board3d.js?v=18dcbd27');
+    const { openBoard } = await import('./pneumatic-board3d.js?v=4f296c5b');
     if (generation !== boardGeneration || !boardDialog.open) return;
     board = openBoard($('boardHost'), {
       doc,
