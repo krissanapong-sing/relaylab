@@ -62,67 +62,113 @@ function actuatorSymbol(act, x, y, d, st = '', coil = '') {
     return `${halo}<g ${look}>${shape}</g>`;
   }
   const pressed = st === 'pressed';
-  // Actuators are drawn at about half the 60 px box height and reach about 32 px from the
-  // body, the same as the return spring, so both sides of a valve balance (as in FluidSIM).
-  const f = x + d * 12,
-    field = `<path d="M${x} ${y - 12}H${f}V${y + 12}H${x}"/>`,
-    stem = (len) => line(f, y, f + d * len, y);
-  // Pneumatic pilot (ISO 1219-1, FluidSIM): the pilot line from port 12/14 ends on the field
-  // with a hollow triangle (air) pointing at the valve.
+  // Drawn as in the FluidSIM 5 guide, pp. 419–434: every operator stands directly on the valve,
+  // with a stem of two lines, and reaches about 32 px, the same as the return spring.
+  // u counts outward from the valve, v downward from the operator's own centre line.
+  const X = (u) => +(x + d * u).toFixed(1),
+    Y = (v) => +(y + v).toFixed(1),
+    lines = (...pts) =>
+      `<path d="${pts.map((run) => 'M' + run.map(([u, v]) => X(u) + ' ' + Y(v)).join('L')).join('')}" fill="none"/>`,
+    ring = (u, v, r) => `<circle cx="${X(u)}" cy="${Y(v)}" r="${r}" fill="#fff"/>`,
+    stem = (top, bottom = top) =>
+      lines(
+        [
+          [0, -4],
+          [top, -4],
+        ],
+        [
+          [0, 4],
+          [bottom, 4],
+        ],
+      );
+  // Pneumatic pilot (pp. 431–434): the pilot line with a hollow triangle (air) pointing at the valve.
   if (act === 'pilot')
-    return field + `<path d="M${f} ${y}L${f + d * 11} ${y - 6}V${y + 6}Z" fill="#fff"/>`;
-  if (act === 'solenoid') {
-    // Solenoid (ISO 1219-1): a coil box with a diagonal stroke on the actuator field, named
-    // as in the course book (Y1.2) beside it.
-    const x2 = f + d * 24,
-      lo = Math.min(f, x2);
     return (
-      field +
-      `<rect x="${lo}" y="${y - 9}" width="24" height="18" fill="#fff"/>` +
-      line(lo + 4, y + 9, lo + 20, y - 9) +
+      lines([
+        [0, 0],
+        [13, 0],
+      ]) + `<path d="M${X(13)} ${y}L${X(24)} ${y - 6}V${y + 6}Z" fill="#fff"/>`
+    );
+  if (act === 'solenoid')
+    // Solenoid (pp. 427–430): a coil box; its stroke leans towards the valve at the top on either
+    // side. Named as in the course book (Y1.2) above it.
+    return (
+      `<rect x="${Math.min(X(0), X(28))}" y="${y - 9}" width="28" height="18" fill="#fff"/>` +
+      lines([
+        [18, 9],
+        [10, -9],
+      ]) +
       (coil
-        ? `<text x="${f + d * 12}" y="${y - 14}" text-anchor="middle" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="11" stroke="none" fill="#202923">${esc(coil)}</text>`
+        ? `<text x="${X(14)}" y="${y - 14}" text-anchor="middle" font-family="Inter, IBM Plex Sans Thai, sans-serif" font-size="11" stroke="none" fill="#202923">${esc(coil)}</text>`
         : '')
     );
-  }
   if (act === 'roller') {
-    const r = pressed ? 2 : 13; // pressed by the cylinder: the roller moves well in
+    const r = pressed ? 6 : 15; // pressed by the cylinder: the roller moves well in
+    return stem(r + 1.2) + ring(r + 8, 0, 8) + ring(r + 8, 0, 3.5);
+  }
+  if (act === 'idleRoller') {
+    // Idle-return roller (p. 421): the roller sits on a hinged arm that folds away on the way back.
+    const r = pressed ? 5 : 11,
+      [u, v] = pressed ? [r + 15, -7] : [r + 13, -14],
+      k = Math.hypot(u - r, v),
+      [a, b] = [(u - r) / k, v / k],
+      arm = (n) => [
+        [r + 2 * a - n * b, 2 * b + n * a],
+        [u - 6 * a - n * b, v - 6 * b + n * a],
+      ];
     return (
-      field +
-      stem(r) +
-      `<circle cx="${f + d * (r + 8)}" cy="${y}" r="8" fill="#fff"/>` +
-      `<circle cx="${f + d * (r + 8)}" cy="${y}" r="1.6" fill="#202923"/>`
+      stem(r - 0.5) +
+      lines(arm(2.6), arm(-2.6)) +
+      ring(r, 0, 3.4) +
+      ring(u, v, 6.5) +
+      ring(u, v, 2.8)
     );
   }
-  if (act === 'idleRoller')
-    // Idle-return roller: the roller sits on a hinged lever that folds away on the return stroke.
-    return (
-      field +
-      stem(pressed ? 1 : 9) +
-      line(f + d * (pressed ? 1 : 9), y, f + d * (pressed ? 9 : 21), y - 12) +
-      `<circle cx="${f + d * (pressed ? 13 : 25)}" cy="${y - 16}" r="6.5" fill="#fff"/>` +
-      `<circle cx="${f + d * (pressed ? 13 : 25)}" cy="${y - 16}" r="1.6" fill="#202923"/>` +
-      `<circle cx="${f + d * 6}" cy="${y}" r="2.2" fill="#202923"/>`
-    );
   if (act === 'pushbutton') {
-    const r = pressed ? 2 : 13; // a held button is pushed right in
+    const r = pressed ? 15 : 26; // a held button is pushed right in
     return (
-      field +
       stem(r) +
-      `<path d="M${f + d * r} ${y - 10}A10 10 0 0 ${d > 0 ? 1 : 0} ${f + d * r} ${y + 10}Z"/>`
+      lines([
+        [r, -10],
+        [r, 10],
+      ])
     );
   }
-  // Lever (and lever with detent): stem with a handle ending in a knob.
+  // Lever: a slanted handle with a knob across the end of the stem. With detent, a notch in the
+  // upper line and the catch above it hold the lever in position.
+  const detent = act === 'detent',
+    r = (detent ? 19 : 14) - (pressed ? 6 : 0),
+    lean = pressed ? 17 : 9, // operated: pushed in and thrown over
+    on = (v) => r + (lean * (10 - v)) / 25;
   return (
-    field +
-    stem(pressed ? 3 : 12) +
-    // operated: the stem is pushed in and the handle thrown over
-    line(f + d * (pressed ? 3 : 12), y, f + d * (pressed ? 17 : 12), y - 14) +
-    `<circle cx="${f + d * (pressed ? 19.5 : 12)}" cy="${y - (pressed ? 16.5 : 17.5)}" r="3.5"/>` +
-    (act === 'detent'
-      ? // detent: notches on the stem hold the lever in position
-        `<path d="M${f + d * 4} ${y + 3}l${d * 2} 5 ${d * 2} -5 ${d * 2} 5 ${d * 2} -5"/>`
-      : '')
+    (detent
+      ? lines(
+          [
+            [0, -4],
+            [6, -4],
+            [9, 0],
+            [12, -4],
+            [on(-4), -4],
+          ],
+          [
+            [0, 4],
+            [on(4), 4],
+          ],
+          [
+            [9, -15],
+            [9, -7],
+          ],
+        )
+      : stem(on(-4), on(4))) +
+    lines([
+      [r, 10],
+      [r + lean, -15],
+    ]) +
+    ring(
+      r + lean + (3.5 * lean) / Math.hypot(lean, 25),
+      -15 - (3.5 * 25) / Math.hypot(lean, 25),
+      3.5,
+    )
   );
 }
 // Way valve: position boxes shift so the box in use lines up with the ports (as in FluidSIM).
@@ -179,11 +225,11 @@ function valve(c, state, mini) {
             : spring(x, 14, d, 8, k);
   }
   let out = `<g>${g}</g>`;
-  // Fixed stubs from the body to the ports, and pilot lines to the pilot ports' actuator field.
+  // Fixed stubs from the body to the ports, and pilot lines to the pilot ports' triangle.
   for (const [x, y] of ports) out += line(x, y < 0 ? -30 : 30, x, y);
   TYPES[c.type].ports.forEach(([x, , kind, side], p) => {
     if (kind !== 'pilot' || !portEnabled(c, p)) return;
-    const edge = side === 'L' ? left - 12 : right + 12;
+    const edge = side === 'L' ? left - 24 : right + 24;
     out += line(x, 0, edge, 0);
   });
   return out;
@@ -242,7 +288,7 @@ function regulatorSymbol(c) {
       body +
       '</g>' +
       path('M0 -40V-19M0 -21H17M0 33V40') +
-      '<circle cx="27" cy="-21" r="10"/>' +
+      '<circle cx="0" cy="-21" r="1.8" fill="#202923" stroke="none"/><circle cx="27" cy="-21" r="10"/>' +
       setting(30, -18, 22, -26)
     );
   return body + (three ? path('M11 28V33H20V40') : '');
@@ -762,9 +808,9 @@ export function symbol(c, state = {}, mini = false) {
   if (c.type === 'pressureSeq')
     // FluidSIM pressure sequence valve: on the pilot line an adjustable pressure valve (square,
     // offset arrow, adjustable spring, dashed control line from its inlet) opens at the set
-    // pressure and switches the 3/2 valve. One housing (dashed) round both.
+    // pressure and switches the 3/2 valve. One housing (chain line) round both.
     s =
-      '<rect x="-160" y="-36" width="292" height="72" fill="none" stroke-dasharray="5 4"/>' +
+      '<rect x="-160" y="-36" width="292" height="72" fill="none" stroke-dasharray="12 3 2 3"/>' +
       s +
       '<rect x="-148" y="-13" width="26" height="26" fill="#fff"/>' +
       arrow(-143, 6, -127, 6) +
@@ -778,7 +824,7 @@ export function symbol(c, state = {}, mini = false) {
     s =
       // Laid out apart so each part reads on its own: throttle on the pilot line, the check
       // valve on its own bypass below it, then the reservoir before the valve.
-      '<rect x="-172" y="-36" width="304" height="72" fill="none" stroke-dasharray="5 4"/>' +
+      '<rect x="-172" y="-36" width="304" height="72" fill="none" stroke-dasharray="12 3 2 3"/>' +
       s +
       '<path d="M-157 -8Q-150 0 -143 -8M-157 8Q-150 0 -143 8"/>' +
       setting(-159, 8, -141, -10) +

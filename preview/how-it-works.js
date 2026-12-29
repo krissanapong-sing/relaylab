@@ -819,7 +819,7 @@ function drive(kind, x, dir, on) {
   const part =
     k === 'solenoid'
       ? rect(0, -20, 38, 40, on ? '#fbc455' : '#dedfe4') +
-        line('M0 15L38 -15') +
+        line('M38 15L0 -15') +
         rect(11, -12, 16, 24, steel)
       : k?.includes('roller')
         ? line('M0 0H13L29 -30', ink, 6) + circle(30, -32, 11) + circle(30, -32, 3, seal)
