@@ -277,15 +277,31 @@ function annotation(c) {
     : `<ellipse rx="${c.width / 2}" ry="${c.height / 2}" ${dash}/>`;
 }
 
+const SLIDE_REACH = { slideMagnetic: 22, slideMechanical: 27, slideMechanical2: 21 };
+// Where the rod tip (or the carriage) stands as drawn, retracted and extended: the marks of
+// limit switches and sensors go there. Keep in step with the drawings below.
+export function rodStops(type) {
+  if (SLIDE_REACH[type]) return [-SLIDE_REACH[type], SLIDE_REACH[type]];
+  return (
+    {
+      reverseSingle: [78, 144],
+      throughRod: [87, 147],
+      twinSingle: [84, 144],
+      twinDouble: [84, 144],
+      multiPosition: [109, 189],
+    }[type] || [73, 137]
+  );
+}
 function linearSymbol(c, state) {
   const t = c.type,
     p = state.position?.[c.id] ?? (t === 'reverseSingle' ? 1 : 0);
   const box = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}"/>`;
   const barrels = box(-60, -22, 120, 44);
   const ports = path('M-40 22V40M40 22V40');
-  const x = t === 'reverseSingle' ? -42 + 75 * p : -39 + 78 * p;
+  // The piston stops short of the ports (x = ±40): a port always opens into its own chamber.
+  const x = t === 'reverseSingle' ? -36 + 66 * p : -30 + 60 * p;
   if (t === 'reverseSingle') {
-    const dx = (x + 55) / 6;
+    const dx = (x - 10 + 58) / 6;
     const points = Array.from({ length: 7 }, (_, i) => [
       -58 + i * dx,
       i === 0 || i === 6 ? 0 : i % 2 ? -17 : 17,
@@ -294,11 +310,11 @@ function linearSymbol(c, state) {
       barrels +
       path('M40 22V40M-58 22L-52 32L-46 22') +
       `<polyline points="${points.join(' ')}"/>` +
-      box(x - 3, -22, 6, 44) +
-      box(x - 7, -11, 4, 22) +
-      box(x + 7, -4, 104, 8) +
-      box(x + 3, -11, 4, 22) +
-      setting(x - 12, 27, x + 4, -31)
+      box(x - 6, -22, 12, 44) +
+      box(x - 10, -11, 4, 22) +
+      box(x + 6, -11, 4, 22) +
+      box(x + 10, -4, 104, 8) +
+      setting(x - 9, 27, x + 4, -31)
     );
   }
   if (t === 'throughRod')
@@ -308,16 +324,19 @@ function linearSymbol(c, state) {
       box(x - 6, -22, 12, 44) +
       box(x - 10, -11, 4, 22) +
       box(x + 6, -11, 4, 22) +
-      box(x - 117, -4, 111, 8) +
-      box(x + 6, -4, 111, 8) +
+      box(x - 117, -4, 107, 8) +
+      box(x + 10, -4, 107, 8) +
       setting(x - 9, 26, x + 4, -31)
     );
   if (t === 'twinSingle' || t === 'twinDouble') {
     const both = t === 'twinDouble',
-      center = -32 + 64 * p,
+      center = -30 + 60 * p,
       end = center + 114;
     let s =
-      box(-56, -40, 112, 80) + path('M-56 0H56M-40 40V60M40 40V60') + box(center - 8, -40, 16, 80);
+      box(-56, -40, 112, 80) +
+      path('M-40 40V60M40 40V60') +
+      box(center - 8, -40, 16, 80) +
+      path('M-56 0H56');
     for (const y of [-20, 20]) {
       s += box(center + 8, y - 5, 106, 10);
       if (both) s += box(center - 114, y - 5, 106, 10);
@@ -327,21 +346,23 @@ function linearSymbol(c, state) {
   if (t === 'multiPosition') {
     // Two tubes on one axis (FluidSIM p. 458): the stop piston on the left, its rod through
     // the dividing wall to the output piston on the right; ports A, M (middle), B.
+    // The wall closes round the rod left of M, so M feeds the output piston only.
     const a = state.stages?.[c.id]?.[0] ?? 0,
-      xb = -4 + 82 * p,
-      xa = Math.min(-36, -86 + 82 * a),
-      rodEnd = -4 + 82 * a;
+      xb = -17 + 80 * p,
+      xa = Math.min(-37, -77 + 80 * a),
+      rodEnd = -17 + 80 * a;
     return (
       box(-90, -18, 180, 36) +
       path('M-80 18V40M-20 18V40M80 18V40') +
-      '<path fill="#202923" stroke="none" d="M-16 -18H-10V-7H-16ZM-16 7H-10V18H-16Z"/>' +
-      box(xa, -18, 8, 36) +
-      box(xa + 8, -3, Math.max(0, rodEnd - xa - 8), 6) +
-      box(xb, -18, 8, 36) +
-      box(xb + 8, -4, 100, 8)
+      box(xa, -18, 6, 36) +
+      box(xa + 6, -3, Math.max(0, rodEnd - xa - 6), 6) +
+      '<path fill="#202923" stroke="none" d="M-30 -18H-24V-3H-30ZM-30 3H-24V18H-30Z"/>' +
+      box(xb, -18, 6, 36) +
+      box(xb + 6, -4, 120, 8)
     );
   }
-  const carriage = -36 + 72 * p;
+  const reach = SLIDE_REACH[t],
+    carriage = -reach + 2 * reach * p;
   const magnets =
     '<path fill="#202923" stroke="none" d="M-9 -31H9V-25H4V-28H-4V-25H-9ZM-9 -19H-4V-16H4V-19H9V-12H-9Z"/>';
   const shoe =
@@ -695,16 +716,17 @@ export function symbol(c, state = {}, mini = false) {
   if (c.type === 'junction') s = '<path d="M-40 0H40M0 0V-40"/><circle r="4" fill="#202923"/>';
   if (c.type === 'single' || c.type === 'double') {
     const p = mini ? -0.3 : state.position?.[c.id] || 0,
-      px = -43 + 78 * Math.max(0, p);
-    s = `<rect x="-60" y="-25" width="120" height="50" fill="#fff"/><rect x="-59" y="-24" width="${Math.max(1, px + 59)}" height="48" fill="${state.chambers?.[c.id + ':0'] ? '#b9e9fb' : '#f3f7f9'}" stroke="none"/><path d="M${px} -24V24M${px} -3H${px + 115}V3H${px}"/><path d="M-40 25V40"/>`;
+      // left face of the piston; it stops short of both ports (x = ±40)
+      px = -37 + 64 * Math.max(0, p);
+    s = `<rect x="-60" y="-25" width="120" height="50" fill="#fff"/><rect x="-59" y="-24" width="${Math.max(1, px + 59)}" height="48" fill="${state.chambers?.[c.id + ':0'] ? '#b9e9fb' : '#f3f7f9'}" stroke="none"/><rect x="${px}" y="-24.5" width="10" height="49" fill="#fff"/><rect x="${px + 10}" y="-3" width="100" height="6" fill="#fff"/><path d="M-40 25V40"/>`;
     if (c.type === 'double') s += '<path d="M40 25V40"/>';
     else {
       // FluidSIM 5 guide p. 453: the return spring fills the rod chamber, which breathes to the open
       // air through a vent (the small triangle).
-      const dx = (59 - px) / 7;
+      const dx = (49 - px) / 7;
       s +=
-        `<path d="M${px} 24l${dx} -48 ${dx} 48 ${dx} -48 ${dx} 48 ${dx} -48 ${dx} 48 ${dx} -48" ${FINE}/>` +
-        `<rect x="${px}" y="-3" width="115" height="6" fill="#fff"/><path d="M44 25L50 35L56 25"/>`;
+        `<path d="M${px + 10} 24l${dx} -48 ${dx} 48 ${dx} -48 ${dx} 48 ${dx} -48 ${dx} 48 ${dx} -48" ${FINE}/>` +
+        `<rect x="${px + 10}" y="-3" width="100" height="6" fill="#fff"/><path d="M44 25L50 35L56 25"/>`;
     }
   }
   if (isValve(c)) s = valve(c, state, mini);
@@ -878,7 +900,7 @@ export function symbol(c, state = {}, mini = false) {
         .filter(([, , , p]) => portEnabled(c, p))
         .map(
           ([x, y, label, p]) =>
-            `<g data-port="${c.id}:${p}"><circle cx="${x}" cy="${y}" r="14" fill="transparent" stroke="none"/>${c.type === 'tubeNode' || c.type === 'wireNode' ? '' : `<circle class="port" cx="${x}" cy="${y}" r="3.5" fill="#fff" stroke="#547769" stroke-width="1.3"/>${c.type === 'distributor' && p ? '' : c.type === 'quickstepper' && p >= 4 ? `<text x="${x}" y="${y < 0 ? -44 : 48}" font-size="9" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke" fill="#4f5f58">${label}</text>` : portText(x, y, label, t.logic ? p < 2 : undefined)}`}</g>`,
+            `<g data-port="${c.id}:${p}"><circle cx="${x}" cy="${y}" r="14" fill="transparent" stroke="none"/>${c.type === 'tubeNode' || c.type === 'wireNode' ? '' : `<circle class="port" cx="${x}" cy="${y}" r="3.5" fill="#fff" stroke="#547769" stroke-width="1.3"/>${c.type === 'distributor' && p ? '' : c.type === 'quickstepper' && p >= 4 ? `<text x="${x}" y="${y < 0 ? -44 : 48}" font-size="9" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke" fill="#4f5f58">${label}</text>` : portText(x, y, label, t.logic ? p < 2 : t.linear ? false : undefined)}`}</g>`,
         )
         .join('');
   // Plugged ports: a closing bar across the end of the port (FluidSIM terminator).

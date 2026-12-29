@@ -250,21 +250,20 @@ function body(c, live) {
     case 'double':
     case 'doubleCushion':
     case 'throughRod': {
-      const x = s ? -54 + 102 * Math.min(1, s.x[c.id] / c.stroke) : -25,
+      // left face of the piston; it stops short of both ports (x = ±40)
+      const x = -36 + (s ? 62 * Math.min(1, s.x[c.id] / c.stroke) : 0),
         cushioned = c.type === 'doubleCushion' || c.type === 'throughRod';
       return (
         box(-60, -24, 120, 48) +
         path('M-40 24V60' + (c.type !== 'single' ? 'M40 24V60' : '')) +
-        (c.type === 'throughRod'
-          ? box(-60 - (s ? 120 : 111) + (x + 54), -5, s ? 120 : 111, 10)
-          : '') +
-        box(x, -24, 6, 48) +
-        box(x + 6, -5, s ? 120 : 111, 10) +
+        (c.type === 'throughRod' ? box(x - 100, -5, 100, 10) : '') +
+        box(x, -24, 10, 48) +
+        box(x + 10, -5, 100, 10) +
         // p. 402: adjustable end-position cushioning, a pad on both sides of the piston and an arrow.
         (cushioned
-          ? box(x - 4, -11, 4, 22) + box(x + 6, -11, 4, 22) + setting(x - 7, 33, x + 13, -35)
+          ? box(x - 4, -11, 4, 22) + box(x + 10, -11, 4, 22) + setting(x - 5, 33, x + 15, -35)
           : '') +
-        (c.type === 'single' && c.return === 'Spring' ? at(x + 6, 0, coil(54 - x, 23)) : '') +
+        (c.type === 'single' && c.return === 'Spring' ? at(x + 10, 0, coil(50 - x, 23)) : '') +
         // p. 403: the rod chamber breathes to the open air
         (c.type === 'single' ? path('M44 24L50 35L56 24') : '')
       );

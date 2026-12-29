@@ -17,7 +17,7 @@ import { showExport } from './export-dialog.js?v=ff4418bd';
 import { keepCode } from './circuit-code.js?v=8258b0ae';
 import { bendsAround, crosses, symbolBoxes } from './wire-avoid.js?v=d2eca98d';
 import { fileName, readCircuit } from './circuit-file.js?v=5637f078';
-import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=05db0b5b';
+import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=803febfa';
 import {
   TYPES,
   MOVERS,
@@ -53,7 +53,7 @@ import {
   getPortNaming,
   PORT_NAMING_KEY,
 } from './pneumatic-model.js?v=d056a71d';
-import { symbol, defs, esc } from './pneumatic-symbols.js?v=d606f2a3';
+import { symbol, defs, esc, rodStops } from './pneumatic-symbols.js?v=ecd05c15';
 import {
   wireRoute,
   routePath,
@@ -949,17 +949,7 @@ function drawing(exporting = false) {
     );
     if (!cyl) continue;
     const end = v.sensorAt === 'end',
-      stops = TYPES[cyl.type].slide
-        ? [-36, 36]
-        : cyl.type === 'multiPosition'
-          ? [96, 166]
-          : cyl.type === 'reverseSingle'
-            ? [69, 144]
-            : cyl.type.startsWith('twin')
-              ? [82, 146]
-              : cyl.type === 'throughRod'
-                ? [78, 156]
-                : [72, 150],
+      stops = rodStops(cyl.type),
       x = cyl.x + stops[Number(end)],
       on = TYPES[v.type].mech ? sim.emech?.[v.id] : sim.mech?.[v.id];
     marks.push(
@@ -1957,12 +1947,18 @@ try {
   setPortNaming('iso');
 }
 globalThis.relaylabPortWords = portWords;
+// Kept outside the library cards: a search hides cards, and a marker inside a hidden card
+// would take the arrow heads of all other cards with it.
+document.body.insertAdjacentHTML(
+  'beforeend',
+  `<svg width="0" height="0" style="position:absolute" aria-hidden="true">${defs.replace('airArrow', 'airArrowLib')}</svg>`,
+);
 $('catalog').innerHTML = LIBRARY()
   .sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group))
   .map((e) =>
     // Library previews get their own arrow marker id: the library can be hidden, and a marker
     // inside a hidden panel would make the canvas arrows disappear.
-    `<button class="component-card" data-add="${e.key}" title="${esc(portWords(e.type, e.hint))}"><small>＋</small><svg viewBox="-145 -75 345 150" aria-hidden="true">${defs}<g class="preview">${symbol({ type: e.type, id: 'preview', ...defaultsFor(e.type, true), ...e.preset }, {}, true)}</g></svg><span>${esc(['distributor', 'flowMeter', 'flowMeterTotal'].includes(e.type) ? e.name + ' · ' + e.th : e.name)}</span></button>`.replace(
+    `<button class="component-card" data-add="${e.key}" title="${esc(portWords(e.type, e.hint))}"><small>＋</small><svg viewBox="-145 -75 345 150" aria-hidden="true"><g class="preview">${symbol({ type: e.type, id: 'preview', ...defaultsFor(e.type, true), ...e.preset }, {}, true)}</g></svg><span>${esc(['distributor', 'flowMeter', 'flowMeterTotal'].includes(e.type) ? e.name + ' · ' + e.th : e.name)}</span></button>`.replace(
       /airArrow/g,
       'airArrowLib',
     ),
