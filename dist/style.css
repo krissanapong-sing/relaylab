@@ -291,6 +291,7 @@ h2 > span {
   color: #adb7b3;
 }
 .component-list {
+  grid-auto-rows: max-content; /* a card with a long name gets a higher row */
   padding: 0 14px 20px;
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -996,6 +997,7 @@ dialog::backdrop {
   color: #161d19;
 }
 .component-card svg {
+  flex: none; /* a long name makes the card taller, not the symbol smaller */
   height: 68px;
   width: 90px;
 }

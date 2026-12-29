@@ -43,7 +43,7 @@ function bodyText(c, x, y, value, size) {
 }
 const electric = (c) => circle(0, 0, 26) + bodyText(c, 0, 7, 'M', 21);
 const pump = circle(0, 0, 26) + solid('M0 -26L-9 -9H9Z');
-const tank = path('M-28 -10V14H28V-10M0 -40V4');
+const tank = path('M-28 -10V14H28V-10M0 -40V14');
 function drive(kind) {
   switch (kind) {
     case 'Lever':
@@ -156,7 +156,8 @@ function pressureValve(type) {
   return (
     path('M0 -60V60') +
     box(-24, -24, 48, 48) +
-    arrow(open ? 0 : 13, 24, open ? 0 : 13, -24) +
+    // closed: the arrow stands on the pilot side of the line; pressure pushes it towards the spring
+    arrow(open ? 0 : -13, 24, open ? 0 : -13, -24) +
     pilot(`M0 ${sense}H-38V0H-24`) +
     circle(0, sense, 2, ink) +
     at(24, 0, spring) +
@@ -167,7 +168,7 @@ function pressureValve(type) {
 function unit(c) {
   return (
     path('M-112 -60H98V68H-112Z', '5 4') +
-    path('M-40 -80V42M40 -80V42M-40 -46H0V42M-56 30V54H56V30M-78 -3H-59M-78 3H-59') +
+    path('M-40 -80V54M40 -80V54M-40 -46H0V54M-56 30V54H56V30M-78 -3H-59M-78 3H-59') +
     circle(-40, -46, 2, ink) +
     circle(0, -30, 1.5, ink) +
     at(-40, 0, group('scale(.72)', pump)) +
@@ -204,7 +205,7 @@ function body(c, live) {
           circle(0, 0, 2, ink)
         );
       }
-      return path('M0 26V60') + circle(0, 0, 26) + setting(-13, 13, 14, -14);
+      return path('M0 26V60') + circle(0, 0, 26) + setting(13, 13, -14, -14);
     case 'filter':
       return path('M0 -60V-28M0 28V60M0 -28L28 0L0 28L-28 0Z') + path('M-28 0H28', '5 4');
     case 'pilotCheck':
@@ -250,21 +251,20 @@ function body(c, live) {
     case 'double':
     case 'doubleCushion':
     case 'throughRod': {
-      const x = s ? -54 + 102 * Math.min(1, s.x[c.id] / c.stroke) : -25,
+      // left face of the piston; it stops short of both ports (x = ±40)
+      const x = -33 + (s ? 46 * Math.min(1, s.x[c.id] / c.stroke) : 0),
         cushioned = c.type === 'doubleCushion' || c.type === 'throughRod';
       return (
         box(-60, -24, 120, 48) +
         path('M-40 24V60' + (c.type !== 'single' ? 'M40 24V60' : '')) +
-        (c.type === 'throughRod'
-          ? box(-60 - (s ? 120 : 111) + (x + 54), -5, s ? 120 : 111, 10)
-          : '') +
-        box(x, -24, 6, 48) +
-        box(x + 6, -5, s ? 120 : 111, 10) +
+        (c.type === 'throughRod' ? box(x - 94, -5, 94, 10) : '') +
+        box(x, -24, 20, 48) +
+        box(x + 20, -5, 94, 10) +
         // p. 402: adjustable end-position cushioning, a pad on both sides of the piston and an arrow.
         (cushioned
-          ? box(x - 4, -11, 4, 22) + box(x + 6, -11, 4, 22) + setting(x - 7, 33, x + 13, -35)
+          ? box(x - 4, -11, 4, 22) + box(x + 20, -11, 4, 22) + setting(x + 3, 33, x + 17, -35)
           : '') +
-        (c.type === 'single' && c.return === 'Spring' ? at(x + 6, 0, coil(54 - x, 23)) : '') +
+        (c.type === 'single' && c.return === 'Spring' ? at(x + 20, 0, coil(40 - x, 23)) : '') +
         // p. 403: the rod chamber breathes to the open air
         (c.type === 'single' ? path('M44 24L50 35L56 24') : '')
       );
@@ -383,7 +383,7 @@ function body(c, live) {
       return (
         path('M0 -60V60') +
         box(-24, -24, 48, 48) +
-        arrow(13, 24, 13, -24) +
+        arrow(-13, 24, -13, -24) +
         pilot('M0 40H-38V0H-24') +
         circle(0, 40, 2, ink) +
         box(24, -12, 22, 24) +
@@ -391,7 +391,7 @@ function body(c, live) {
         solid(drainY ? 'M46 0L30 -9V9Z' : 'M24 0L40 -9V9Z') +
         at(46, 0, coil(26.6, 5.6)) +
         setting(48, 14, 74, -14) +
-        (drainY ? drain('M60 12V60H80') : drain('M46 -12V-40H0') + circle(0, -40, 2, ink))
+        (drainY ? drain('M46 12V60H80') : drain('M46 -12V-40H0') + circle(0, -40, 2, ink))
       );
     }
     case 'counterbalance':
@@ -427,7 +427,7 @@ function body(c, live) {
         setting(26, 6, 50, -18)
       );
     case 'differentialGauge':
-      return path('M-60 0H-26M26 0H60') + circle(0, 0, 26) + setting(-13, 13, 14, -14);
+      return path('M-60 0H-26M26 0H60') + circle(0, 0, 26) + setting(13, 13, -14, -14);
     case 'pressureIndicator': {
       const on = s && (s.pressure?.[c.id + ':0'] || 0) > c.pressure;
       return (

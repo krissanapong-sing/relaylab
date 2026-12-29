@@ -135,6 +135,17 @@ async function measure() {
           };
         }
       };
+      // A card grows with its name (never the other way round), so compare cards with one name.
+      const oneName = () => {
+        const cards = [...doc.querySelectorAll('.component-card')].filter((e) => e.offsetWidth);
+        const spill = cards.filter((e) => e.scrollHeight > e.clientHeight + 1).length;
+        if (spill) parts['cards ' + spill + ' overflow'] = { text: win.location.pathname };
+        for (const e of cards) {
+          const name = e.querySelector(':scope > span');
+          if (name) name.textContent = 'Part';
+        }
+      };
+      oneName();
       const click = async (id) => {
         get(id).click();
         await wait(60);
@@ -212,6 +223,7 @@ async function measure() {
       doc.querySelector('dialog[open] [data-example]').click();
       await wait(150);
       look('badge', get('exampleBadge'));
+      oneName();
       look('lockedCard', doc.querySelector('.component-card'));
       parts['locked mode'] = { text: get('modeLabel').textContent };
       marks(' example');
