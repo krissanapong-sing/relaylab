@@ -6,7 +6,7 @@ import {
   portLabel,
   restPosition,
   sideState,
-} from './pneumatic-model.js?v=057d110e';
+} from './pneumatic-model.js?v=d056a71d';
 export const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -414,9 +414,11 @@ function deviceSymbol(c, state, mini) {
       path(
         'M0 -40V-24M0 24V40M-24 -24H24V24H-24ZM-24 -12H-34M-24 12H-34M24 0H38M0 -20L9 -11L0 -2L-9 -11ZM0 -18V-4M-9 6H9M-10 16h5l10 -4M5 16h5',
       ) +
+      arrow(-34, -12, -24, -12) +
+      arrow(-34, 12, -24, 12) +
       text(-43, -9, 'p1') +
       text(-43, 15, 'p2') +
-      circle(0, 6, 3, state.pswitch?.[c.label?.toUpperCase()])
+      `<rect x="-4" y="3" width="8" height="6" fill="${state.pswitch?.[c.label?.toUpperCase()] ? LIVE : '#355761'}"/>`
     );
   if (type === 'differentialGauge')
     return (
@@ -437,7 +439,7 @@ function deviceSymbol(c, state, mini) {
           arrow(29, 1, 40, -28) +
           text(-10, -5, 'p')
         : path('M18 0H40M18 -18V-38') + arrow(34, -20, -2, -36) + contact + text(10, 14, 'P')) +
-      circle(3, 13, 2, d.signal)
+      (d.signal ? circle(3, 13, 2.5, true) : '')
     );
   }
   if (t.meter || c.sp1 !== undefined) {
@@ -457,12 +459,16 @@ function deviceSymbol(c, state, mini) {
       s +=
         `<g transform="translate(${flow ? 20 : 0} 0)">` +
         path(
-          'M-20 -20H20V40H-20ZM-20 -20L20 20H-20M-20 -20V-40M-12 29L-5 35M5 26V36M11 26V36M2 29H14M2 33H14M0 -10H5L13 -14M12 -10H16',
+          'M-20 -20H20V40H-20ZM-20 -20L20 20H-20M-20 -20V-40M5 25V35M11 25V35M2 28H14M2 32H14M0 -11H4L12 -16M12 -11H17M8 -17V-10' +
+            (dual ? '' : 'M4 1V-3A4 4 0 0 1 12 -3V1'),
         ) +
         arrow(-37, -22, -4, -38) +
         text(-10, 14, flow ? 'q' : 'p', 14) +
-        circle(7, -4, 3, d.signal) +
-        (dual || flow ? circle(15, -4, 3, d.signalB) : '') +
+        arrow(-4, 37, -15, 24) +
+        (dual || flow ? text(-5, -10, '2', 9) : '') +
+        // green dots only while an output is switched
+        (d.signal ? circle(16.5, 4, 2.5, true) : '') +
+        (d.signalB ? circle(16.5, 11, 2.5, true) : '') +
         '</g>';
     if (!flow) s += dual ? path('M-40 -20H-30V-9H-20M-40 20H-30V9H-20') : path('M-40 0H-20');
     const total = type === 'flowMeterTotal' || c.modeA === 'Volume';
@@ -516,18 +522,24 @@ function deviceSymbol(c, state, mini) {
     );
   if (type === 'ringSensor')
     return (
-      path('M60 0H-42V-20H40V20H-42V0M20 -40V-10H-22L-40 -4M20 20V10H-22L-40 4') +
-      arrow(-12, 0, 35, 0) +
+      path('M60 0H-42V-20H40V20H-42V0M20 -40V-10H-22M20 20V10H-22') +
+      arrow(-22, -10, -41, -4) +
+      arrow(-22, 10, -41, 4) +
+      arrow(-12, 0, 40, 0) +
       (d.object ? circle(-34, 0, 6, true) : '')
     );
   if (type === 'pneumaticCounter')
     return (
       path(
-        'M-80 0H-70L-58 -7V7L-70 0M-58 0H-50M-50 -20H50V20H-50ZM-16 -20V20M16 -20V20M40 -40V-20M40 20V40M50 0H58L70 -7V7L58 0M70 0H80M28 -18L33 13',
+        'M-80 0H-70M-70 -7V7L-58 0ZM-58 0H-50M-50 -20H50V20H-50ZM14 -20V20M40 -40V-14M40 14V40M50 0H58L70 -7V7L58 0M70 0H80M50 -19H64V-11H50M64 -21V-9',
       ) +
-      circle(-33, 0, 14) +
-      text(-33, 4, d.remaining ?? c.preset, 9) +
-      text(0, 4, c.preset, 9)
+      // the counter field with what is left to count, and the contact between 1 and 2
+      circle(-18, 0, 16) +
+      arrow(-25, -14.4, -18, -16) +
+      text(-18, 4, d.remaining ?? c.preset, 10) +
+      circle(40, -12, 2.4) +
+      circle(40, 12, 2.4) +
+      line(40, 9.6, d.remaining === 0 ? 40 : 30, d.remaining === 0 ? -9.6 : -10)
     );
   if (type === 'quickstepper')
     return (
@@ -566,6 +578,7 @@ function deviceSymbol(c, state, mini) {
       '<g transform="translate(-50 -49) scale(.53)">' +
       valve32 +
       '</g>' +
+      path('M11 10V13M8 13H14L11 18ZM-41 -42V-40M-44 -40H-38L-41 -35Z') +
       circle(52, -31, 9, d.on) +
       path('M46 -37L58 -25M58 -37L46 -25') +
       (first
@@ -573,27 +586,49 @@ function deviceSymbol(c, state, mini) {
         : path('M-100 0H-36M36 0H56V35M30 60V35H78V40H100')) +
       `<g transform="translate(${first ? -52 : 56} 35)">` +
       path('M-19 -8H19V8H-19ZM-19 0H19M-6 -5L-11 0L-6 5M6 -5L11 0L6 5') +
+      circle(-7.5, 0, 2.6) +
       '</g>'
     );
   }
   if (type === 'twoHandZSB')
+    // Guide p. 451: both inputs meet in the two-pressure valve (below), which feeds the 3/2 valve and,
+    // through the quick exhaust valve (above), output 2. The shuttle valve on the right lets either
+    // hand start the delay (filter, throttle with check valve, reservoir) that closes the 3/2 valve.
     return (
       frame(-90, -45, 180, 90) +
+      // two-pressure valve
       path(
-        'M-100 20H-35V0M100 20H-35M-40 -60V-20H100M-58 -29H-22V-11H-58ZM-58 11H-22V29H-58ZM-50 -25L-55 -20L-50 -15M-50 15L-55 20L-50 25M-40 -11V11M-12 0H36L46 -10L56 0L46 10L36 0M56 0H64L74 -10L84 0L74 10L64 0M74 10V20',
+        'M-100 20H-58M-12 20H100M-58 11H-12V29H-58ZM-52 15V25M-18 15V25M-52 18.5H-18M-52 21.5H-18M-46 11V15M-24 11V15M-46 29V25M-24 29V25M-40 11V8',
       ) +
-      '<g transform="translate(-35 0) scale(.7)">' +
-      valve32 +
-      '</g>' +
-      '<g transform="translate(60 20) scale(.8 1)">' +
-      tank +
-      '</g>' +
-      path('M-80 20V-37H75V-20M74 -10V10', '3 3') +
-      circle(46, 0, 4, d.on)
+      // quick exhaust valve
+      path(
+        'M-58 -29H-12V-11H-58ZM-40 -60V-20M-46 -8V-9.5H-66V-20H100M-49 -25L-54 -20L-49 -15M-21 -25L-16 -20L-21 -15',
+      ) +
+      path('M-40 -29L-35 -35H-5V-24H-12', '3 3') +
+      circle(-50.5, -20, 3) +
+      '<circle cx="-40" cy="-20" r="1.6" fill="#355761" stroke="none"/>' +
+      // 3/2 valve: spring on the left, air from the reservoir on the right
+      path(
+        'M-51 -8H-19V8H-51ZM-35 -8V8M-40 8V3M-43 3H-37M-31 8V3M-34 3H-28M-51 0l-2 -4 3 8 -5 -8 -3 8 -2 -4M-19 0L-13 -4V4ZM-23 8V10H-6V34M-10 34H-2L-6 41Z',
+      ) +
+      arrow(-47, 8, -47, -8) +
+      arrow(-31, -8, -23, 8) +
+      // reservoir, throttle with check valve, filter
+      path(
+        'M-6 -7H10A7 7 0 0 1 10 7H-6A7 7 0 0 1 -6 -7M17 0H40M23 -7Q29 0 35 -7M23 7Q29 0 35 7M20 0V13H38V0M28 9L32 13L28 17M40 0L49 -9L58 0L49 9ZM58 0H74',
+      ) +
+      path('M49 -9V9', '3 3') +
+      arrow(24, 8, 34, -8) +
+      circle(28, 13, 2.4) +
+      // shuttle valve
+      path('M66 -13H82V13H66ZM74 -13V20M70 -4L74 -9L78 -4M70 4L74 9L78 4') +
+      path('M-80 20V-37H74V-13', '3 3') +
+      circle(74, 6, 2.6) +
+      (d.on ? circle(84, -31, 4, true) : '')
     );
   return (
     frame(-88, -36, 176, 70) +
-    path('M40 -40V-12M40 12V40M60 40V12M-28 0H-8') +
+    path('M40 -40V-12M40 12V40M60 40V17H50V12M-28 0H-8') +
     '<g transform="translate(34 0)">' +
     (type === 'timeDelayGroupNO'
       ? path(
@@ -606,14 +641,19 @@ function deviceSymbol(c, state, mini) {
     (t.delayGroup
       ? tank +
         path(
-          'M-100 0H-8M-60 0V-12M-74 -7H-46V29H-74ZM-69 -5Q-58 0 -69 5M-51 -5Q-62 0 -51 5M-70 0V18H-50V0M-62 13L-57 18L-62 23',
+          'M-100 0H-8M-40 -20H-36V0M-74 -10H-46V29H-74ZM-67 -7Q-60 1 -53 -7M-67 7Q-60 -1 -53 7M-70 0V18H-50V0M-62 13L-57 18L-62 23',
         ) +
         circle(-61.2, 18, 3) +
-        arrow(-67, 10, -54, -9)
-      : path(
-          'M-60 40V14M-74 -14H-46V14H-74ZM-74 -6H-46M-60 -14V-18L-70 -20L-50 -23L-70 -26L-50 -29L-60 -31M-46 0H-28M-60 24H-80V-6H-74',
-        ) + arrow(-77, -17, -44, -33)) +
-    circle(74, -22, 4, d.on)
+        [-70, -50, -36].map((x) => `<circle cx="${x}" cy="0" r="1.6" fill="#355761"/>`).join('') +
+        arrow(-67, 11, -54, -9)
+      : // p. 449: air from 1 waits at the pressure valve and 12 opens it. The vacuum type opens the other way.
+        path(
+          'M-60 40V14M-74 -14H-46V14H-74ZM-60 -14V-18L-70 -20L-50 -23L-70 -26L-50 -29L-60 -31M-46 0H-28M-74 0H-82V26H40',
+        ) +
+        (type === 'vacuumActuatorValve' ? arrow(-74, -7, -46, -7) : arrow(-74, 7, -46, 7)) +
+        '<circle cx="40" cy="26" r="1.8" fill="#355761"/>' +
+        arrow(-77, -17, -44, -33)) +
+    (d.on ? circle(74, -22, 4, true) : '')
   );
 }
 
@@ -645,8 +685,12 @@ export function symbol(c, state = {}, mini = false) {
     s = `<rect x="-60" y="-25" width="120" height="50" fill="#fff"/><rect x="-59" y="-24" width="${Math.max(1, px + 59)}" height="48" fill="${state.chambers?.[c.id + ':0'] ? '#b9e9fb' : '#f3f7f9'}" stroke="none"/><path d="M${px} -24V24M${px} -3H${px + 115}V3H${px}"/><path d="M-40 25V40"/>`;
     if (c.type === 'double') s += '<path d="M40 25V40"/>';
     else {
-      const dx = (58 - px - 4) / 6;
-      s += `<path d="M${px + 4} 12l${dx} -5 ${dx} 10 ${dx} -10 ${dx} 10 ${dx} -10 ${dx} 5"/>`;
+      // FluidSIM 5 guide p. 453: the return spring fills the rod chamber, which breathes to the open
+      // air through a vent (the small triangle).
+      const dx = (59 - px) / 7;
+      s +=
+        `<path d="M${px} 24l${dx} -48 ${dx} 48 ${dx} -48 ${dx} 48 ${dx} -48 ${dx} 48 ${dx} -48"/>` +
+        `<rect x="${px}" y="-3" width="115" height="6" fill="#fff"/><path d="M44 25L50 35L56 25"/>`;
     }
   }
   if (isValve(c)) s = valve(c, state, mini);
@@ -682,9 +726,10 @@ export function symbol(c, state = {}, mini = false) {
       // valve on its own bypass below it, then the reservoir before the valve.
       '<rect x="-172" y="-36" width="304" height="72" fill="none" stroke-dasharray="5 4"/>' +
       s +
-      '<path d="M-154 -7Q-150 0 -154 7M-146 -7Q-150 0 -146 7"/>' +
+      '<path d="M-157 -8Q-150 0 -143 -8M-157 8Q-150 0 -143 8"/>' +
       arrow(-159, 8, -141, -10) +
       '<path d="M-166 0V22H-134V0"/>' +
+      '<circle cx="-166" cy="0" r="2" fill="#355761"/><circle cx="-134" cy="0" r="2" fill="#355761"/>' +
       `<g transform="translate(-150 22)">${checkSymbol(-16, 16, 0, true)}</g>` +
       '<rect x="-127" y="10" width="20" height="16" rx="4" fill="#fff"/>' +
       line(-117, 0, -117, 10);
@@ -714,8 +759,9 @@ export function symbol(c, state = {}, mini = false) {
       // Festo simplified symbol: housing with the filter's dashed line and a gauge.
       '<rect x="-28" y="-16" width="56" height="32" fill="#fff"/>' +
       line(-16, -16, -16, 16, 'stroke-dasharray="3 2.5"') +
+      arrow(-16, 16, -16, 28) +
       '<circle cx="6" cy="0" r="10" fill="#fff"/>' +
-      arrow(0, 7, 12, -7);
+      arrow(12, 6, 0, -6);
   if (c.type === 'gauge') {
     const p = state.pressure?.[c.id + ':0'],
       on = p !== undefined ? p > 0 : state.ports?.[c.id + ':0'] === 'supply';
@@ -738,22 +784,25 @@ export function symbol(c, state = {}, mini = false) {
       '<circle cx="0" cy="0" r="22" fill="#fff"/>' +
       // Pneumatic motor, both directions: hollow triangles on the A and B lines pointing in
       // (energy flows into the motor); filled would mean hydraulic, outward a pump/compressor.
-      '<path d="M-22 -7L-22 7L-10 0Z"/>' +
-      '<path d="M22 -7L22 7L10 0Z"/>' +
-      // shaft and a marker that turns while the motor runs
-      line(16, -16, 26, -26) +
-      line(19, -13, 29, -23) +
+      '<path d="M-20.5 -8L-9 0L-20.5 8M20.5 -8L9 0L20.5 8"/>' +
+      // shaft, the double arrow for both directions, and a marker that turns while the motor runs
+      '<rect x="-3" y="-38" width="6" height="16" fill="#fff"/>' +
+      '<path d="M-17 23Q0 36 17 23" marker-end="url(#airArrow)" marker-start="url(#airArrow)"/>' +
       line(0, 0, 8 * Math.cos(rad), 8 * Math.sin(rad), 'stroke="#0a9a81"');
   }
   if (c.type === 'semiRotary') {
     const a = (mini ? 0.25 : state.position?.[c.id] || 0) * Math.PI;
     s =
+      // FluidSIM 5 guide p. 461: a half disc with the two air inlets (hollow triangles pointing in) on
+      // the flat side, the shaft on the round side and a double arrow across it.
       line(-20, 40, -20, 10) +
       line(20, 40, 20, 10) +
       '<path d="M-28 10A28 28 0 0 1 28 10Z" fill="#fff"/>' +
-      `<path d="M-16 -2A18 18 0 0 1 16 -2" marker-end="url(#airArrow)" marker-start="url(#airArrow)"/>` +
+      '<path d="M-25 10L-20 2L-15 10M15 10L20 2L25 10"/>' +
+      '<rect x="-3" y="-34" width="6" height="16" fill="#fff"/>' +
+      `<path d="M-19 -20Q0 -34 19 -20" marker-end="url(#airArrow)" marker-start="url(#airArrow)"/>` +
       // pointer showing the angle from 0° (left) to 180° (right)
-      line(0, 10, -22 * Math.cos(a), 10 - 22 * Math.sin(a), 'stroke="#0a9a81" stroke-width="2.4"');
+      line(0, 10, -20 * Math.cos(a), 10 - 20 * Math.sin(a), 'stroke="#0a9a81" stroke-width="2.4"');
   }
   if (c.type === 'shuttle' || c.type === 'quickExhaust') {
     // FluidSIM 5 guide pp. 435–436: one line runs from seat to seat, the outlet joins it at the dot,
@@ -783,18 +832,19 @@ export function symbol(c, state = {}, mini = false) {
       '<path d="M-19 -7V7M19 -7V7M-19 -2H19M-19 2H19"/>' +
       '<path d="M-12 -13V-7M12 -13V-7M-12 13V7M12 13V7"/>';
   if (c.type === 'throttle' || c.type === 'flowControl') {
-    // Restriction ")(" with the adjustable arrow; the one-way version adds a parallel check valve.
-    const restriction = '<path d="M-8 -9Q-2 0 -8 9M8 -9Q2 0 8 9"/>' + arrow(-12, 12, 12, -12);
-    if (c.type === 'throttle') s = line(-40, 0, -8, 0) + line(8, 0, 40, 0) + restriction;
+    // FluidSIM 5 guide p. 439: the line runs through between two arcs that lie on either side of it,
+    // with the adjusting arrow across; the one-way version adds a check valve on a branch below.
+    const restriction =
+      '<path d="M-10 -11Q0 1 10 -11M-10 11Q0 -1 10 11"/>' + arrow(-11, 14, 11, -14);
+    if (c.type === 'throttle') s = line(-40, 0, 40, 0) + restriction;
     else
       s =
-        '<rect x="-32" y="-30" width="64" height="56" fill="none" stroke-dasharray="4 3"/>' +
-        line(-40, 0, -24, 0) +
-        line(24, 0, 40, 0) +
-        line(-24, -14, -24, 14) +
-        line(24, -14, 24, 14) +
-        `<g transform="translate(0 -14)">${line(-24, 0, -8, 0) + line(8, 0, 24, 0) + restriction}</g>` +
-        `<g transform="translate(0 14)">${checkSymbol(-24, 24, 0, true)}</g>`;
+        '<rect x="-32" y="-20" width="64" height="50" fill="none"/>' +
+        line(-40, 0, 40, 0) +
+        restriction +
+        '<path d="M-24 0V20M24 0V20"/>' +
+        `<g transform="translate(0 20)">${checkSymbol(-24, 24, 0, true)}</g>` +
+        '<circle cx="-24" cy="0" r="2" fill="#355761"/><circle cx="24" cy="0" r="2" fill="#355761"/>';
   }
   if (TYPES[c.type].electric) s = electricSymbol(c, state, mini);
   if (t.device || c.type === 'peConverter') s = deviceSymbol(c, state, mini);
@@ -1008,21 +1058,20 @@ function logicSymbol(c, state, mini) {
 function sensorSymbol(c, state, mini) {
   const on = !mini && state.powered?.[c.id],
     kind = TYPES[c.type].sensor;
-  // Type mark beside the diamond (course book ch. 2 Fig. 2.20–2.24).
+  // FluidSIM 5 guide p. 482, from top to bottom: the diamond (proximity), the type mark, the contact.
   const mark = {
     generic: '',
     // reed (magnetic): a filled U, the magnet
-    magnetic: '<path d="M5 -14V-3H13V-14H10.5V-6H7.5V-14Z" fill="#355761" stroke-width="1"/>',
-    // inductive: a filled core on a line
-    inductive: line(4, -8, 8, -8) + '<rect x="8" y="-11" width="7" height="6" fill="#355761"/>',
+    magnetic: '<path d="M-7 -2V4H7V-2H4V1H-4V-2Z" fill="#355761" stroke-width="1"/>',
+    // inductive: a coil
+    inductive:
+      '<path d="M-12 3H-8a2 2.6 0 0 1 4 0a2 2.6 0 0 1 4 0a2 2.6 0 0 1 4 0a2 2.6 0 0 1 4 0H12"/>',
     // capacitive: the plates of a capacitor
-    capacitive:
-      line(4, -8, 8, -8) + line(8, -13, 8, -3) + line(11, -13, 11, -3) + line(11, -8, 15, -8),
-    // optical: an LED (diode with two arrows)
+    capacitive: '<path d="M-9 1H-2M-2 -3V5M2 -3V5M2 1H9"/>',
+    // optical: a light-emitting diode (two light arrows)
     optical:
-      '<path d="M6 -13L6 -5L12 -9Z" fill="#fff"/>' +
-      line(12, -13, 12, -5) +
-      '<path d="M9 -11l3 -3M12 -9l3 -3" stroke-width="1.2"/>',
+      '<path d="M-9 1H9M-3 -3V5L3 1ZM3 -3V5"/>' +
+      '<path d="M5 -4l4 -4M9 -3l4 -4M6.5 -8H9v2.5M10.5 -7H13v2.5" stroke-width="1.2"/>',
   }[kind];
   return (
     line(0, -40, 0, -18) +
@@ -1030,14 +1079,12 @@ function sensorSymbol(c, state, mini) {
     line(18, -9, 40, -9) +
     line(40, -9, 40, 0) +
     `<rect x="-18" y="-18" width="36" height="36" fill="${on ? LIVE : '#fff'}" ${on ? 'stroke="#0a8f6e" stroke-width="2.4"' : ''}/>` +
-    // proximity diamond with its vertical stroke (as drawn in the book)
-    `<path d="M${kind === 'generic' ? 0 : -6} -15L${kind === 'generic' ? 6 : 0} -9L${kind === 'generic' ? 0 : -6} -3L${kind === 'generic' ? -6 : -12} -9Z"/>` +
-    line(kind === 'generic' ? 0 : -6, -14, kind === 'generic' ? 0 : -6, -4) +
+    '<path d="M0 -17L6 -11L0 -5L-6 -11ZM-2 -15V-7M2 -15V-7"/>' +
     mark +
     // NO output contact in the lower half: open, or closed while detecting
-    line(-13, 9, -7, 9) +
-    line(7, 9, 13, 9) +
-    (on ? line(-7, 9, 7, 9, 'stroke="#0a8f6e" stroke-width="2.4"') : line(-7, 9, 6, 3))
+    line(-13, 12, -6, 12) +
+    line(6, 12, 13, 12) +
+    (on ? line(-6, 12, 6, 12, 'stroke="#0a8f6e" stroke-width="2.4"') : line(-6, 12, 5, 7))
   );
 }
 export const defs =
