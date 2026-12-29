@@ -1,6 +1,6 @@
 #catalog.hi-enabled,
 #componentList.hi-enabled {
-  grid-auto-rows: auto !important;
+  grid-auto-rows: max-content !important;
 }
 #hi-panel .hi-iso svg {
   pointer-events: none;
