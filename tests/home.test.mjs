@@ -101,3 +101,13 @@ test('the name form opens empty, so no number of the last student is left in it'
   assert.match(js, /student-last/);
   assert.equal(js.match(/required/g).length, 2);
 });
+
+test('Export offers the same four choices in every subject', () => {
+  const choices = (js) =>
+    [...js.matchAll(/<button id="(svg|png|print|json)Export">([^<]+)/g)].map((m) => m[2].trim());
+  const electric = choices(page('app.js'));
+  assert.equal(electric.length, 4);
+  assert.deepEqual(choices(page('export-dialog.js')), electric);
+  for (const f of ['pneumatic-app.js', 'hydraulic-app.js'])
+    assert.match(page(f), /showExport\(\{/, f);
+});
