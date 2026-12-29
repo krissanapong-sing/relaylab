@@ -4,6 +4,11 @@ import { isCode, keepCode, newCode } from '../dist/circuit-code.js';
 import { titleBlock } from '../dist/student-name.js';
 import { validateDocument } from '../dist/engine.js';
 import * as pneumatic from '../dist/pneumatic-model.js';
+import { example as electricExample } from '../dist/examples.js';
+import {
+  EXAMPLES as hydraulicExamples,
+  example as hydraulicExample,
+} from '../dist/hydraulic-examples.js';
 import * as hydraulic from '../dist/hydraulic-model.js';
 
 test('A circuit gets one code with its first part and keeps it; an empty sheet has none', () => {
@@ -39,4 +44,21 @@ test('The picture shows the code, and nothing when there is none', () => {
     who = { name: 'A', id: '1', group: '' };
   assert.match(titleBlock(b, { subject: 'X', who, code: 'K7M-4QX' }, size).svg, /รหัสวงจร K7M-4QX/);
   assert.doesNotMatch(titleBlock(b, { subject: 'X', who }, size).svg, /รหัสวงจร|undefined/);
+});
+
+test('The mark on bends drawn by the student survives saving, only together with bends', () => {
+  for (const [doc, open] of [
+    [pneumatic.example('single'), pneumatic.validateDoc],
+    [hydraulicExample(Object.keys(hydraulicExamples)[0]), hydraulic.validateDoc],
+    [electricExample('hold'), validateDocument],
+  ]) {
+    const [w, plain] = doc.wires;
+    w.points = [{ x: 20, y: 20 }];
+    w.own = true;
+    plain.points = [];
+    plain.own = true;
+    const back = open(structuredClone(doc));
+    assert.equal(back.wires.find((x) => x.id === w.id).own, true);
+    assert.ok(!('own' in back.wires.find((x) => x.id === plain.id)));
+  }
 });

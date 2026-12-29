@@ -5,7 +5,7 @@ import { catalog, coilTypes, kind } from './catalog.js?v=69e9bb87';
 import { resolveBond } from './earthing.js?v=cb1fdd01';
 import { supplySystems } from './supply-systems.js?v=9622e551';
 import { circuitNotices } from './circuit-notices.js?v=a19aad1b';
-import { clearShort, shortText } from './short-circuit.js?v=048458ef';
+import { clearShort } from './short-circuit.js?v=1be11d5e';
 import { checkProtection, peTerminals } from './protection-checks.js?v=ab1e0d0d';
 import { advancePlant, plantContacts, solvePlant, equipment } from './plant-model.js?v=a4237a3a';
 const sourceNames = {
@@ -584,34 +584,30 @@ export function step(doc, rt, dt = 0) {
     const outputsStable = instruments.every((c) => instrumentOutputs[c.id] === nextOutputs[c.id]);
     instrumentOutputs = nextOutputs;
     if (outputsStable && solved.faults.length) {
-      faults = solved.faults;
-      // A breaker or fuse ahead of a short circuit opens and clears it.
-      const cleared = clearShort(doc, { ...rt, time }, solved, (manual) =>
-        graph(doc, { ...rt, time, manual }, tags, instrumentOutputs),
-      );
-      if (cleared) {
-        const nodes = faults.filter((f) => f.message.startsWith('ลัดวงจร: ')).map((f) => f.node);
-        faults = cleared.map((d) => ({
-          node: nodes[0],
-          nodes,
+      // Breakers and fuses ahead of a short circuit and tripped RCDs open, all in the same
+      // moment; what one of them leaves behind may still trip the next.
+      const trips = [];
+      let manual = rt.manual;
+      const solve = (m) => graph(doc, { ...rt, time, manual: m }, tags, instrumentOutputs);
+      for (let k = 0; k < 8 && solved.faults.length; k++) {
+        const found = (clearShort(doc, { ...rt, time, manual }, solved, solve) || []).map((d) => ({
+          node: d.nodes[0],
+          nodes: d.nodes,
           trip: d.id,
           way: d.way,
           value: d.value,
-          message: `${d.name} ${d.fuse ? 'ขาด' : 'ทริป'}: ลัดวงจร ${shortText(solved)} · หยุดจำลองแล้วแก้จุดที่ลัด${d.fuse ? 'ก่อนเปลี่ยนฟิวส์' : 'ก่อนสับขึ้นใหม่'}`,
+          message: `${d.name} ${d.fuse ? 'ขาด' : 'ทริป'}: ลัดวงจร ${d.text} · หยุดจำลองแล้วแก้จุดที่ลัด${d.fuse ? 'ก่อนเปลี่ยนฟิวส์' : 'ก่อนสับขึ้นใหม่'}`,
         }));
+        found.push(...solved.faults.filter((f) => f.trip && !found.some((x) => x.trip === f.trip)));
+        if (!found.length) break;
+        trips.push(...found);
+        manual = { ...manual, ...Object.fromEntries(found.map((f) => [f.trip, f.value ?? 0])) };
+        solved = solve(manual); // the circuit behind the opened devices has lost its supply
       }
-      // A tripped RCD or breaker is open: show the circuit behind it without supply.
-      const trips = faults.filter((f) => f.trip).map((f) => [f.trip, f.value ?? 0]);
-      if (trips.length) {
-        solved = graph(
-          doc,
-          { ...rt, time, manual: { ...rt.manual, ...Object.fromEntries(trips) } },
-          tags,
-          instrumentOutputs,
-        );
-        // Faults that the opened device has cleared are over; the others still stop the run.
-        faults = [...faults.filter((f) => f.trip), ...solved.faults.filter((f) => !f.trip)];
-      }
+      // The last setting of a device counts for all its messages (two ways of a consumer unit).
+      for (const f of trips) f.value = manual[f.trip];
+      // Faults that the opened devices have cleared are over; the others still stop the run.
+      faults = [...trips, ...solved.faults.filter((f) => !f.trip)];
       break;
     }
     const next = Object.create(null);
@@ -765,6 +761,7 @@ export function validateDocument(doc) {
     )
       throw Error('ข้อมูลสายไฟไม่ถูกต้อง');
     ids.add(w.id);
+    if (w.own !== true || !w.points.length) delete w.own;
   }
   if (!isCode(doc.code)) delete doc.code;
   return doc;

@@ -655,6 +655,7 @@ export function validateDoc(d) {
         (!Array.isArray(w.points) || w.points.length > 200 || !w.points.every(point)))
     )
       invalid();
+    if (w.own !== true || !w.points?.length) delete w.own;
   }
   if (!isCode(d.code)) delete d.code;
   return d;

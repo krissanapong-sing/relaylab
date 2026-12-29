@@ -2800,6 +2800,7 @@ export function validateDoc(raw) {
       a: [...w.a],
       b: [...w.b],
       ...(points.length ? { points } : {}),
+      ...(points.length && w.own === true ? { own: true } : {}),
     };
   });
   return {
