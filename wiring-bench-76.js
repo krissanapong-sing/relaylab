@@ -1510,7 +1510,7 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
       fieldHeight,
     });
     if (caption) {
-      p.label = caption(g, V(0, tall, 0), (p.warning ? '⚠ ' : '') + p.tag + ' · ' + name);
+      p.label = caption(g, V(0, tall, 0), (p.warning ? '⚠\uFE0E ' : '') + p.tag + ' · ' + name);
       // Live reading or state (motor direction, meter value, sensor value) on a second line.
       p.stateEl = document.createElement('b');
       p.stateEl.className = 'bench-state';
@@ -1832,7 +1832,12 @@ export function buildBenchScene(scene, options, renderer, sun, caption) {
           .filter(Boolean)
           .map((e) => 'X1:' + e.number)
       : [];
-    wires.push({ w, mesh, ends, description: [ends[0].name, ...via, ends[1].name].join(' ↔ ') });
+    wires.push({
+      w,
+      mesh,
+      ends,
+      description: [ends[0].name, ...via, ends[1].name].join(' ↔\uFE0E '),
+    });
   });
   const bounds = new T.Box3().setFromObject(scene),
     center = bounds.isEmpty() ? V(0, 0, 0) : bounds.getCenter(V()),

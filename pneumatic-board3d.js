@@ -1,7 +1,7 @@
 import { stage, contactShadows, chrome } from './realism3d.js?v=38fbf7f1';
 import { rack, tubeCurve, openViewer, bindHold } from './board-viewer3d.js?v=134dd6e8';
 import * as T from './vendor/three.module.min.js';
-import { sensorMounts, mountDevice, warnUnlinked } from './pneumatic-mounts3d.js?v=af068f99';
+import { sensorMounts, mountDevice, warnUnlinked } from './pneumatic-mounts3d.js?v=ac133e0a';
 import {
   TYPES,
   MECHANICAL,

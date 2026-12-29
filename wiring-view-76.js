@@ -1,4 +1,5 @@
-import { guideBody, guideTitle } from './device-guides.js?v=95aefb69';
+import { textForm } from './fault-display.js?v=e86907fc';
+import { guideBody, guideTitle } from './device-guides.js?v=d3ea2609';
 export function setupEquipment(options) {
   const { read, run, stop, exportSVG } = options;
   const id = (name) => document.getElementById(name);
@@ -129,7 +130,8 @@ export function setupEquipment(options) {
           ? 'paused'
           : 'ready';
     state.textContent =
-      rt.faults[0]?.message || (running ? 'Simulating' : paused ? 'Paused' : 'Ready');
+      textForm(rt.faults[0]?.message || rt.trips?.at(-1)?.message || '') ||
+      (running ? 'Simulating' : paused ? 'Paused' : 'Ready');
     bench?.update();
     updateDiagram();
   }
@@ -152,7 +154,7 @@ export function setupEquipment(options) {
     update();
     try {
       const { createBench, qualityFor, rememberQuality } =
-        await import('./wiring-bench-76.js?v=a5714216');
+        await import('./wiring-bench-76.js?v=78954ffd');
       if (request !== generation || !dialog.open) return;
       // "How it works" panel: opens beside the bench when a part with a card is selected.
       const panel = document.createElement('aside');

@@ -6,11 +6,11 @@
     <meta name="theme-color" content="#087caa" />
     <meta name="description" content="ออกแบบวงจรไฮดรอลิกส์ด้วยสัญลักษณ์วาล์ว ปั๊ม และกระบอกสูบ" />
     <title>RelayLab — Hydraulics</title>
-    <link rel="stylesheet" href="style.css?v=4555933a" />
+    <link rel="stylesheet" href="style.css?v=7d8ee356" />
     <link rel="stylesheet" href="bright.css?v=aebcda88" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="dark.css?v=7f735297" />
-    <link rel="stylesheet" href="hydraulics.css?v=d384a5eb" />
+    <link rel="stylesheet" href="hydraulics.css?v=bd5dbfc5" />
     <script>
       try{if(localStorage.getItem('relaylab.theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}
     </script>
@@ -119,19 +119,50 @@
       <details class="more-menu" id="moreMenu">
         <summary aria-label="Menu">☰ <span>Menu</span></summary>
         <div class="more-menu-items">
-          <a href="fundamentals.html" class="hyd-menu-link">Fundamentals Electrical ↗</a
-          ><a href="motor.html" class="hyd-menu-link">Motor Control ↗</a
-          ><a href="pneumatics.html" class="hyd-menu-link">Pneumatics ↗</a
-          ><button data-action="libraryToggle">▦ Component Library</button
-          ><button data-action="inspectorToggle">☰ Properties</button
-          ><button data-action="draftBtn">↺ My circuit</button
-          ><button data-action="newBtn">＋ New circuit</button
-          ><button data-action="openBtn">↥ Open file</button
-          ><button data-action="pngSaveBtn">↓ Save PNG</button
-          ><button data-action="exportBtn">⇱ Export</button
-          ><button data-action="examplesBtn">Examples</button
-          ><button data-action="helpBtn">? Help</button
-          ><button data-action="themeBtn">◐ Day / night mode</button>
+          <button data-action="libraryToggle">
+            <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <use href="#ui-library" /></svg
+            >Component Library</button
+          ><button data-action="inspectorToggle">
+            <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <use href="#ui-details" /></svg
+            >Properties</button
+          ><button data-action="draftBtn">
+            <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" /></svg
+            >My circuit</button
+          ><button data-action="newBtn">
+            <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <use href="#ui-new" /></svg
+            >New circuit</button
+          ><button data-action="openBtn">
+            <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <use href="#ui-open" /></svg
+            >Open file</button
+          ><button data-action="pngSaveBtn">
+            <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <use href="#ui-png" /></svg
+            >Save PNG</button
+          ><button data-action="exportBtn">
+            <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <use href="#ui-export" /></svg
+            >Export</button
+          ><button data-action="examplesBtn">
+            <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h6z"
+              /></svg
+            >Examples</button
+          ><button data-action="helpBtn">
+            <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7M12 16.8v.1" /></svg
+            >Help</button
+          ><button data-action="themeBtn">
+            <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z" /></svg
+            >Day / night mode
+          </button>
         </div>
       </details>
       <div class="tool-group panel-left">
@@ -430,9 +461,22 @@
       </p>
     </dialog>
     <input id="file" type="file" accept=".hydraulic.json,.json" hidden />
-    <script type="module" src="hydraulic-app.js?v=09eb0618"></script>
+    <script type="module" src="hydraulic-app.js?v=c48ea055"></script>
     <script>
       (()=>{const b=document.getElementById('themeBtn');if(!b)return;const sync=()=>{const d=document.documentElement.dataset.theme==='dark';b.setAttribute('aria-pressed',String(d));b.title=b.ariaLabel=d?'Day mode':'Night mode';};sync();b.onclick=()=>{const d=document.documentElement.dataset.theme!=='dark';if(d)document.documentElement.dataset.theme='dark';else delete document.documentElement.dataset.theme;try{localStorage.setItem('relaylab.theme',d?'dark':'light')}catch{}sync();};})();
+    </script>
+    <script>
+      // On a phone the open subject's tab may lie outside the bar: bring it into view.
+      (() => {
+        const tab = document.querySelector('nav[aria-label="วิชา"] [aria-current="page"]'),
+          bar = tab?.parentElement;
+        if (!bar) return;
+        const show = () => {
+          bar.scrollLeft += tab.getBoundingClientRect().left - bar.getBoundingClientRect().left - (bar.clientWidth - tab.offsetWidth) / 2;
+        };
+        show();
+        document.fonts?.ready.then(show);
+      })();
     </script>
   </body>
 </html>

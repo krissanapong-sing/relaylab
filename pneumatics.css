@@ -255,15 +255,6 @@ html[data-theme='dark'] .legend {
   color: #187454;
   font-weight: 650;
 }
-.pneu-menu-link {
-  display: block;
-  padding: 12px;
-  color: #087caa;
-  text-decoration: none;
-}
-html[data-theme='dark'] .pneu-menu-link {
-  color: #7fd0ee;
-}
 html[data-theme='dark'] .pneu-speed button {
   background: #16232a;
   color: #dbe8ec;

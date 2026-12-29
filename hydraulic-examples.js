@@ -4,7 +4,7 @@ import {
   emptyDoc,
   validateDoc,
   saveDraft,
-} from './hydraulic-model.js?v=591b3da3';
+} from './hydraulic-model.js?v=b24bc6fc';
 
 export const EXAMPLES = {
   power: {
@@ -42,6 +42,10 @@ export const EXAMPLES = {
   reducing: {
     title: 'Lower pressure branch, pressure reducing valve',
     th: 'วาล์วลดแรงดันจำกัดแรงดันเฉพาะสาขาที่สองและเกจแสดงแรงดันหลังวาล์ว',
+  },
+  accumulator: {
+    title: 'Stored pressure, accumulator and check valve',
+    th: 'รอให้เกจขึ้นถึงแรงดันที่ตั้ง แล้วแตะมอเตอร์ M เพื่อปิดปั๊ม · กด Y1 / Y2 กระบอกสูบยังเคลื่อนที่ได้ด้วยน้ำมันที่เก็บไว้',
   },
 };
 
@@ -169,8 +173,37 @@ export function example(name) {
   const c = circuit(EXAMPLES[name].title);
   if (name === 'power') power(c);
   else if (name === 'reducing') branches(c);
+  else if (name === 'accumulator') stored(c);
   else drive(c, name);
   return validateDoc(c.doc);
+}
+
+// Pump, check valve, accumulator: with the pump switched off during the run the cylinder still
+// moves on the stored oil.
+function stored({ add, pipe, tee }) {
+  const unit = add('powerUnit', '0Z1', 260, 980),
+    check = add('check', '0V2', 220, 800),
+    supply = tee(220, 640),
+    branch = tee(100, 640, 180),
+    store = add('accumulator', '0Z3', 100, 500, { precharge: 30, volume: 1 }),
+    gauge = add('gauge', '0Z2', -20, 500),
+    v = add('valve43', '1V1', 280, 360, {
+      ...solenoid,
+      centre: 'Closed',
+      leftSpring: true,
+      rightAct: 'Solenoid',
+      rightCoil: 'Y2',
+    }),
+    cyl = add('double', '1A1', 280, 120);
+  pipe(unit, 'P', check, 'A');
+  pipe(check, 'B', supply, 'P');
+  pipe(supply, 'B', v, 'P');
+  pipe(supply, 'A', branch, 'A');
+  pipe(branch, 'P', store, 'P');
+  pipe(branch, 'B', gauge, 'P', [-20, 640]);
+  pipe(v, 'A', cyl, 'A');
+  pipe(v, 'B', cyl, 'B');
+  pipe(v, 'T', unit, 'T');
 }
 
 function readOnly(value) {
