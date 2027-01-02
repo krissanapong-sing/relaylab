@@ -1,6 +1,7 @@
 // Hints that do not stop the simulation: the circuit is not dangerous, but it does not do what
 // the student expects and nothing on the sheet says why.
 import { catalog, coilTypes } from './catalog.js?v=860c7d7e';
+import { oneSideText, seriesGroups, seriesText } from './series-loads.js?v=da9c799c';
 
 const key = (c, i) => c.id + ':' + i;
 // Two-terminal loads that need the full supply voltage across them.
@@ -37,35 +38,12 @@ export function circuitNotices(doc, { adj, potentials, powered, kind, peTerminal
   };
   const supply = (k) => [...(potentials[k] || [])].sort().join('+');
 
-  // 1. Loads in series: one after the other between two supply potentials, through a net that
-  // no supply reaches. Loads that lead nowhere are peeled off first.
-  let chain = loads
+  // 1. Loads in series.
+  const waiting = loads
     .filter((c) => !powered[c.id])
-    .map((c) => ({ c, ends: [0, 1].map((i) => supply(key(c, i)) || netOf(key(c, i))) }))
-    .filter(({ ends }) => ends[0] !== ends[1]);
-  const isSupply = (end) => !end.includes(':');
-  for (let size = -1; size !== chain.length;) {
-    size = chain.length;
-    const uses = new Map();
-    for (const { ends } of chain) for (const e of ends) uses.set(e, (uses.get(e) || 0) + 1);
-    chain = chain.filter(({ ends }) => ends.every((e) => isSupply(e) || uses.get(e) > 1));
-  }
-  while (chain.length) {
-    const group = [chain.shift()],
-      supplies = new Set();
-    for (const g of group)
-      for (const e of g.ends)
-        if (isSupply(e)) supplies.add(e);
-        else {
-          group.push(...chain.filter((x) => x.ends.includes(e)));
-          chain = chain.filter((x) => !x.ends.includes(e));
-        }
-    if (supplies.size > 1 && group.length > 1)
-      notices.push({
-        node: key(group[0].c, 0),
-        message: `${names(group.map((g) => g.c))} ต่ออนุกรมกัน แรงดันจึงถูกแบ่ง แต่ละตัวได้ไม่เต็มพิกัด (ของจริงหลอดไส้จะหรี่ คอยล์อาจไม่ดึง) · ถ้าต้องการให้ทำงานเต็มที่ ให้ต่อขนานกัน`,
-      });
-  }
+    .map((c) => ({ c, ends: [0, 1].map((i) => supply(key(c, i)) || netOf(key(c, i))) }));
+  for (const group of seriesGroups(waiting, (end) => !end.includes(':')))
+    notices.push({ node: key(group[0], 0), message: seriesText(names(group)) });
 
   // 2. A load wired on one side only can never have a complete circuit.
   const wired = new Set(doc.wires.flatMap((w) => [w.from, w.to]));
@@ -73,7 +51,7 @@ export function circuitNotices(doc, { adj, potentials, powered, kind, peTerminal
     if (wired.has(key(c, 0)) !== wired.has(key(c, 1)))
       notices.push({
         node: key(c, wired.has(key(c, 0)) ? 1 : 0),
-        message: `${names([c])} ต่อสายไว้ขั้วเดียว วงจรจึงไม่ครบ · ต่ออีกขั้วกลับแหล่งจ่าย`,
+        message: oneSideText(names([c])),
       });
 
   // 3. A motor that runs without its protective earth.
@@ -87,5 +65,18 @@ export function circuitNotices(doc, { adj, potentials, powered, kind, peTerminal
             node: key(c, i),
             message: `มอเตอร์ ${c.tag} เดินอยู่แต่ยังไม่ได้ต่อ PE · ถ้าฉนวนชำรุด โครงมอเตอร์จะมีไฟ`,
           });
+
+  // 4. Two coils with one name: the contacts follow either of them. (A latching relay has a
+  // set and a reset coil of the same name.)
+  const coils = new Map();
+  for (const c of doc.components)
+    if (c.tag && coilTypes.has(c.type) && !/^latch/.test(c.type))
+      coils.set(c.tag, [...(coils.get(c.tag) || []), c]);
+  for (const [tag, same] of coils)
+    if (same.length > 1)
+      notices.push({
+        node: key(same[1], 0),
+        message: `มีคอยล์ชื่อ ${tag} ซ้ำกัน ${same.length} ตัว · หน้าสัมผัส ${tag} จะทำงานเมื่อคอยล์ตัวใดตัวหนึ่งทำงาน · ตั้งชื่อคอยล์ให้ไม่ซ้ำกัน`,
+      });
   return notices;
 }

@@ -5,6 +5,7 @@
 // current, voltage drop or coil power; two loads in series do not work.
 
 import { INPUTS, OUTPUTS, freshMemory, scan } from './logic-module.js?v=f8037210';
+import { oneSideText, seriesGroups, seriesText } from './series-loads.js?v=da9c799c';
 
 // Parts. Ports are [x, y, terminal name]; every part is drawn upright (current path from
 // +24 V at the top to 0 V at the bottom), so its terminals sit at y −40 and +40.
@@ -700,10 +701,21 @@ export function solveElectric(doc, state) {
       warnings.push(
         `โมดูลลอจิก ${name(c) || ''} ไม่มีไฟเลี้ยง: ต่อขั้ว + กับ +24 V และขั้ว − กับ 0 V · โปรแกรมจะไม่ทำงาน`,
       );
-    else if (result.zero.has(find(k(c.id, 0))) && result.plus.has(find(k(c.id, 1))))
-      warnings.push(`โมดูลลอจิก ${name(c) || ''} ต่อไฟเลี้ยงสลับขั้ว: + ต้องต่อกับ +24 V และ − ต่อกับ 0 V`);
     else if (!c.program?.out.some(Boolean))
       warnings.push(`โมดูลลอจิก ${name(c) || ''} ยังไม่มีโปรแกรม: กด Edit program แล้วต่อสัญญาณไปที่ Q`);
+  // Loads that get no current for a reason the sheet does not show.
+  if (!result.short) {
+    const say = (c) => c.label || ELECTRIC[c.type].name,
+      rail = (r) => (result.plus.has(r) ? '+' : result.zero.has(r) ? '0' : r),
+      waiting = loads
+        .filter((c) => !result.powered[c.id])
+        .map((c) => ({ c, ends: [0, 1].map((p) => rail(find(k(c.id, p)))) }));
+    for (const group of seriesGroups(waiting, (end) => !end.includes(':')))
+      warnings.push(seriesText(group.map(say).join(' กับ ')));
+  }
+  for (const c of loads)
+    if (used.has(k(c.id, 0)) !== used.has(k(c.id, 1)))
+      warnings.push(oneSideText(c.label || ELECTRIC[c.type].name));
   state.short = !!result.short;
   state.relay = result.relay;
   state.powered = result.powered;
