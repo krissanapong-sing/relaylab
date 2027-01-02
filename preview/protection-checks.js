@@ -1,6 +1,6 @@
 // Safety checks that turn silent mis-wiring into visible faults (expert review, Dec 2026).
 // Supply model: TN-C-S as taught with the EIT/วสท. standard — N and PE bonded at the main board.
-import { catalog, coilTypes } from './catalog.js?v=860c7d7e';
+import { catalog, coilTypes } from './catalog.js?v=f8ea7801';
 
 const key = (c, i) => c.id + ':' + i;
 const phase = (p) => /^L[123]$/.test(p || '');

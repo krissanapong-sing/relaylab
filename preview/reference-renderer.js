@@ -1,5 +1,5 @@
 import { pinName, sourceName } from './pin-name.js?v=f6329a17';
-import { catalog } from './catalog.js?v=860c7d7e';
+import { catalog } from './catalog.js?v=f8ea7801';
 const esc = (s) =>
   String(s ?? '').replace(
     /[&<>"']/g,

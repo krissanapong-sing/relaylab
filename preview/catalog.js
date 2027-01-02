@@ -517,7 +517,7 @@ for (const poles of [6, 12]) {
     prefix: 'X',
     poles,
     listed: true,
-    width: poles * 40,
+    width: poles * 40 + 12, // room for the number beside the last line
     height: 90,
     terminals: [...xs.map((x) => [x, -40]), ...xs.map((x) => [x, 40])],
     nodeLabels: ['บน', 'ล่าง'].flatMap((side) => xs.map((_, i) => i + 1 + ' ' + side)),
@@ -756,11 +756,13 @@ export function component(type, x, y, existing = []) {
     initial:
       type === 'consumerUnit6'
         ? 127
-        : d.reference
-          ? false
-          : ['breaker', 'breaker2', 'breaker3', 'overload', 'fuse', 'estop'].includes(
-              d.behavior || type,
-            ),
+        : type === 'sim_switch3p0'
+          ? 1 // I-0-II starts at 0, so that nothing runs by itself
+          : d.reference
+            ? false
+            : ['breaker', 'breaker2', 'breaker3', 'overload', 'fuse', 'estop'].includes(
+                d.behavior || type,
+              ),
     fontSize: 18,
     variant: d.reference?.info.type === 'relayContact' ? -1 : d.variant || 0,
   };
