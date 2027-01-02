@@ -2,7 +2,7 @@
 // examples, an overload contact in their control circuits, motor circuit breakers for
 // the 3-phase plant examples, and contactors where a sensor used to switch a load directly.
 // Runs on the finished (laid-out, upgraded) document, so all coordinates are final.
-import { component, upgradeDocument } from './catalog.js?v=860c7d7e';
+import { component, upgradeDocument } from './catalog.js?v=f8ea7801';
 
 const P = (x, y) => ({ x, y });
 

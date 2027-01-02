@@ -17,7 +17,7 @@ import { showExport } from './export-dialog.js?v=ff4418bd';
 import { keepCode } from './circuit-code.js?v=8258b0ae';
 import { bendsAround, crosses, symbolBoxes } from './wire-avoid.js?v=d2eca98d';
 import { fileName, readCircuit } from './circuit-file.js?v=5637f078';
-import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=6ff18d26';
+import { cylinderLabels, cylinderOptions } from './pneumatic-properties.js?v=8a010c51';
 import {
   TYPES,
   MOVERS,
@@ -52,8 +52,8 @@ import {
   setPortNaming,
   getPortNaming,
   PORT_NAMING_KEY,
-} from './pneumatic-model.js?v=9b1ffba7';
-import { symbol, defs, esc, rodStops } from './pneumatic-symbols.js?v=5e2e284e';
+} from './pneumatic-model.js?v=559c7823';
+import { symbol, defs, esc, rodStops } from './pneumatic-symbols.js?v=a62df3bc';
 import {
   wireRoute,
   routePath,
@@ -161,7 +161,7 @@ const hasSwitches = () => doc.components.some(isSwitch);
 const POTENTIAL = { '+': '#cf3b31', 0: '#2a66c0' };
 import { draftGuard, hideConflict, showConflict } from './draft-guard.js?v=53a6cb6e';
 import { cutaways } from './cutaway-buttons.js?v=52e91625';
-import { sideState } from './pneumatic-model.js?v=9b1ffba7';
+import { sideState } from './pneumatic-model.js?v=559c7823';
 const LIB = Object.fromEntries(LIBRARY().map((e) => [e.key, e]));
 const how = cutaways(
   'air',
@@ -618,7 +618,7 @@ function properties() {
               return `<label class="prop check"><input type="checkbox" data-field="${name}" ${c[name] ? 'checked' : ''} ${dis}><span>${lab}</span></label>`;
             if (f.kind === 'number')
               return `<label class="prop"><span>${lab}</span><input type="number" data-field="${name}" min="${f.min}" max="${f.max}" step="${f.step || 0.1}" value="${c[name]}" ${dis}></label>`;
-            return `<label class="prop"><span>${lab}</span><input data-field="${name}" maxlength="${f.max}" value="${esc(c[name])}" placeholder="${esc(tag(c))}" ${dis}></label>`;
+            return `<label class="prop"><span>${lab}</span><input data-field="${name}" maxlength="${f.max}" value="${esc(c[name])}" placeholder="${esc(tag(c))}" autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false" ${dis}></label>`;
           });
   $('properties').innerHTML =
     heroOf(c) +
@@ -2607,7 +2607,7 @@ $('boardBtn').onclick = async () => {
   $('boardLabels').setAttribute('aria-pressed', 'true');
   $('boardRun').disabled = !doc.components.length;
   try {
-    const { openBoard } = await import('./pneumatic-board3d.js?v=866368e7');
+    const { openBoard } = await import('./pneumatic-board3d.js?v=75aa64dc');
     if (generation !== boardGeneration || !boardDialog.open) return;
     board = openBoard($('boardHost'), {
       doc,

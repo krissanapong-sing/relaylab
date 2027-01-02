@@ -1,7 +1,7 @@
 // A bolted short circuit through a breaker or fuse: which device clears it. The model has no
 // currents, so every short counts as far above the instantaneous setting, and discrimination is
 // ideal: only the device nearest upstream of the fault opens, the rest of the circuit stays live.
-import { catalog } from './catalog.js?v=860c7d7e';
+import { catalog } from './catalog.js?v=f8ea7801';
 
 const BREAKER =
     /^(breaker[234]?|motorBreaker[234]?|sim_(tm)?[bB]reaker\dp|sim_motorBreaker\dp|sim_rcboBreaker\dp|consumerUnit)$/,
