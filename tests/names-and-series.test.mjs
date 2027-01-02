@@ -1,7 +1,8 @@
 // Names typed on a tablet, coils with one name, and loads that get no current (2 Jan 2027).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { component } from '../dist/catalog.js';
+import { catalog, component } from '../dist/catalog.js';
+import { symbol } from '../dist/symbols.js';
 import { examples, example } from '../dist/examples.js';
 import { runStep, initialRuntime, validateDocument } from '../dist/engine.js';
 import { rename } from '../dist/shared-name.js';
@@ -109,4 +110,39 @@ test('a logic module with its supply reversed is told once', () => {
   const doc = P.validateDoc(d),
     { warnings } = P.step(doc, P.initialState(doc), 0.05);
   assert.equal(warnings.filter((w) => /สลับขั้ว/.test(w)).length, 1);
+});
+
+test('a three-position switch I-0-II starts at 0 and gives no current to either side', () => {
+  const components = [];
+  for (const type of ['l1', 'neutral', 'sim_switch3p0', 'lamp', 'lamp'])
+    components.push(component(type, 200 * components.length, 0, components));
+  const id = (n, p) => components[n].id + ':' + p,
+    wires = [
+      [id(0, 0), id(2, 0)],
+      [id(2, 1), id(3, 0)],
+      [id(2, 2), id(4, 0)],
+      [id(3, 1), id(1, 0)],
+      [id(4, 1), id(1, 0)],
+    ].map(([from, to], i) => ({ id: 'w' + i, from, to, points: [] }));
+  const lit = (position) => {
+    const rt = initialRuntime();
+    if (position !== undefined) rt.manual = { [components[2].id]: position };
+    const { powered } = runStep(
+      validateDocument({ format: 'relaylab', version: 1, name: 't', components, wires }),
+      rt,
+    );
+    return [3, 4].map((n) => !!powered[components[n].id]);
+  };
+  assert.deepEqual(lit(), [false, false]);
+  assert.deepEqual(lit(0), [true, false]);
+  assert.deepEqual(lit(2), [false, true]);
+});
+test('the last number of a terminal block stays inside its housing', () => {
+  for (const type of ['terminalBlock6', 'terminalBlock12']) {
+    const svg = symbol(component(type, 0, 0, [])),
+      [, x, width] = svg.match(/<rect x="(-?[\d.]+)" y="-28" width="([\d.]+)"/).map(Number),
+      last = catalog[type].terminals[catalog[type].poles - 1][0];
+    // 11 px digits are at most 7 px wide
+    assert.ok(last + 8 + 7 * String(catalog[type].poles).length <= x + width, type);
+  }
 });

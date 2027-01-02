@@ -1,6 +1,6 @@
 // Hints that do not stop the simulation: the circuit is not dangerous, but it does not do what
 // the student expects and nothing on the sheet says why.
-import { catalog, coilTypes } from './catalog.js?v=860c7d7e';
+import { catalog, coilTypes } from './catalog.js?v=f8ea7801';
 import { oneSideText, seriesGroups, seriesText } from './series-loads.js?v=da9c799c';
 
 const key = (c, i) => c.id + ':' + i;

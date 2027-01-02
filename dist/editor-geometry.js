@@ -1,6 +1,6 @@
 import { nearestSegment, simplifyRoute } from './wire-routing.js?v=cc7fc65c';
 import { wireRoute } from './wire-routing.js?v=cc7fc65c';
-import { component } from './catalog.js?v=860c7d7e';
+import { component } from './catalog.js?v=f8ea7801';
 
 // Distances are measured in screen pixels so touch targets survive zooming.
 export function nearestPort(ports, point, scale, radius = 22) {

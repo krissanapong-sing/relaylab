@@ -1,8 +1,8 @@
 import { pinName, uprightWords } from './pin-name.js?v=f6329a17';
 import { plantSymbol } from './plant-symbols.js?v=e3230bed';
 import { buildingSymbol } from './building-symbols.js?v=a9f44ee7';
-import { catalog } from './catalog.js?v=860c7d7e';
-import { referenceSymbol } from './reference-renderer.js?v=fe6822c7';
+import { catalog } from './catalog.js?v=f8ea7801';
+import { referenceSymbol } from './reference-renderer.js?v=2a5d1ed3';
 import { applicationPicture } from './load-pictures.js?v=34f8a6aa';
 export const escapeHTML = (s) =>
   String(s ?? '').replace(
@@ -63,9 +63,9 @@ export function symbol(
     // Dashed outline marks the housing; each vertical line is a separate conductor.
     body =
       '<rect x="' +
-      (-d.width / 2 + 4) +
+      (-d.width / 2 + 2) +
       '" y="-28" width="' +
-      (d.width - 8) +
+      (d.width - 4) +
       '" height="56" rx="3" stroke-width="1.15" stroke-dasharray="4 3"/>';
     for (let i = 0; i < d.poles; i++) {
       const [x] = d.terminals[i];

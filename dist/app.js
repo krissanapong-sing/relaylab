@@ -3,7 +3,7 @@ import { draftGuard, hideConflict, showConflict } from './draft-guard.js?v=53a6c
 import { guideCard } from './device-guides.js?v=bb8ead93';
 import { exampleGuideCard } from './example-guides.js?v=66be384b';
 import { conductorClass, conductorCSS, conductorPath } from './wire-colors.js?v=ba5e9a69';
-import { createSound } from './sound.js?v=73661141';
+import { createSound } from './sound.js?v=837d3b75';
 const sound = createSound();
 const conductorStyle = document.createElement('style');
 conductorStyle.textContent = conductorCSS;
@@ -28,7 +28,7 @@ import {
   isLinkedButton,
   buttonMembers,
   copySelection,
-} from './split-button.js?v=127c7d58';
+} from './split-button.js?v=b09ecea2';
 import { targetOptions, equipment, sensorType } from './plant-model.js?v=a4237a3a';
 import {
   catalog,
@@ -41,7 +41,7 @@ import {
   listedCatalog,
   upgradeDocument,
   referenceSymbols,
-} from './catalog.js?v=860c7d7e';
+} from './catalog.js?v=f8ea7801';
 import { rename } from './shared-name.js?v=42cbb489';
 import { askStudent, handInName, titleBlock } from './student-name.js?v=da912dda';
 import { printPicture } from './export-dialog.js?v=ff4418bd';
@@ -52,11 +52,11 @@ import {
   nearestWire,
   overlappingWires,
   insertWireJunction,
-} from './editor-geometry.js?v=2647e61a';
-import { initialRuntime, runStep, validateDocument } from './engine.js?v=90b72eb4';
-import { symbol, icon, escapeHTML as esc } from './symbols.js?v=1cb4d7fe';
+} from './editor-geometry.js?v=36bdc13b';
+import { initialRuntime, runStep, validateDocument } from './engine.js?v=1c07d7a0';
+import { symbol, icon, escapeHTML as esc } from './symbols.js?v=425082e7';
 import { contactTerminalTags } from './terminal-numbers.js?v=c4ccdba3';
-import { example, examples as allExamples } from './examples.js?v=25448b68';
+import { example, examples as allExamples } from './examples.js?v=7c2f9ddf';
 import {
   subjectOf,
   subjectGroups,
