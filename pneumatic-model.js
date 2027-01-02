@@ -11,8 +11,8 @@ import {
   solveElectric,
   advanceElectric,
   solenoidWarnings,
-} from './electro-model.js?v=e00659ee';
-export { isElectric, isSwitch } from './electro-model.js?v=e00659ee';
+} from './electro-model.js?v=31959f74';
+export { isElectric, isSwitch } from './electro-model.js?v=31959f74';
 // Library categories, in the order they are listed (as on the electrical page).
 export const GROUPS = [
   'Supply & Service',

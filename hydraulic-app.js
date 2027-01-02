@@ -627,7 +627,7 @@ function properties() {
         return `<label class="prop check"><input type="checkbox" data-field="${name}" ${c[name] ? 'checked' : ''}><span>${f.title}</span></label>`;
       const control = f.values
         ? `<select data-field="${name}">${f.values.map((v) => `<option value="${esc(v)}" ${c[name] === v ? 'selected' : ''}>${esc(f.labels?.[v] ?? v)}</option>`).join('')}</select>`
-        : `<input data-field="${name}" value="${esc(c[name])}" ${f.maxLength ? `maxlength="${f.maxLength}"` : `type="number" min="${f.min}" max="${f.max}" step="any"`}>`;
+        : `<input data-field="${name}" value="${esc(c[name])}" ${f.maxLength ? `maxlength="${f.maxLength}" autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false"` : `type="number" min="${f.min}" max="${f.max}" step="any"`}>`;
       return `<label class="prop"><span>${f.title}</span>${control}</label>`;
     })
     .join('');
